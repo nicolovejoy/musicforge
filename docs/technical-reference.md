@@ -173,12 +173,8 @@ The Firebase project provides unified auth across pianohouseproject.org apps. Us
 **Apps using this Firebase project:**
 
 - MusicForge (this repo)
-- Showcase (photo galleries)
 
-**firestore.rules structure:**
-
-- Lines 1-90: MusicForge rules
-- Lines 91+: Showcase rules (do not modify without coordinating with Showcase repo)
+`firestore.rules` holds MusicForge's rules only. The photo-gallery app that once shared the project moved to its own on 2026-12-03.
 
 Deploy rules: `firebase deploy --only firestore:rules`
 
