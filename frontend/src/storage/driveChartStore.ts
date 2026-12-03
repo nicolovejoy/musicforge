@@ -1,0 +1,275 @@
+import type { DriveClient } from './driveClient';
+import { MF_FOLDER_NAME, type StoredChart, type StoredDraft } from './driveTypes';
+import {
+  rootFolderQuery, kindQuery, metaToChart, metaToDraft, chartFileName, draftFileName, chartAppProperties, draftAppProperties,
+  fitAppPropertyValue, pdfUploadAppProperties, pdfDetailsProperties,
+} from './driveFileLogic';
+import { chartTitleKey, DuplicateTitleError, findDuplicateTitle, findPdfClash, importedDefaultKey, mintUploadChartId, type ChartStore } from './chartStore';
+import { parseHeaderFields } from '@/lib/chartParser';
+import { addTombstone, filterTombstoned, pruneTombstones, readTombstones, writeTombstones, type Tombstones } from './driveTombstoneLogic';
+import { mergeRoots, pickWriteRoot, readRootIds } from './driveRootLogic';
+
+const TEXT = 'text/plain; charset=UTF-8';
+const PDF = 'application/pdf';
+
+/** #556: how long to wait before a second root lookup. Drive's index lags a create by seconds. */
+const ROOT_RETRY_MS = 1200;
+
+export interface DriveChartStoreOptions {
+  /** Where trash tombstones persist across reloads. Defaults to localStorage when available. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  now?: () => number;
+  /** Injectable for tests, so the #556 retry costs no wall-clock time. */
+  sleep?: (ms: number) => Promise<void>;
+  rootRetryMs?: number;
+}
+
+function defaultStorage(): Pick<Storage, 'getItem' | 'setItem'> {
+  try { return globalThis.localStorage; } catch { return { getItem: () => null, setItem: () => {} }; }
+}
+
+export function createDriveChartStore(client: DriveClient, opts: DriveChartStoreOptions = {}): ChartStore {
+  const storage = opts.storage ?? defaultStorage();
+  const now = opts.now ?? Date.now;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const rootRetryMs = opts.rootRetryMs ?? ROOT_RETRY_MS;
+
+  // Ids this client trashed. Drive's listing index lags a trash, so without
+  // these a re-list right after a delete (or a reload) resurrects the file.
+  // See driveTombstoneLogic.ts.
+  let tombstones: Tombstones = pruneTombstones(readTombstones(storage), now());
+
+  async function trash(id: string): Promise<void> {
+    await client.trash(id);
+    tombstones = addTombstone(pruneTombstones(tombstones, now()), id, now());
+    writeTombstones(storage, tombstones);
+  }
+
+  function dropTombstoned<T extends { id: string }>(items: T[]): T[] {
+    return filterTombstoned(items, tombstones, now());
+  }
+
+  // #476: `listCharts` runs on every storage version bump. Cache BarStock text
+  // by (id, modifiedTime) so an unchanged chart costs one list call, not one
+  // list call plus one download per chart. Per store instance, so a
+  // reconnect starts clean.
+  const textCache = new Map<string, { updatedAt: string; content: string }>();
+
+  async function textFor(c: StoredChart): Promise<string> {
+    const hit = textCache.get(c.id);
+    // Guard: `updatedAt` can be '' when Drive omits modifiedTime. Without the
+    // truthiness check, '' === '' would be a permanent cache hit.
+    if (hit && c.updatedAt && hit.updatedAt === c.updatedAt) return hit.content;
+    const content = await client.getText(c.id);
+    textCache.set(c.id, { updatedAt: c.updatedAt, content });
+    return content;
+  }
+
+  // #556. Resolved once per store: `write` is the single folder this session
+  // saves into (the oldest), `read` is every root it lists from. The rules live
+  // in driveRootLogic.ts; the three steps below are the fix directions from the
+  // issue.
+  let rootsResolved: { read: string[]; write: string } | null = null;
+  let rootsInFlight: Promise<{ read: string[]; write: string }> | null = null;
+
+  async function resolveRoots(): Promise<{ read: string[]; write: string }> {
+    let found = await client.list(rootFolderQuery());
+    // 1. An empty answer is not proof there is no root — Drive's search index
+    //    lags. Creating one here is what stranded an account's charts in a
+    //    second folder, so look once more before believing it.
+    if (found.length === 0) {
+      await sleep(rootRetryMs);
+      found = await client.list(rootFolderQuery());
+    }
+    if (found.length === 0) {
+      const created = await client.createFolder(MF_FOLDER_NAME, { mfRoot: '1' });
+      // 2. A session that raced us may have created one in the meantime. Look
+      //    again and adopt the oldest, so both converge now rather than at the
+      //    next reload.
+      found = mergeRoots(await client.list(rootFolderQuery()), [created]);
+    }
+    // 3. Read from every root, write to the oldest.
+    return { read: readRootIds(found), write: pickWriteRoot(found)!.id };
+  }
+
+  async function roots(): Promise<{ read: string[]; write: string }> {
+    if (rootsResolved) return rootsResolved;
+    rootsInFlight ??= resolveRoots().then(
+      (r) => { rootsResolved = r; rootsInFlight = null; return r; },
+      (e) => { rootsInFlight = null; throw e; },
+    );
+    return rootsInFlight;
+  }
+
+  async function folder(): Promise<string> {
+    return (await roots()).write;
+  }
+
+  async function readRoots(): Promise<string[]> {
+    return (await roots()).read;
+  }
+
+  async function listChartMetas(): Promise<StoredChart[]> {
+    const metas = await client.list(kindQuery(await readRoots(), 'chart'));
+    return dropTombstoned(metas.map(metaToChart).filter((c): c is StoredChart => c !== null));
+  }
+
+  return {
+    async listCharts() {
+      const charts = await listChartMetas();
+      return Promise.all(charts.map(async (c) => (c.format === 'barstock' ? { ...c, content: await textFor(c) } : c)));
+    },
+
+    async saveBarstockChart(title, content, existingId) {
+      const charts = await listChartMetas();
+      if (findDuplicateTitle(charts, title, existingId, { scoresOnly: true })) throw new DuplicateTitleError(title);
+      if (existingId) {
+        // An edit keeps the chart's canonical id but its bytes no longer match
+        // the imported hash: clear `mfSha256` (null deletes it in Drive), so a
+        // later bundle import sees the copy as diverged instead of skipping it
+        // or revising over the edit. Drive merges appProperties, so `mfChartId`
+        // survives untouched.
+        const meta = await client.updateFile(
+          existingId,
+          { name: chartFileName(title, 'barstock'), appProperties: { ...chartAppProperties(title, 'barstock'), mfSha256: null } },
+          content, TEXT,
+        );
+        const saved = metaToChart(meta)!;
+        textCache.set(saved.id, { updatedAt: saved.updatedAt, content });
+        return { ...saved, content };
+      }
+      const meta = await client.createFile(
+        { name: chartFileName(title, 'barstock'), parents: [await folder()], appProperties: chartAppProperties(title, 'barstock') },
+        content, TEXT,
+      );
+      const saved = metaToChart(meta)!;
+      textCache.set(saved.id, { updatedAt: saved.updatedAt, content });
+      return { ...saved, content };
+    },
+
+    async uploadPdf(title, file, input, opts) {
+      const charts = opts?.listed ?? await listChartMetas();
+      const clash = findPdfClash(charts, { title, key: input?.key, writtenFor: input?.writtenFor });
+      if (clash) throw new DuplicateTitleError(title, clash.sameLabels);
+      const chartId = mintUploadChartId(title, input, charts);
+      const meta = await client.createFile(
+        { name: chartFileName(title, 'pdf-upload'), parents: [await folder()], appProperties: pdfUploadAppProperties(title, input ?? {}, chartId) },
+        file, PDF,
+      );
+      return metaToChart(meta)!;
+    },
+
+    async updatePdfDetails(id, details) {
+      const charts = await listChartMetas();
+      const existing = charts.find((c) => c.id === id);
+      if (!existing) throw new Error('not found');
+      if (existing.format !== 'pdf-upload') throw new Error('not a PDF');
+      const clash = findPdfClash(charts, details, id);
+      if (clash) throw new DuplicateTitleError(details.title, clash.sameLabels);
+      // Metadata only. Drive merges appProperties, so the hash, chart id and
+      // page count are left unnamed and stay; the three detail tags are named,
+      // null where the user left one out.
+      const meta = await client.updateMeta(id, {
+        name: chartFileName(details.title, 'pdf-upload'),
+        appProperties: { mfTitle: fitAppPropertyValue('mfTitle', details.title), ...pdfDetailsProperties(details) },
+      });
+      return metaToChart(meta)!;
+    },
+
+    async saveImportedChart({ title, format, bytes, identity, id }, opts) {
+      const charts = opts?.listed ?? await listChartMetas();
+      if (findDuplicateTitle(charts, title)) throw new DuplicateTitleError(title);
+      // A fresh ArrayBuffer so a view over a larger buffer uploads only its own bytes.
+      const blob = new Blob([bytes.slice().buffer as ArrayBuffer]);
+      const defaultKey = importedDefaultKey(format, bytes);
+      const meta = await client.createFile(
+        {
+          ...(id ? { id } : {}),
+          name: chartFileName(title, format), parents: [await folder()], appProperties: chartAppProperties(title, format, { ...identity, defaultKey }),
+        },
+        blob, format === 'pdf-upload' ? PDF : TEXT,
+      );
+      const saved = metaToChart(meta)!;
+      if (format === 'barstock') {
+        const content = new TextDecoder().decode(bytes);
+        textCache.set(saved.id, { updatedAt: saved.updatedAt, content });
+        return { ...saved, content };
+      }
+      return saved;
+    },
+
+    async updateImportedChart(id, { bytes, identity, title: newTitle }, opts) {
+      const charts = opts?.listed ?? await listChartMetas();
+      const existing = charts.find((c) => c.id === id);
+      if (!existing) throw new Error('not found');
+      const title = newTitle ?? existing.title;
+      // A title kept is not checked: uploaded PDFs may share it (they differ by key or written for).
+      const retitled = chartTitleKey(title) !== chartTitleKey(existing.title);
+      if (retitled && findDuplicateTitle(charts, title, id)) throw new DuplicateTitleError(title);
+      const { format } = existing;
+      const blob = new Blob([bytes.slice().buffer as ArrayBuffer]);
+      // Drive merges appProperties, so the hash is written explicitly — the new
+      // one, or null to clear a stale one — never left to the merge. A LilyPond
+      // chart's key always is: `importedDefaultKey` falls back to 'c', never
+      // undefined, so the new bytes' key replaces the old one.
+      const defaultKey = importedDefaultKey(format, bytes);
+      const meta = await client.updateFile(
+        id,
+        { name: chartFileName(title, format), appProperties: { ...chartAppProperties(title, format, { ...identity, defaultKey }), mfSha256: identity.sha256 ?? null } },
+        blob, format === 'pdf-upload' ? PDF : TEXT,
+      );
+      const saved = metaToChart(meta)!;
+      if (format === 'barstock') {
+        const content = new TextDecoder().decode(bytes);
+        textCache.set(saved.id, { updatedAt: saved.updatedAt, content });
+        return { ...saved, content };
+      }
+      return saved;
+    },
+
+    reserveIds: (count) => client.generateIds(count),
+
+    async setChartIdentity(id, identity) {
+      // Metadata only: Drive merges appProperties, so the bytes, title and any
+      // property not named here stay as they are.
+      await client.updateMeta(id, {
+        appProperties: {
+          ...(identity.chartId ? { mfChartId: identity.chartId } : {}),
+          ...(identity.sha256 ? { mfSha256: identity.sha256 } : {}),
+          ...(identity.defaultKey ? { mfDefaultKey: identity.defaultKey } : {}),
+        },
+      });
+    },
+
+    getChartText: (id, opts) => client.getText(id, opts),
+    getPdfBlob: (id, opts) => client.getBlob(id, opts),
+    deleteChart: async (id) => { textCache.delete(id); await trash(id); },
+
+    async listDrafts() {
+      const metas = await client.list(kindQuery(await readRoots(), 'draft'));
+      // Filter before the per-file getText fan-out so a tombstoned draft costs no reads.
+      const drafts = dropTombstoned(metas.map(metaToDraft).filter((d): d is StoredDraft => d !== null));
+      return Promise.all(drafts.map(async (d) => ({ ...d, content: await client.getText(d.id) })));
+    },
+
+    async createDraft(content) {
+      const title = parseHeaderFields(content).title || 'Untitled';
+      const meta = await client.createFile(
+        { name: draftFileName(title), parents: [await folder()], appProperties: draftAppProperties(title, 'draft') },
+        content, TEXT,
+      );
+      return { ...(metaToDraft(meta)!), content };
+    },
+
+    async updateDraftContent(id, content) {
+      const title = parseHeaderFields(content).title || 'Untitled';
+      await client.updateFile(id, { name: draftFileName(title), appProperties: { mfTitle: fitAppPropertyValue('mfTitle', title) } }, content, TEXT);
+    },
+
+    async setDraftCatalogStatus(id, status, savedChartFileId) {
+      await client.updateMeta(id, { appProperties: { mfCatalogStatus: status, ...(savedChartFileId ? { mfChartId: savedChartFileId } : {}) } });
+    },
+
+    deleteDraft: (id) => trash(id),
+  };
+}

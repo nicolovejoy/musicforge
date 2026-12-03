@@ -1,0 +1,15 @@
+Flask==3.0.0
+flask-cors
+boto3
+# Pinned (#846): gunicorn.conf.py relies on gthread internals (post_request runs
+# in a finally while a failed write propagates). Re-check that before bumping.
+gunicorn==26.2.0
+pymupdf
+firebase-admin
+# Pinned: 51.0.0 made Fernet's methods read-only and broke five tests the day
+# it came out (2026-12-01). Bump on purpose, with tests/test_drive_oauth.py.
+cryptography==51.0.0
+weasyprint
+# The engraving date's America/Los_Angeles zone (#232): python:3.11-slim may
+# ship no system tz database, and zoneinfo falls back to this package.
+tzdata

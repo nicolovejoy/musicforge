@@ -1,0 +1,90 @@
+{
+  "_readme": "Copy for the one Terms and privacy page, served at https://www.musicforge.org/terms and https://www.musicforge.org/privacy (the second address opens the same page at the Privacy part; Google's Drive consent screen points at it, so it must keep working). Edit freely: `lastUpdated`, `contactEmail`, and each section's `title`, `paragraphs` (one string per paragraph) or `bullets`. `sections` is the Terms part, `privacySections` the Privacy part. The Google Drive section is followed automatically by Google's required Limited Use sentence and policy link; do not add it here. A web address in a paragraph becomes a link. TermsPage.test.tsx checks key phrases; if a test goes red after an edit, update the test to the new wording. Kept short on purpose (Nico, 2026-11-16). `consentVersion` is the version people agree to at sign-in (the consent gate, #580): bump it, as a whole number in a string, only when the MEANING of the terms or privacy notes changes (a new data use, a new outside service, a changed right); everyone is then asked to agree again. Do not bump it for a typo or a rewording. consentGateLogic.test.ts pins the text and goes red on any edit to `sections` or `privacySections`, so you cannot forget the question.",
+  "lastUpdated": "2026-11-16",
+  "consentVersion": "1",
+  "contactEmail": "nico@musicforge.org",
+  "sections": [
+    {
+      "title": "MusicForge",
+      "paragraphs": [
+        "... is a free web app for playing music with your friends or your band. By using MusicForge you agree to these terms and to the privacy notes below them.",
+        "This is a new project. These terms may mention things that are not built yet, and they will change as we learn."
+      ]
+    },
+    {
+      "title": "Your data is your data",
+      "paragraphs": [
+        "Anybody can publish charts to the MusicForge community, as Eric so kindly has. You can also use the app with your own charts that you do not share, and eventually with charts you share selectively."
+      ]
+    },
+    {
+      "id": "catalog",
+      "title": "Published charts",
+      "paragraphs": [
+        "Nearly all of the published charts are Eric's work (https://github.com/neonscribe/lilypond-lead-sheets). They are read-only in the app and may be saved on your device. Play them and print them, for yourself and your band. No commercial use or commercial sharing of any kind."
+      ]
+    },
+    {
+      "title": "No promises",
+      "paragraphs": [
+        "A hobby project, provided as-is, without warranty, and free for now. It can change or go down."
+      ]
+    },
+    {
+      "title": "Leaving",
+      "paragraphs": [
+        "To delete your account, use the Send feedback button and we'll do it by hand. We may end an account that abuses the service."
+      ]
+    }
+  ],
+  "privacySections": [
+    {
+      "title": "What we keep",
+      "paragraphs": [
+        "You sign in with Google or Apple. We keep your account's ID, email address and name (you can change the name), your profile, your setlists, notes and groups, and charts you write here or publish. We sell nothing and show no ads."
+      ]
+    },
+    {
+      "id": "drive",
+      "title": "Google Drive",
+      "paragraphs": [
+        "Charts you bring stay in your own Google Drive, in one MusicForge folder. The app can only see files it created or you opened with it, never your whole Drive. We keep an encrypted credential so you stay connected; Disconnect in Settings revokes it at Google and deletes it from our server."
+      ]
+    },
+    {
+      "title": "Data we can see",
+      "paragraphs": [
+        "App opens, song opens, load timing and errors, so we can find bugs and sort out issues. It is tied to your sign-in, so it isn't anonymous. We track usage, including which songs you open. We don't see what is in a chart you bring and don't publish. If this bothers you, let us know and we'll think about what to do about it."
+      ]
+    },
+    {
+      "title": "Email",
+      "paragraphs": [
+        "Only if you tick the box: a few product updates a year. Turn it off in Settings."
+      ]
+    },
+    {
+      "title": "Sharing",
+      "paragraphs": [
+        "A setlist you share is read-only for others. In Groove Sync the leader shares the current song, its settings and the page. Nothing of yours is public unless you publish it."
+      ]
+    },
+    {
+      "title": "Outside services",
+      "bullets": [
+        "Firebase: sign-in, our database, and Google Analytics events",
+        "Google Drive: the charts you bring, which stay in your own Drive",
+        "Vercel: hosts this site and counts page views",
+        "Fly.io: hosts our server",
+        "Resend: sends the product updates email if you asked for it"
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "Contact",
+      "paragraphs": [
+        "Questions go to Nico."
+      ]
+    }
+  ]
+}

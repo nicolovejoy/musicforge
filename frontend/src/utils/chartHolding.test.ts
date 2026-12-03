@@ -1,0 +1,240 @@
+import { describe, it, expect } from 'vitest';
+import type { SongSummary } from '@/types/catalog';
+import { refFromRow } from '@/types/chartRef';
+import { findRowForOpenSong, findShelfEntry, formOfStoredFormat, holdingOf, holdingOfStoredChart, resolveChart, resolveRow } from './chartHolding';
+import type { StoredChart } from '@/storage/driveTypes';
+import { mergeCatalog } from '@/storage/catalogMergeLogic';
+
+const s = (o: Partial<SongSummary> & { title: string }): SongSummary => ({ default_key: 'c', ...o } as SongSummary);
+
+const hostedLy = s({ title: 'All of Me', song_id: 'id-allofme' });
+const hostedBs = s({ title: 'Hosted Chart', song_id: 'id-bs', format: 'barstock', chart_content: '| C |' });
+const driveLy = s({ title: 'Core Tune', song_id: 'drv:ly1', format: 'lilypond', ly_file_id: 'ly1', chart_id: 'neonscribe/core-tune', chart_sha256: 'h-ly' });
+const driveBs = s({ title: 'Blue', song_id: 'drv:bs1', format: 'barstock', chart_content: '| Cm7 |', chart_id: 'nico/blue' });
+const drivePdf = s({ title: 'Scan', song_id: 'drv:pdf1', format: 'pdf-upload', pdf_file_id: 'pdf1' });
+const shelf = [hostedLy, hostedBs, driveLy, driveBs, drivePdf];
+
+describe('holdingOf: the five kinds', () => {
+  it('hosted LilyPond', () => {
+    expect(holdingOf(hostedLy)).toEqual({ store: 'hosted', form: 'lilypond', title: 'All of Me', entry: hostedLy });
+  });
+  it('hosted BarStock', () => {
+    expect(holdingOf(hostedBs)).toMatchObject({ store: 'hosted', form: 'barstock' });
+  });
+  it('Drive LilyPond carries its file id, chart id and version', () => {
+    expect(holdingOf(driveLy)).toEqual({ store: 'drive', form: 'lilypond', title: 'Core Tune', fileId: 'ly1', chartId: 'neonscribe/core-tune', version: 'h-ly', entry: driveLy });
+  });
+  it('Drive BarStock', () => {
+    expect(holdingOf(driveBs)).toMatchObject({ store: 'drive', form: 'barstock', fileId: 'bs1', chartId: 'nico/blue' });
+  });
+  it('Drive PDF', () => {
+    expect(holdingOf(drivePdf)).toMatchObject({ store: 'drive', form: 'pdf', fileId: 'pdf1' });
+  });
+  it('a hosted BarStock entry with no content yet is a hosted LilyPond holding (it needs the PDF path, as today)', () => {
+    expect(holdingOf(s({ title: 'Half', song_id: 'id-half', format: 'barstock', chart_content: '' }))).toMatchObject({ store: 'hosted', form: 'lilypond' });
+  });
+  it('a Drive BarStock entry with no content yet is not a holding (Review Focus 5)', () => {
+    expect(holdingOf(s({ title: 'Empty', song_id: 'drv:e1', format: 'barstock', chart_content: '' }))).toBeNull();
+  });
+});
+
+describe('resolveChart: four ref shapes against the five holding kinds', () => {
+  const cases: Array<[string, Parameters<typeof resolveRow>[0], string | null]> = [
+    ['catalog id → hosted LilyPond', { songTitle: 'x', songID: 'id-allofme' }, 'hosted:lilypond'],
+    ['catalog id → hosted BarStock', { songTitle: 'x', songID: 'id-bs' }, 'hosted:barstock'],
+    ['drv: id → Drive LilyPond', { songTitle: 'x', songID: 'drv:ly1' }, 'drive:lilypond'],
+    ['drv: id → Drive BarStock', { songTitle: 'x', songID: 'drv:bs1' }, 'drive:barstock'],
+    ['drv: id → Drive PDF', { songTitle: 'x', songID: 'drv:pdf1' }, 'drive:pdf'],
+    ['title → hosted LilyPond', { songTitle: 'All of Me' }, 'hosted:lilypond'],
+    ['title → hosted BarStock', { songTitle: 'Hosted Chart' }, 'hosted:barstock'],
+    ['title → Drive LilyPond', { songTitle: 'Core Tune' }, 'drive:lilypond'],
+    ['title → Drive BarStock', { songTitle: 'Blue' }, 'drive:barstock'],
+    ['title → Drive PDF', { songTitle: 'Scan' }, 'drive:pdf'],
+    ['chart id → Drive LilyPond', { songTitle: 'x', chartId: 'neonscribe/core-tune' }, 'drive:lilypond'],
+    ['chart id → Drive BarStock', { songTitle: 'x', chartId: 'nico/blue' }, 'drive:barstock'],
+    ['chart id not on the shelf, songID hint → Drive PDF', { songTitle: 'x', chartId: 'nico/scan', songID: 'drv:pdf1' }, 'drive:pdf'],
+    ['chart id not on the shelf, catalog songID hint → hosted', { songTitle: 'x', chartId: 'nico/aom', songID: 'id-allofme' }, 'hosted:lilypond'],
+    ['chart id nobody holds', { songTitle: 'All of Me', chartId: 'eric/ghost' }, null],
+    ['drv: id not on this shelf', { songTitle: 'All of Me', songID: 'drv:someone-elses' }, null],
+    ['title nobody has', { songTitle: 'Nope' }, null],
+  ];
+  it.each(cases)('%s', (_name, row, expected) => {
+    const res = resolveRow(row, shelf);
+    expect(res.held ? `${res.holding.store}:${res.holding.form}` : null).toBe(expected);
+  });
+
+  it('a chart ref is never matched by title, and says who publishes it', () => {
+    const res = resolveRow({ songTitle: 'All of Me', chartId: 'eric/all-of-me' }, shelf);
+    expect(res).toEqual({ held: false, ref: { kind: 'chart', chartId: 'eric/all-of-me', title: 'All of Me' }, publisher: 'eric' });
+  });
+  it('a drv: ref not on this shelf is not held: no title fallback (spec change 5)', () => {
+    const res = resolveRow({ songTitle: 'All of Me', songID: 'drv:gone' }, shelf);
+    expect(res.held).toBe(false);
+    expect(findShelfEntry(refFromRow({ songTitle: 'All of Me', songID: 'drv:gone' }), shelf)).toBeUndefined();
+  });
+  it('a catalog ref whose id is gone still falls back to an exact title match, as today', () => {
+    const res = resolveRow({ songTitle: 'All of Me', songID: 'id-gone' }, shelf);
+    expect(res.held && res.holding.entry).toBe(hostedLy);
+  });
+  it('a catalog ref naming the hosted songID of a Drive-won chart finds the Drive row by its hosted twin, not by title (Task 2.10)', () => {
+    const won = s({
+      title: 'All of Me (my copy)', song_id: 'drv:f1', format: 'lilypond', ly_file_id: 'f1', chart_id: 'neonscribe/all-of-me',
+      hosted_twin: { song_id: 'id-allofme', title: 'All of Me' },
+    });
+    const sameTitle = s({ title: 'All of Me', song_id: 'drv:other', format: 'barstock', chart_content: '| C |' });
+    const ref = refFromRow({ songTitle: 'All of Me', songID: 'id-allofme' });
+    expect(findShelfEntry(ref, [sameTitle, won])).toBe(won);
+    // The hosted row itself still wins where it is on the shelf (off the switch).
+    expect(findShelfEntry(ref, [won, hostedLy])).toBe(hostedLy);
+  });
+  it('title collision: a title-only row resolves to the first entry, hosted before Drive (Review Focus 2)', () => {
+    const mine = s({ title: 'All of Me', song_id: 'drv:mine', format: 'barstock', chart_content: '| C |' });
+    const res = resolveRow({ songTitle: 'All of Me' }, [hostedLy, mine]);
+    expect(res.held && res.holding.store).toBe('hosted');
+  });
+  it('two Drive copies of one chart id: the copy the row songID names wins (Review Focus 4)', () => {
+    const pristine = s({ title: 'Blue', song_id: 'drv:a', format: 'barstock', chart_content: '| Cm7 |', chart_id: 'nico/blue', chart_sha256: 'h' });
+    const fork = s({ title: 'Blue (2)', song_id: 'drv:b', format: 'barstock', chart_content: '| Cm9 |', chart_id: 'nico/blue' });
+    const res = resolveRow({ songTitle: 'Blue', chartId: 'nico/blue', songID: 'drv:b' }, [pristine, fork]);
+    expect(res.held && res.holding.fileId).toBe('b');
+    const noHint = resolveRow({ songTitle: 'Blue', chartId: 'nico/blue' }, [pristine, fork]);
+    expect(noHint.held && noHint.holding.fileId).toBe('a');
+  });
+  it('two catalog rows from one Core: the row written from the Lyrics entry opens the Lyrics entry', () => {
+    const parent = { title: "Bernie's Tune", song_id: 's1', chart_id: 'neonscribe/bernie-s-tune', format: 'standard', default_key: 'bf', available_params: [], has_lyrics: false } as SongSummary;
+    const lyrics = { ...parent, title: "Bernie's Tune (Lyrics)", has_lyrics: true } as SongSummary;
+    const ref = { kind: 'chart' as const, chartId: 'neonscribe/bernie-s-tune', title: "Bernie's Tune (Lyrics)", songID: 's1' };
+    expect(findShelfEntry(ref, [parent, lyrics])).toBe(lyrics);
+    // Without a title match the first same-chart entry still wins (no title lookup).
+    expect(findShelfEntry({ ...ref, title: 'Something Else' }, [parent, lyrics])).toBe(parent);
+  });
+  it("a row from an imported Drive copy of a catalog chart: the Drive copy when the row's songID names it, else the hosted one", () => {
+    const hosted = { title: 'All of Me', song_id: 's1', chart_id: 'neonscribe/all-of-me', format: 'standard', default_key: 'c', available_params: [], has_lyrics: false } as SongSummary;
+    const drive = { title: 'All of Me', song_id: 'drv:f1', chart_id: 'neonscribe/all-of-me', format: 'lilypond', ly_file_id: 'f1', default_key: 'c', available_params: [], has_lyrics: false } as SongSummary;
+    const ref = { kind: 'chart' as const, chartId: 'neonscribe/all-of-me', title: 'All of Me', songID: 'drv:f1' };
+    expect(findShelfEntry(ref, [hosted, drive])).toBe(drive);
+    expect(findShelfEntry(ref, [hosted])).toBe(hosted);
+    expect(findShelfEntry({ kind: 'chart', chartId: 'neonscribe/all-of-me', title: 'All of Me' }, [hosted, drive])).toBe(hosted);
+  });
+  it('a Drive BarStock entry with no content is found but not held (Review Focus 5)', () => {
+    const empty = s({ title: 'Empty', song_id: 'drv:e1', format: 'barstock', chart_content: '' });
+    expect(resolveRow({ songTitle: 'Empty', songID: 'drv:e1' }, [empty]).held).toBe(false);
+    expect(findShelfEntry(refFromRow({ songTitle: 'Empty', songID: 'drv:e1' }), [empty])).toBe(empty);
+  });
+  it('resolveChart and resolveRow agree', () => {
+    const row = { songTitle: 'x', songID: 'id-bs' };
+    expect(resolveChart(refFromRow(row), shelf)).toEqual(resolveRow(row, shelf));
+  });
+});
+
+describe('holdings straight from the store (bundle import plans against these)', () => {
+  it('maps each stored format to its form', () => {
+    expect(formOfStoredFormat('barstock')).toBe('barstock');
+    expect(formOfStoredFormat('lilypond')).toBe('lilypond');
+    expect(formOfStoredFormat('pdf-upload')).toBe('pdf');
+  });
+  it('a stored chart is a Drive holding with its file id, chart id and version', () => {
+    expect(holdingOfStoredChart({ id: 'f1', title: 'Blue', format: 'pdf-upload', chartId: 'nico/blue', sha256: 'h' }))
+      .toEqual({ store: 'drive', form: 'pdf', title: 'Blue', fileId: 'f1', chartId: 'nico/blue', version: 'h' });
+    expect(holdingOfStoredChart({ id: 'f2', title: 'Plain', format: 'barstock' }))
+      .toEqual({ store: 'drive', form: 'barstock', title: 'Plain', fileId: 'f2' });
+  });
+});
+
+describe('findRowForOpenSong: the shelf row a viewer\'s songID names (Task 3.4)', () => {
+  // On the render switch driveWins drops the hosted row and carries it on the
+  // Drive row as hosted_twin; a viewer opened under the hosted id must still
+  // find that Drive row.
+  const won = s({
+    title: 'All of Me', song_id: 'drv:f1', format: 'lilypond', ly_file_id: 'f1', chart_id: 'neonscribe/all-of-me',
+    chart_sha256: 'sha-drive', hosted_twin: { song_id: 'id-allofme', title: 'All of Me', chart_sha256: 'sha-hosted' },
+  });
+  it('findRowForOpenSong matches the drive row by its hosted twin\'s song id', () => {
+    expect(findRowForOpenSong([hostedBs, won], 'id-allofme')).toBe(won);
+    expect(findRowForOpenSong([hostedBs, won], 'id-allofme')?.hosted_twin).toEqual({ song_id: 'id-allofme', title: 'All of Me', chart_sha256: 'sha-hosted' });
+  });
+  it('matches song_id first: the Drive row by its own id, the hosted row where it is still on the shelf (off the switch)', () => {
+    expect(findRowForOpenSong([won], 'drv:f1')).toBe(won);
+    expect(findRowForOpenSong([won, hostedLy], 'id-allofme')).toBe(hostedLy);
+  });
+  it('finds nothing with no songID, and never matches by title', () => {
+    expect(findRowForOpenSong([won, hostedLy], null)).toBeUndefined();
+    expect(findRowForOpenSong([won, hostedLy], undefined)).toBeUndefined();
+    expect(findRowForOpenSong([won, hostedLy], '')).toBeUndefined();
+    expect(findRowForOpenSong([won, hostedLy], 'All of Me')).toBeUndefined();
+  });
+  it('two Drive rows with one hosted twin id (two copies of one chart): the title picks the row, else the first', () => {
+    const twin = { song_id: 'id-allofme', title: 'All of Me', chart_sha256: 'sha-hosted' };
+    const pristine = s({ title: 'All of Me', song_id: 'drv:f1', format: 'lilypond', ly_file_id: 'f1', chart_id: 'neonscribe/all-of-me', hosted_twin: twin });
+    const fork = s({ title: 'All of Me (my fork)', song_id: 'drv:f2', format: 'lilypond', ly_file_id: 'f2', chart_id: 'neonscribe/all-of-me', hosted_twin: twin });
+    const shelfOfTwo = [pristine, fork];
+    expect(findRowForOpenSong(shelfOfTwo, 'id-allofme', 'All of Me (my fork)')).toBe(fork);
+    expect(findRowForOpenSong(shelfOfTwo, 'id-allofme', 'All of Me')).toBe(pristine);
+    expect(findRowForOpenSong(shelfOfTwo, 'id-allofme')).toBe(pristine);
+  });
+});
+
+describe('one Core hosted as two rows (saved items from before the catalog made one row per Core)', () => {
+  // Both hosted rows carry the Core's stamp (one hosted song id) and one chart
+  // id; only the title tells them apart.
+  const plain = { title: 'Spring Is Here', song_id: 'sih', chart_id: 'neonscribe/spring-is-here', chart_sha256: 'sha-h', default_key: 'af', format: 'standard', tempo_bpm: 70 } as SongSummary;
+  const billEvans = { ...plain, title: 'Spring Is Here (Bill Evans)', tempo_bpm: 57 } as SongSummary;
+  const core: StoredChart = { id: 'f1', title: 'Spring Is Here', format: 'lilypond', chartId: 'neonscribe/spring-is-here', sha256: 'sha-d', createdAt: '', updatedAt: '' };
+
+  it('off the switch the same items open the hosted rows, as today', () => {
+    const offSwitch = mergeCatalog([plain, billEvans], [core], 'u');
+    const res = resolveRow({ songTitle: 'Spring Is Here (Bill Evans)', songID: 'sih', chartId: 'neonscribe/spring-is-here' }, offSwitch);
+    expect(res.held && res.holding.entry).toBe(billEvans);
+  });
+
+  // The case the one-row-per-Core change rests on: saved items that name the
+  // dropped second row still open the surviving Drive row on the switch, both
+  // on today's one-row catalog and on an old cached two-row one.
+  const BE = 'Spring Is Here (Bill Evans)';
+  const savedItems = [
+    { songTitle: BE, songID: 'drv:f1#' + BE, chartId: plain.chart_id },
+    { songTitle: BE, songID: 'drv:f1#' + BE },
+    { songTitle: BE, songID: plain.song_id },
+    { songTitle: BE, songID: plain.song_id, chartId: plain.chart_id },
+  ];
+  const shelves: Array<[string, SongSummary[]]> = [
+    ['the one-row catalog', mergeCatalog([plain], [core], 'u', { driveWins: true })],
+    ['a stale cached two-row catalog', mergeCatalog([plain, billEvans], [core], 'u', { driveWins: true })],
+  ];
+  describe.each(shelves)('on the switch, %s', (_name, shelfOnSwitch) => {
+    it('has one row, the Drive row on file f1', () => {
+      expect(shelfOnSwitch.map((r) => r.song_id)).toEqual(['drv:f1']);
+    });
+    it.each(savedItems.map((item, i) => [i, item] as const))('saved item %i opens the Drive row', (_i, item) => {
+      const res = resolveRow(item, shelfOnSwitch);
+      expect(res.held && res.holding.entry.song_id).toBe('drv:f1');
+      expect(res.held && res.holding).toMatchObject({ store: 'drive', form: 'lilypond', fileId: 'f1' });
+    });
+    it('findRowForOpenSong finds nothing under a dropped rendition id', () => {
+      expect(findRowForOpenSong(shelfOnSwitch, 'drv:f1#' + BE)).toBeUndefined();
+    });
+  });
+
+  describe('after a switch-off, an item written on the switch from the second row', () => {
+    const offSwitch = mergeCatalog([plain, billEvans], [core], 'u');
+    const driveF = offSwitch.find((r) => r.song_id === 'drv:f1')!;
+    const suffixed = 'drv:f1#Spring Is Here (Bill Evans)';
+
+    it('chart ref with the suffixed songID and the second title opens hosted B, not the Drive row', () => {
+      expect(driveF).toBeDefined();
+      const item = { songTitle: 'Spring Is Here (Bill Evans)', songID: suffixed, chartId: 'neonscribe/spring-is-here' };
+      expect(findShelfEntry(refFromRow(item), offSwitch)).toBe(billEvans);
+    });
+
+    it('drive ref with the suffixed songID and the second title opens hosted B', () => {
+      const item = { songTitle: 'Spring Is Here (Bill Evans)', songID: suffixed };
+      expect(findShelfEntry(refFromRow(item), offSwitch)).toBe(billEvans);
+    });
+
+    it('guard: an unsuffixed drv: ref with a renamed title still resolves to its own row', () => {
+      const chartItem = { songTitle: 'My renamed copy', songID: 'drv:f1', chartId: 'neonscribe/spring-is-here' };
+      expect(findShelfEntry(refFromRow(chartItem), offSwitch)).toBe(driveF);
+      expect(findShelfEntry(refFromRow({ songTitle: 'My renamed copy', songID: 'drv:f1' }), offSwitch)).toBe(driveF);
+    });
+  });
+});

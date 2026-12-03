@@ -1,0 +1,603 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createDriveChartStore } from './driveChartStore';
+import { DuplicateTitleError } from './chartStore';
+import { pdfUploadAppProperties } from './driveFileLogic';
+import { TOMBSTONE_TTL_MS } from './driveTombstoneLogic';
+import type { DriveClient } from './driveClient';
+import type { DriveFileMeta } from './driveTypes';
+
+/** The fake stores parents so a `'<id>' in parents` clause means something — #556
+ *  turns on reading across two roots, and a parent-blind fake would pass either way. */
+type FakeFile = DriveFileMeta & { parents?: string[] };
+
+type FakeClient = DriveClient & { files: FakeFile[]; texts: Map<string, string>; settleIndex: () => void };
+
+/** Mirrors the `'<id>' in parents` clauses driveFileLogic emits (one, or several OR'd). */
+function parentsInQuery(query: string): string[] {
+  return [...query.matchAll(/'([^']+)' in parents/g)].map((m) => m[1]);
+}
+
+/** Drive merges an appProperties patch and deletes a key set to null. */
+function mergeProps(current: Record<string, string> | undefined, patch: Record<string, string | null>): Record<string, string> {
+  const out: Record<string, string> = { ...current };
+  for (const [k, v] of Object.entries(patch)) { if (v === null) delete out[k]; else out[k] = v; }
+  return out;
+}
+
+function fakeClient(files: FakeFile[] = []): FakeClient {
+  const texts = new Map<string, string>();
+  let n = 0;
+  let folders = 0;
+  const client = {
+    files,
+    texts,
+    list: vi.fn(async (query: string) => {
+      if (query.includes("key='mfRoot'")) return files.filter((f) => f.appProperties?.mfRoot === '1');
+      const kind = /value='(chart|draft)'/.exec(query)?.[1];
+      const parents = parentsInQuery(query);
+      return files.filter((f) => f.appProperties?.mfKind === kind && (f.parents ?? []).some((p) => parents.includes(p)));
+    }),
+    createFolder: vi.fn(async (name: string, appProperties: Record<string, string>) => {
+      const f = { id: `folder-${++folders}`, name, appProperties, createdTime: '2026-09-18T00:00:00Z' }; files.push(f); return f;
+    }),
+    createFile: vi.fn(async (meta: { name: string; parents: string[]; appProperties: Record<string, string> }, content: string | Blob) => {
+      const f = { id: `f-${++n}`, name: meta.name, appProperties: meta.appProperties, parents: meta.parents, modifiedTime: 't', createdTime: 't' };
+      files.push(f); if (typeof content === 'string') texts.set(f.id, content); return f;
+    }),
+    updateContent: vi.fn(async (id: string, content: string | Blob) => { if (typeof content === 'string') texts.set(id, content); return files.find((f) => f.id === id)!; }),
+    updateMeta: vi.fn(async (id: string, meta: { name?: string; appProperties?: Record<string, string | null> }) => {
+      const f = files.find((x) => x.id === id)!; if (meta.name) f.name = meta.name; if (meta.appProperties) f.appProperties = mergeProps(f.appProperties, meta.appProperties); return f;
+    }),
+    updateFile: vi.fn(async (id: string, meta: { name?: string; appProperties?: Record<string, string | null> }, content: string | Blob) => {
+      const f = files.find((x) => x.id === id)!;
+      if (meta.name) f.name = meta.name;
+      if (meta.appProperties) f.appProperties = mergeProps(f.appProperties, meta.appProperties);
+      if (typeof content === 'string') texts.set(id, content);
+      return f;
+    }),
+    getText: vi.fn(async (id: string) => texts.get(id) ?? ''),
+    getBlob: vi.fn(async () => new Blob(['%PDF'])),
+    // Models real Drive: a trashed file keeps showing up in `trashed = false`
+    // listings until the search index catches up (seconds to minutes). The
+    // test calls `settleIndex()` to simulate the index finally dropping it.
+    trash: vi.fn(async (id: string) => { trashed.add(id); }),
+    settleIndex: () => { for (const id of trashed) { const i = files.findIndex((f) => f.id === id); if (i >= 0) files.splice(i, 1); } trashed.clear(); },
+  };
+  const trashed = new Set<string>();
+  return client as unknown as FakeClient;
+}
+
+function fakeStorage(): Storage {
+  const bag: Record<string, string> = {};
+  return {
+    getItem: (k: string) => bag[k] ?? null,
+    setItem: (k: string, v: string) => { bag[k] = v; },
+    removeItem: (k: string) => { delete bag[k]; },
+    clear: () => { for (const k of Object.keys(bag)) delete bag[k]; },
+    key: () => null,
+    length: 0,
+  };
+}
+
+/** Every store in this file skips the #556 empty-lookup wait; the retry itself is
+ *  asserted below by counting root lookups, not by burning wall-clock time. */
+function makeStore(client: DriveClient, opts: Parameters<typeof createDriveChartStore>[1] = {}) {
+  return createDriveChartStore(client, { sleep: async () => {}, ...opts });
+}
+
+describe('createDriveChartStore', () => {
+  let client: ReturnType<typeof fakeClient>;
+  beforeEach(() => { client = fakeClient(); });
+
+  it('creates the MusicForge folder once and reuses it', async () => {
+    const store = makeStore(client);
+    await store.listCharts();
+    await store.listCharts();
+    expect(client.createFolder).toHaveBeenCalledTimes(1);
+    expect(client.createFolder).toHaveBeenCalledWith('MusicForge', { mfRoot: '1' });
+  });
+
+  it('a chart read hands its signal to the Drive client (#1035)', async () => {
+    const store = makeStore(client);
+    const controller = new AbortController();
+
+    await store.getChartText('f-1', { signal: controller.signal });
+    await store.getPdfBlob('f-2', { signal: controller.signal });
+
+    expect(client.getText).toHaveBeenCalledWith('f-1', { signal: controller.signal });
+    expect(client.getBlob).toHaveBeenCalledWith('f-2', { signal: controller.signal });
+  });
+
+  it('picks the oldest folder deterministically when duplicates exist', async () => {
+    client.files.push(
+      { id: 'folder-new', name: 'MusicForge', appProperties: { mfRoot: '1' }, createdTime: '2026-09-10T00:00:00Z' } as DriveFileMeta,
+      { id: 'folder-old', name: 'MusicForge', appProperties: { mfRoot: '1' }, createdTime: '2026-01-01T00:00:00Z' } as DriveFileMeta,
+    );
+    const store = makeStore(client);
+    await store.saveBarstockChart('All of Me', 'Title: All of Me\n');
+    expect(client.createFile).toHaveBeenCalledWith(
+      expect.objectContaining({ parents: ['folder-old'] }),
+      expect.anything(), expect.anything(),
+    );
+  });
+
+  // #556: a session whose first root lookup came back empty created a second
+  // MusicForge folder, then spent its whole life in it — the account's charts
+  // read as gone and everything saved was stranded where no other session looks.
+  describe('root folder convergence (#556)', () => {
+    const root = (id: string, createdTime: string): FakeFile => ({
+      id, name: 'MusicForge', appProperties: { mfRoot: '1' }, createdTime,
+    });
+
+    it('retries an empty lookup once before creating a folder, and adopts what the retry finds', async () => {
+      let lookups = 0;
+      const lagging = fakeClient();
+      const realList = lagging.list;
+      lagging.list = vi.fn(async (query: string, fields?: string) => {
+        // The index is one beat behind: the first root lookup sees nothing.
+        if (query.includes("key='mfRoot'") && ++lookups === 1) return [];
+        return realList(query, fields);
+      }) as typeof lagging.list;
+      lagging.files.push(root('folder-old', '2026-01-01T00:00:00Z'));
+
+      const store = makeStore(lagging);
+      await store.saveBarstockChart('All of Me', 'Title: All of Me\n');
+
+      expect(lagging.createFolder).not.toHaveBeenCalled();
+      expect(lagging.createFile).toHaveBeenCalledWith(
+        expect.objectContaining({ parents: ['folder-old'] }), expect.anything(), expect.anything(),
+      );
+    });
+
+    it('still creates a folder when both lookups come back empty', async () => {
+      const store = makeStore(client);
+      await store.listCharts();
+      expect(client.createFolder).toHaveBeenCalledTimes(1);
+    });
+
+    it('adopts the oldest root when a racing session created one while we were creating ours', async () => {
+      // Both lookups empty, so we create. By the time we look again the racing
+      // session's older folder is visible: we must converge on it now, not at
+      // the next reload.
+      let lookups = 0;
+      const racing = fakeClient();
+      const realList = racing.list;
+      racing.list = vi.fn(async (query: string, fields?: string) => {
+        if (query.includes("key='mfRoot'") && ++lookups === 3) {
+          racing.files.push(root('folder-theirs', '2026-01-01T00:00:00Z'));
+        }
+        return realList(query, fields);
+      }) as typeof racing.list;
+
+      const store = makeStore(racing);
+      await store.saveBarstockChart('All of Me', 'Title: All of Me\n');
+
+      expect(racing.createFolder).toHaveBeenCalledTimes(1);
+      expect(racing.createFile).toHaveBeenCalledWith(
+        expect.objectContaining({ parents: ['folder-theirs'] }), expect.anything(), expect.anything(),
+      );
+    });
+
+    it('lists charts and drafts across every root, and still writes to the oldest', async () => {
+      client.files.push(root('folder-old', '2026-01-01T00:00:00Z'), root('folder-stray', '2026-09-10T00:00:00Z'));
+      client.files.push(
+        { id: 'in-old', name: 'Old.pdf', parents: ['folder-old'], appProperties: { mfKind: 'chart', mfTitle: 'Old One', mfFormat: 'pdf-upload' }, modifiedTime: 't', createdTime: 't' },
+        { id: 'in-stray', name: 'Stray.pdf', parents: ['folder-stray'], appProperties: { mfKind: 'chart', mfTitle: 'Stray One', mfFormat: 'pdf-upload' }, modifiedTime: 't', createdTime: 't' },
+        { id: 'draft-stray', name: 'Stray.draft.chart', parents: ['folder-stray'], appProperties: { mfKind: 'draft', mfTitle: 'Stray Draft', mfCatalogStatus: 'draft' }, modifiedTime: 't', createdTime: 't' },
+      );
+
+      const store = makeStore(client);
+      const charts = await store.listCharts();
+      expect(charts.map((c) => c.title).sort()).toEqual(['Old One', 'Stray One']);
+      expect((await store.listDrafts()).map((d) => d.title)).toEqual(['Stray Draft']);
+
+      await store.saveBarstockChart('New Tune', 'Title: New Tune\n');
+      expect(client.createFile).toHaveBeenCalledWith(
+        expect.objectContaining({ parents: ['folder-old'] }), expect.anything(), expect.anything(),
+      );
+    });
+
+    it('resolves the root once even when two calls race', async () => {
+      const store = makeStore(client);
+      await Promise.all([store.listCharts(), store.listDrafts()]);
+      expect(client.createFolder).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('saves a barstock chart as <title>.chart with app properties and lists it with content', async () => {
+    const store = makeStore(client);
+    const saved = await store.saveBarstockChart('All of Me', 'Title: All of Me\n');
+    expect(saved).toMatchObject({ title: 'All of Me', format: 'barstock', content: 'Title: All of Me\n' });
+    expect(client.createFile).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'All of Me.chart', parents: ['folder-1'], appProperties: { mfKind: 'chart', mfFormat: 'barstock', mfTitle: 'All of Me' } }),
+      'Title: All of Me\n', 'text/plain; charset=UTF-8',
+    );
+    const charts = await store.listCharts();
+    expect(charts).toHaveLength(1);
+    expect(charts[0].content).toBe('Title: All of Me\n');
+  });
+
+  it('refuses a duplicate title (case-insensitive) unless updating that same file', async () => {
+    const store = makeStore(client);
+    const first = await store.saveBarstockChart('Blue Bossa', 'x');
+    await expect(store.saveBarstockChart('blue bossa', 'y')).rejects.toBeInstanceOf(DuplicateTitleError);
+    await expect(store.saveBarstockChart('Blue Bossa', 'z', first.id)).resolves.toMatchObject({ id: first.id });
+    expect(client.updateFile).toHaveBeenCalledWith(
+      first.id, { name: 'Blue Bossa.chart', appProperties: { mfKind: 'chart', mfFormat: 'barstock', mfTitle: 'Blue Bossa', mfSha256: null } }, 'z', 'text/plain; charset=UTF-8',
+    );
+  });
+
+  it('editing an imported chart drops its sha256 and keeps its chartId', async () => {
+    const store = makeStore(client);
+    const imported = await store.saveImportedChart({
+      title: 'Blue', format: 'barstock', bytes: new TextEncoder().encode('Title: Blue\n'), identity: { chartId: 'nico/blue', sha256: 'h1' },
+    });
+    expect(imported).toMatchObject({ chartId: 'nico/blue', sha256: 'h1', content: 'Title: Blue\n' });
+    const edited = await store.saveBarstockChart('Blue', 'Title: Blue\nedited', imported.id);
+    expect(edited.chartId).toBe('nico/blue');
+    expect(edited).not.toHaveProperty('sha256');
+    const [listed] = await store.listCharts();
+    expect(listed.chartId).toBe('nico/blue');
+    expect(listed).not.toHaveProperty('sha256');
+  });
+
+  it('updateImportedChart overwrites the file in place with the new hash, keeping its title', async () => {
+    const store = makeStore(client);
+    const imported = await store.saveImportedChart({
+      title: 'My Blue', format: 'barstock', bytes: new TextEncoder().encode('v1'), identity: { chartId: 'nico/blue', sha256: 'h1' },
+    });
+    const revised = await store.updateImportedChart(imported.id, { bytes: new TextEncoder().encode('v2'), identity: { chartId: 'nico/blue', sha256: 'h2' } });
+    expect(client.updateFile).toHaveBeenCalledWith(
+      imported.id,
+      { name: 'My Blue.chart', appProperties: { mfKind: 'chart', mfFormat: 'barstock', mfTitle: 'My Blue', mfChartId: 'nico/blue', mfSha256: 'h2' } },
+      expect.any(Blob), 'text/plain; charset=UTF-8',
+    );
+    expect(revised).toMatchObject({ id: imported.id, title: 'My Blue', chartId: 'nico/blue', sha256: 'h2', content: 'v2' });
+    const [listed] = await store.listCharts();
+    expect(listed).toMatchObject({ id: imported.id, sha256: 'h2' });
+  });
+
+  it('updateImportedChart keeping the title passes with two PDFs of that title held; a retitle to a held title still fails', async () => {
+    const store = makeStore(client);
+    const waveC = await store.uploadPdf('Wave', new Blob(['%PDF']), { writtenFor: 'C' });
+    await store.uploadPdf('Wave', new Blob(['%PDF']), { writtenFor: 'Bb' });
+    await store.saveBarstockChart('Blue', 'x');
+    await expect(store.updateImportedChart(waveC.id, { bytes: new TextEncoder().encode('%PDF-2'), identity: { sha256: 'h2' } }))
+      .resolves.toMatchObject({ id: waveC.id, title: 'Wave', sha256: 'h2' });
+    await expect(store.updateImportedChart(waveC.id, { bytes: new TextEncoder().encode('%PDF-3'), identity: {}, title: 'blue' }))
+      .rejects.toBeInstanceOf(DuplicateTitleError);
+  });
+
+  describe('a caller that holds the listing (bundle import)', () => {
+    const chartLists = () => vi.mocked(client.list).mock.calls.filter(([q]) => /value='chart'/.test(q)).length;
+
+    it('saveImportedChart with `listed` checks titles against it and makes no list request', async () => {
+      const store = makeStore(client);
+      const listed = await store.listCharts();
+      const before = vi.mocked(client.list).mock.calls.length;
+      await store.saveImportedChart({ title: 'Blue', format: 'barstock', bytes: new TextEncoder().encode('v1'), identity: { chartId: 'nico/blue' } }, { listed });
+      expect(vi.mocked(client.list).mock.calls.length).toBe(before);
+      const held = await store.listCharts();
+      const lists = chartLists();
+      await expect(store.saveImportedChart({ title: ' BLUE', format: 'barstock', bytes: new Uint8Array(), identity: {} }, { listed: held }))
+        .rejects.toBeInstanceOf(DuplicateTitleError);
+      expect(chartLists()).toBe(lists);
+    });
+
+    it('updateImportedChart with `listed` finds the chart there and makes no list request', async () => {
+      const store = makeStore(client);
+      const imported = await store.saveImportedChart({ title: 'Blue', format: 'barstock', bytes: new TextEncoder().encode('v1'), identity: { chartId: 'nico/blue', sha256: 'h1' } });
+      const listed = await store.listCharts();
+      const before = vi.mocked(client.list).mock.calls.length;
+      const revised = await store.updateImportedChart(imported.id, { bytes: new TextEncoder().encode('v2'), identity: { chartId: 'nico/blue', sha256: 'h2' } }, { listed });
+      expect(vi.mocked(client.list).mock.calls.length).toBe(before);
+      expect(revised).toMatchObject({ id: imported.id, title: 'Blue', sha256: 'h2', content: 'v2' });
+      await expect(store.updateImportedChart(imported.id, { bytes: new Uint8Array(), identity: {} }, { listed: [] })).rejects.toThrow('not found');
+      expect(vi.mocked(client.list).mock.calls.length).toBe(before);
+    });
+
+    it('without `listed`, saveImportedChart still lists the folder first', async () => {
+      const store = makeStore(client);
+      await store.listCharts();
+      const lists = chartLists();
+      await store.saveImportedChart({ title: 'Blue', format: 'barstock', bytes: new Uint8Array(), identity: {} });
+      expect(chartLists()).toBe(lists + 1);
+    });
+
+    it('a reserved id goes into the create metadata; none leaves the metadata as it was', async () => {
+      const store = makeStore(client);
+      const generateIds = vi.fn(async (n: number) => Array.from({ length: n }, (_, i) => `pre-${i}`));
+      (client as unknown as { generateIds: typeof generateIds }).generateIds = generateIds;
+      expect(await store.reserveIds(2)).toEqual(['pre-0', 'pre-1']);
+      expect(generateIds).toHaveBeenCalledWith(2);
+      await store.saveImportedChart({ title: 'A', format: 'barstock', bytes: new Uint8Array(), identity: {}, id: 'pre-0' });
+      await store.saveImportedChart({ title: 'B', format: 'barstock', bytes: new Uint8Array(), identity: {} });
+      const [withId, withoutId] = vi.mocked(client.createFile).mock.calls.map(([meta]) => meta);
+      expect(withId).toMatchObject({ id: 'pre-0', name: 'A.chart' });
+      expect(Object.keys(withoutId)).toEqual(['name', 'parents', 'appProperties']);
+    });
+  });
+
+  it('setChartIdentity writes mfChartId and mfSha256 through updateMeta, leaving the bytes alone', async () => {
+    const store = makeStore(client);
+    const c = await store.saveBarstockChart('Blue', 'Title: Blue');
+    await store.setChartIdentity(c.id, { chartId: 'nico/blue', sha256: 'h1' });
+    expect(client.updateMeta).toHaveBeenCalledWith(c.id, { appProperties: { mfChartId: 'nico/blue', mfSha256: 'h1' } });
+    expect(client.updateFile).not.toHaveBeenCalled();
+    const [listed] = await store.listCharts();
+    expect(listed).toMatchObject({ id: c.id, title: 'Blue', chartId: 'nico/blue', sha256: 'h1' });
+  });
+
+  describe('a LilyPond chart\'s own key (#682)', () => {
+    const ly = (key?: string) => new TextEncoder().encode(`\\version "2.24.0"\n${key ? `refrainKey = ${key}\n` : ''}melody = { c4 }\n`);
+
+    it('import records the Core\'s refrainKey as mfDefaultKey and returns it', async () => {
+      const store = makeStore(client);
+      const saved = await store.saveImportedChart({ title: 'Body and Soul', format: 'lilypond', bytes: ly('df'), identity: { chartId: 'eric/body-and-soul' } });
+      expect(client.createFile).toHaveBeenCalledWith(
+        expect.objectContaining({ appProperties: expect.objectContaining({ mfDefaultKey: 'df' }) }), expect.any(Blob), 'text/plain; charset=UTF-8',
+      );
+      expect(saved.defaultKey).toBe('df');
+      const [listed] = await store.listCharts();
+      expect(listed.defaultKey).toBe('df');
+    });
+
+    it('a Core with no refrainKey records c', async () => {
+      const store = makeStore(client);
+      const saved = await store.saveImportedChart({ title: 'Plain', format: 'lilypond', bytes: ly(), identity: {} });
+      expect(saved.defaultKey).toBe('c');
+      expect(client.files.find((f) => f.id === saved.id)!.appProperties!.mfDefaultKey).toBe('c');
+    });
+
+    it('updateImportedChart rewrites the key from the new bytes', async () => {
+      const store = makeStore(client);
+      const saved = await store.saveImportedChart({ title: 'Body and Soul', format: 'lilypond', bytes: ly('df'), identity: { chartId: 'eric/body-and-soul', sha256: 'h1' } });
+      const revised = await store.updateImportedChart(saved.id, { bytes: ly('ef'), identity: { chartId: 'eric/body-and-soul', sha256: 'h2' } });
+      expect(revised.defaultKey).toBe('ef');
+      const [listed] = await store.listCharts();
+      expect(listed.defaultKey).toBe('ef');
+    });
+
+    it('other formats record no key', async () => {
+      const store = makeStore(client);
+      const saved = await store.saveImportedChart({ title: 'B', format: 'barstock', bytes: new TextEncoder().encode('Title: B\nrefrainKey = ef'), identity: {} });
+      expect(saved).not.toHaveProperty('defaultKey');
+      expect(client.files.find((f) => f.id === saved.id)!.appProperties).not.toHaveProperty('mfDefaultKey');
+    });
+
+    it('setChartIdentity can record the key alone (the viewer\'s backfill), metadata only', async () => {
+      const store = makeStore(client);
+      const saved = await store.saveImportedChart({ title: 'Old', format: 'lilypond', bytes: ly('g'), identity: { chartId: 'eric/old' } });
+      delete client.files.find((f) => f.id === saved.id)!.appProperties!.mfDefaultKey; // imported before #682
+      await store.setChartIdentity(saved.id, { defaultKey: 'g' });
+      expect(client.updateMeta).toHaveBeenCalledWith(saved.id, { appProperties: { mfDefaultKey: 'g' } });
+      const [listed] = await store.listCharts();
+      expect(listed).toMatchObject({ chartId: 'eric/old', defaultKey: 'g' });
+    });
+  });
+
+  it('updateImportedChart uploads a PDF with the PDF type and refuses an unknown id', async () => {
+    const store = makeStore(client);
+    const pdf = await store.saveImportedChart({
+      title: 'Sheet', format: 'pdf-upload', bytes: new Uint8Array([37, 80, 68, 70]), identity: { chartId: 'nico/sheet', sha256: 'h1' },
+    });
+    await store.updateImportedChart(pdf.id, { bytes: new Uint8Array([37, 80]), identity: { chartId: 'nico/sheet', sha256: 'h2' } });
+    expect(client.updateFile).toHaveBeenLastCalledWith(pdf.id, expect.objectContaining({ name: 'Sheet.pdf' }), expect.any(Blob), 'application/pdf');
+    await expect(store.updateImportedChart('missing', { bytes: new Uint8Array(), identity: {} })).rejects.toThrow();
+  });
+
+  it('uploads a PDF as <title>.pdf and does not load content for it', async () => {
+    const store = makeStore(client);
+    const c = await store.uploadPdf('Lead Sheet', new Blob(['%PDF'], { type: 'application/pdf' }));
+    expect(c.format).toBe('pdf-upload');
+    expect(client.createFile).toHaveBeenCalledWith(expect.objectContaining({ name: 'Lead Sheet.pdf' }), expect.any(Blob), 'application/pdf');
+    const charts = await store.listCharts();
+    expect(charts[0].content).toBeUndefined();
+    expect(client.getText).not.toHaveBeenCalled();
+  });
+
+  it('creates, lists (with content), updates and deletes drafts', async () => {
+    const store = makeStore(client);
+    const d = await store.createDraft('Title: New Tune\n');
+    expect(d.title).toBe('New Tune');
+    expect(client.createFile).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'New Tune.draft.chart', appProperties: { mfKind: 'draft', mfFormat: 'barstock', mfTitle: 'New Tune', mfCatalogStatus: 'draft' } }),
+      'Title: New Tune\n', 'text/plain; charset=UTF-8',
+    );
+    await store.updateDraftContent(d.id, 'Title: Renamed\n');
+    expect(client.updateFile).toHaveBeenCalledWith(
+      d.id, { name: 'Renamed.draft.chart', appProperties: { mfTitle: 'Renamed' } }, 'Title: Renamed\n', 'text/plain; charset=UTF-8',
+    );
+    await store.setDraftCatalogStatus(d.id, 'saved', 'chart-1');
+    expect(client.updateMeta).toHaveBeenCalledWith(d.id, { appProperties: { mfCatalogStatus: 'saved', mfChartId: 'chart-1' } });
+    const drafts = await store.listDrafts();
+    expect(drafts[0]).toMatchObject({ title: 'Renamed', content: 'Title: Renamed\n', catalogStatus: 'saved', savedChartFileId: 'chart-1' });
+    await store.deleteDraft(d.id);
+    expect(client.trash).toHaveBeenCalledWith(d.id);
+    expect(await store.listDrafts()).toEqual([]);
+  });
+
+  describe('trash tombstones (Drive index lag)', () => {
+    it('a deleted draft stays out of listDrafts while Drive still lists it, and costs no getText', async () => {
+      const store = makeStore(client, { storage: fakeStorage() });
+      const d = await store.createDraft('Title: Gone\n');
+      await store.deleteDraft(d.id);
+      vi.mocked(client.getText).mockClear();
+      expect(await store.listDrafts()).toEqual([]);
+      expect(client.getText).not.toHaveBeenCalled();
+      client.settleIndex();
+      expect(await store.listDrafts()).toEqual([]);
+    });
+
+    it('a deleted chart stays out of listCharts while Drive still lists it', async () => {
+      const store = makeStore(client, { storage: fakeStorage() });
+      const c = await store.saveBarstockChart('Gone', 'Title: Gone\n');
+      await store.deleteChart(c.id);
+      expect(await store.listCharts()).toEqual([]);
+    });
+
+    it('tombstones survive a new store instance on the same storage (reload inside the window)', async () => {
+      const storage = fakeStorage();
+      const first = makeStore(client, { storage });
+      const d = await first.createDraft('Title: Gone\n');
+      await first.deleteDraft(d.id);
+      const second = makeStore(client, { storage });
+      expect(await second.listDrafts()).toEqual([]);
+    });
+
+    it('a tombstone expires after the TTL (documents the ceiling)', async () => {
+      let now = 1_000_000;
+      const store = makeStore(client, { storage: fakeStorage(), now: () => now });
+      const d = await store.createDraft('Title: Gone\n');
+      await store.deleteDraft(d.id);
+      now += TOMBSTONE_TTL_MS;
+      expect((await store.listDrafts()).map((x) => x.id)).toEqual([d.id]);
+    });
+  });
+
+  it('omits mfChartId from setDraftCatalogStatus when no chart id is given', async () => {
+    const store = makeStore(client);
+    const d = await store.createDraft('Title: New Tune\n');
+    await store.setDraftCatalogStatus(d.id, 'draft');
+    expect(client.updateMeta).toHaveBeenCalledWith(d.id, { appProperties: { mfCatalogStatus: 'draft' } });
+  });
+
+  describe('listCharts text cache (#476)', () => {
+    it('fetches BarStock text once while modifiedTime is unchanged', async () => {
+      const store = makeStore(client);
+      await store.saveBarstockChart('Blue Bossa', 'Title: Blue Bossa\n', undefined);
+      vi.mocked(client.getText).mockClear();
+      const first = await store.listCharts();
+      const second = await store.listCharts();
+      expect(client.getText).toHaveBeenCalledTimes(0);
+      expect(first[0].content).toBe('Title: Blue Bossa\n');
+      expect(second[0].content).toBe('Title: Blue Bossa\n');
+    });
+
+    it('refetches when modifiedTime changes', async () => {
+      const store = makeStore(client);
+      const saved = await store.saveBarstockChart('Blue Bossa', 'Title: Blue Bossa\n', undefined);
+      vi.mocked(client.getText).mockClear();
+      const f = client.files.find((x) => x.id === saved.id)!;
+      f.modifiedTime = 't2';
+      client.texts.set(saved.id, 'Title: Blue Bossa\nKey: F\n');
+      const charts = await store.listCharts();
+      expect(client.getText).toHaveBeenCalledTimes(1);
+      expect(charts[0].content).toBe('Title: Blue Bossa\nKey: F\n');
+    });
+
+    it('fetches text for a chart it has never seen', async () => {
+      client.files.push({ id: 'ext-1', name: 'Ext.txt', parents: ['folder-1'], appProperties: { mfKind: 'chart', mfTitle: 'Ext', mfFormat: 'barstock' }, modifiedTime: 't', createdTime: 't' });
+      client.texts.set('ext-1', 'Title: Ext\n');
+      const store = makeStore(client);
+      const charts = await store.listCharts();
+      expect(client.getText).toHaveBeenCalledTimes(1);
+      expect(charts.find((c) => c.id === 'ext-1')?.content).toBe('Title: Ext\n');
+    });
+
+    it('refetches every call when Drive omits modifiedTime (empty updatedAt must never cache-hit)', async () => {
+      client.files.push({ id: 'no-mtime', name: 'NoTime.txt', parents: ['folder-1'], appProperties: { mfKind: 'chart', mfTitle: 'NoTime', mfFormat: 'barstock' }, modifiedTime: undefined, createdTime: 't' });
+      client.texts.set('no-mtime', 'Title: NoTime\n');
+      const store = makeStore(client);
+      await store.listCharts();
+      await store.listCharts();
+      expect(client.getText).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('an uploaded PDF\'s details', () => {
+    const pdfBlob = () => new Blob(['%PDF'], { type: 'application/pdf' });
+    const pdfFile = (id: string, title: string, extra: Record<string, string> = {}) => ({
+      id, name: `${title}.pdf`, parents: ['folder-1'], modifiedTime: 't', createdTime: 't',
+      appProperties: { mfKind: 'chart', mfFormat: 'pdf-upload', mfTitle: title, ...extra },
+    });
+    const withRoot = (...files: ReturnType<typeof pdfFile>[]) => {
+      client.files.push({ id: 'folder-1', name: 'MusicForge', appProperties: { mfRoot: '1' }, createdTime: 't' }, ...files);
+    };
+
+    it('uploadPdf mints a chart id past the listed charts and the shelf\'s taken ids', async () => {
+      withRoot(pdfFile('old', 'Wave (old)', { mfChartId: 'nico/wave' }));
+      const store = makeStore(client);
+      const saved = await store.uploadPdf('Wave', pdfBlob(), { publisherSlug: 'nico', takenChartIds: new Set(['nico/wave-2']) });
+      expect(saved.chartId).toBe('nico/wave-3');
+      expect(client.createFile).toHaveBeenCalledWith(
+        expect.objectContaining({ appProperties: pdfUploadAppProperties('Wave', {}, 'nico/wave-3') }),
+        expect.any(Blob), 'application/pdf',
+      );
+    });
+    it('uploadPdf writes every detail and mints no id for a missing or invalid slug', async () => {
+      const store = makeStore(client);
+      const input = { composer: 'Jobim', key: 'd', writtenFor: 'C' as const, sha256: 'h1', pages: 2 };
+      await store.uploadPdf('A', pdfBlob(), { ...input, publisherSlug: 'Bad Slug!' });
+      await store.uploadPdf('B', pdfBlob(), input);
+      const props = vi.mocked(client.createFile).mock.calls.map(([m]) => m.appProperties);
+      expect(props[0]).toEqual(pdfUploadAppProperties('A', input));
+      expect(props[1]).toEqual(pdfUploadAppProperties('B', input));
+      expect(props[0]).not.toHaveProperty('mfChartId');
+      expect(props[0]).toMatchObject({ mfComposer: 'Jobim', mfDefaultKey: 'd', mfWrittenFor: 'C', mfPages: '2', mfSha256: 'h1' });
+    });
+    it('updatePdfDetails writes the title and the three detail tags, nothing else', async () => {
+      withRoot(pdfFile('f1', 'Wave', { mfComposer: 'Jobim', mfSha256: 'h1', mfChartId: 'nico/wave', mfPages: '2' }));
+      const store = makeStore(client);
+      const updated = await store.updatePdfDetails('f1', { title: 'New', key: 'f', writtenFor: 'Bb' });
+      expect(client.updateMeta).toHaveBeenCalledTimes(1);
+      expect(client.updateMeta).toHaveBeenCalledWith('f1', {
+        name: 'New.pdf', appProperties: { mfTitle: 'New', mfComposer: null, mfDefaultKey: 'f', mfWrittenFor: 'Bb' },
+      });
+      expect(updated).toMatchObject({ title: 'New', defaultKey: 'f', writtenFor: 'Bb', sha256: 'h1', chartId: 'nico/wave', pages: 2 });
+      expect(updated).not.toHaveProperty('composer');
+    });
+    it('updatePdfDetails refuses another chart\'s title, allows a recase of its own', async () => {
+      withRoot(pdfFile('f1', 'Wave'), pdfFile('f2', 'New'));
+      const store = makeStore(client);
+      await expect(store.updatePdfDetails('f1', { title: ' new ' })).rejects.toBeInstanceOf(DuplicateTitleError);
+      expect(client.updateMeta).not.toHaveBeenCalled();
+      await expect(store.updatePdfDetails('f1', { title: 'WAVE' })).resolves.toMatchObject({ title: 'WAVE' });
+    });
+    it('uploadPdf with `listed` makes no list request, mints past it, and lets a differing label in', async () => {
+      const store = makeStore(client);
+      await store.listCharts();
+      const cWave = { id: 'w1', title: 'Wave', format: 'pdf-upload' as const, chartId: 'nico/wave', defaultKey: 'f', writtenFor: 'C' as const, createdAt: 't', updatedAt: 't' };
+      const lists = vi.mocked(client.list).mock.calls.length;
+      const saved = await store.uploadPdf('Wave', pdfBlob(), { key: 'f', writtenFor: 'Bb', publisherSlug: 'nico' }, { listed: [cWave] });
+      expect(client.createFile).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(client.list).mock.calls.length).toBe(lists);
+      expect(saved.chartId).toBe('nico/wave-2');
+      expect(vi.mocked(client.createFile).mock.calls[0][0].appProperties).toMatchObject({ mfChartId: 'nico/wave-2' });
+    });
+    it('uploadPdf refuses the same labels with sameLabels and writes nothing', async () => {
+      withRoot(pdfFile('w1', 'Wave', { mfDefaultKey: 'f', mfWrittenFor: 'C' }));
+      const store = makeStore(client);
+      await expect(store.uploadPdf('Wave', pdfBlob(), { key: 'f', writtenFor: 'C' })).rejects.toMatchObject({ name: 'DuplicateTitleError', sameLabels: true });
+      await expect(store.uploadPdf('Wave', pdfBlob(), { key: 'f', writtenFor: 'Bb' })).resolves.toBeDefined();
+      expect(client.createFile).toHaveBeenCalledTimes(1);
+    });
+    it('uploadPdf is accepted beside a score of the title, as another version', async () => {
+      withRoot({ ...pdfFile('b1', 'Wave'), name: 'Wave.chart', appProperties: { mfKind: 'chart', mfFormat: 'barstock', mfTitle: 'Wave' } });
+      const store = makeStore(client);
+      await expect(store.uploadPdf('Wave', pdfBlob(), { key: 'g', writtenFor: 'Bb' })).resolves.toMatchObject({ title: 'Wave', format: 'pdf-upload' });
+      expect(client.createFile).toHaveBeenCalledTimes(1);
+    });
+    it('saveBarstockChart is accepted beside an uploaded PDF of the title, and still refused beside a score', async () => {
+      withRoot(pdfFile('w1', 'Wave'));
+      const store = makeStore(client);
+      await expect(store.saveBarstockChart('Wave', 'Title: Wave')).resolves.toMatchObject({ title: 'Wave', format: 'barstock' });
+      expect(client.createFile).toHaveBeenCalledTimes(1);
+      await expect(store.saveBarstockChart('Wave', 'Title: Wave')).rejects.toBeInstanceOf(DuplicateTitleError);
+      expect(client.createFile).toHaveBeenCalledTimes(1);
+    });
+    it('updatePdfDetails into a same-labelled clash is refused and writes nothing', async () => {
+      withRoot(pdfFile('w1', 'Wave', { mfDefaultKey: 'f', mfWrittenFor: 'C' }), pdfFile('w2', 'Wave', { mfDefaultKey: 'f', mfWrittenFor: 'Bb' }));
+      const store = makeStore(client);
+      await expect(store.updatePdfDetails('w2', { title: 'Wave', key: 'f', writtenFor: 'C' })).rejects.toMatchObject({ sameLabels: true });
+      expect(client.updateMeta).not.toHaveBeenCalled();
+    });
+    it('updatePdfDetails rejects a BarStock chart and an unknown id', async () => {
+      withRoot({ ...pdfFile('b1', 'Blue'), name: 'Blue.chart', appProperties: { mfKind: 'chart', mfFormat: 'barstock', mfTitle: 'Blue' } });
+      const store = makeStore(client);
+      await expect(store.updatePdfDetails('b1', { title: 'Blue 2' })).rejects.toThrow('not a PDF');
+      await expect(store.updatePdfDetails('nope', { title: 'X' })).rejects.toThrow('not found');
+      expect(client.updateMeta).not.toHaveBeenCalled();
+    });
+  });
+});

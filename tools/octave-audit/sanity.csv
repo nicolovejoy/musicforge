@@ -1,0 +1,3 @@
+title,wrapper_file,core_file,style,old_relative,new_relative,old_whatkey_octave,new_whatkey_octave,concert_key,refrain_key,transposed_key,b_whatkey,A_shift,B_shift,B_old_median,B_new_median,notes
+Don't Get Around Much Anymore,Don't Get Around Much Anymore - Ly - C Standard.ly,Don't Get Around Much Anymore - Ly Core - C.ly,refrainonly,c',f',1,0,c,c,a,a',0,12,75.0,87.0,
+There Will Never Be Another You,There Will Never Be Another You - Ly - Eb Standard.ly,There Will Never Be Another You - Ly Core - Eb.ly,refrainonly,f',f',-1,0,ef,ef,c,"c,",0,-12,64.0,52.0,

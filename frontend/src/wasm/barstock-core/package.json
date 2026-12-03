@@ -1,0 +1,17 @@
+{
+  "name": "barstock-core",
+  "type": "module",
+  "description": "Canonical chart engine for MusicForge — parse/model/transpose, bound to web (WASM), iOS (uniffi), backend (pyo3)",
+  "version": "0.1.1",
+  "license": "MIT",
+  "files": [
+    "barstock_core_bg.wasm",
+    "barstock_core.js",
+    "barstock_core.d.ts"
+  ],
+  "main": "barstock_core.js",
+  "types": "barstock_core.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

@@ -1,0 +1,412 @@
+1	key	0/1		#<Pitch g >
+1	tempo	0/1		112	Medium [June Christy 1954]
+1	text-mark	0/1		1	A1
+1	repeat-start	0/1		2
+1	repeat-start	0/1		2
+1	lyric	0/1	lyrics	1	I
+1	lyric	0/1		2	 
+1	bar	0/1		1	0/1	1/1	#t
+1	chord-text	0/1	StdChords	AMI9
+1	chord	0/1	StdChords	1/2	0.5.0 1.0.0 1.2.0 1.4.0 1.6.0	- - - - -	0 0 0 0 0
+1	lyric	1/8	lyrics	1	could
+1	lyric	1/8		2	 
+1	lyric	3/8	lyrics	1	cry
+1	lyric	3/8		2	 
+1	chord-text	1/2	StdChords	Gaccidentals.sharpo7
+1	chord	1/2	StdChords	1/2	0.4.1/2 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	1/1	lyrics	1	sal
+1	hyphen	1/1	lyrics	1
+1	lyric	1/1		2	 
+1	bar	1/1		2	0/1	1/1	#t
+1	chord-text	1/1	StdChords	D7SUS
+1	chord	1/1	StdChords	1/2	0.1.0 0.4.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	9/8	lyrics	1	ty
+1	lyric	9/8		2	 
+1	lyric	11/8	lyrics	1	tears;
+1	lyric	11/8		2	 
+1	chord-text	3/2	StdChords	D9
+1	chord	3/2	StdChords	1/2	0.1.0 0.3.1/2 0.5.0 1.0.0 1.2.0	- - - - -	0 0 0 0 0
+1	lyric	2/1	lyrics	1	Where
+1	lyric	2/1		2	 
+1	bar	2/1		3	0/1	1/1	#t
+1	chord-text	2/1	StdChords	DMI7
+1	chord	2/1	StdChords	1/2	0.1.0 0.3.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	9/4	lyrics	1	have
+1	lyric	9/4		2	 
+1	lyric	5/2	lyrics	1	I
+1	lyric	5/2		2	 
+1	chord-text	5/2	StdChords	G7
+1	chord	5/2	StdChords	1/2	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	11/4	lyrics	1	been
+1	lyric	11/4		2	 
+1	lyric	3/1	lyrics	1	all
+1	lyric	3/1		2	 
+1	bar	3/1		4	0/1	1/1	#t
+1	chord-text	3/1	StdChords	C7
+1	chord	3/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	25/8	lyrics	1	these
+1	lyric	25/8		2	 
+1	lyric	27/8	lyrics	1	years?
+1	lyric	27/8		2	 
+1	chord-text	7/2	StdChords	F9
+1	chord	7/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2 1.4.0	- - - - -	0 0 0 0 0
+1	lyric	4/1	lyrics	1	Lit
+1	hyphen	4/1	lyrics	1
+1	lyric	4/1		2	Lis
+1	hyphen	4/1		2
+1	bar	4/1		5	0/1	1/1	#t
+1	chord-text	4/1	StdChords	G/B
+1	chord	4/1	StdChords	1/2	-1.6.0 0.1.0 0.4.0	i- - -	-1 -1 0
+1	lyric	33/8	lyrics	1	tle
+1	lyric	33/8		2	ten
+1	lyric	35/8	lyrics	1	wow,
+1	lyric	35/8		2	you,
+1	chord-text	9/2	StdChords	Baccidentals.flato7
+1	chord	9/2	StdChords	1/2	0.6.-1/2 1.1.-1/2 1.3.-1/2 1.5.-1	- - - -	0 0 0 0
+1	lyric	5/1	lyrics	1	tell
+1	lyric	5/1		2	tell
+1	bar	5/1		6	0/1	1/1	#t
+1	chord-text	5/1	StdChords	AMI7
+1	chord	5/1	StdChords	3/8	0.5.0 1.0.0 1.2.0 1.4.0	- - - -	0 0 0 0
+1	lyric	41/8	lyrics	1	me
+1	lyric	41/8		2	me
+1	lyric	43/8	lyrics	1	now,
+1	lyric	43/8		2	do,
+1	chord-text	43/8	StdChords	D7
+1	chord	43/8	StdChords	3/8	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	chord-text	23/4	StdChords	G7
+1	chord	23/4	StdChords	1/4	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	47/8	lyrics	1	How
+1	lyric	47/8		2	How
+1	lyric	6/1	lyrics	1	long
+1	lyric	6/1		2	long
+1	bar	6/1		7	0/1	1/1	#t
+1	chord-text	6/1	StdChords	C7
+1	chord	6/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	49/8	lyrics	1	has
+1	lyric	49/8		2	has
+1	lyric	25/4	lyrics	1	this
+1	lyric	25/4		2	this
+1	lyric	51/8	lyrics	1	been
+1	lyric	51/8		2	been
+1	lyric	13/2	lyrics	1	go
+1	hyphen	13/2	lyrics	1
+1	lyric	13/2		2	go
+1	hyphen	13/2		2
+1	chord-text	13/2	StdChords	Eaccidentals.flat7
+1	chord	13/2	StdChords	1/4	0.2.-1/2 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	53/8	lyrics	1	ing
+1	lyric	53/8		2	ing
+1	chord-text	27/4	StdChords	D7
+1	chord	27/4	StdChords	1/4	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	55/8	lyrics	1	on?
+1	lyric	55/8		2	on?
+1	bar	7/1		8	0/1	1/1	#t
+1	chord-text	7/1	StdChords	GMA7
+1	chord	7/1	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.1/2	- - - -	0 0 0 0
+1	text-mark	8/1		1	A2
+1	lyric	8/1	lyrics	1	There
+1	lyric	8/1		2	What
+1	bar	8/1		9	0/1	1/1	#t
+1	chord-text	8/1	StdChords	AMI9
+1	chord	8/1	StdChords	1/2	0.5.0 1.0.0 1.2.0 1.4.0 1.6.0	- - - - -	0 0 0 0 0
+1	lyric	65/8	lyrics	1	were
+1	lyric	65/8		2	a
+1	lyric	67/8	lyrics	1	chills
+1	lyric	67/8		2	kick!
+1	chord-text	17/2	StdChords	Gaccidentals.sharpo7
+1	chord	17/2	StdChords	1/2	0.4.1/2 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	9/1	lyrics	1	up
+1	lyric	9/1		2	How
+1	bar	9/1		10	0/1	1/1	#t
+1	chord-text	9/1	StdChords	D7SUS
+1	chord	9/1	StdChords	1/2	0.1.0 0.4.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	73/8	lyrics	1	my
+1	lyric	73/8		2	I
+1	lyric	75/8	lyrics	1	spine,
+1	lyric	75/8		2	buzz!
+1	chord-text	19/2	StdChords	D9
+1	chord	19/2	StdChords	1/2	0.1.0 0.3.1/2 0.5.0 1.0.0 1.2.0	- - - - -	0 0 0 0 0
+1	lyric	10/1	lyrics	1	And
+1	lyric	10/1		2	Boy,
+1	bar	10/1		11	0/1	1/1	#t
+1	chord-text	10/1	StdChords	DMI7
+1	chord	10/1	StdChords	1/2	0.1.0 0.3.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	41/4	lyrics	1	some
+1	lyric	41/4		2	you
+1	lyric	21/2	lyrics	1	thrills
+1	lyric	21/2		2	click
+1	chord-text	21/2	StdChords	G7
+1	chord	21/2	StdChords	1/2	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	43/4	lyrics	1	I
+1	lyric	43/4		2	as
+1	lyric	11/1	lyrics	1	can't
+1	lyric	11/1		2	no
+1	bar	11/1		12	0/1	1/1	#t
+1	chord-text	11/1	StdChords	C7
+1	chord	11/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	89/8	lyrics	1	de
+1	hyphen	89/8	lyrics	1
+1	lyric	89/8		2	one
+1	lyric	91/8	lyrics	1	fine.
+1	lyric	91/8		2	does!
+1	chord-text	23/2	StdChords	F9
+1	chord	23/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2 1.4.0	- - - - -	0 0 0 0 0
+1	lyric	12/1	lyrics	1	Lis
+1	hyphen	12/1	lyrics	1
+1	lyric	12/1		2	Hear
+1	bar	12/1		13	0/1	1/1	#t
+1	chord-text	12/1	StdChords	G/B
+1	chord	12/1	StdChords	1/2	-1.6.0 0.1.0 0.4.0	i- - -	-1 -1 0
+1	lyric	97/8	lyrics	1	ten
+1	lyric	97/8		2	me
+1	lyric	99/8	lyrics	1	sweet,
+1	lyric	99/8		2	sweet,
+1	chord-text	25/2	StdChords	Baccidentals.flato7
+1	chord	25/2	StdChords	1/2	0.6.-1/2 1.1.-1/2 1.3.-1/2 1.5.-1	- - - -	0 0 0 0
+1	lyric	13/1	lyrics	1	I
+1	lyric	13/1		2	I
+1	bar	13/1		14	0/1	1/1	#t
+1	chord-text	13/1	StdChords	AMI7
+1	chord	13/1	StdChords	3/8	0.5.0 1.0.0 1.2.0 1.4.0	- - - -	0 0 0 0
+1	lyric	105/8	lyrics	1	re
+1	hyphen	105/8	lyrics	1
+1	lyric	105/8		2	re
+1	hyphen	105/8		2
+1	lyric	107/8	lyrics	1	peat:
+1	lyric	107/8		2	peat:
+1	chord-text	107/8	StdChords	D7
+1	chord	107/8	StdChords	3/8	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	chord-text	55/4	StdChords	G7
+1	chord	55/4	StdChords	1/4	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	111/8	lyrics	1	How
+1	lyric	111/8		2	How
+1	lyric	14/1	lyrics	1	long
+1	lyric	14/1		2	long
+1	bar	14/1		15	0/1	1/1	#t
+1	chord-text	14/1	StdChords	C7
+1	chord	14/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	113/8	lyrics	1	has
+1	lyric	113/8		2	has
+1	lyric	57/4	lyrics	1	this
+1	lyric	57/4		2	this
+1	lyric	115/8	lyrics	1	been
+1	lyric	115/8		2	been
+1	lyric	29/2	lyrics	1	go
+1	hyphen	29/2	lyrics	1
+1	lyric	29/2		2	go
+1	hyphen	29/2		2
+1	chord-text	29/2	StdChords	Eaccidentals.flat7
+1	chord	29/2	StdChords	1/4	0.2.-1/2 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	117/8	lyrics	1	ing
+1	lyric	117/8		2	ing
+1	chord-text	59/4	StdChords	D7
+1	chord	59/4	StdChords	1/4	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	119/8	lyrics	1	on?
+1	lyric	119/8		2	on?
+1	bar	15/1		16	0/1	1/1	#t
+1	chord-text	15/1	StdChords	G6
+1	chord	15/1	StdChords	1/2	0.4.0 0.6.0 1.1.0 1.2.0	- - - -	0 0 0 0
+1	chord-text	31/2	StdChords	G7
+1	chord	31/2	StdChords	1/2	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	text-mark	16/1		1	B
+1	lyric	16/1	lyrics	1	Oh,
+1	lyric	16/1		2	Dear,
+1	bar	16/1		17	0/1	1/1	#t
+1	chord-text	16/1	StdChords	CMA7
+1	chord	16/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.0	- - - -	0 0 0 0
+1	lyric	33/2	lyrics	1	I
+1	lyric	33/2		2	when
+1	chord-text	33/2	StdChords	F7
+1	chord	33/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	lyric	133/8	lyrics	1	feel
+1	lyric	133/8		2	in
+1	lyric	135/8	lyrics	1	that
+1	lyric	135/8		2	your
+1	lyric	17/1	lyrics	1	I
+1	lyric	17/1		2	arms
+1	bar	17/1		18	0/1	1/1	#t
+1	chord-text	17/1	StdChords	CMA7
+1	chord	17/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.0	- - - -	0 0 0 0
+1	lyric	69/4	lyrics	1	could
+1	lyric	69/4		2	I
+1	lyric	139/8	lyrics	1	melt;
+1	lyric	139/8		2	creep,
+1	chord-text	35/2	StdChords	F7
+1	chord	35/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	lyric	18/1	lyrics	1	in
+1	hyphen	18/1	lyrics	1
+1	lyric	18/1		2	that
+1	bar	18/1		19	0/1	1/1	#t
+1	chord-text	18/1	StdChords	CMA7
+1	chord	18/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.0	- - - -	0 0 0 0
+1	lyric	73/4	lyrics	1	to
+1	lyric	73/4		2	di
+1	hyphen	73/4		2
+1	lyric	37/2	lyrics	1	Hea
+1	hyphen	37/2	lyrics	1
+1	lyric	37/2		2	vine
+1	chord-text	37/2	StdChords	F7
+1	chord	37/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	lyric	149/8	lyrics	1	ven
+1	lyric	149/8		2	ren
+1	hyphen	149/8		2
+1	lyric	151/8	lyrics	1	I'm
+1	lyric	151/8		2	dez
+1	hyphen	151/8		2
+1	lyric	19/1	lyrics	1	hurled.
+1	lyric	19/1		2	vous,
+1	bar	19/1		20	0/1	1/1	#t
+1	chord-text	19/1	StdChords	CMA7
+1	chord	19/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.0	- - - -	0 0 0 0
+1	chord-text	39/2	StdChords	Caccidentals.sharpMI7(5)
+1	chord	39/2	StdChords	1/4	0.0.1/2 0.2.0 0.4.0 0.6.0	- - - -	0 0 0 0
+1	chord-text	79/4	StdChords	Faccidentals.sharp7
+1	chord	79/4	StdChords	1/4	0.3.1/2 0.5.1/2 1.0.1/2 1.2.0	- - - -	0 0 0 0
+1	lyric	20/1	lyrics	1	I
+1	lyric	20/1		2	Don't
+1	bar	20/1		21	0/1	1/1	#t
+1	chord-text	20/1	StdChords	BMI
+1	chord	20/1	StdChords	1/2	0.6.0 1.1.0 1.3.1/2	- - -	0 0 0
+1	lyric	41/2	lyrics	1	know
+1	lyric	41/2		2	wake
+1	chord-text	41/2	StdChords	EMI6
+1	chord	41/2	StdChords	1/2	0.2.0 0.4.0 0.6.0 1.0.1/2	- - - -	0 0 0 0
+1	lyric	165/8	lyrics	1	how
+1	lyric	165/8		2	me,
+1	lyric	167/8	lyrics	1	Co
+1	hyphen	167/8	lyrics	1
+1	lyric	167/8		2	if
+1	lyric	21/1	lyrics	1	lum
+1	hyphen	21/1	lyrics	1
+1	lyric	21/1		2	I'm
+1	bar	21/1		22	0/1	1/1	#t
+1	chord-text	21/1	StdChords	BMI
+1	chord	21/1	StdChords	1/2	0.6.0 1.1.0 1.3.1/2	- - -	0 0 0
+1	lyric	85/4	lyrics	1	bus
+1	lyric	85/4		2	a
+1	hyphen	85/4		2
+1	lyric	171/8	lyrics	1	felt,
+1	lyric	171/8		2	sleep,
+1	chord-text	43/2	StdChords	Caccidentals.sharpMI7(5)
+1	chord	43/2	StdChords	1/4	0.0.1/2 0.2.0 0.4.0 0.6.0	- - - -	0 0 0 0
+1	chord-text	87/4	StdChords	Faccidentals.sharp7
+1	chord	87/4	StdChords	1/4	0.3.1/2 0.5.1/2 1.0.1/2 1.2.0	- - - -	0 0 0 0
+1	lyric	22/1	lyrics	1	Find
+1	hyphen	22/1	lyrics	1
+1	lyric	22/1		2	let
+1	bar	22/1		23	0/1	1/1	#t
+1	chord-text	22/1	StdChords	BMI
+1	chord	22/1	StdChords	1/2	0.6.0 1.1.0 1.3.1/2	- - -	0 0 0
+1	lyric	89/4	lyrics	1	ing
+1	lyric	89/4		2	me
+1	lyric	45/2	lyrics	1	an
+1	hyphen	45/2	lyrics	1
+1	lyric	45/2		2	dream
+1	chord-text	45/2	StdChords	EMI6
+1	chord	45/2	StdChords	1/2	0.2.0 0.4.0 0.6.0 1.0.1/2	- - - -	0 0 0 0
+1	lyric	181/8	lyrics	1	oth
+1	hyphen	181/8	lyrics	1
+1	lyric	181/8		2	that
+1	lyric	183/8	lyrics	1	er
+1	lyric	183/8		2	it's
+1	lyric	23/1	lyrics	1	world.
+1	lyric	23/1		2	true.
+1	bar	23/1		24	0/1	1/1	#t
+1	chord-text	23/1	StdChords	BMI7
+1	chord	23/1	StdChords	1/2	0.6.0 1.1.0 1.3.1/2 1.5.0	- - - -	0 0 0 0
+1	chord-text	47/2	StdChords	Baccidentals.flat7
+1	chord	47/2	StdChords	1/2	0.6.-1/2 1.1.0 1.3.0 1.5.-1/2	- - - -	0 0 0 0
+1	text-mark	24/1		1	A3
+1	lyric	24/1	lyrics	1	Kiss
+1	lyric	24/1		2	Kiss
+1	bar	24/1		25	0/1	1/1	#t
+1	chord-text	24/1	StdChords	AMI9
+1	chord	24/1	StdChords	1/2	0.5.0 1.0.0 1.2.0 1.4.0 1.6.0	- - - - -	0 0 0 0 0
+1	lyric	193/8	lyrics	1	me
+1	lyric	193/8		2	me
+1	lyric	195/8	lyrics	1	once,
+1	lyric	195/8		2	twice,
+1	chord-text	49/2	StdChords	Gaccidentals.sharpo7
+1	chord	49/2	StdChords	1/2	0.4.1/2 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	25/1	lyrics	1	then
+1	lyric	25/1		2	then
+1	bar	25/1		26	0/1	1/1	#t
+1	chord-text	25/1	StdChords	D7SUS
+1	chord	25/1	StdChords	1/2	0.1.0 0.4.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	201/8	lyrics	1	once
+1	lyric	201/8		2	once
+1	lyric	203/8	lyrics	1	more.
+1	lyric	203/8		2	more,
+1	chord-text	51/2	StdChords	D9
+1	chord	51/2	StdChords	1/2	0.1.0 0.3.1/2 0.5.0 1.0.0 1.2.0	- - - - -	0 0 0 0 0
+1	lyric	26/1	lyrics	1	What
+1	lyric	26/1		2	that
+1	bar	26/1		27	0/1	1/1	#t
+1	chord-text	26/1	StdChords	DMI7
+1	chord	26/1	StdChords	1/2	0.1.0 0.3.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	105/4	lyrics	1	a
+1	lyric	105/4		2	makes
+1	lyric	53/2	lyrics	1	dunce
+1	lyric	53/2		2	thrice,
+1	chord-text	53/2	StdChords	G7
+1	chord	53/2	StdChords	1/2	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	107/4	lyrics	1	I
+1	lyric	107/4		2	let's
+1	lyric	27/1	lyrics	1	was
+1	lyric	27/1		2	make
+1	bar	27/1		28	0/1	1/1	#t
+1	chord-text	27/1	StdChords	C7
+1	chord	27/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	217/8	lyrics	1	be
+1	hyphen	217/8	lyrics	1
+1	lyric	217/8		2	it
+1	lyric	219/8	lyrics	1	fore.
+1	lyric	219/8		2	four!
+1	chord-text	55/2	StdChords	F9
+1	chord	55/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2 1.4.0	- - - - -	0 0 0 0 0
+1	lyric	28/1	lyrics	1	What
+1	bar	28/1		29	0/1	1/1	#t
+1	chord-text	28/1	StdChords	G/B
+1	chord	28/1	StdChords	1/2	-1.6.0 0.1.0 0.4.0	i- - -	-1 -1 0
+1	lyric	225/8	lyrics	1	a
+1	lyric	227/8	lyrics	1	break!
+1	chord-text	57/2	StdChords	Baccidentals.flato7
+1	chord	57/2	StdChords	1/2	0.6.-1/2 1.1.-1/2 1.3.-1/2 1.5.-1	- - - -	0 0 0 0
+1	lyric	231/8	lyrics	1	For
+1	lyric	29/1	lyrics	1	Hea
+1	hyphen	29/1	lyrics	1
+1	bar	29/1		30	0/1	1/1	#t
+1	chord-text	29/1	StdChords	AMI7
+1	chord	29/1	StdChords	3/8	0.5.0 1.0.0 1.2.0 1.4.0	- - - -	0 0 0 0
+1	lyric	233/8	lyrics	1	ven's
+1	lyric	235/8	lyrics	1	sake!
+1	chord-text	235/8	StdChords	D7
+1	chord	235/8	StdChords	3/8	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	chord-text	119/4	StdChords	G7
+1	chord	119/4	StdChords	1/4	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	239/8	lyrics	1	How
+1	lyric	30/1	lyrics	1	long
+1	bar	30/1		31	0/1	1/1	#t
+1	chord-text	30/1	StdChords	C7
+1	chord	30/1	StdChords	1/2	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	241/8	lyrics	1	has
+1	lyric	121/4	lyrics	1	this
+1	lyric	243/8	lyrics	1	been
+1	lyric	61/2	lyrics	1	go
+1	hyphen	61/2	lyrics	1
+1	chord-text	61/2	StdChords	Eaccidentals.flat7
+1	chord	61/2	StdChords	1/4	0.2.-1/2 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	245/8	lyrics	1	ing
+1	chord-text	123/4	StdChords	D7
+1	chord	123/4	StdChords	1/4	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	247/8	lyrics	1	on?
+1	bar	31/1		32	0/1	1/1	#t
+1	chord-text	31/1	StdChords	G6
+1	chord	31/1	StdChords	1/2	0.4.0 0.6.0 1.1.0 1.2.0	- - - -	0 0 0 0
+1	chord-text	63/2	StdChords	(G7)
+1	chord	63/2	StdChords	1/2	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	repeat-end	32/1		?	1	2
+1	repeat-end	32/1		?	1	2
+1	bar	32/1		33	0/1	1/1	#t
+1	end	32/1		

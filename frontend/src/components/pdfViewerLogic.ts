@@ -1,0 +1,302 @@
+// Pure logic extracted from PDFViewer.tsx for testability
+
+// ============================================================================
+// Toolbar auto-hide
+// ============================================================================
+
+/**
+ * How long the floating toolbar stays up after the last interaction. Was 4s;
+ * #676 (Nico, 2026-10-03: "it's staying too long — reduce it by about 30 to
+ * 40%") cut it to 2.5s.
+ */
+export const NAV_HIDE_MS = 2500;
+
+/**
+ * Extra linger granted when the user touches the toolbar itself (as opposed
+ * to merely moving the mouse). Nico, 2026-09-02: "add 10 more seconds once
+ * the user interacts with any of it." — cut to 5s on the 2026-09-03 device
+ * smoke ("10 seconds extra is too long"), and to 3s with #676.
+ */
+export const NAV_INTERACT_EXTEND_MS = 3_000;
+
+/**
+ * Delay before the toolbar hides, given an optional "keep it up until"
+ * deadline. Never shorter than `base`; a null or already-past deadline is
+ * ignored, so a window-level mousemove that follows a toolbar tap lands on
+ * the same long delay instead of clobbering it.
+ */
+export function navHideDelay(now: number, extendedUntil: number | null, base = NAV_HIDE_MS): number {
+  if (extendedUntil === null) return base;
+  return Math.max(base, extendedUntil - now);
+}
+
+// Standard letter size PDF page: 8.5" x 11" at 72 DPI
+const STANDARD_PAGE_WIDTH = 612;
+const STANDARD_PAGE_HEIGHT = 792;
+const HEADER_HEIGHT = 60;
+const SCALE_BOOST = 1.04;
+const MIN_SCALE = 0.8;
+const MAX_SCALE = 3.0;
+
+/**
+ * Calculate optimal PDF scale based on viewport dimensions.
+ *
+ * #587: the page (a single page in portrait, a page pair in landscape) must
+ * never render wider than the viewport. The old portrait branch ignored
+ * width entirely, and both branches let MIN_SCALE re-inflate the scale past
+ * whatever width fit had already computed — on a phone-width viewport,
+ * MIN_SCALE (0.8) alone renders a page ~490px wide, which overflows every
+ * phone screen in portrait. So `widthScale` is now a hard ceiling that both
+ * the boosted fit and the MIN_SCALE floor are capped to; height is free to
+ * under-fill (normal, scrollable) but width never overflows (not scrollable
+ * — PDFViewer's page wrapper clips with overflow-hidden, so an overflow was
+ * previously just cropped content, not a scrollbar).
+ */
+export function calculateOptimalScale(
+  viewportW: number,
+  viewportH: number,
+  isLandscape: boolean,
+): number {
+  const availableHeight = viewportH - HEADER_HEIGHT;
+  const heightScale = availableHeight / STANDARD_PAGE_HEIGHT;
+  const pageWidthFactor = isLandscape ? STANDARD_PAGE_WIDTH * 2 : STANDARD_PAGE_WIDTH;
+  const widthScale = viewportW / pageWidthFactor;
+
+  const fitScale = Math.min(heightScale, widthScale) * SCALE_BOOST;
+  const maxScale = Math.min(MAX_SCALE, widthScale);
+  const minScale = Math.min(MIN_SCALE, maxScale);
+  return Math.min(Math.max(fitScale, minScale), maxScale);
+}
+
+/** Compute the next page after navigation, with clamping */
+export function computeNextPage(
+  current: number,
+  total: number,
+  pagesPerView: number,
+  direction: 'forward' | 'backward',
+): number {
+  if (direction === 'forward') {
+    return Math.min(current + pagesPerView, total - pagesPerView + 1);
+  } else {
+    return Math.max(current - pagesPerView, 1);
+  }
+}
+
+/**
+ * #657: the left page to show after the view width changes (rotation, or the
+ * page count arriving). A two-page view anchored on the last page of a chart
+ * would show that page alone, so pull the left page back until the view is
+ * full. Never below 1, whatever numPages says (0 before the document loads).
+ */
+export function pageForOrientation(
+  currentPage: number,
+  numPages: number,
+  pagesPerView: number,
+): number {
+  return Math.max(1, Math.min(currentPage, Math.max(1, numPages - pagesPerView + 1)));
+}
+
+export interface RotationMemo { portraitPage: number; landscapePage: number }
+
+/**
+ * #657: a page turn off the landscape page the memo recorded means the reader
+ * has turned pages, so the memo is dropped for good. Turning forward and back
+ * to the same page must not look like "no page turned".
+ */
+export function rotationMemoAfterPageChange(
+  memo: RotationMemo | null,
+  currentPage: number,
+): RotationMemo | null {
+  return memo && currentPage !== memo.landscapePage ? null : memo;
+}
+
+/**
+ * #657: the portrait page after rotating back from landscape. `landscapeEntryPage`
+ * is the left page landscape was given on rotation; if the reader is still on it
+ * they turned no page there, so the portrait page from before the rotation comes
+ * back. If they turned pages, the landscape left page is kept.
+ */
+export function pageOnReturnToPortrait(
+  currentPage: number,
+  numPages: number,
+  landscapeEntryPage: number | null,
+  portraitPageBeforeRotation: number | null,
+): number {
+  if (
+    landscapeEntryPage !== null &&
+    portraitPageBeforeRotation !== null &&
+    currentPage === landscapeEntryPage
+  ) {
+    return pageForOrientation(portraitPageBeforeRotation, numPages, 1);
+  }
+  return pageForOrientation(currentPage, numPages, 1);
+}
+
+/**
+ * #299: iOS-parity footer label for the page-position indicator.
+ * Mirrors PDFViewerView.pageIndicatorText exactly: "(1 page)" as confirmation
+ * on single-page PDFs, "(page N of M)" otherwise — lowercase, parenthesized.
+ * `currentPage` is 1-indexed (web convention; iOS stores 0-indexed and adds 1).
+ * In two-page landscape the label names the left page only, matching iOS.
+ */
+export function pageIndicatorText(currentPage: number, numPages: number): string {
+  if (numPages <= 1) return '(1 page)';
+  return `(page ${currentPage} of ${numPages})`;
+}
+
+/**
+ * #299: the indicator is persistent (never rides the auto-hiding toolbar,
+ * matching iOS) but only exists once a document is actually on screen —
+ * hidden while loading (no page count yet) and on the error screen.
+ */
+export function shouldShowPageIndicator(numPages: number, hasError: boolean): boolean {
+  return numPages > 0 && !hasError;
+}
+
+export type MetronomeButtonResult =
+  | 'toggle'       // toggle play/pause (overlay visible or session active)
+  | 'auto-start'   // auto-start (conditions met)
+  | 'show-overlay'; // show the metronome overlay
+
+/** Determine what the metronome button should do given current state */
+export function metronomeButtonAction(
+  showOverlay: boolean,
+  sessionActive: boolean,
+  autoStart: boolean,
+  tempoLoaded: boolean,
+  catalogBpm: number | null,
+): MetronomeButtonResult {
+  if (showOverlay) return 'toggle';
+  if (sessionActive) return 'toggle';
+  if (autoStart && tempoLoaded && catalogBpm) return 'auto-start';
+  return 'show-overlay';
+}
+
+export type KeyboardResult =
+  | { action: 'prev-page'; page: number }
+  | { action: 'next-page'; page: number }
+  | { action: 'prev-song' }
+  | { action: 'next-song' }
+  | { action: 'close-overlay' }
+  | { action: 'close-modal' }
+  /** #751: Space under a modal or menu closes it and toggles the metronome. */
+  | { action: 'close-modal-and-toggle' }
+  | { action: 'exit-fullscreen' }
+  | { action: 'close' }
+  | { action: 'toggle-fullscreen' }
+  | { action: 'toggle-metronome' }
+  /** #725: the viewer does nothing, but the key's default must still be
+   *  prevented. Chrome leaves focus on a toolbar button after a click, and an
+   *  un-prevented Space re-activates that button. */
+  | { action: 'swallow' }
+  | { action: 'none' };
+
+interface KeyboardContext {
+  currentPage: number;
+  numPages: number;
+  isLandscape: boolean;
+  isFullscreen: boolean;
+  showMetronomeOverlay: boolean;
+  metronomeSessionActive: boolean;
+  hasSetlistNav: boolean;
+  setlistIndex: number;
+  setlistTotal: number;
+  /** #269: focus is in a text field / select — the viewer must keep its hands
+   *  off every key, including `f` and Space (a modal over the viewer has real
+   *  text inputs, and `f` would otherwise toggle fullscreen mid-word). */
+  textEntryFocused: boolean;
+  /** #309: a toolbar button got focus by keyboard (spaceActivatesFocusedControl)
+   *  — Space is that button's activation, not the metronome's. */
+  controlFocusedByKeyboard: boolean;
+  /** #269: a viewer-owned modal or dropdown is up — Escape closes that, not
+   *  the whole viewer underneath it; Space closes it and toggles the
+   *  metronome (#751); the other keys are inert. */
+  modalOpen: boolean;
+  /** #751: the open surface is Chart Options or the ⋯ menu, where Space closes
+   *  it and toggles the metronome; other surfaces swallow Space. */
+  spaceClosesSurface?: boolean;
+  /** #660: how many pages the view shows right now. Defaults to two in
+   *  landscape and one in portrait; a docked side panel makes it one. */
+  pagesPerView?: number;
+  /** #705 review: a following user's viewer sits under the follower view and
+   *  still hears the keyboard. Space toggles a session running here, never
+   *  starts one. Defaults to false. */
+  isFollowing?: boolean;
+  /** #830: the Groove Sync follower view is up over this viewer — it hears
+   *  nothing. Defaults to false. */
+  covered?: boolean;
+  /** #981: Cmd, Ctrl or Alt is held (hasCommandModifier). The combination is
+   *  the browser's (Cmd-F find, Alt-Left back), so the viewer does nothing and
+   *  the caller must not preventDefault. Defaults to false. */
+  commandModifier?: boolean;
+}
+
+/** #830: a viewer is covered while its user follows a session and the
+ *  follower view is up over it. Its key and click routers stand down. */
+export function isViewerCovered(isFollowing: boolean | undefined, showFollowerView: boolean | undefined): boolean {
+  return !!isFollowing && !!showFollowerView;
+}
+
+/** Map a keyboard event key to a viewer action */
+export function keyboardAction(key: string, ctx: KeyboardContext): KeyboardResult {
+  if (ctx.covered || ctx.commandModifier) return { action: 'none' };
+  const pagesPerView = ctx.pagesPerView ?? (ctx.isLandscape ? 2 : 1);
+
+  if (ctx.textEntryFocused) return { action: 'none' };
+  if (ctx.modalOpen) {
+    if (key === 'Escape') return { action: 'close-modal' };
+    // A keyboard-focused control keeps Space (#309). Otherwise preventDefault
+    // (every non-none result) stops a pointer-focused opener being re-clicked
+    // (#735). #751: under Chart Options or the ⋯ menu Space also closes the
+    // surface and toggles the metronome (a follower with no session only
+    // closes); every other surface just swallows it.
+    if (key === ' ' && !ctx.controlFocusedByKeyboard) {
+      if (!ctx.spaceClosesSurface) return { action: 'swallow' };
+      if (ctx.isFollowing && !ctx.metronomeSessionActive) return { action: 'close-modal' };
+      return { action: 'close-modal-and-toggle' };
+    }
+    return { action: 'none' };
+  }
+
+  switch (key) {
+    case 'ArrowLeft':
+      if (ctx.currentPage > 1) {
+        return { action: 'prev-page', page: computeNextPage(ctx.currentPage, ctx.numPages, pagesPerView, 'backward') };
+      } else if (ctx.hasSetlistNav && ctx.setlistIndex > 0) {
+        return { action: 'prev-song' };
+      }
+      return { action: 'none' };
+
+    case 'ArrowRight':
+      if (ctx.currentPage + pagesPerView <= ctx.numPages) {
+        return { action: 'next-page', page: computeNextPage(ctx.currentPage, ctx.numPages, pagesPerView, 'forward') };
+      } else if (ctx.hasSetlistNav && ctx.setlistIndex < ctx.setlistTotal - 1) {
+        return { action: 'next-song' };
+      }
+      return { action: 'none' };
+
+    case 'Escape':
+      if (ctx.showMetronomeOverlay) return { action: 'close-overlay' };
+      if (ctx.isFullscreen) return { action: 'exit-fullscreen' };
+      return { action: 'close' };
+
+    case 'f':
+    case 'F':
+      return { action: 'toggle-fullscreen' };
+
+    case ' ':
+      // #725 ruling: Space starts or stops the metronome whenever no text
+      // field, modal or menu has focus (both guards ran above). A focused
+      // toolbar button blocks it only when the user reached it by keyboard
+      // (#309), so a button left focused by a click never steals Space.
+      if (ctx.controlFocusedByKeyboard) return { action: 'none' };
+      // The metronome overlay owns the keyboard while it is up: Escape closes it, Space is
+      // swallowed, arrows still turn pages (#735).
+      if (ctx.showMetronomeOverlay) return { action: 'swallow' };
+      if (ctx.isFollowing && !ctx.metronomeSessionActive) return { action: 'none' };
+      return { action: 'toggle-metronome' };
+
+    default:
+      return { action: 'none' };
+  }
+}

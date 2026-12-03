@@ -1,0 +1,20 @@
+{
+  "_comment": "Contract for the Listen button (#328). Both platforms build these exact queries/URLs. cleanTempoSource: keep text before the first ']', strip trailing ', NN BPM', trim.",
+  "queries": [
+    { "name": "tempo source wins", "title": "Young at Heart", "tempoSource": "Frank Sinatra 1954", "singers": ["Rosemary Clooney"], "expected": "\"Young at Heart\" Frank Sinatra 1954" },
+    { "name": "dirty X-or-Y source keeps first bracket only", "title": "Cheek to Cheek", "tempoSource": "Frank Sinatra 1955] or Medium Fast [Red Norvo 1939", "singers": [], "expected": "\"Cheek to Cheek\" Frank Sinatra 1955" },
+    { "name": "trailing BPM annotation stripped", "title": "Autumn Leaves", "tempoSource": "Chet Baker 1959, 54 BPM] or Medium [Artie Shaw 1939", "singers": [], "expected": "\"Autumn Leaves\" Chet Baker 1959" },
+    { "name": "singer fallback when no source", "title": "Peel Me a Grape", "tempoSource": null, "singers": ["Blossom Dearie"], "expected": "\"Peel Me a Grape\" Blossom Dearie" },
+    { "name": "title only for own charts", "title": "Monday Comes too Early", "tempoSource": null, "singers": [], "expected": "\"Monday Comes too Early\"" },
+    { "name": "empty source string is not a source", "title": "Sunny", "tempoSource": "   ", "singers": ["Bobby Hebb"], "expected": "\"Sunny\" Bobby Hebb" },
+    { "name": "accents and ampersand preserved", "title": "Água de Beber", "tempoSource": "Stan Getz & João Gilberto 1964", "singers": [], "expected": "\"Água de Beber\" Stan Getz & João Gilberto 1964" },
+    { "name": "apostrophe title", "title": "'Deed I Do", "tempoSource": "Ruth Etting 1928", "singers": [], "expected": "\"'Deed I Do\" Ruth Etting 1928" }
+  ],
+  "urls": [
+    { "service": "youtube", "query": "\"Young at Heart\" Frank Sinatra 1954", "expected": "https://www.youtube.com/results?search_query=%22Young%20at%20Heart%22%20Frank%20Sinatra%201954" },
+    { "service": "appleMusic", "query": "\"Young at Heart\" Frank Sinatra 1954", "expected": "https://music.apple.com/us/search?term=%22Young%20at%20Heart%22%20Frank%20Sinatra%201954" },
+    { "service": "spotify", "query": "\"Young at Heart\" Frank Sinatra 1954", "expected": "https://open.spotify.com/search/%22Young%20at%20Heart%22%20Frank%20Sinatra%201954" },
+    { "service": "youtube", "query": "\"Água de Beber\" Stan Getz & João Gilberto 1964", "expected": "https://www.youtube.com/results?search_query=%22%C3%81gua%20de%20Beber%22%20Stan%20Getz%20%26%20Jo%C3%A3o%20Gilberto%201964" }
+  ],
+  "defaultService": "youtube"
+}

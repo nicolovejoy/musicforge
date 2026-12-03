@@ -1,0 +1,8 @@
+{
+  "name": "musicforge-lilypond-wasm-spike",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@sightread/lilypond-wasm": "0.1.2"
+  }
+}

@@ -1,0 +1,345 @@
+/* Design tokens first: everything below (and every component) reads them.
+   See src/styles/theme.css for the token set, its provenance and the light
+   value set. */
+@import './styles/theme.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  html {
+    height: -webkit-fill-available;
+  }
+
+  body {
+    /* Direction A is one even sheet of paper, not a decorative gradient. */
+    background-color: var(--mf-ground);
+    color: var(--mf-text);
+    @apply antialiased;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    /* Prevent overscroll/bounce on iOS */
+    overscroll-behavior: none;
+    position: fixed;
+    width: 100%;
+  }
+
+  #root {
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* One focus ring for the whole app (#421). The kit's 2px ink outline stays
+     visible across the Paper and Studio surfaces without introducing another
+     accent hue.
+
+     `:focus-visible`, never `:focus` — a pointer click must not light the
+     control up. The offset paints the ring just outside the control, on the
+     surface behind it, which is why the token is measured against the chrome
+     and canvas rather than against a filled button (themeContrast.test.ts).
+
+     This sits in the base layer, so Tailwind's `focus:outline-none` on the
+     app's text inputs still wins there; those keep their own
+     `focus:border-accent-strong` affordance. */
+  :focus-visible {
+    outline: 2px solid var(--mf-focus);
+    outline-offset: 2px;
+  }
+
+  /* Standalone PWA mode - true fullscreen */
+  @media all and (display-mode: standalone) {
+    body {
+      /* Content extends under status bar */
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    /* Remove body padding since Header/BottomNav handle safe areas */
+    body {
+      padding: 0;
+    }
+  }
+}
+
+/* Custom scrollbar for webkit browsers */
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: var(--mf-surface-raised);
+    border-radius: 4px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: var(--mf-border-strong);
+    border-radius: 4px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background: var(--mf-border-hover);
+  }
+
+  /* MCM rounded corners utility */
+  .rounded-mcm {
+    border-radius: var(--radius-subtle);
+  }
+
+  /* Custom range slider styling */
+  .slider-thumb::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--mf-accent-strong); /* forge-500 */
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  }
+
+  .slider-thumb::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--mf-accent-strong); /* forge-500 */
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  }
+
+  /* Minimal fast slide animations */
+  @keyframes slide-left {
+    0% { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(-20px); opacity: 0.7; }
+  }
+
+  @keyframes slide-right {
+    0% { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(20px); opacity: 0.7; }
+  }
+
+  .animate-slide-left {
+    animation: slide-left 0.15s ease-out;
+  }
+
+  .animate-slide-right {
+    animation: slide-right 0.15s ease-out;
+  }
+}
+
+/* Barstock measure layout: each measure shares the chart-line width equally
+   so a 2-bar / 4-bar mix doesn't squash the shorter measure. Slots inside
+   distribute evenly via `.bs-slot`. */
+.bs-measure {
+  display: flex;
+  flex: 1 1 0;
+  position: relative;
+  padding: 0 6px 4px 8px;
+  min-width: 0;
+}
+.bs-measure:first-child { padding-left: 8px; }
+.bs-measure:last-child { padding-right: 8px; }
+
+/* Slots within a measure: distribute evenly across the measure width so a
+   2-chord measure puts chord 2 at the midpoint, 4-chord at the quarter
+   marks, etc. Chord and its aligned lyric both align to the left of the
+   slot, so the slot's left edge is the chord's beat position. */
+.bs-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-right: 4px;
+}
+.bs-slot:last-child { padding-right: 0; }
+
+/* Measure numbers: in left margin, tied to barlines visibility */
+.bs-measure-num {
+  display: none; /* hidden by default — shown only with barlines */
+  font-size: 9px;
+  color: var(--mf-chart-measure-num);
+  font-family: 'SF Mono', ui-monospace, monospace;
+  line-height: 1;
+  align-self: center;
+  flex-shrink: 0;
+  width: 1.5em;
+  text-align: right;
+  margin-right: 2px;
+}
+.bs-barlines .bs-measure-num { display: block; }
+
+@media print { .bs-measure-num { display: none; } }
+
+/* Barlines: trimmed vertical markers between measures */
+.bs-barlines .bs-measure::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.1em;
+  bottom: 0.45em;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.bs-barlines .bs-measure:first-child::before {
+  width: 1.5px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.bs-barlines .bs-measure:last-child::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0.1em;
+  bottom: 0.45em;
+  width: 1.5px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Lyrics-only mode (#267 P3): swap each chart line's slot layout for its
+   pre-joined flow row (.bs-flow, built by flowLyricText). The slot geometry
+   exists to position chords; sizing lyrics against slots whose chords are
+   invisible produced ragged per-line fonts. Chord-only lines (no flow row —
+   an intro/turnaround) collapse entirely. */
+.bs-flow {
+  display: none;
+}
+.bs-lyrics-only .bs-flow {
+  display: block;
+  /* Fill the line (it's a flex item) so the reflow can compare text width
+     against real available width; min-width lets it report overflow. */
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 1.3em;
+}
+.bs-lyrics-only .bs-chart-line .bs-measure,
+.bs-lyrics-only .bs-chart-line .bs-lead,
+.bs-lyrics-only .bs-measure-num {
+  display: none;
+}
+.bs-lyrics-only .bs-chart-line:not(:has(.bs-flow)) {
+  display: none;
+}
+
+/* Print. A chart prints through the print surface (#753, below); the
+   setlist route prints itself. */
+@media print {
+  @page {
+    size: letter;
+    margin: 0.6in 0.75in;
+  }
+
+  /* Barlines in print: darker for visibility */
+  .bs-barlines .bs-measure::before { background: rgba(0, 0, 0, 0.15); }
+  .bs-barlines .bs-measure:first-child::before { background: rgba(0, 0, 0, 0.3); }
+  .bs-barlines .bs-measure:last-child::after { background: rgba(0, 0, 0, 0.3); }
+
+  /* Printable setlist (#204): hide the app, show the setlist */
+  body.setlist-print-open {
+    background: white !important;
+  }
+
+  body.setlist-print-open #root {
+    visibility: hidden !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  body.setlist-print-open .setlist-print-root {
+    visibility: visible !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .setlist-print-row {
+    break-inside: avoid;
+  }
+}
+
+/* Print surface (#753). The app's own Print mounts `.print-surface` in a
+   hidden same-origin iframe (`.print-frame`, #775) whose document is the
+   whole print; these rules reach it because the frame copies the app's
+   stylesheets. A print the browser starts (Cmd+P) portals the surface into
+   <body> beside #root and adds `print-surface-open`, so the browser prints
+   only the surface. Never seen on screen, but laid out there: the BarStock
+   sheet measures its rows and paginates on beforeprint, before the browser's
+   snapshot, and a display:none subtree measures as zero. So in the top document it
+   sits off-screen, invisible and inert, at the page width. */
+body.print-surface-open > .print-surface {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 8.5in;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* One printed page per PDF page image, the image contained in it (a
+   landscape page fits the portrait box's width). The box is the area inside
+   the page margin (PRINT_PAGE_RULE: letter, 0.5in), never the whole sheet:
+   iPad Safari ignores the @page margin and prints inside its own, and a
+   full 11in box spilled every page onto a second sheet (2026-10-18). */
+.print-surface-page {
+  width: 7.5in;
+  height: 10in;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  break-inside: avoid;
+  break-after: page;
+}
+.print-surface-page:last-child {
+  break-after: auto;
+}
+/* A landscape BarStock print (#856): the sheet was laid out 10 x 7.5in, on
+   paper turned by the job's LANDSCAPE_PAGE_RULE, so its box turns too. A
+   browser that ignores that rule prints on portrait paper: `max-width`
+   narrows the box to the page and the image is contained in it, readable
+   but small, instead of running off the sheet's edge. */
+.print-surface-page-landscape {
+  width: 10in;
+  max-width: 100%;
+  height: 7.5in;
+}
+.print-surface-page img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+@media print {
+  body.print-surface-open {
+    position: static !important;
+    background: white !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* #root and every other body-level portal (a modal, a toast) stay out of
+     the print; only the surface prints. */
+  body.print-surface-open > :not(.print-surface) {
+    display: none !important;
+  }
+
+  body.print-surface-open > .print-surface {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    visibility: visible !important;
+    background: white !important;
+    color: black !important;
+  }
+}

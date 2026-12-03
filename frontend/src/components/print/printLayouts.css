@@ -1,0 +1,515 @@
+/**
+ * The BarStock print: the songbook sheet (sb-*, below), the page the paged
+ * viewer draws, laid out for letter paper (#786; BarstockPrintSheet.tsx).
+ * It is laid out off-screen and never shown: in the hidden host the Print
+ * button draws page images from (#856, useBarstockPrint), or in the print
+ * surface for a browser-started print (usePrintSurface). `.print-page-wrap`
+ * reserves the page box around
+ * `.print-page`, the sheet, and both take their size inline from
+ * `printGeometry`: the area inside the browser's 0.5in page margin, 7.5 x 10in
+ * portrait or 10 x 7.5in landscape. The Modern minimal layout (mm-*) is gone.
+ */
+
+.print-page-wrap {
+  width: 816px;
+  height: 1056px;
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.print-page {
+  width: 816px;
+  height: 1056px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 22px 44px -16px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  color: #151513;
+}
+
+/* The printed paper is white: the viewer's cream page tint (.sb-sheet)
+   stays on screen. Under every medium, not only print: the Print button
+   draws the sheet to an image (#856, rasterizeSheet.ts), and no @media print
+   rule applies inside the image. A print page is never shown on screen. */
+.sb-sheet.print-page {
+  background: #fff;
+}
+
+/* Printed, a page is only the area inside the page margin: the browser adds
+   the margin (`@page`, PRINT_PAGE_RULE, 0.5in) and the sheet carries no inset
+   of its own (PRINT_PAGE_INSET). Its size is inline, never the full sheet:
+   drawn a full 11in tall, iPad Safari, which ignores the `@page` margin and
+   prints inside its own, spilled every page onto a second sheet (#785). */
+@media print {
+  .print-page-wrap {
+    break-after: page;
+    break-inside: avoid;
+  }
+  .print-page-wrap:last-child {
+    break-after: auto;
+  }
+  .print-page {
+    box-shadow: none !important;
+  }
+  /* The layout engine's hidden measuring passes: parked off-page, but in the
+     print their full height still made blank sheets. */
+  .sb-measure {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   Songbook sheet (sb-*), the paged BarStock viewer's page and, laid out for
+   letter paper, the BarStock print (#786; songbookLayout.tsx) — serif hymnal
+   setting, two columns,
+   cqw-relative type (container-type: inline-size on .sb-sheet, matching the mockup).
+   --sb-scale (0-1) is the page-fit ladder step (songbookFit.ts); it's set on
+   .sb-columns and only affects the flowing body content — header/footer
+   chrome is fixed regardless of the ladder.
+   ========================================================================== */
+
+.sb-sheet {
+  container-type: inline-size;
+  font-family: Futura, 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif;
+  color: #17130f;
+  background: #fffdf9;
+}
+.sb-sheet-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  /* The margins default to the mockup's; a page shape with its own
+     (the phone page, #728) sets the --sb-inset-* variables (SongbookSheet),
+     and the layout engine budgets with the same numbers (PageInset). */
+  padding: var(--sb-inset-top, calc(3.2 * var(--sb-unit, 1cqw))) var(--sb-inset-side, calc(5.2 * var(--sb-unit, 1cqw))) var(--sb-inset-bottom, calc(2.6 * var(--sb-unit, 1cqw)));
+}
+
+.sb-head {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: calc(2 * var(--sb-unit, 1cqw));
+}
+.sb-head h1 {
+  margin: 0;
+  font-family: 'Big Caslon', Didot, 'Bodoni MT', Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  font-size: calc(3.3 * var(--sb-unit, 1cqw));
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.sb-meta {
+  font-family: Futura, 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif;
+  font-weight: 600;
+  font-size: calc(1.2 * var(--sb-unit, 1cqw));
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #4a453d;
+  white-space: nowrap;
+}
+.sb-sep {
+  /* Chart ink, theme.css (#b8ac8e measured 2.22:1 on the sheet). */
+  color: var(--mf-chart-meta, #6b6457);
+  margin: 0 0.55em;
+}
+.sb-head-rule {
+  flex: 0 0 auto;
+  height: 1px;
+  margin: calc(1 * var(--sb-unit, 1cqw)) 0 0;
+  background: linear-gradient(90deg, transparent, rgba(23, 19, 15, 0.55) 12%, rgba(23, 19, 15, 0.55) 88%, transparent);
+}
+
+.sb-stage {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding: calc(1.4 * var(--sb-unit, 1cqw)) 0;
+  /* Defense in depth (#258): the fit engine (songbookFit.ts/paginateBlocks)
+     is what's supposed to guarantee content never exceeds this box, but
+     `justify-content: center` means ANY residual over-measurement bleeds
+     symmetrically past both edges — overprinting the header above and
+     running off the page below, exactly the prod bug this guards against.
+     Clipping here makes a measurement miss degrade to "content clipped"
+     instead of "content overlapping the header," which is the safer
+     failure mode. */
+  overflow: hidden;
+}
+/* Continuation (spill) pages top-align under the header instead of the
+   single-page centered setting — a sparse page 2 otherwise floats its
+   content mid-sheet (#258 smoke round 3). */
+.sb-stage-continuation {
+  justify-content: flex-start;
+}
+/* Printed, page 1 top-aligns too (#857): centred, a chart that did not fill
+   the page printed an empty band under the title and again at the foot
+   (Monday, 136px portrait), read as the body laid out for another page. The
+   paged viewer keeps its centred setting on screen. The stage box, and so
+   pagination, is unchanged; an overrun now clips at the foot only (#258). */
+.print-page .sb-stage {
+  justify-content: flex-start;
+}
+.sb-columns {
+  column-count: var(--sb-column-count, 2);
+  column-gap: calc(4.4 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+  column-rule: 1px solid rgba(23, 19, 15, 0.16);
+}
+
+.sb-slug {
+  break-inside: avoid;
+  /* #869: never left at a column's foot, apart from its lines (paginateBlocks keeps it with them too). */
+  break-after: avoid;
+  font-family: Futura, 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif;
+  font-weight: 700;
+  font-size: calc(1.32 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: #17130f;
+  border-top: 1px solid rgba(23, 19, 15, 0.4);
+  padding-top: calc(0.5 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+  margin-bottom: calc(0.7 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+}
+/* #869: a label and its first line share this wrapper (songbookLayout.tsx).
+   WebKit ignores break-after inside columns but honours break-inside, so the
+   wrapper is what keeps them together there. It has no box of its own. */
+.sb-keep {
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  page-break-inside: avoid;
+}
+.sb-columns > .sb-slug:first-child,
+.sb-columns > .sb-keep:first-child > .sb-slug {
+  border-top: none;
+  padding-top: 0;
+}
+
+.sb-line, .sb-interlude-row {
+  break-inside: avoid;
+  font-size: calc(2 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+  line-height: 1.15;
+  margin-bottom: calc(0.55 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+}
+/* Paged viewer only: the metronome dot (spec session 2). Absolutely placed
+   in the left gutter so it changes no layout and no measurement. Solid while
+   playing; a hollow ring marks an armed start. Red matches the scroll
+   viewer's dot (Tailwind red-500). The rows' containing block is scoped to
+   the viewer so the shared print rule above is untouched. */
+.sbv-page .sb-line, .sbv-page .sb-interlude-row {
+  position: relative;
+}
+/* A first-column row starts at the stage's content edge, so the dot sits left
+   of it, where the stage's overflow clip (#258) would hide it. Widen the
+   stage's box into the sheet's side padding (5.2 units) by 2.6 units each side
+   and pad it back by the same amount: the content box, and so every column
+   width and every measurement, is unchanged, the #258 clip stays on, and the
+   gutter the dot draws in (at most 1.8 units) is now inside the clip. */
+.sbv-page .sb-stage {
+  margin-left: calc(-2.6 * var(--sb-unit, 1cqw));
+  margin-right: calc(-2.6 * var(--sb-unit, 1cqw));
+  padding-left: calc(2.6 * var(--sb-unit, 1cqw));
+  padding-right: calc(2.6 * var(--sb-unit, 1cqw));
+}
+.sb-dot {
+  box-sizing: border-box;
+  position: absolute;
+  left: -0.9em;
+  top: 0.25em;
+  /* 20% larger than the first cut (0.5em), which read as a speck on an iPad
+     (Nico, 2026-10-03). The left edge stays put so the stage clip still
+     clears it; the dot grows toward the text. */
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: rgb(239, 68, 68);
+  pointer-events: none;
+}
+/* An armed start is solid too (Nico, 2026-10-03): at this size a 2px ring had
+   no visible hole. `.sb-dot-armed` and `data-dot="armed"` stay on the element
+   for tests and for a later distinct look. */
+.sb-cell {
+  display: inline-block;
+  position: relative;
+  padding-top: 1.02em;
+  vertical-align: bottom;
+}
+.sb-chord {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  font-family: Futura, 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif;
+  font-weight: 700;
+  font-size: 0.84em;
+  letter-spacing: 0.01em;
+  color: #17130f;
+}
+.sb-chord sup {
+  font-size: 0.6em;
+  font-weight: 400;
+  margin-left: 0.03em;
+}
+.sb-acc {
+  font-size: 0.92em;
+}
+.sb-lyric {
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Athelas, Georgia, 'Times New Roman', serif;
+  font-size: 1em;
+  line-height: 1.15;
+}
+
+/* #316: a chord with no lyric under it inside a lyric line. The original
+   .sb-cell scheme (absolute chord over an in-flow lyric; #740 replaced it in
+   lyric rows with the grid below) collapsed here:
+   no lyric means a zero-width, padding-only box, and vertical-align:
+   bottom drops that box — chord included — to the lyric baseline, jammed
+   into the next cell's text. In-flow at the top instead: the chord holds
+   the chord line and contributes real width, so the next cell starts
+   after it. */
+.sb-cell-chord-only {
+  vertical-align: top;
+  padding-top: 0;
+}
+.sb-cell-chord-only .sb-chord {
+  position: static;
+}
+
+/* #740: in a lyric row the chord was absolutely placed over its lyric, so it
+   added no width to its cell, and a long chord over a short lyric ran over
+   the next barline into the next bar's chord (All of Me, section C, bar 3:
+   "Em7b5/Bb" over "go", into "A7"). A two-row inline grid instead: the chord
+   in flow on the first row, the lyric on the second, so the cell, and with
+   it the bar, is at least as wide as its chord; the row's other cells move
+   along (and the row wraps sooner) rather than the chord overprinting them.
+   The first row is the 1.02em the padding used to reserve, so the lyric
+   sits where it did and the row is as tall as it was. A cell with no chord
+   (a line's leading lyric) keeps the same empty first row. Shared with
+   print, which had the same overrun; the hidden measuring passes use this
+   stylesheet too, so pagination measures what is drawn. */
+.sb-line .sb-cell:not(.sb-cell-chord-only) {
+  display: inline-grid;
+  grid-template-rows: 1.02em auto;
+  padding-top: 0;
+}
+.sb-line .sb-cell:not(.sb-cell-chord-only) > .sb-chord {
+  position: static;
+  grid-row: 1;
+}
+.sb-line .sb-cell:not(.sb-cell-chord-only) > .sb-lyric {
+  grid-row: 2;
+}
+
+/* #746: with the cell at least as wide as its chord, a caret mid-word under
+   a wide chord ("at^tention" under Em7b5/Bb) leaves a gap inside the word.
+   The lyric becomes a flex row and the extender takes the slack from the
+   end of the text to the cell's right edge: a thin line that straddles
+   the baseline, the way engraving marks a held syllable; zero width, so
+   nothing drawn and nothing widened, in a cell whose lyric governs its
+   width. Marked up only before a cell that continues the word
+   (songbookLayout.tsx). */
+.sb-lyric-joins {
+  display: flex;
+  align-items: baseline;
+}
+.sb-join {
+  flex: 1 1 0;
+  min-width: 0;
+  border-bottom: 0.06em solid currentColor;
+  /* The gap between the text and the stroke is clipped off the stroke's
+     own left end, not a margin, so a zero-width extender adds nothing to
+     the cell. */
+  clip-path: inset(0 0 0 0.1em);
+  /* Tuned by eye (2026-10-17): the stroke straddles the baseline, as an
+     engraved extender does; higher it read as a dash ("at—"). */
+  transform: translateY(0.04em);
+}
+
+/* #258 defect A: this row was `text-align: center`, drifting right of the
+   left-flush rhythm every other row on the page keeps (.sb-line has no
+   text-align rule at all — same left margin as the rest of the column).
+   Left-aligned instead; no rule needed since block-level left-flush is the
+   default. */
+.sb-interlude-row .sb-cell {
+  padding-top: 0;
+}
+.sb-chord-static {
+  position: static;
+  font-size: calc(1.8 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+  margin: 0 0.7em;
+}
+/* Without this, the first chord in a left-aligned interlude row would still
+   carry its left margin as a phantom indent off the column's left edge. */
+.sb-interlude-row .sb-cell:first-child .sb-chord-static {
+  margin-left: 0;
+}
+
+.sb-note {
+  break-inside: avoid;
+  text-align: center;
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Athelas, Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: calc(1.32 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+  color: #4a453d;
+  margin-bottom: calc(0.55 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+}
+
+.sb-gap {
+  height: calc(1.75 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+}
+
+.sb-foot {
+  flex: 0 0 auto;
+  text-align: center;
+  font-family: Futura, 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif;
+  font-size: calc(0.98 * var(--sb-unit, 1cqw));
+  letter-spacing: 0.08em;
+  /* Chart ink, theme.css (#8a8375 measured 3.70:1 on the sheet). */
+  color: var(--mf-chart-meta, #6b6457);
+  margin-top: calc(1 * var(--sb-unit, 1cqw));
+}
+
+/* Barlines (BarStock paged viewer, spec decision 3). Off in print. */
+.sb-bar {
+  display: inline-block;
+  width: 0;
+  height: 2.1em;
+  margin: 0 0.35em;
+  border-left: 1px solid rgba(23, 19, 15, 0.45);
+  vertical-align: bottom;
+}
+.sb-interlude-row .sb-bar {
+  height: 1.1em;
+}
+/* #667 "chords only": the bar sits in the chord row and stops above the
+   lyric. Same width and margins as the full bar, so wrapping and page
+   breaks are identical; only the height and the anchor change. */
+.sb-bars-chords .sb-line .sb-bar {
+  height: 1.1em;
+  vertical-align: top;
+}
+
+/* #1087, the chords view only (SongbookSheet `squareRows`; print never sets
+   it): square rows. A row is a grid of --sb-bars-per-row equal tracks (set on
+   .sb-columns), and each bar is one `.sb-square-measure` wrapper, a track, so
+   bars line up down the page. Inside a bar the cells keep their inline
+   layout and every rule above (the chord-over-lyric grid, the barline, the
+   spaces between words), so a bar draws as it did in a flowing row; the
+   barline, when drawn, is its bar's first child. `nowrap` keeps a bar on
+   one line; the layout sizes the tracks to the widest bar. The metronome dot
+   is absolutely placed, so it takes no track and keeps its place. */
+.sb-square .sb-line,
+.sb-square .sb-interlude-row {
+  display: grid;
+  grid-template-columns: repeat(var(--sb-bars-per-row, 4), minmax(0, 1fr));
+  /* A row with more bars than a grid row holds wraps into implicit grid rows,
+     spaced as the rows are (their margin-bottom), so it is as tall as that
+     many rows: the height the fit (chordsViewFit.ts) counts. */
+  row-gap: calc(0.55 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+}
+.sb-square .sb-square-measure {
+  white-space: nowrap;
+  min-width: 0;
+}
+/* A bar with no barline of its own keeps a barline's room (its width and
+   margins, .sb-bar above), unseen and no taller than nothing, so every bar's
+   first chord sits the same distance into its track (songbookLayout.tsx). */
+.sb-square .sb-square-lead {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin: 0 0.35em;
+  border-left: 1px solid transparent;
+  vertical-align: bottom;
+}
+/* The square measuring passes (useSongbookLayout) sit outside any .sb-sheet,
+   so they would otherwise take the app's font, and the spaces between cells
+   (text in the row's own font) would measure narrower than the sheet draws
+   them: a bar measured to fit its track drew wider (#1087, final review).
+   The sheet's family, as `.sb-sheet` declares it above; the e2e checks that
+   the passes and the sheet resolve the same family. */
+.sb-square .sb-square-pass {
+  font-family: Futura, 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif;
+}
+/* The layout's natural pass only (useSongbookLayout): every bar at its own
+   max-content width, all of a row's bars on one line, so the widest bar is
+   read whole, barline and margins included. */
+.sb-square .sb-square-natural .sb-line,
+.sb-square .sb-square-natural .sb-interlude-row {
+  grid-template-columns: repeat(var(--sb-bars-per-row, 4), max-content);
+}
+/* An instrumental chord sits where a lyric row's does: right after its bar's
+   barline, or at the bar's left edge with none. Unscoped, the 0.7em left
+   margin applied after a barline but not at a bar's start, so with barlines
+   on a bar's chord moved by its place in the row. The right margin still
+   spaces two chords in one bar. */
+.sb-square .sb-interlude-row .sb-chord-static {
+  margin-left: 0;
+}
+/* A chords-only bar is a beat grid: its chords take equal shares of the bar,
+   so the second of two chords stands at the half and lines up with the third
+   of four in the bar above or below. The barline (or its unseen room) stays
+   outside the grid. Equal `fr` columns size to the widest chord when the bar
+   is measured at max-content (the natural pass), so a bar's measured width is
+   its chord count times its widest chord, and the fit counts that. */
+.sb-square .sb-interlude-row .sb-square-measure {
+  display: flex;
+  align-items: flex-end;
+}
+.sb-square .sb-square-beats {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+/* In a beat grid the column, not the margin, spaces the chords: a smaller gap
+   after each chord, since every column is as wide as the bar's widest chord
+   and the gap is paid once per beat. */
+.sb-square .sb-square-beats .sb-chord-static {
+  margin-right: 0.3em;
+}
+
+/* The paged viewer's page: any shape, scaled to the screen by --sbv-scale.
+   .sbv-page-wrap reserves the scaled box; .sbv-page is the true-size page. */
+.sbv-page-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+.sbv-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(var(--sbv-scale, 1));
+  transform-origin: top left;
+  overflow: hidden;
+}
+
+/* The phone page (#728): one narrow column, so the header stacks — title
+   over the meta line — and the title wraps instead of running off the sheet
+   (`.sb-head h1` is nowrap for the two-column page). Applied to the sheet
+   and, through `measureClass`, to the hidden header measurer, so the header
+   height the layout budgets is the height it draws. */
+.sbv-phone .sb-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(0.45 * var(--sb-unit, 1cqw));
+}
+.sbv-phone .sb-head h1 {
+  white-space: normal;
+  font-size: calc(2.8 * var(--sb-unit, 1cqw));
+  line-height: 1.05;
+}
+.sbv-phone .sb-meta {
+  white-space: normal;
+}
+/* A phone page always top-aligns: the single-page centred setting leaves the
+   top of a small screen blank and pushes the first rows down, and almost no
+   chart fits one phone page anyway. */
+.sbv-phone .sb-stage {
+  justify-content: flex-start;
+}

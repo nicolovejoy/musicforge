@@ -1,0 +1,516 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: the two dashboard accounts, Nico and Eric. Gated on uid, not
+    // email (see the telemetry match below). The telemetry, clientErrors and
+    // consents matches spell the same two uids out; keep the lists in step.
+    function isDashboardViewer() {
+      return request.auth != null
+        && request.auth.uid in ['KzlTHsP7Q9YPiRPv7QkgT30S03X2', 'g4BfZQppeWcV1rVyLvvDf5rXka52'];
+    }
+
+    // Helper: Check if user is a member of a group
+    function isGroupMember(groupId) {
+      return exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    // Helper: Check if user is an admin of a group
+    function isGroupAdmin(groupId) {
+      let memberDoc = get(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+      return memberDoc.data != null && memberDoc.data.role == 'admin';
+    }
+
+    // Helper: raw ownerId match, no membership required. Only for the member
+    // self-insert bootstrap below, where the owner cannot yet be a member of
+    // the band doc they just created (the member doc being written IS what
+    // would make isGroupMember true, so it can't gate its own creation).
+    function isRecordedOwner(groupId) {
+      let band = get(/databases/$(database)/documents/groups/$(groupId)).data;
+      return band != null && 'ownerId' in band && band.ownerId == request.auth.uid;
+    }
+
+    // Helper: the band's recorded owner (groups/{id}.ownerId). Bands created
+    // before 2026-09-06 have no ownerId until tools/backfill_band_owner.py runs;
+    // for those this is simply false. Admin role deliberately buys nothing here
+    // (#428/#429: role is client-asserted). Authority dies with membership —
+    // an owner who leaves cannot delete the band or its setlists.
+    function isBandOwner(groupId) {
+      return isRecordedOwner(groupId) && isGroupMember(groupId);
+    }
+
+    // Helper: the setlist's steward (setlists/{id}.ownerId).
+    function isSetlistOwner() {
+      return 'ownerId' in resource.data && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Helper (#1099): whether this account may share a setlist with a band.
+    // An email-and-password account must have confirmed its address first;
+    // Google and Apple sign-ins pass untouched. The app refuses first, at
+    // Share (#1097); this holds the same line for a write made outside the
+    // app. `email_verified` is an ID-token claim, so the app refreshes the
+    // token (getIdToken(true)) as soon as it sees the confirmation.
+    function mayShareWithBand() {
+      return request.auth.token.firebase.sign_in_provider != 'password' ||
+        request.auth.token.get('email_verified', false) == true;
+    }
+
+    // Users: a signed-in account may read one profile by its id (band member
+    // and setlist owner display names, the Transfer picker); nobody may list
+    // or query the collection. A query is a `list` even when it names every
+    // id, so the client reads profiles one `getDoc` at a time
+    // (`getUserDisplayNames`). Only the owner can write their own profile.
+    // NOTE: a `get` returns the whole doc, prefs maps included, not just a
+    // display name. If that matters, split a public identity-card doc from
+    // private prefs.
+    match /users/{userId} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow write: if request.auth != null && request.auth.uid == userId;
+
+      // Per-user private song annotations (#288). Rules do NOT cascade into
+      // subcollections, so this match is what makes the notes private: unlike
+      // the parent document above (gettable by id by any signed-in account),
+      // only the owning uid may read or write here. That asymmetry is the whole
+      // reason annotations are a subcollection instead of another prefs map on
+      // the profile doc — see docs/archive.md.
+      match /songAnnotations/{annotationId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Render on device switch (Task 2.8): one doc per user, set only by the
+    // admin route (POST /api/v2/admin/render-on-device, Admin SDK). The owner
+    // reads it to switch over, and the two dashboard accounts read every one
+    // (get and list: the dashboard's "Render on device, by account" panel);
+    // nobody writes it from a client, so the switch is never a Settings toggle.
+    match /renderFlags/{userId} {
+      allow read: if (request.auth != null && request.auth.uid == userId) || isDashboardViewer();
+      allow write: if false;
+    }
+
+    // #580: one write-once record per accepted terms version. The client
+    // creates it; nobody edits or deletes it. Owner and admin read.
+    match /consents/{userId}/acceptances/{version} {
+      allow read: if request.auth != null && (
+        request.auth.uid == userId ||
+        request.auth.uid in ['KzlTHsP7Q9YPiRPv7QkgT30S03X2', 'g4BfZQppeWcV1rVyLvvDf5rXka52']);
+      allow create: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['termsVersion', 'acceptedAt', 'heardAbout', 'emailOptIn', 'build'])
+        && request.resource.data.termsVersion == version
+        && request.resource.data.acceptedAt == request.time
+        && (!('heardAbout' in request.resource.data) || (
+             request.resource.data.heardAbout.keys().hasOnly(['choice', 'detail'])
+             && request.resource.data.heardAbout.choice is string
+             && request.resource.data.heardAbout.choice.size() <= 40
+             && request.resource.data.heardAbout.detail is string
+             && request.resource.data.heardAbout.detail.size() <= 200))
+        && (!('emailOptIn' in request.resource.data) || request.resource.data.emailOptIn is bool)
+        && (!('build' in request.resource.data) || request.resource.data.build is string);
+      allow update, delete: if false;
+    }
+
+    // Groups
+    match /groups/{groupId} {
+      // Members only (#429 step 5): the band doc holds its join code. Join,
+      // the join-link lookup and create all go through the backend
+      // (the /api/v2/bands routes, Admin SDK), so no client reads a band it
+      // is not in.
+      // A member's `get` of a band that no longer exists is refused, not
+      // answered with "missing": membership cannot be shown for it.
+      // One exception, `get` only: the two dashboard accounts read a band by
+      // id to name it in the Groove Sync sessions panel (`useGroupNames`).
+      allow get: if request.auth != null &&
+        (isGroupMember(groupId) || isDashboardViewer());
+      allow list: if request.auth != null && isGroupMember(groupId);
+
+      // Create: the creator may record themselves as owner, or (Build 88 and
+      // older) omit ownerId entirely. Never someone else.
+      allow create: if request.auth != null &&
+        (!('ownerId' in request.resource.data) ||
+         request.resource.data.ownerId == request.auth.uid);
+
+      // Update: members only; ownerId is immutable from the client (transfer
+      // goes through the backend); renaming is the owner's once the band has
+      // one, any member's until then (legacy bands until the backfill runs).
+      allow update: if request.auth != null && isGroupMember(groupId) &&
+        request.resource.data.get('ownerId', null) == resource.data.get('ownerId', null) &&
+        request.resource.data.get('code', null) == resource.data.get('code', null) &&
+        (request.resource.data.get('name', '') == resource.data.get('name', '') ||
+         !('ownerId' in resource.data) ||
+         resource.data.ownerId == request.auth.uid);
+
+      // Delete: the owner, or (legacy, no ownerId yet) an admin. The frozen iOS
+      // client still deletes sole-member bands directly; web uses the backend.
+      allow delete: if request.auth != null &&
+        (isBandOwner(groupId) ||
+         (!('ownerId' in resource.data) && isGroupAdmin(groupId)));
+
+      // Group members subcollection
+      match /members/{memberId} {
+        // Members can read other members, OR user can read their own (for join check)
+        allow read: if request.auth != null &&
+          (isGroupMember(groupId) || request.auth.uid == memberId);
+
+        // Membership is granted, changed and removed only by the backend.
+        // Create and Leave moved server-side in B10; no self-write exception.
+        allow create, update, delete: if false;
+      }
+
+      // Groove Sync session subcollection
+      // One doc per leader at session/{leaderUid}, plus `current`, the compat
+      // mirror old clients read (and a legacy client's real session). Only the
+      // doc's leader writes the song, page, key, rendition and playhead (#165).
+      match /session/{sessionId} {
+        // The write names the caller as leader.
+        function claimsLead() {
+          return request.resource.data.get('leaderId', null) == request.auth.uid;
+        }
+
+        // The doc may be led by the caller: their own per-leader doc, or the
+        // shared `current` doc (mirror election, legacy takeover).
+        function mayLeadHere() {
+          return sessionId == request.auth.uid || sessionId == 'current';
+        }
+
+        // The caller leads this doc as it stands.
+        function leadsNow() {
+          return resource.data.get('leaderId', null) == request.auth.uid;
+        }
+
+        // join / heartbeat / leave: the write changes nothing but the caller's
+        // own entry under `participants`.
+        function onlyOwnParticipantEntry() {
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants']) &&
+            request.resource.data.get('participants', {})
+              .diff(resource.data.get('participants', {}))
+              .affectedKeys().hasOnly([request.auth.uid]);
+        }
+
+        // Any group member can read the session
+        allow read: if request.auth != null && isGroupMember(groupId);
+
+        // Start leading (shareSong), or establish `current` (mirror, legacy).
+        allow create: if request.auth != null && isGroupMember(groupId) &&
+          claimsLead() && mayLeadHere();
+
+        // The leader writes anything but may not hand leaderId on; a member
+        // may replace a doc they may lead (takeover); a follower writes only
+        // their own participant entry.
+        allow update: if request.auth != null && isGroupMember(groupId) &&
+          ((leadsNow() && claimsLead()) ||
+           (claimsLead() && mayLeadHere()) ||
+           onlyOwnParticipantEntry());
+
+        // Any member may end a session: the leader's Stop Sharing, a
+        // follower's End for everyone or leader-timeout end (#55), and the
+        // reader-side 15-minute stale cleanup.
+        allow delete: if request.auth != null && isGroupMember(groupId);
+      }
+    }
+
+    // ---- setlist sharing helpers (#560, rethink wave 2a) ----
+    //
+    // A setlist carries `shares: [{ kind: 'group' | 'user' | 'link', id }]`,
+    // and `groupId` mirrors the FIRST group share for the duration of the
+    // migration. `ownerId` is the owner. 'link' shares deliberately grant
+    // nothing — that is wave 5.
+    //
+    // WHY READ DOES NOT WALK `shares` FOR GROUPS (measured 2026-09-17 against
+    // the emulator, not assumed). Rules cannot loop, so the plan was to unroll
+    // the first five entries: `shares[0].kind == 'group' && isGroupMember(...)`
+    // and so on. That WORKS for a single-document `get` and FAILS for the
+    // client's list query. Under
+    //   where('shares', 'array-contains-any', [...]) + orderBy('updatedAt')
+    // the engine refuses any method call on the very field the query filters:
+    // `shares.size()` comes back "Function not found error: Name: [size]. for
+    // 'list'", indexing comes back "Name: [[]]". The same expressions evaluate
+    // fine on that field under a query that filters on something else, so this
+    // is specific to the array-contains-any field, not to list requests. Only
+    // `shares.hasAny([...])` survives, and only when the query's own filter
+    // values imply it.
+    //
+    // So group reads go through the mirrored `groupId` (a scalar the engine
+    // will materialize under `where('groupId', 'in', [...])`, which is how the
+    // shipped client already lists), and the user-share read goes through
+    // `hasAny`, which the matching array-contains-any query implies.
+    // Consequence for callers: a group share that is NOT mirrored into
+    // `groupId` grants no read. Group share #2 and later are decoration until
+    // the mirror is replaced (wave 4+).
+
+    // The caller is named directly by a user share. Pure map equality, no
+    // document reads. Provable under
+    // where('shares','array-contains-any',[{kind:'user',id:uid}]).
+    function hasUserShare() {
+      return 'shares' in resource.data &&
+        resource.data.shares.hasAny([{'kind': 'user', 'id': request.auth.uid}]);
+    }
+
+    // On CREATE the whole document is in hand, so the unroll is safe here —
+    // create is never a list request. Entry i is acceptable if it is absent,
+    // is not a group share, or is a group the creator actually belongs to.
+    function createShareOkAt(shares, i) {
+      return shares.size() <= i ||
+        shares[i].get('kind', '') != 'group' ||
+        isGroupMember(shares[i].get('id', '__none__'));
+    }
+
+    // At most five shares on create: more than that cannot be validated
+    // without a loop, and an unvalidated group share must not be writable.
+    function createSharesOk(shares) {
+      return shares is list && shares.size() <= 5 &&
+        createShareOkAt(shares, 0) &&
+        createShareOkAt(shares, 1) &&
+        createShareOkAt(shares, 2) &&
+        createShareOkAt(shares, 3) &&
+        createShareOkAt(shares, 4);
+    }
+
+    // On UPDATE, a group share the document already carries is kept as-is
+    // even if the owner has since left that band: re-validating membership on
+    // an unchanged entry would leave a departed owner able only to detach
+    // (#566 re-review 2). A NEW or changed group share must still be a band
+    // the writer belongs to. `hasAny` is map equality on a single-document
+    // write (update is never a list request), so it is safe here.
+    function updateShareOkAt(shares, oldShares, i) {
+      return shares.size() <= i ||
+        shares[i].get('kind', '') != 'group' ||
+        oldShares.hasAny([shares[i]]) ||
+        isGroupMember(shares[i].get('id', '__none__'));
+    }
+
+    function updateSharesOk(shares, oldShares) {
+      return shares is list && shares.size() <= 5 &&
+        oldShares is list &&
+        updateShareOkAt(shares, oldShares, 0) &&
+        updateShareOkAt(shares, oldShares, 1) &&
+        updateShareOkAt(shares, oldShares, 2) &&
+        updateShareOkAt(shares, oldShares, 3) &&
+        updateShareOkAt(shares, oldShares, 4);
+    }
+
+    // Invariant: `groupId` mirrors shares[0] exactly, checked on create AND
+    // update (never on read — reads can't safely walk `shares`, see above).
+    // groupId absent/null => no entry in shares[0..4] may be a group share.
+    // groupId set => shares[0] must be that exact group share; additional
+    // group shares at 1..4 are the documented decoration (see the long note
+    // above) and are not constrained here. Every index is guarded with
+    // `size() > i &&` so this never faults past the array's real length,
+    // same style as createShareOkAt. `shares` defaults to [] when the
+    // incoming doc has none — pre-migration docs on update, never on create
+    // (create requires `shares` outright, see below).
+    function mirrorOk(data) {
+      let shares = data.get('shares', []);
+      let groupId = data.get('groupId', null);
+      return (groupId == null &&
+        !(shares.size() > 0 && shares[0].get('kind', '') == 'group') &&
+        !(shares.size() > 1 && shares[1].get('kind', '') == 'group') &&
+        !(shares.size() > 2 && shares[2].get('kind', '') == 'group') &&
+        !(shares.size() > 3 && shares[3].get('kind', '') == 'group') &&
+        !(shares.size() > 4 && shares[4].get('kind', '') == 'group')) ||
+        (groupId != null &&
+         shares.size() > 0 && shares[0].get('kind', '') == 'group' &&
+         shares[0].get('id', '') == groupId);
+    }
+
+    // Setlists (#560, rethink wave 2a; supersedes the #429 step 2 rules of
+    // 2026-09-06). Ownership, not band membership, is the unit of authority:
+    //
+    //   read   — the owner, a member of the mirrored `groupId`, or a named
+    //            user share.
+    //   create — the creator owns it; `shares` must be present (a list);
+    //            `groupId` is optional but must be a band they belong to,
+    //            and setting it needs `mayShareWithBand()` (#1099);
+    //            every group share must be theirs too; the groupId/shares[0]
+    //            mirror invariant holds (`mirrorOk`).
+    //   update — OWNER ONLY. This deliberately REMOVES the any-member content
+    //            edit that shipped on 2026-09-06: a non-owner who wants to
+    //            change a setlist copies it. `groupId` may move to null or to
+    //            any band the OWNER belongs to — "share after creation",
+    //            ruled 2026-09-17 night — with the share cap, membership of
+    //            any NEW group share (`updateSharesOk`) and `mirrorOk`
+    //            re-checked on every update.
+    //            `ownerId` is pinned except for Transfer — the current owner,
+    //            and only the current owner, may hand it to another uid, and
+    //            only to a uid with a `users/{uid}` doc ("transfer target
+    //            must exist", ruled 2026-09-17 night). The client transfers
+    //            by writing the new `ownerId` and, in the same write,
+    //            appending `{kind:'user', id: <previous owner>}` to `shares`
+    //            so the previous owner keeps read access.
+    //   delete — OWNER ONLY. The band owner loses delete on setlists they do
+    //            not own; disband still snapshots via the Admin SDK, which
+    //            bypasses rules entirely.
+    match /setlists/{setlistId} {
+      allow read: if request.auth != null && (
+        isSetlistOwner() ||
+        (resource.data.get('groupId', null) != null &&
+         isGroupMember(resource.data.groupId)) ||
+        hasUserShare()
+      );
+
+      allow create: if request.auth != null &&
+        request.resource.data.ownerId == request.auth.uid &&
+        (request.resource.data.get('groupId', null) == null ||
+         (isGroupMember(request.resource.data.groupId) && mayShareWithBand())) &&
+        'shares' in request.resource.data &&
+        createSharesOk(request.resource.data.shares) &&
+        mirrorOk(request.resource.data);
+
+      // Membership is checked only when `groupId` CHANGES (attach or
+      // switch); an owner who has left the band keeps editing a setlist whose
+      // groupId is untouched (#566 re-review 2). The mirror invariant is
+      // skipped for a pre-migration doc — neither the stored nor the incoming
+      // doc carries `shares`, and `groupId` is unchanged — so its owner can
+      // still rename it before `migrate_setlist_shares.py --apply` runs
+      // (#566 re-review 1). Attaching or switching a group goes through the
+      // mirror, and a migrated doc can never drop back to the shares-less shape.
+      // An attach or switch also needs `mayShareWithBand()` (#1099); an
+      // unchanged `groupId` or a detach does not, so an owner who has not yet
+      // confirmed their address keeps editing a setlist already shared.
+      allow update: if request.auth != null && isSetlistOwner() &&
+        (request.resource.data.get('groupId', null) == resource.data.get('groupId', null) ||
+         request.resource.data.get('groupId', null) == null ||
+         (isGroupMember(request.resource.data.groupId) && mayShareWithBand())) &&
+        (request.resource.data.get('ownerId', null) == resource.data.get('ownerId', null) ||
+         (request.resource.data.ownerId is string &&
+          request.resource.data.ownerId.size() > 0 &&
+          exists(/databases/$(database)/documents/users/$(request.resource.data.ownerId)))) &&
+        updateSharesOk(request.resource.data.get('shares', []),
+                       resource.data.get('shares', [])) &&
+        ((!('shares' in resource.data) && !('shares' in request.resource.data) &&
+          request.resource.data.get('groupId', null) == resource.data.get('groupId', null)) ||
+         mirrorOk(request.resource.data));
+
+      allow delete: if request.auth != null && isSetlistOwner();
+    }
+
+    // Copies of setlists deleted by a band disband (#427). Written only by the
+    // backend via the Admin SDK; operator-recoverable with
+    // tools/restore_deleted_setlists.py, never client-visible.
+    match /deletedSetlists/{setlistId} {
+      allow read, write: if false;
+    }
+
+    // Published songs catalog - readable by authenticated users.
+    // Writes are backend-Admin-SDK-only (catalog sync, songwriter publish/save,
+    // metadata PATCH, delete all go through app.py, which bypasses rules);
+    // no client write path exists, so don't leave one open as attack surface.
+    match /publishedSongs/{songId} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if false;
+    }
+
+    // Catalog metadata the song docs do not carry: the Include version per
+    // provider and the chart-options registry (one doc, `current`). Written by
+    // the catalog sync through the Admin SDK (catalog_sync.py), which bypasses
+    // rules. Separate from _metadata/catalogSync, which holds the sync's claim
+    // state and is matched by no rule.
+    match /catalogMeta/{docId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Publishers (bundle redesign, Task 11). A chart's canonical id is
+    // `publisher/song-id`; the doc id IS the publisher slug, claimed by one
+    // account, first come first served. Create-only: no update, no delete, so
+    // a claimed slug can never be overwritten (a write to an existing doc is
+    // an update and is refused). One slug per account is a client check
+    // (getMyPublisher before claiming) — rules cannot query, and a second
+    // slug for one uid is a nuisance, not a security issue. Slug grammar
+    // matches the publisher half of a chart id (bundleManifest.ts).
+    match /publishers/{slug} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && slug.matches('^[a-z0-9][a-z0-9-]{0,31}$')
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'claimedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.claimedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Camp dashboard (2026-08-29): read-only for Nico + Eric; clients never
+    // write — the backend writes via the Admin SDK. Gated on uid, not email:
+    // Eric signs in with Apple, whose token email is a rotatable private-relay
+    // address, not a stable identifier.
+    match /telemetry/{docId} {
+      allow read: if request.auth != null && request.auth.uid in ['KzlTHsP7Q9YPiRPv7QkgT30S03X2', 'g4BfZQppeWcV1rVyLvvDf5rXka52'];
+      allow write: if false;
+    }
+
+    // clientErrors (#289): read-only for Nico + Eric; written only by the
+    // backend's POST /api/client-errors via the Admin SDK (which bypasses
+    // rules). Gated on uid — see the telemetry match above for why.
+    match /clientErrors/{docId} {
+      allow read: if request.auth != null && request.auth.uid in ['KzlTHsP7Q9YPiRPv7QkgT30S03X2', 'g4BfZQppeWcV1rVyLvvDf5rXka52'];
+      allow write: if false;
+    }
+
+    // Derived BarStock charts (#267) - machine-converted from LilyPond sources.
+    // Written only by tools/materialize_barstock_derived.py via the Admin SDK,
+    // which bypasses rules; clients read them and never write.
+    match /derivedCharts/{chartId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Songwriter drafts - owner-only read/write
+    match /songwriterDrafts/{draftId} {
+      allow read, update, delete: if request.auth != null &&
+        request.auth.uid == resource.data.ownerId;
+      allow create: if request.auth != null &&
+        request.auth.uid == request.resource.data.ownerId;
+
+      // Version history - inherits owner check from parent draft
+      match /versions/{versionId} {
+        allow read, create: if request.auth != null &&
+          get(/databases/$(database)/documents/songwriterDrafts/$(draftId)).data.ownerId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Audit log - append only, readable by group members. Rows are written
+    // only by the backend through the Admin SDK (band_ops.py and the admin
+    // routes in app.py), which bypasses rules; no client writes one.
+    match /auditLog/{logId} {
+      allow read: if request.auth != null &&
+        resource.data.groupId != null &&
+        isGroupMember(resource.data.groupId);
+
+      allow write: if false;
+    }
+
+    // ========================================
+    // Showcase - Photo Gallery Collections
+    // ========================================
+
+    // Helper: Check if user is a Showcase collection contributor
+    function isShowcaseContributor(collectionId) {
+      let collectionDoc = get(/databases/$(database)/documents/showcaseCollections/$(collectionId));
+      return collectionDoc.data != null && (
+        request.auth.uid == collectionDoc.data.ownerId ||
+        request.auth.token.email in collectionDoc.data.invitedEmails
+      );
+    }
+
+    // Showcase collections - public read, owner write
+    match /showcaseCollections/{collectionId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null &&
+        request.auth.uid == resource.data.ownerId;
+    }
+
+    // Showcase assets - public read, contributor create
+    match /showcaseAssets/{assetId} {
+      allow read: if true;
+      allow create: if request.auth != null &&
+        isShowcaseContributor(request.resource.data.collectionId);
+      allow update, delete: if request.auth != null && (
+        request.auth.uid == resource.data.uploadedBy ||
+        isShowcaseContributor(resource.data.collectionId)
+      );
+    }
+  }
+}

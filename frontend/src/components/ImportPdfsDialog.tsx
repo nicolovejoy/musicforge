@@ -1,0 +1,490 @@
+// Chart import Phase 2 (Task 8): the list for many PDFs at once. Each file's title, composer, key on the page and
+// "written for" are filled from what was read on the device and marked with where they came from; the person corrects
+// them or leaves a file out, then imports. The saving view then shows the queue's progress and stays open until the
+// batch ends (Decision 11). The logic lives in utils/importReviewLogic.ts and utils/importQueueLogic.ts; chrome comes
+// from the shared Modal, as AddChartDialog's does.
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
+import copy from '@/content/pdfDetails.json';
+import { useStorage } from '@/contexts/StorageContext';
+import { useImportQueue } from '@/hooks/useImportQueue';
+import { useImportReading } from '@/hooks/useImportReading';
+import { usePublisher } from '@/hooks/usePublisher';
+import type { ReadResult } from '@/services/importGuess';
+import type { Instrument, SongSummary } from '@/types/catalog';
+import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
+import {
+  catalogTitleIndex,
+  filesLabel,
+  heldChartsOfShelf,
+  importItemsOf,
+  importSourceLine,
+  initialReview,
+  isBlockingNote,
+  noteLine,
+  pageKeyLabel,
+  pagesLabel,
+  reviewReducer,
+  reviewSummary,
+  rowNotes,
+  type DraftField,
+  type GuessMark,
+  type ReviewRow,
+  type RowNote,
+} from '@/utils/importReviewLogic';
+import { PAGE_KEY_CHOICES, WRITTEN_FOR_VALUES, writtenForDefault } from '@/utils/pdfDetailsLogic';
+import { Modal } from './Modal';
+
+const NOOP = () => {};
+
+// One template for the column headers and every row, from md up; the file column is at least 14rem, so a file name
+// wraps at its breaks (fileNameWithBreaks), not inside a word. Below md a row stacks on two columns: the file line
+// beside its button, Title, Composer, then Key and Written for side by side.
+const ROW_GRID =
+  'grid grid-cols-2 gap-x-3 gap-y-2 md:grid-cols-[minmax(14rem,1.4fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_6rem] md:items-start';
+
+/** A file name with a line break allowed after each "_", "." and "-" (spaces allow one already), so
+ *  "after_youve_gone_Bb_tenor.pdf" wraps between its words; `break-words` stays the last resort. */
+function fileNameWithBreaks(name: string): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  let start = 0;
+  for (let i = 0; i < name.length - 1; i += 1) {
+    if (name[i] === '_' || name[i] === '.' || name[i] === '-') {
+      parts.push(name.slice(start, i + 1), <wbr key={i} />);
+      start = i + 1;
+    }
+  }
+  parts.push(name.slice(start));
+  return parts;
+}
+
+const FIELD_BASE = 'w-full min-h-11 px-2 py-2 border-2 text-ink-strong rounded-none';
+const FIELD_MARKED = 'bg-accent-tint border-accent';
+const FIELD_NOT_FOUND = 'bg-surface border-line-strong border-dashed';
+const FIELD_PLAIN = 'bg-surface border-line';
+
+const BUTTON_SECONDARY =
+  'min-h-11 px-4 bg-surface-raised hover:bg-surface-active text-ink-strong rounded-none font-medium';
+const BUTTON_PRIMARY =
+  'min-h-11 px-4 bg-accent-tint text-ink-strong border-2 border-line rounded-none font-medium disabled:opacity-50';
+
+export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, onClose }: {
+  files: readonly File[];
+  instrument: Instrument | null;
+  /** App's merged catalog: the person's Drive rows are the duplicate check's held charts. */
+  shelf: readonly SongSummary[];
+  hostedRows: readonly SongSummary[];
+  takenChartIds: ReadonlySet<string>;
+  onClose: () => void;
+}) {
+  const { store, mutate } = useStorage();
+  const { publisher, loading: publisherLoading } = usePublisher();
+  const headingId = useId();
+
+  const [state, dispatch] = useReducer(reviewReducer, undefined, () =>
+    initialReview(files, writtenForDefault(instrument)),
+  );
+  const catalog = useMemo(() => catalogTitleIndex(hostedRows), [hostedRows]);
+  const held = useMemo(() => heldChartsOfShelf(shelf), [shelf]);
+  // The shelf changes as files save; each READ takes the held charts of that moment.
+  const heldRef = useRef(held);
+  useEffect(() => {
+    heldRef.current = held;
+  }, [held]);
+
+  const onRead = useCallback(
+    (id: string, r: ReadResult) => dispatch({ type: 'READ', id, ...r, held: heldRef.current }),
+    [],
+  );
+  useImportReading(state.rows, catalog, onRead);
+
+  const notes = useMemo(() => rowNotes(state, held, catalog), [state, held, catalog]);
+  const summary = reviewSummary(state, notes);
+
+  const filesByRow = useMemo(() => new Map(state.rows.map((r) => [r.id, r.file])), [state.rows]);
+  const queue = useImportQueue(filesByRow, {
+    listCharts: () => (store ? store.listCharts() : Promise.reject(new Error('Storage is not connected'))),
+    upload: (t, f, i, o) => mutate((s) => s.uploadPdf(t, f, i, o)),
+    ...(publisher && !publisherLoading ? { publisherSlug: publisher.slug } : {}),
+    takenChartIds,
+  });
+  const running = queue.running;
+  const [phase, setPhase] = useState<'review' | 'saving'>('review');
+
+  const startImport = () => {
+    if (!summary.canImport) return;
+    queue.start(importItemsOf(state, notes));
+    setPhase('saving');
+  };
+
+  return (
+    <Modal
+      onClose={running ? NOOP : onClose}
+      closeOnBackdropClick={!running}
+      titleId={headingId}
+      backdropTestId="import-pdfs-backdrop"
+      panelClassName="bg-panel border-2 border-line rounded-none w-full max-w-6xl max-h-[90vh] flex flex-col shadow-2xl"
+    >
+      {phase === 'review' ? (
+        <ReviewView
+          headingId={headingId}
+          rows={state.rows}
+          notes={notes}
+          summary={summary}
+          onEdit={(id, field, value) => dispatch({ type: 'EDIT', id, field, value })}
+          onSkip={(id) => dispatch({ type: 'SKIP', id })}
+          onInclude={(id) => dispatch({ type: 'INCLUDE', id })}
+          onCancel={onClose}
+          onImport={startImport}
+        />
+      ) : (
+        <SavingView
+          headingId={headingId}
+          items={queue.state.items}
+          stopping={queue.state.stopping}
+          running={running}
+          onStop={queue.stop}
+          onRetry={queue.retry}
+          onRetryAll={queue.retryAll}
+          onDone={onClose}
+        />
+      )}
+    </Modal>
+  );
+}
+
+function ReviewView({ headingId, rows, notes, summary, onEdit, onSkip, onInclude, onCancel, onImport }: {
+  headingId: string;
+  rows: readonly ReviewRow[];
+  notes: ReadonlyMap<string, readonly RowNote[]>;
+  summary: ReturnType<typeof reviewSummary>;
+  onEdit: (id: string, field: DraftField, value: string) => void;
+  onSkip: (id: string) => void;
+  onInclude: (id: string) => void;
+  onCancel: () => void;
+  onImport: () => void;
+}) {
+  const fieldIdBase = useId();
+  // The legend's "Not found" also describes every field drawn dashed.
+  const notFoundId = useId();
+  // Invalid files are never read, so the count is of the files that are, left out or not (summary.reading counts only
+  // the included ones, which hold up Import).
+  const readable = rows.filter((r) => r.invalid === null);
+  const readDone = readable.filter((r) => r.read === 'done').length;
+  const summaryLine = (summary.pages === 0 ? copy.import.summaryNoPages : copy.import.summary)
+    .replace('{files}', filesLabel(summary.included))
+    .replace('{pages}', pagesLabel(summary.pages));
+
+  return (
+    <>
+      <div className="p-4 border-b border-line space-y-2">
+        <h3 id={headingId} className="text-lg font-bold text-ink-strong">
+          {copy.import.headingMany.replace('{count}', String(rows.length))}
+        </h3>
+        <p className="text-sm text-ink-muted">{copy.import.intro}</p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="inline-block w-5 h-4 bg-accent-tint border-2 border-accent" />
+            {copy.import.legendRead}
+          </span>
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="inline-block w-5 h-4 bg-surface border-2 border-dashed border-line-strong" />
+            <span id={notFoundId}>{copy.import.legendNotFound}</span>
+          </span>
+          <span role="status" className="text-ink-strong">
+            {readDone < readable.length
+              ? copy.import.readingProgress
+                .replace('{done}', String(readDone))
+                .replace('{total}', String(readable.length))
+              : ''}
+          </span>
+        </div>
+      </div>
+
+      <div className={`hidden md:grid ${ROW_GRID} px-4 py-2 border-b border-line text-xs font-medium text-ink-muted`}>
+        <span>{copy.import.columns.file}</span>
+        <span>{copy.import.columns.title}</span>
+        <span>{copy.import.columns.composer}</span>
+        <span>{copy.import.columns.key}</span>
+        <span>{copy.import.columns.writtenFor}</span>
+        <span />
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        {rows.map((row) => (
+          <ReviewRowView
+            key={row.id}
+            row={row}
+            notes={notes.get(row.id) ?? []}
+            idBase={`${fieldIdBase}-${row.id}`}
+            notFoundId={notFoundId}
+            onEdit={(field, value) => onEdit(row.id, field, value)}
+            onSkip={() => onSkip(row.id)}
+            onInclude={() => onInclude(row.id)}
+          />
+        ))}
+      </div>
+
+      <div className="p-4 border-t border-line flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="space-y-1 text-sm">
+          <p className="text-ink-muted">{summaryLine}</p>
+          <p role="status" className="text-danger">{summary.blocked > 0 ? copy.import.needsChange : ''}</p>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={onCancel} className={`flex-1 md:flex-none ${BUTTON_SECONDARY}`}>
+            {copy.import.cancel}
+          </button>
+          <button type="button" onClick={onImport} disabled={!summary.canImport}
+            className={`flex-1 md:flex-none ${BUTTON_PRIMARY}`}>
+            {copy.import.importCount.replace('{count}', String(summary.included))}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** How a field is drawn: tinted when a guess filled it, dashed when nothing was found for it. */
+function fieldLook(mark: GuessMark | undefined, notFound: boolean): string {
+  if (mark) return `${FIELD_BASE} ${FIELD_MARKED}`;
+  if (notFound) return `${FIELD_BASE} ${FIELD_NOT_FOUND}`;
+  return `${FIELD_BASE} ${FIELD_PLAIN}`;
+}
+
+function ReviewRowView({ row, notes, idBase, notFoundId, onEdit, onSkip, onInclude }: {
+  row: ReviewRow;
+  notes: readonly RowNote[];
+  idBase: string;
+  notFoundId: string;
+  onEdit: (field: DraftField, value: string) => void;
+  onSkip: () => void;
+  onInclude: () => void;
+}) {
+  const meta =
+    row.read === 'pending'
+      ? copy.import.reading
+      : [pagesLabel(row.pages), row.hasText === false ? copy.import.noText : '']
+        .filter((part) => part !== '')
+        .join(', ');
+
+  /** One field's look, tooltip and description: a guess's source line when marked, "Not found" when dashed. A field
+   *  the person changed is never drawn as not found. */
+  const look = (field: DraftField, empty: boolean) => {
+    const mark = row.marks[field];
+    const notFound = !mark && !row.edited.includes(field) && empty;
+    const sourceId = `${idBase}-${field}`;
+    return {
+      className: fieldLook(mark, notFound),
+      title: mark ? importSourceLine(mark) : undefined,
+      'aria-describedby': mark ? sourceId : notFound ? notFoundId : undefined,
+      source: mark ? <span id={sourceId} className="sr-only">{importSourceLine(mark)}</span> : null,
+    };
+  };
+  const title = look('title', row.draft.title === '');
+  const composer = look('composer', row.draft.composer === '');
+  const pageKey = look('pageKey', row.draft.pageKey === '');
+  const writtenFor = look('writtenFor', true);
+
+  const fileLine = (
+    <div className={`flex-1 min-w-0 md:pt-2 ${row.skipped ? 'opacity-60' : ''}`}>
+      <p className="text-sm font-medium text-ink-strong break-words">{fileNameWithBreaks(row.fileName)}</p>
+      {meta !== '' && <p className="text-xs text-ink-muted">{meta}</p>}
+    </div>
+  );
+
+  return (
+    <div role="group" aria-label={row.fileName} className={`${ROW_GRID} px-4 py-3 border-b border-line`}>
+      {/* Below md the file line and its button share a row, the name wrapping beside the button. From md up the
+          wrapper dissolves into the grid and the button takes the last column. */}
+      <div className="col-span-2 flex items-start gap-2 md:contents">
+        {fileLine}
+        {row.invalid === null && (
+          <div className="shrink-0 md:col-start-6 md:row-start-1 md:flex md:justify-end">
+            {row.skipped ? (
+              <button type="button" aria-label={copy.import.include} onClick={onInclude}
+                className="min-h-11 px-3 bg-surface-raised hover:bg-surface-active text-ink-strong border-2 border-line rounded-none text-sm font-medium">
+                {copy.import.includeShort}
+              </button>
+            ) : (
+              <button type="button" aria-label={copy.import.leaveOut} onClick={onSkip}
+                className="min-h-11 min-w-11 flex items-center justify-center text-ink-muted hover:text-ink-strong hover:bg-surface-hover rounded-none">
+                <svg aria-hidden="true" viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M3 3l10 10M13 3L3 13" />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {row.invalid === null && (
+        <>
+          <div className="col-span-2 md:col-span-1 min-w-0">
+            <label className="block">
+              <span aria-hidden="true" className="md:hidden block text-xs text-ink-muted mb-1">{copy.import.labels.title}</span>
+              <input aria-label={copy.import.labels.title} value={row.draft.title} title={title.title}
+                aria-describedby={title['aria-describedby']} className={title.className}
+                onChange={(e) => onEdit('title', e.target.value)} />
+            </label>
+            {title.source}
+          </div>
+
+          <div className="col-span-2 md:col-span-1 min-w-0">
+            <label className="block">
+              <span aria-hidden="true" className="md:hidden block text-xs text-ink-muted mb-1">{copy.import.labels.composer}</span>
+              <input aria-label={copy.import.labels.composer} value={row.draft.composer} title={composer.title}
+                placeholder={copy.import.composerPlaceholder}
+                aria-describedby={composer['aria-describedby']} className={composer.className}
+                onChange={(e) => onEdit('composer', e.target.value)} />
+            </label>
+            {composer.source}
+          </div>
+
+          <div className="col-span-1 min-w-0">
+            <label className="block">
+              <span aria-hidden="true" className="md:hidden block text-xs text-ink-muted mb-1">{copy.import.labels.key}</span>
+              <select aria-label={copy.import.labels.key} value={row.draft.pageKey} title={pageKey.title}
+                aria-describedby={pageKey['aria-describedby']} className={pageKey.className}
+                onChange={(e) => onEdit('pageKey', e.target.value)}>
+                <option value="">{copy.fields.keyNotSet}</option>
+                {PAGE_KEY_CHOICES.map((k) => <option key={k} value={k}>{pageKeyLabel(k)}</option>)}
+              </select>
+            </label>
+            {pageKey.source}
+          </div>
+
+          <div className="col-span-1 min-w-0">
+            <label className="block">
+              <span aria-hidden="true" className="md:hidden block text-xs text-ink-muted mb-1">{copy.import.labels.writtenFor}</span>
+              <select aria-label={copy.import.labels.writtenFor} value={row.draft.writtenFor} title={writtenFor.title}
+                aria-describedby={writtenFor['aria-describedby']} className={writtenFor.className}
+                onChange={(e) => onEdit('writtenFor', e.target.value)}>
+                {WRITTEN_FOR_VALUES.map((w) => <option key={w} value={w}>{copy.writtenFor[w]}</option>)}
+              </select>
+            </label>
+            {writtenFor.source}
+          </div>
+        </>
+      )}
+
+      {notes.length > 0 && (
+        <div className="col-span-2 md:col-start-2 md:col-span-5 space-y-1 text-sm">
+          {notes.map((note, i) => (
+            <p key={`${note.kind}-${i}`} className={isBlockingNote(note) ? 'text-danger' : 'text-ink-muted'}>
+              {noteLine(note)}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SavingView({ headingId, items, stopping, running, onStop, onRetry, onRetryAll, onDone }: {
+  headingId: string;
+  items: readonly QueueItem[];
+  stopping: boolean;
+  running: boolean;
+  onStop: () => void;
+  onRetry: (rowId: string) => void;
+  onRetryAll: () => void;
+  onDone: () => void;
+}) {
+  const { saved, failed, total } = queueProgress({ items, stopping });
+  const fill = (text: string) => text.replace('{saved}', String(saved)).replace('{total}', String(total));
+  const percent = total === 0 ? 0 : Math.round((saved / total) * 100);
+
+  // The Import button that had focus is gone: focus the heading. A retry's button goes as the batch runs again: the
+  // heading too. When the batch ends and the Stop button goes, focus Done.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (running) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) doneRef.current?.focus();
+  }, [running]);
+  const retry = (rowId: string) => {
+    headingRef.current?.focus();
+    onRetry(rowId);
+  };
+  const retryAll = () => {
+    headingRef.current?.focus();
+    onRetryAll();
+  };
+
+  return (
+    <>
+      <div className="p-4 border-b border-line space-y-2">
+        <h3 id={headingId} ref={headingRef} tabIndex={-1} className="text-lg font-bold text-ink-strong outline-none">
+          {copy.import.saving.heading}
+        </h3>
+        <p className="text-sm text-ink-strong">
+          <span aria-live="polite">{fill(copy.import.saving.finished)}</span>
+          {running && <> <span className="text-ink-muted">{copy.import.saving.inLibrary}</span></>}
+        </p>
+        {running && <p className="text-sm text-ink-muted">{copy.import.saving.keepOpen}</p>}
+        <div role="progressbar" aria-valuenow={saved} aria-valuemin={0} aria-valuemax={total}
+          aria-valuetext={fill(copy.import.saving.count)} aria-labelledby={headingId}
+          className="h-2 bg-surface-raised border border-line">
+          <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
+        </div>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        {items.map((item) => {
+          const details = [
+            item.details.composer ?? '',
+            pageKeyLabel(item.pageKey),
+            copy.writtenFor[item.details.writtenFor],
+          ].filter((part) => part !== '');
+          return (
+            <div key={item.rowId} role="group" aria-label={item.fileName}
+              className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 border-b border-line">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink-strong break-words">{item.title}</p>
+                <p className="text-xs text-ink-muted">{details.join(' · ')}</p>
+              </div>
+              <p className={`text-sm ${item.status === 'failed' ? 'text-danger' : item.status === 'saved' ? 'text-ink-strong' : 'text-ink-muted'}`}>
+                {copy.import.saving.status[item.status]}
+              </p>
+              {item.status === 'failed' && (
+                <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-danger">
+                    {`${item.fileName}: ${copy.import.saving.failure[item.failure ?? 'other']}`}
+                  </p>
+                  {!running && (
+                    <button type="button" onClick={() => retry(item.rowId)}
+                      className="min-h-11 px-3 bg-surface-raised hover:bg-surface-active text-ink-strong border-2 border-line rounded-none text-sm font-medium">
+                      {copy.import.saving.retry}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="p-4 border-t border-line flex flex-col gap-2 md:flex-row md:justify-end">
+        {running ? (
+          <button type="button" onClick={onStop} disabled={stopping} className={`${BUTTON_SECONDARY} disabled:opacity-50`}>
+            {stopping ? copy.import.saving.stopping : copy.import.saving.stop}
+          </button>
+        ) : (
+          <>
+            {failed >= 2 && (
+              <button type="button" onClick={retryAll} className={BUTTON_SECONDARY}>
+                {copy.import.saving.retryAll.replace('{count}', String(failed))}
+              </button>
+            )}
+            <button type="button" ref={doneRef} onClick={onDone} className={BUTTON_PRIMARY}>
+              {copy.import.saving.done}
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

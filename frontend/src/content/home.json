@@ -1,0 +1,22 @@
+{
+  "bands": {
+    "heading": "Bands",
+    "manage": "Manage bands",
+    "startOrJoin": "Start or join a band"
+  },
+  "empty": "Search for a song to open it. Songs you open show up here.",
+  "search": {
+    "hint": "Type to filter",
+    "placeholder": "Search for a song"
+  },
+  "spin": {
+    "label": "Spin",
+    "title": "Spin — pick a random song (s)"
+  },
+  "catalog": {
+    "paneLabel": "Catalog",
+    "browseAll": "Browse all {count} songs A–Z",
+    "browseEmpty": "Browse the catalog A–Z",
+    "notFoundLink": "Go to the catalog"
+  }
+}

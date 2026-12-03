@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// useSongViewer.ts pulls in '@/services/api', which imports the real Firebase
+// `auth` — un-mocked that throws auth/invalid-api-key in this env (memory
+// ci-frontend-firebase-env-trap). Not exercised by this pure-function test.
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, loading: false }) }));
+vi.mock('@/services/api', () => ({ api: { generatePDF: vi.fn() } }));
+// The connected store, set per test (null: storage not connected). `mutate`
+// runs its fn on the store and counts a version bump on success only, as the
+// real StorageContext's does (the bump is what re-lists the shelf).
+const storage = vi.hoisted(() => ({ store: null as unknown, bumps: 0 }));
+vi.mock('@/contexts/StorageContext', () => ({
+  useStorage: () => ({
+    store: storage.store,
+    mutate: async <T,>(fn: (s: unknown) => Promise<T>): Promise<T> => {
+      if (!storage.store) throw new Error('Storage is not connected');
+      const out = await fn(storage.store);
+      storage.bumps += 1;
+      return out;
+    },
+  }),
+}));
+// SubtleCrypto in jsdom rejects a Blob's buffer on the laptop; the hash is not under test.
+const H = vi.hoisted(() => 'h'.repeat(64));
+vi.mock('@/utils/bundleHash', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/bundleHash')>()),
+  sha256HexOfBlob: async () => H,
+}));
+
+import { createElement, type ReactNode } from 'react';
+import { renderHook, act } from '@testing-library/react';
+import { openUploadedPdfAction, useSongViewer } from './useSongViewer';
+import { InMemoryChartStore } from '@/storage/chartStore';
+import { InMemoryScoreMirror } from '@/storage/scoreMirror';
+import { MirrorProvider } from '@/contexts/MirrorContext';
+import { DriveError } from '@/storage/driveTypes';
+import type { SongSummary } from '@/types/catalog';
+
+beforeEach(() => {
+  storage.store = null;
+  storage.bumps = 0;
+  vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn(() => 'blob:abc') });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('openUploadedPdfAction', () => {
+  it('builds an OPEN_PDF action with uploaded metadata and an object URL', async () => {
+    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as never;
+    const action = await openUploadedPdfAction(song, getPdfBlob, { from: 'catalog', catalogIndex: 3 }, 3, 10);
+    expect(getPdfBlob).toHaveBeenCalledWith('f1');
+    expect(action).toMatchObject({
+      type: 'OPEN_PDF', pdfUrl: 'blob:abc', concertKey: 'c', catalogIndex: 3, catalogTotal: 10,
+      metadata: { songTitle: 'Blue Bossa', songID: 'drv:f1', key: 'c', defaultKey: 'c', uploaded: true, cached: true, generationTimeMs: 0 },
+    });
+  });
+
+  // Regression coverage for a real bug: every call site originally passed
+  // `s.getPdfBlob` (the bare method reference) into this builder. That works
+  // against a hand-written test fake (a plain function has no `this`), but
+  // `InMemoryChartStore.getPdfBlob` — like the real Drive-backed store — reads
+  // `this.blobs`, so calling it detached from its instance throws
+  // `TypeError: Cannot read properties of undefined (reading 'blobs')`. Using
+  // the real class here (not a fake) is what makes these two tests catch it.
+  it('rejects when getPdfBlob is passed detached from its store (this.blobs is undefined)', async () => {
+    const store = new InMemoryChartStore();
+    const chart = await store.uploadPdf('Blue Bossa', new Blob(['%PDF']));
+    const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: chart.id, song_id: `drv:${chart.id}` } as never;
+
+    await expect(openUploadedPdfAction(song, store.getPdfBlob, { from: 'catalog', catalogIndex: 0 }))
+      .rejects.toThrow();
+  });
+
+  it('resolves when getPdfBlob is called through a closure over its store (the pattern every call site uses)', async () => {
+    const store = new InMemoryChartStore();
+    const chart = await store.uploadPdf('Blue Bossa', new Blob(['%PDF']));
+    const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: chart.id, song_id: `drv:${chart.id}` } as never;
+
+    const action = await openUploadedPdfAction(song, (id) => store.getPdfBlob(id), { from: 'catalog', catalogIndex: 0 });
+    expect(action).toMatchObject({ type: 'OPEN_PDF', metadata: { uploaded: true, songTitle: 'Blue Bossa' } });
+  });
+});
+
+describe('useSongViewer: an uploaded PDF opens from the kept copy when Drive cannot be reached (Decision 9)', () => {
+  const V = 'v'.repeat(64);
+  const song = {
+    title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1', chart_sha256: V,
+  } as unknown as SongSummary;
+
+  function render(mirror: InMemoryScoreMirror | null) {
+    const onOpenError = vi.fn();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(MirrorProvider, { mirror, children });
+    const hook = renderHook(() => useSongViewer({
+      instrument: { id: 'concert', label: 'Piano', transposition: 'C', clef: 'treble' },
+      catalog: [song],
+      navigate: vi.fn() as never,
+      location: { pathname: '/browse', search: '', hash: '', state: null, key: 'k' } as never,
+      addHistoryEntry: vi.fn(),
+      getPreferredKey: () => '',
+      setPreferredKey: vi.fn().mockResolvedValue(undefined),
+      updateSetlistItem: vi.fn().mockResolvedValue(undefined),
+      buildMetadata: vi.fn() as never,
+      onOpenError,
+    }), { wrapper });
+    return { hook, onOpenError };
+  }
+
+  async function heldMirror() {
+    const mirror = new InMemoryScoreMirror();
+    await mirror.putPdf({ fileId: 'f1', version: V, blob: new Blob(['%PDF kept']), lastUsedAt: 1 });
+    return mirror;
+  }
+
+  it('Browse opens the viewer from the copy when Drive is unreachable', async () => {
+    storage.store = { getPdfBlob: vi.fn(async () => { throw new DriveError('network', 'offline'); }) };
+    const { hook } = render(await heldMirror());
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let opened: boolean | undefined;
+    await act(async () => { opened = await hook.result.current.openBrowseSong(song); });
+    expect(opened).toBe(true);
+    expect(hook.result.current.viewer).toMatchObject({ kind: 'pdf', metadata: { uploaded: true, songTitle: 'Blue Bossa' } });
+  });
+
+  it('readUploadedPdf with storage disconnected resolves from the copy', async () => {
+    const { hook, onOpenError } = render(await heldMirror());
+    const out = await hook.result.current.readUploadedPdf(song);
+    expect(out).toMatchObject({ pdfUrl: 'blob:abc', metadata: { uploaded: true } });
+    expect(onOpenError).not.toHaveBeenCalled();
+  });
+
+  it('readUploadedPdf with neither storage nor a copy rejects with today\'s text', async () => {
+    const { hook, onOpenError } = render(null);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(hook.result.current.readUploadedPdf(song)).rejects.toThrow('Connect your storage to open this chart.');
+    expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+  });
+});
+
+describe('useSongViewer: an older PDF with no hash gets one on its first open, and the shelf re-lists once (Decision 7)', () => {
+  const song = {
+    title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1',
+  } as unknown as SongSummary;
+
+  function render() {
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(MirrorProvider, { mirror: null, children });
+    return renderHook(() => useSongViewer({
+      instrument: { id: 'concert', label: 'Piano', transposition: 'C', clef: 'treble' },
+      catalog: [song],
+      navigate: vi.fn() as never,
+      location: { pathname: '/browse', search: '', hash: '', state: null, key: 'k' } as never,
+      addHistoryEntry: vi.fn(),
+      getPreferredKey: () => '',
+      setPreferredKey: vi.fn().mockResolvedValue(undefined),
+      updateSetlistItem: vi.fn().mockResolvedValue(undefined),
+      buildMetadata: vi.fn() as never,
+      onOpenError: vi.fn(),
+    }), { wrapper });
+  }
+
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+  it('records the hash once and bumps the storage version once; a second open does neither', async () => {
+    const setChartIdentity = vi.fn(async () => {});
+    storage.store = { getPdfBlob: vi.fn(async () => new Blob(['%PDF'])), setChartIdentity };
+    const hook = render();
+
+    await act(async () => { await hook.result.current.readUploadedPdf(song); });
+    await settle();
+    expect(setChartIdentity).toHaveBeenCalledTimes(1);
+    expect(setChartIdentity).toHaveBeenCalledWith('f1', { sha256: H });
+    expect(storage.bumps).toBe(1);
+
+    await act(async () => { await hook.result.current.readUploadedPdf(song); });
+    await settle();
+    expect(setChartIdentity).toHaveBeenCalledTimes(1);
+    expect(storage.bumps).toBe(1);
+  });
+
+  it('a failed backfill is caught, warns with the file id, and does not re-list', async () => {
+    const setChartIdentity = vi.fn(async () => { throw new Error('Drive 500'); });
+    storage.store = { getPdfBlob: vi.fn(async () => new Blob(['%PDF'])), setChartIdentity };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const hook = render();
+
+    await act(async () => { await hook.result.current.readUploadedPdf(song); });
+    await settle();
+    expect(setChartIdentity).toHaveBeenCalledTimes(1);
+    expect(storage.bumps).toBe(0);
+    expect(warn.mock.calls.some((c) => String(c[0]).includes('f1') && !String(c[0]).includes('Blue Bossa'))).toBe(true);
+  });
+});

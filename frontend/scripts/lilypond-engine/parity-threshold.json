@@ -1,0 +1,24 @@
+{
+ "rasterFraction": 0.0023,
+ "recordedOn": "2026-11-04",
+ "note": "Per-page differing-pixel fraction at 72 dpi (gray, |a-b| > 128) that tools/parity_compare.py allows. Set from the first full run (842 default-key Cores, browser engine 0.2.0-mf1 Cairo vs the server's LilyPond 2.26.0 + Ghostscript): median 0.000048, p95 0.00099, max 0.00221 (black-coffee); 26 of 841 were above the spike's gate-1 value. Rounded up from that max. Build 0.2.0-mf2 is the same wasm after a wasm-opt pass that only coalesces locals; it engraves 143 renditions byte-identically to mf1 apart from the PDF CreationDate, so these figures hold.",
+ "spikeGate1": 0.0011,
+ "firstRun": {
+  "date": "2026-11-04",
+  "cases": 841,
+  "median": 4.78e-05,
+  "p95": 0.000986,
+  "max": 0.002214,
+  "aboveSpikeGate": 26
+ },
+ "knownEngineFailures": [
+  {
+   "id": "joseph-joseph-yossel-yossel-מיין-יאסעל-b-C-treble-0",
+   "reason": "HarfBuzz 11.2.1 assertion shaping Hebrew text (wasm unreachable)",
+   "issue": 878,
+   "classes": [
+    "browser-failed"
+   ]
+  }
+ ]
+}

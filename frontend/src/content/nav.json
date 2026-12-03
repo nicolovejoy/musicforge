@@ -1,0 +1,9 @@
+{
+  "upload": {
+    "label": "Upload a PDF",
+    "title": "Upload a PDF from this device to your own charts",
+    "needsDriveTitle": "Connect Google Drive, then upload a PDF from this device to your own charts",
+    "connectFailed": "Couldn't reach Google Drive to connect it, so the upload didn't start. Try again.",
+    "dismiss": "Dismiss the upload message"
+  }
+}

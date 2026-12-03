@@ -1,0 +1,288 @@
+{
+  "_comment": [
+    "Cross-platform wire contract for per-user song annotations (#288).",
+    "",
+    "Read by BOTH frontend/src/services/songAnnotationsLogic.test.ts and",
+    "MusicForge/MusicForgeTests/SongAnnotationsContractTests.swift. The two",
+    "platforms write to the same Firestore collection",
+    "(users/{uid}/songAnnotations/{docId}), so any disagreement about how a song",
+    "maps to a document ID means a note typed on one platform is invisible on the",
+    "other — silently, with no error anywhere. That is the drift this file exists",
+    "to make loud.",
+    "",
+    "Design note: docs/archive.md (section 6 is the iOS plan).",
+    "",
+    "Timestamps are epoch milliseconds; null means 'not acked yet', which is what",
+    "a server timestamp reads back as until the write lands, and is deliberately",
+    "NOT the same as old."
+  ],
+
+  "_autosaveComment": [
+    "How long typing must pause before a note is written. Both platforms",
+    "autosave (there is no Save action), and a user editing the same song on a",
+    "phone and an iPad is racing two debounces against one document — so the two",
+    "windows agreeing is part of the wire contract, not a UI detail.",
+    "Web asserts this in songNoteAutosaveLogic.test.ts; iOS asserts it in",
+    "SongAnnotationsContractTests.swift, against both NoteAutosaveTiming and the",
+    "queue a shipped editor actually builds."
+  ],
+  "autosaveDebounceMs": 1000,
+
+  "docIdEscapes": [
+    {
+      "name": "a plain title is left untouched",
+      "input": "St. Thomas",
+      "expected": "St. Thomas"
+    },
+    {
+      "name": "a songID (ISO timestamp) is left untouched",
+      "input": "2024-01-01T00:00:00.000000Z",
+      "expected": "2024-01-01T00:00:00.000000Z"
+    },
+    {
+      "name": "a slash is escaped — Firestore forbids it in a document ID",
+      "input": "Love/Hate",
+      "expected": "Love%2FHate"
+    },
+    {
+      "name": "percent is escaped FIRST, so the escape is reversible",
+      "input": "100%2Fine",
+      "expected": "100%252Fine"
+    },
+    {
+      "name": "…and therefore cannot collide with the title it would otherwise encode to",
+      "input": "100/ine",
+      "expected": "100%2Fine"
+    },
+    {
+      "name": "the reserved '.' document ID is escaped",
+      "input": ".",
+      "expected": "%2E"
+    },
+    {
+      "name": "the reserved '..' document ID is escaped",
+      "input": "..",
+      "expected": "%2E%2E"
+    },
+    {
+      "name": "a dotted title is NOT escaped — only exactly '.' and '..' are reserved",
+      "input": "Mr. P.C.",
+      "expected": "Mr. P.C."
+    },
+    {
+      "name": "the reserved __*__ form escapes its first character only",
+      "input": "__proto__",
+      "expected": "%5F_proto__"
+    },
+    {
+      "name": "the shortest __*__ form still matches",
+      "input": "____",
+      "expected": "%5F___"
+    },
+    {
+      "name": "three underscores are too short to match __.*__",
+      "input": "___",
+      "expected": "___"
+    },
+    {
+      "name": "leading underscores without trailing ones do not match",
+      "input": "__proto",
+      "expected": "__proto"
+    },
+    {
+      "name": "a newline inside the underscores does not match — JS '.' excludes line terminators",
+      "input": "__a\nb__",
+      "expected": "__a\nb__"
+    },
+    {
+      "name": "a title with both a percent and a slash escapes in the documented order",
+      "input": "50%/50",
+      "expected": "50%25%2F50"
+    },
+    {
+      "name": "non-ASCII passes through unescaped",
+      "input": "Água de Beber",
+      "expected": "Água de Beber"
+    }
+  ],
+
+  "docIdClamp": {
+    "_comment": "Firestore rejects IDs over 1500 bytes outright, so a pathological title is clamped rather than thrown away. Counted in UTF-16 code units on both platforms (JS String.slice semantics), NOT grapheme clusters.",
+    "repeatChar": "a",
+    "repeatCount": 5000,
+    "expectedLength": 1200
+  },
+
+  "keying": [
+    {
+      "name": "a song with a songID keys on the songID and dual-writes the title",
+      "ref": { "songID": "2024-01-01T00:00:00.000000Z", "title": "St. Thomas" },
+      "docId": "2024-01-01T00:00:00.000000Z",
+      "compatDocId": "St. Thomas",
+      "docIds": ["2024-01-01T00:00:00.000000Z", "St. Thomas"]
+    },
+    {
+      "name": "a songID-less song keys on the title and has no second key",
+      "ref": { "songID": null, "title": "My Tune" },
+      "docId": "My Tune",
+      "compatDocId": null,
+      "docIds": ["My Tune"]
+    },
+    {
+      "name": "an empty-string songID counts as absent (drafts pass \"\" as a placeholder)",
+      "ref": { "songID": "", "title": "E.S.P." },
+      "docId": "E.S.P.",
+      "compatDocId": null,
+      "docIds": ["E.S.P."]
+    },
+    {
+      "name": "a songID equal to the title never emits the same key twice",
+      "ref": { "songID": "Same", "title": "Same" },
+      "docId": "Same",
+      "compatDocId": null,
+      "docIds": ["Same"]
+    },
+    {
+      "name": "EVERY key a write touches is escaped, not just the canonical one",
+      "ref": { "songID": "a/b", "title": "c/d" },
+      "docId": "a%2Fb",
+      "compatDocId": "c%2Fd",
+      "docIds": ["a%2Fb", "c%2Fd"]
+    }
+  ],
+
+  "resolution": [
+    {
+      "name": "the songID document wins over a stale title document (survives a retitle)",
+      "store": {
+        "2024-01-01T00:00:00.000000Z": { "text": "current note", "updatedAt": null },
+        "Old Title": { "text": "stale note", "updatedAt": null }
+      },
+      "ref": { "songID": "2024-01-01T00:00:00.000000Z", "title": "Old Title" },
+      "expectedText": "current note"
+    },
+    {
+      "name": "falls back to the title document when no songID document exists",
+      "store": { "St. Thomas": { "text": "written before the song had an id", "updatedAt": null } },
+      "ref": { "songID": "sid", "title": "St. Thomas" },
+      "expectedText": "written before the song had an id"
+    },
+    {
+      "name": "a songID-less song resolves from its title document",
+      "store": { "My Tune": { "text": "n", "updatedAt": null } },
+      "ref": { "songID": null, "title": "My Tune" },
+      "expectedText": "n"
+    },
+    {
+      "name": "an unannotated song resolves to nothing",
+      "store": {},
+      "ref": { "songID": "sid", "title": "t" },
+      "expectedText": ""
+    },
+    {
+      "name": "resolution goes through the slash escape — a slashed title is findable",
+      "store": { "Love%2FHate": { "text": "note", "updatedAt": null } },
+      "ref": { "songID": null, "title": "Love/Hate" },
+      "expectedText": "note"
+    },
+    {
+      "name": "newest wins: the title document written later beats the songID one",
+      "_why": "A session that opened before the catalog resolved can only write the title key. Strict songID-first would show the resolved session the older note and overwrite the newer text on its next save.",
+      "store": {
+        "id-1": { "text": "written first, from a resolved session", "updatedAt": 1000 },
+        "St. Thomas": { "text": "written later, before the catalog loaded", "updatedAt": 2000 }
+      },
+      "ref": { "songID": "id-1", "title": "St. Thomas" },
+      "expectedText": "written later, before the catalog loaded"
+    },
+    {
+      "name": "newest wins in the other direction too",
+      "store": {
+        "id-1": { "text": "newer", "updatedAt": 2000 },
+        "St. Thomas": { "text": "older", "updatedAt": 1000 }
+      },
+      "ref": { "songID": "id-1", "title": "St. Thomas" },
+      "expectedText": "newer"
+    },
+    {
+      "name": "an exact tie breaks songID-first",
+      "store": {
+        "id-1": { "text": "canonical", "updatedAt": 1000 },
+        "St. Thomas": { "text": "compat", "updatedAt": 1000 }
+      },
+      "ref": { "songID": "id-1", "title": "St. Thomas" },
+      "expectedText": "canonical"
+    },
+    {
+      "name": "a missing canonical timestamp means 'too new to compare', not 'old'",
+      "store": {
+        "id-1": { "text": "canonical", "updatedAt": null },
+        "St. Thomas": { "text": "compat", "updatedAt": 9 }
+      },
+      "ref": { "songID": "id-1", "title": "St. Thomas" },
+      "expectedText": "canonical"
+    },
+    {
+      "name": "a missing compat timestamp falls back songID-first as well",
+      "store": {
+        "id-1": { "text": "canonical", "updatedAt": 9 },
+        "St. Thomas": { "text": "compat", "updatedAt": null }
+      },
+      "ref": { "songID": "id-1", "title": "St. Thomas" },
+      "expectedText": "canonical"
+    },
+    {
+      "name": "a retitle cannot be poisoned by the orphaned old-title document",
+      "_why": "After a retitle the candidates are the songID doc and the CURRENT title doc; the old-title doc is not addressed by either key, however new it looks.",
+      "store": {
+        "id-1": { "text": "current", "updatedAt": 1000 },
+        "Old Title": { "text": "stale, from before the rename", "updatedAt": 5000 }
+      },
+      "ref": { "songID": "id-1", "title": "New Title" },
+      "expectedText": "current"
+    },
+    {
+      "name": "a resolved write is visible to a songID-less read (the dual-write payoff)",
+      "_why": "Before dual-write this returned nothing and the user retyped into a second document, which the next resolved save then destroyed.",
+      "store": {
+        "id-1": { "text": "capo 3", "updatedAt": 1000 },
+        "St. Thomas": { "text": "capo 3", "updatedAt": 1000 }
+      },
+      "ref": { "songID": null, "title": "St. Thomas" },
+      "expectedText": "capo 3"
+    }
+  ],
+
+  "editorInput": [
+    {
+      "name": "unchanged when the trimmed text matches what is stored",
+      "raw": "  capo 3  ",
+      "current": "capo 3",
+      "expected": { "kind": "unchanged" }
+    },
+    {
+      "name": "unchanged for an empty editor over no stored note",
+      "raw": "   ",
+      "current": null,
+      "expected": { "kind": "unchanged" }
+    },
+    {
+      "name": "clear when the editor is emptied over a stored note",
+      "raw": "  ",
+      "current": "capo 3",
+      "expected": { "kind": "clear" }
+    },
+    {
+      "name": "set with the trimmed value",
+      "raw": "  capo 3\nwatch the tag ",
+      "current": "capo 3",
+      "expected": { "kind": "set", "value": "capo 3\nwatch the tag" }
+    },
+    {
+      "name": "interior newlines survive — a note is multi-line",
+      "raw": "a\n\nb",
+      "current": "",
+      "expected": { "kind": "set", "value": "a\n\nb" }
+    }
+  ]
+}

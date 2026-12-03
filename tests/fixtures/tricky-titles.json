@@ -1,0 +1,86 @@
+{
+  "_comment": [
+    "Chronic troublemaker song titles. Song identity is the title string (see CLAUDE.md),",
+    "so every title has to survive three independent slug derivations plus a round trip",
+    "through the render path. This file is the shared list; add offenders as they surface.",
+    "",
+    "Read by:",
+    "  test_tricky_titles.py              (backend: slugify, S3 key, generate validation)",
+    "  frontend/e2e/tricky-titles.spec.ts (web: slug uniqueness, and the song actually opens and renders)",
+    "",
+    "The three slug functions deliberately DISAGREE and that is fine — each is only ever",
+    "compared against itself. Backend app.py slugify() and iOS CachedKeysStore.slugify()",
+    "are Unicode-aware and keep accented letters ('agua-...'); web toSongSlug() is",
+    "ASCII-only and drops them ('gua-...'). What must hold is that each is stable,",
+    "non-empty, and collision-free within itself.",
+    "",
+    "hazard tags: non-ascii, leading-apostrophe, internal-apostrophe, curly-quotes,",
+    "slash, question-mark, parens, near-duplicate, non-latin"
+  ],
+  "titles": [
+    {
+      "title": "Água de Beber (Water to Drink)",
+      "hazards": ["non-ascii", "parens"],
+      "note": "Reported not opening on iOS Build 68 and 69 (2026-08-02). Backend render + presigned fetch verified clean at the time, so the accent is not the cause; kept as the canonical regression case."
+    },
+    { "title": "'Dat Dere", "hazards": ["leading-apostrophe"] },
+    { "title": "'Deed I Do", "hazards": ["leading-apostrophe"] },
+    {
+      "title": "'Round Midnight (major key signature)",
+      "hazards": ["leading-apostrophe", "parens", "near-duplicate"],
+      "note": "Pairs with the minor-key-signature row; the two must not collapse to one slug."
+    },
+    {
+      "title": "'Round Midnight (minor key signature)",
+      "hazards": ["leading-apostrophe", "parens", "near-duplicate"]
+    },
+    { "title": "'S Wonderful", "hazards": ["leading-apostrophe"] },
+    { "title": "'Tis Autumn", "hazards": ["leading-apostrophe"] },
+    {
+      "title": "Bei Mir Bist Du Schön (Means That You're Grand)",
+      "hazards": ["non-ascii", "internal-apostrophe", "parens"]
+    },
+    { "title": "Bésame Mucho", "hazards": ["non-ascii"] },
+    {
+      "title": "Daphné",
+      "hazards": ["non-ascii"],
+      "note": "Accent is the final character — web's ASCII-only slug ends up 'daphn'."
+    },
+    {
+      "title": "Dark Eyes (Les Yeux Noir, Очи чёрные)",
+      "hazards": ["non-ascii", "non-latin", "parens"],
+      "note": "Cyrillic. Backend keeps the Cyrillic in the slug; web drops it entirely."
+    },
+    { "title": "Favela (O Morro Não Tem Vez)", "hazards": ["non-ascii", "parens"] },
+    {
+      "title": "Joseph, Joseph (Yossel, Yossel, מיין יאסעל)",
+      "hazards": ["non-ascii", "non-latin", "parens"],
+      "note": "Hebrew, right-to-left."
+    },
+    {
+      "title": "Sabor a Mí",
+      "hazards": ["non-ascii"],
+      "note": "Accent is the final character — web's ASCII-only slug ends up 'sabor-a-m'."
+    },
+    { "title": "Só Danço Samba (Jazz 'n' Samba)", "hazards": ["non-ascii", "internal-apostrophe", "parens"] },
+    {
+      "title": "Sway (¿Quién será?)",
+      "hazards": ["non-ascii", "question-mark", "parens"],
+      "note": "Inverted opening punctuation plus a question mark inside parens."
+    },
+    {
+      "title": "Take the “A” Train",
+      "hazards": ["curly-quotes"],
+      "note": "Typographic quotes (U+201C/U+201D), not the straight ASCII kind."
+    },
+    { "title": "The “In” Crowd", "hazards": ["curly-quotes"] },
+    {
+      "title": "Always (3/4)",
+      "hazards": ["slash", "parens", "near-duplicate"],
+      "note": "Time-signature pair. A slash in a title would become a path separator if it ever survived slugification."
+    },
+    { "title": "Always (4/4)", "hazards": ["slash", "parens", "near-duplicate"] },
+    { "title": "How Long Has This Been Going On?", "hazards": ["question-mark"] },
+    { "title": "Lover Man (Oh, Where Can You Be?)", "hazards": ["question-mark", "parens"] }
+  ]
+}

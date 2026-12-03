@@ -1,0 +1,707 @@
+{
+  "_description": "Groove Sync session contract fixtures. The web tests validate against these shapes.",
+
+  "contract": {
+    "validSources": ["standard", "custom", "barstock", "pdf"]
+  },
+
+  "sharedSongs": {
+    "standardWithParams": {
+      "title": "Lullaby of Birdland",
+      "concertKey": "ef",
+      "source": "standard",
+      "octaveOffset": 1,
+      "currentPage": 0,
+      "pageCount": 2,
+      "visiblePages": 1,
+      "params": { "useSimpleChords": true }
+    },
+
+    "standardFull": {
+      "title": "Autumn Leaves",
+      "concertKey": "g",
+      "source": "standard",
+      "octaveOffset": -1,
+      "currentPage": 1,
+      "pageCount": 3,
+      "visiblePages": 2,
+      "lyricsLanguage": "french",
+      "params": { "useAlternateChords": true }
+    },
+
+    "barstockMinimal": {
+      "title": "Peaceful Day",
+      "concertKey": "f",
+      "source": "barstock"
+    },
+
+    "minimal": {
+      "title": "Blue Bossa",
+      "concertKey": "c",
+      "source": "standard"
+    },
+
+    "withLanguage": {
+      "title": "Agua de Beber (Water to Drink)",
+      "concertKey": "a",
+      "source": "standard",
+      "octaveOffset": 0,
+      "lyricsLanguage": "portuguese",
+      "currentPage": 0,
+      "pageCount": 1,
+      "visiblePages": 1
+    },
+
+    "multipleParams": {
+      "title": "River, Stay 'Way From My Door",
+      "concertKey": "c",
+      "source": "standard",
+      "octaveOffset": 0,
+      "params": { "useNOJamChords": true, "useNicoChords": true }
+    },
+
+    "standardWithChoiceParam": {
+      "_description": "String-valued choice param (chord-set). #189: must survive iOS send + read, not just booleans.",
+      "title": "Summertime",
+      "concertKey": "am",
+      "source": "standard",
+      "octaveOffset": 0,
+      "params": { "alternateChords": "gilevans" }
+    },
+
+    "mixedBoolAndChoiceParams": {
+      "title": "All of Me",
+      "concertKey": "f",
+      "source": "standard",
+      "params": { "hideLyrics": true, "alternateChords": "billevans" }
+    },
+
+    "falseToggleInParams": {
+      "_description": "Asymmetry: iOS drops false toggles on read (so they don't pollute paramsSignature); web preserves them as-is. Documented by tests on both platforms.",
+      "title": "Misty",
+      "concertKey": "ef",
+      "source": "standard",
+      "params": { "useSimpleChords": true, "disabledToggle": false }
+    },
+
+    "reservedKeyInParams": {
+      "_description": "Asymmetry: iOS strips reserved keys (whatKey/lyricsLanguage/tempoBpm/timeSignature/whatClef) from params since they have dedicated fields; web keeps the params map as-is. alternateChords (a real choice) survives on both.",
+      "title": "Stella by Starlight",
+      "concertKey": "bf",
+      "source": "standard",
+      "params": { "lyricsLanguage": "french", "alternateChords": "gilevans" }
+    },
+
+    "standardWithTempo": {
+      "_description": "Top-level tempo + time signature (web leaders since 2026-09-25, rendition propagation review). Old iOS leaders sent params.tempoBpm/params.timeSignature; readers prefer these top-level fields and fall back to those.",
+      "title": "Autumn Leaves",
+      "concertKey": "g",
+      "source": "standard",
+      "octaveOffset": 0,
+      "tempoBpm": 132,
+      "timeSignature": "3/4"
+    },
+
+    "standardWithLayout": {
+      "_description": "#987: the leader's resolved chart layout ('spacious' | 'compact' | 'extraCompact'), top-level like tempoBpm, never inside params, LilyPond sources only. A follower renders with it while following and stores it nowhere. Absent (an older leader, or a BarStock/PDF chart): the follower uses its own preference. An unknown value reads as absent; an older follower ignores the field.",
+      "title": "Lush Life",
+      "concertKey": "df",
+      "source": "standard",
+      "octaveOffset": 0,
+      "params": { "alternateChords": "dfb" },
+      "layout": "compact"
+    },
+
+    "barstockChordsView": {
+      "_description": "A leader on the chords view of one of Eric's charts (#1087): source barstock, the sheet's chart id and Core hash, view chords.",
+      "title": "Can't Help Lovin' Dat Man",
+      "concertKey": "ef",
+      "source": "barstock",
+      "chartId": "neonscribe/cant-help-lovin-dat-man",
+      "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "view": "chords"
+    },
+    "userHeldPdfNoId": {
+      "_description": "An uploaded PDF from a leader with no chart id (chart import Phase 1): its hash travels alone.",
+      "title": "Wave",
+      "concertKey": "",
+      "source": "pdf",
+      "userHeld": true,
+      "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+
+  "legacyFormats": {
+    "iosArrayParams": {
+      "_description": "iOS legacy format: params as string array (pre-session 216)",
+      "title": "Lullaby of Birdland",
+      "concertKey": "ef",
+      "source": "standard",
+      "octaveOffset": 1,
+      "params": ["useSimpleChords"]
+    }
+  },
+
+  "liveness": {
+    "_description": "Leader liveness contract (#229): liveness = max(session lastActivityAt, leader's participants[leaderId].lastHeartbeatAt). heartbeatAgeSeconds null = leader has no participant entry (old-app leader in a mixed-version session) — fall back to lastActivityAt. leaderStale uses leaderStaleSeconds (follower 'Leader offline' UI); sessionExpired uses sessionExpirySeconds (session auto-delete). Ages are seconds before 'now'.",
+    "leaderStaleSeconds": 120,
+    "sessionExpirySeconds": 900,
+    "cases": [
+      {
+        "name": "parked song, fresh leader heartbeat -> alive",
+        "activityAgeSeconds": 300,
+        "heartbeatAgeSeconds": 30,
+        "leaderStale": false,
+        "sessionExpired": false
+      },
+      {
+        "name": "fresh activity, stale heartbeat -> alive (max wins)",
+        "activityAgeSeconds": 30,
+        "heartbeatAgeSeconds": 500,
+        "leaderStale": false,
+        "sessionExpired": false
+      },
+      {
+        "name": "no leader participant entry, fresh activity -> alive (fallback)",
+        "activityAgeSeconds": 60,
+        "heartbeatAgeSeconds": null,
+        "leaderStale": false,
+        "sessionExpired": false
+      },
+      {
+        "name": "no leader participant entry, stale activity -> leader stale",
+        "activityAgeSeconds": 300,
+        "heartbeatAgeSeconds": null,
+        "leaderStale": true,
+        "sessionExpired": false
+      },
+      {
+        "name": "both signals past 2 min -> leader stale, session kept",
+        "activityAgeSeconds": 300,
+        "heartbeatAgeSeconds": 200,
+        "leaderStale": true,
+        "sessionExpired": false
+      },
+      {
+        "name": "long set break, heartbeat alive -> session survives 15 min mark",
+        "activityAgeSeconds": 1200,
+        "heartbeatAgeSeconds": 45,
+        "leaderStale": false,
+        "sessionExpired": false
+      },
+      {
+        "name": "abandoned session, both signals past 15 min -> expired",
+        "activityAgeSeconds": 1200,
+        "heartbeatAgeSeconds": 1000,
+        "leaderStale": true,
+        "sessionExpired": true
+      }
+    ]
+  },
+
+  "playhead": {
+    "_description": "Groove Sync playhead contract (#186 A1). `playhead` is an optional block on the session doc, sibling of `currentSong`. Leader writes it ONLY on start/stop/jump/tempo-change. Followers derive the current measure locally while `playing` via computeCurrentMeasure: originMeasure + (now - originAt) * bpm / 60 / beatsPerMeasure. `playing: false` freezes the derivation at originMeasure. Absent/null playhead = no metronome running. Playhead is cleared (deleted or replaced) on song change. Both `valid` and `malformed` cases exercise the tolerant decoder (parsePlayhead / Playhead.init?); `derivation` cases exercise computeCurrentMeasure, pinned identically on both platforms.",
+
+    "valid": {
+      "playingBasic": {
+        "bpm": 120,
+        "beatsPerMeasure": 4,
+        "playing": true,
+        "originMeasure": 0,
+        "originAt": "2026-07-18T20:00:00.000Z"
+      },
+      "pausedMidSong": {
+        "_description": "Fractional bpm and fractional originMeasure (mid-measure pause) both survive decode.",
+        "bpm": 96.5,
+        "beatsPerMeasure": 3,
+        "playing": false,
+        "originMeasure": 12.5,
+        "originAt": "2026-07-18T20:05:30.000Z"
+      },
+      "highOriginMeasure": {
+        "bpm": 200,
+        "beatsPerMeasure": 2,
+        "playing": true,
+        "originMeasure": 340,
+        "originAt": "2026-07-18T20:10:00.000Z"
+      }
+    },
+
+    "malformed": {
+      "negativeBpm": {
+        "_reason": "bpm must be > 0",
+        "raw": { "bpm": -10, "beatsPerMeasure": 4, "playing": true, "originMeasure": 0, "originAt": "2026-07-18T20:00:00.000Z" }
+      },
+      "zeroBpm": {
+        "_reason": "bpm must be > 0",
+        "raw": { "bpm": 0, "beatsPerMeasure": 4, "playing": true, "originMeasure": 0, "originAt": "2026-07-18T20:00:00.000Z" }
+      },
+      "nonNumericBpm": {
+        "_reason": "bpm must be numeric",
+        "raw": { "bpm": "fast", "beatsPerMeasure": 4, "playing": true, "originMeasure": 0, "originAt": "2026-07-18T20:00:00.000Z" }
+      },
+      "nonIntegerBeatsPerMeasure": {
+        "_reason": "beatsPerMeasure must be a positive integer",
+        "raw": { "bpm": 120, "beatsPerMeasure": 4.5, "playing": true, "originMeasure": 0, "originAt": "2026-07-18T20:00:00.000Z" }
+      },
+      "zeroBeatsPerMeasure": {
+        "_reason": "beatsPerMeasure must be a positive integer",
+        "raw": { "bpm": 120, "beatsPerMeasure": 0, "playing": true, "originMeasure": 0, "originAt": "2026-07-18T20:00:00.000Z" }
+      },
+      "missingOriginAt": {
+        "_reason": "originAt is required",
+        "raw": { "bpm": 120, "beatsPerMeasure": 4, "playing": true, "originMeasure": 0 }
+      },
+      "missingBpm": {
+        "_reason": "bpm is required",
+        "raw": { "beatsPerMeasure": 4, "playing": true, "originMeasure": 0, "originAt": "2026-07-18T20:00:00.000Z" }
+      },
+      "wrongTypePlaying": {
+        "_reason": "playing must be boolean (a numeric or string value must NOT be coerced)",
+        "raw": { "bpm": 120, "beatsPerMeasure": 4, "playing": "yes", "originMeasure": 0, "originAt": "2026-07-18T20:00:00.000Z" }
+      },
+      "negativeOriginMeasure": {
+        "_reason": "originMeasure must be >= 0",
+        "raw": { "bpm": 120, "beatsPerMeasure": 4, "playing": true, "originMeasure": -1, "originAt": "2026-07-18T20:00:00.000Z" }
+      },
+      "nullPlayhead": {
+        "_reason": "absent playhead is valid and decodes to null, not an error — this is the steady-state 'no metronome running' shape",
+        "raw": null
+      }
+    },
+
+    "derivation": {
+      "_description": "computeCurrentMeasure(playhead, now) cases. originAt is expressed as originAtAgeSeconds (seconds before a fixed 'now', same style as the liveness fixture above) so both platforms build originAt = now - originAtAgeSeconds without a timestamp-parsing round trip. Negative originAtAgeSeconds means originAt is in the FUTURE relative to now (clock-skew case). expectedCurrentMeasure tolerance: 1e-6.",
+      "cases": [
+        {
+          "name": "playing, one full measure elapsed",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originMeasure": 10,
+          "originAtAgeSeconds": 2,
+          "expectedCurrentMeasure": 11
+        },
+        {
+          "name": "playing, partial measure",
+          "bpm": 100,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originMeasure": 5,
+          "originAtAgeSeconds": 3,
+          "expectedCurrentMeasure": 6.25
+        },
+        {
+          "name": "playing, odd meter (3/4)",
+          "bpm": 90,
+          "beatsPerMeasure": 3,
+          "playing": true,
+          "originMeasure": 0,
+          "originAtAgeSeconds": 6,
+          "expectedCurrentMeasure": 3
+        },
+        {
+          "name": "paused freezes at originMeasure regardless of elapsed",
+          "bpm": 140,
+          "beatsPerMeasure": 4,
+          "playing": false,
+          "originMeasure": 8,
+          "originAtAgeSeconds": 120,
+          "expectedCurrentMeasure": 8
+        },
+        {
+          "name": "playing, zero elapsed at origin",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originMeasure": 42,
+          "originAtAgeSeconds": 0,
+          "expectedCurrentMeasure": 42
+        },
+        {
+          "name": "playing, fractional bpm produces fractional measure",
+          "bpm": 133,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originMeasure": 16,
+          "originAtAgeSeconds": 10,
+          "expectedCurrentMeasure": 21.5416666667
+        },
+        {
+          "name": "clock skew - now before originAt clamps to originMeasure",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originMeasure": 7,
+          "originAtAgeSeconds": -5,
+          "expectedCurrentMeasure": 7
+        },
+        {
+          "name": "paused freezes at a fractional originMeasure (mid-measure rebase)",
+          "bpm": 100,
+          "beatsPerMeasure": 4,
+          "playing": false,
+          "originMeasure": 12.5,
+          "originAtAgeSeconds": 50,
+          "expectedCurrentMeasure": 12.5
+        },
+        {
+          "name": "playing, sub-measure jump rebase",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originMeasure": 9.25,
+          "originAtAgeSeconds": 1,
+          "expectedCurrentMeasure": 9.75
+        },
+        {
+          "name": "count-in in progress (#260) - dot stays parked at originMeasure until originAt arrives",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originMeasure": 0,
+          "originAtAgeSeconds": -3,
+          "expectedCurrentMeasure": 0
+        },
+        {
+          "name": "count-in almost over (#260) - still clamps a few hundred ms before originAt",
+          "bpm": 90,
+          "beatsPerMeasure": 3,
+          "playing": true,
+          "originMeasure": 4,
+          "originAtAgeSeconds": -0.4,
+          "expectedCurrentMeasure": 4
+        }
+      ]
+    },
+
+    "countInRemaining": {
+      "_description": "countInBeatsRemaining(playhead, now) cases (#260): the follower-side count-in countdown. originAt is expressed as originAtAgeSeconds, same convention as the derivation cases above — negative means originAt is in the FUTURE relative to now, i.e. a count-in in progress. remaining = ceil((originAt - now) / beatSeconds), or null once originAt is at/before now within a 300 ms clock-skew tolerance (COUNT_IN_CLOCK_SKEW_TOLERANCE_MS) (or when paused). This is a NEW derivation, not a replacement for computeCurrentMeasure above: the dot's parked-at-originMeasure behavior during count-in already falls out of computeCurrentMeasure's existing elapsed clamp (see the two 'count-in in progress' derivation cases above) — countInBeatsRemaining exists purely to drive a countdown display.",
+      "cases": [
+        {
+          "name": "count-in just started - 8 beats at 120bpm remaining (4s out)",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originAtAgeSeconds": -4,
+          "expectedRemaining": 8
+        },
+        {
+          "name": "mid count-in - partial beat rounds up",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originAtAgeSeconds": -1.1,
+          "expectedRemaining": 3
+        },
+        {
+          "name": "odd meter, fractional bpm both scale the beat duration",
+          "bpm": 90,
+          "beatsPerMeasure": 3,
+          "playing": true,
+          "originAtAgeSeconds": -2.5,
+          "expectedRemaining": 4
+        },
+        {
+          "name": "just past the clock-skew tolerance - still counts as count-in",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originAtAgeSeconds": -0.301,
+          "expectedRemaining": 1
+        },
+        {
+          "name": "just inside the clock-skew tolerance - treated as arrived, not a count-in",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originAtAgeSeconds": -0.299,
+          "expectedRemaining": null
+        },
+        {
+          "name": "originAt already in the past - song is playing normally, no count-in",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": true,
+          "originAtAgeSeconds": 5,
+          "expectedRemaining": null
+        },
+        {
+          "name": "paused with a future originAt is still not a count-in (nothing is advancing)",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "playing": false,
+          "originAtAgeSeconds": -10,
+          "expectedRemaining": null
+        }
+      ]
+    },
+
+    "leaderOriginProjection": {
+      "_description": "Pins the SHARED leader-broadcast originAt-projection formula given an already-resolved countInBeatsRemaining value: originAt = placeholderOrigin when countInBeatsRemaining <= 0 (the routine start/stop/jump/tempo-change case, swapped for FieldValue.serverTimestamp()/server clock at write time), else now + countInBeatsRemaining beats at bpm. iOS runs these via GrooveSyncLeaderPlayhead.projectedOriginAt, web via leaderPlayhead() (grooveSyncLeaderPlayhead.ts) — both must agree exactly. originMeasure clamps negative (backward-jump) values to 0, independent of the count-in projection. expectedOriginAtDeltaSeconds tolerance: 1e-6. Added after a live two-device smoke (iPad leads with count-in, web follows) found the follower tracking a whole measure ahead of the leader — root-caused to the iOS-ONLY resolution of countInBeatsRemaining from raw engine state (MetronomeEngine's mandatory one-beat silent lead-in before the first click, #124), NOT this shared formula, which was already correct on both platforms. See the 'iOS lead-in' case below and GrooveSyncLeaderPlayheadTests.leaderCountInBeatsRemaining (iOS-only, not part of this shared fixture, since web's engine has no equivalent lead-in).",
+      "cases": [
+        {
+          "name": "no count-in configured -> placeholder sentinel",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "originMeasure": 0,
+          "countInBeatsRemaining": 0,
+          "expectedOriginMeasure": 0,
+          "expectedOriginAtIsPlaceholder": true
+        },
+        {
+          "name": "negative countInBeatsRemaining also clamps to placeholder",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "originMeasure": 3,
+          "countInBeatsRemaining": -2,
+          "expectedOriginMeasure": 3,
+          "expectedOriginAtIsPlaceholder": true
+        },
+        {
+          "name": "2-bar count-in at 120bpm 4/4 (8 beats) projects 4s ahead",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "originMeasure": 0,
+          "countInBeatsRemaining": 8,
+          "expectedOriginMeasure": 0,
+          "expectedOriginAtIsPlaceholder": false,
+          "expectedOriginAtDeltaSeconds": 4.0
+        },
+        {
+          "name": "1-bar count-in at 90bpm 3/4 (3 beats) projects 2s ahead",
+          "bpm": 90,
+          "beatsPerMeasure": 3,
+          "originMeasure": 0,
+          "countInBeatsRemaining": 3,
+          "expectedOriginMeasure": 0,
+          "expectedOriginAtIsPlaceholder": false,
+          "expectedOriginAtDeltaSeconds": 2.0
+        },
+        {
+          "name": "fractional bpm scales the projected beat duration",
+          "bpm": 133,
+          "beatsPerMeasure": 4,
+          "originMeasure": 0,
+          "countInBeatsRemaining": 5,
+          "expectedOriginMeasure": 0,
+          "expectedOriginAtIsPlaceholder": false,
+          "expectedOriginAtDeltaSeconds": 2.255639097744361
+        },
+        {
+          "name": "negative originMeasure (backward jump) clamps to 0, independent of the count-in path",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "originMeasure": -3,
+          "countInBeatsRemaining": 0,
+          "expectedOriginMeasure": 0,
+          "expectedOriginAtIsPlaceholder": true
+        },
+        {
+          "name": "iOS lead-in (#124): a 2-bar count-in resolves to 9 beats remaining, not 8 - this bug's regression case",
+          "_note": "countInBeatsRemaining=9 is what iOS's leaderCountInBeatsRemaining resolves for a configured countInBars=2 @ 4/4 (8 beats), folding in MetronomeEngine's fixed one-beat silent lead-in before the very first click. Web has no such lead-in and would resolve 8 for the identical countInBars=2 configuration. This case only pins the shared projection FORMULA given an already-resolved 9 - the platform-specific resolution of raw engine state into that 9 is iOS-only and tested separately.",
+          "bpm": 120,
+          "beatsPerMeasure": 4,
+          "originMeasure": 0,
+          "countInBeatsRemaining": 9,
+          "expectedOriginMeasure": 0,
+          "expectedOriginAtIsPlaceholder": false,
+          "expectedOriginAtDeltaSeconds": 4.5
+        }
+      ]
+    },
+
+    "followerTimeline": {
+      "_description": "A single leader-broadcast scenario (future originAt, 2-bar count-in at 120bpm 4/4, originMeasure 0) sampled across the WHOLE timeline - during the count-in, at the instant originAt arrives, and well into the song - pinning computeCurrentMeasure and countInBeatsRemaining TOGETHER at each sample so both platforms' follower derivation agrees on the full transition, not just isolated instants. originAtAgeSeconds convention matches the derivation/countInRemaining sections above: negative means originAt is in the future (a count-in in progress). Added after a live two-device smoke (iPad leads with count-in, web follows) found the follower tracking a whole measure ahead of the leader; the root cause was on the iOS leader side (see leaderOriginProjection above), but this scenario now pins the follower math end-to-end so a regression here is caught by the test suites instead of a manual two-device smoke. expectedMeasure tolerance: 1e-6.",
+      "scenario": { "bpm": 120, "beatsPerMeasure": 4, "originMeasure": 0 },
+      "samples": [
+        {
+          "name": "count-in just started - 8 beats / 4s out, dot parked at originMeasure",
+          "originAtAgeSeconds": -4.0,
+          "expectedCountInRemaining": 8,
+          "expectedMeasure": 0
+        },
+        {
+          "name": "mid count-in",
+          "originAtAgeSeconds": -2.0,
+          "expectedCountInRemaining": 4,
+          "expectedMeasure": 0
+        },
+        {
+          "name": "last count-in beat",
+          "originAtAgeSeconds": -0.5,
+          "expectedCountInRemaining": 1,
+          "expectedMeasure": 0
+        },
+        {
+          "name": "just past the clock-skew tolerance - still counting in",
+          "originAtAgeSeconds": -0.301,
+          "expectedCountInRemaining": 1,
+          "expectedMeasure": 0
+        },
+        {
+          "name": "just inside the clock-skew tolerance - treated as arrived",
+          "originAtAgeSeconds": -0.299,
+          "expectedCountInRemaining": null,
+          "expectedMeasure": 0
+        },
+        {
+          "name": "exactly at originAt - the song's first measure, not its second",
+          "originAtAgeSeconds": 0,
+          "expectedCountInRemaining": null,
+          "expectedMeasure": 0
+        },
+        {
+          "name": "half a measure into the song",
+          "originAtAgeSeconds": 1.0,
+          "expectedCountInRemaining": null,
+          "expectedMeasure": 0.5
+        },
+        {
+          "name": "one full measure into the song",
+          "originAtAgeSeconds": 2.0,
+          "expectedCountInRemaining": null,
+          "expectedMeasure": 1.0
+        },
+        {
+          "name": "three measures into the song",
+          "originAtAgeSeconds": 6.0,
+          "expectedCountInRemaining": null,
+          "expectedMeasure": 3.0
+        }
+      ]
+    }
+  },
+
+  "rowNumbering": {
+    "_description": "Source-row contract for scroll-follow (2026-08-16 spec §3). A row is one entry of the flattened render sequence — BarstockRenderItems.compute on iOS, computeChartRows on web. Rows are numbered 1..N in document order and cover EVERY rendered row: section headers, chord+lyric pairs, bars-only lines, lyric-only lines, line breaks. Both platforms' suites parse each case's chartSource with their own parser and must produce exactly expectedKinds.",
+    "cases": [
+      {
+        "name": "chordless verse run (the Monday Comes Too Early shape)",
+        "chartSource": "Title: Fixture\nKey: C\n\n[Intro]\n| C | F | G | C |\nHello^ world go^es on\n\n[Verse]\nDrive wherever you are going\nTry to be kind, try to be kind\nNo chords anywhere in this section\n\n[Outro]\n| Am | G | C | C |\n",
+        "expectedKinds": ["sectionHeader", "chordLyricPair", "sectionHeader", "lyric", "lyric", "lyric", "sectionHeader", "barsOnly"]
+      },
+      {
+        "name": "bars line with no lyric under it",
+        "chartSource": "Title: Fixture\nKey: F\n\n[Intro]\n| F | Bb | C7 | F |\n| Dm | G7 | C7 | F |\nOnly the second line has words\n",
+        "expectedKinds": ["sectionHeader", "barsOnly", "chordLyricPair"]
+      },
+      {
+        "name": "stanza break is its own row",
+        "chartSource": "Title: Fixture\nKey: G\n\n[Verse]\n| G | C |\n;\n| D | G |\n",
+        "expectedKinds": ["sectionHeader", "barsOnly", "lineBreak", "barsOnly"]
+      },
+      {
+        "name": "letterless section name gets no header row",
+        "chartSource": "Title: Fixture\nKey: C\n\n[1]\n| C | G |\nNumbers alone make no header\n",
+        "expectedKinds": ["chordLyricPair"]
+      },
+      {
+        "name": "inherited chords pair against a shorter lyric block",
+        "chartSource": "Title: Fixture\nKey: G\n\n[Verse A]\n| G | C | G | D |\nFirst time through the changes\n| Em | A7 | D | D |\nTurn around and back again\n\n[Verse A]\nSecond verse rides the same chords\n",
+        "expectedKinds": ["sectionHeader", "chordLyricPair", "chordLyricPair", "sectionHeader", "chordLyricPair", "barsOnly"]
+      }
+    ]
+  },
+
+  "followerChartResolution": {
+    "_description": "How a follower decides what to render for the leader's current song (#186 A3 + #272). Input: the leader's broadcast `source` plus the LOCAL catalog row the shared title resolved to (null when this client's catalog doesn't have it). Output: nativeBarstock (draw the local chart text) or pdf. A leader on a LilyPond song's chords view (#1087) broadcasts source 'barstock' under that song's title, so the local row is standard/custom with no chart text: the title path opens the PDF; a share by chart id with `view: 'chords'` is followed from the form file (`followerChordsView`). It no longer reads `derivedCharts` (#272), an older conversion that is another chart; the mode derivedChart is kept for that phase and no case expects it now. Web: `resolveFollowerChartSource` (grooveSyncHelpers.ts). iOS: `GrooveSyncFollowerRenderLogic.chartSource`. Both must agree case for case — a follower that guesses differently from its peers is the whole bug class this file exists to prevent.",
+    "cases": [
+      {
+        "name": "authored barstock song renders natively",
+        "source": "barstock",
+        "catalogSong": { "title": "Peaceful Day", "format": "barstock", "hasChartContent": true, "songID": null },
+        "expect": { "mode": "nativeBarstock" }
+      },
+      {
+        "name": "leader on the chords view of a standard LilyPond song - pdf, never the derivedCharts doc (#1087)",
+        "source": "barstock",
+        "catalogSong": { "title": "Sunny", "format": "standard", "hasChartContent": false, "songID": "2026-06-01T22:16:31.034642Z" },
+        "expect": { "mode": "pdf" }
+      },
+      {
+        "name": "leader on the chords view of a custom LilyPond song - pdf (#1087)",
+        "source": "barstock",
+        "catalogSong": { "title": "My Tune", "format": "custom", "hasChartContent": false, "songID": "2026-07-04T10:00:00.000000Z" },
+        "expect": { "mode": "pdf" }
+      },
+      {
+        "name": "leader on the chords view of a songID-less LilyPond song - pdf, no sourceTitle query (#1087)",
+        "source": "barstock",
+        "catalogSong": { "title": "Agua de Beber (Water to Drink)", "format": "standard", "hasChartContent": false, "songID": null },
+        "expect": { "mode": "pdf" }
+      },
+      {
+        "name": "leader on the engraved sheet - pdf even though a derived chart may exist",
+        "source": "standard",
+        "catalogSong": { "title": "Sunny", "format": "standard", "hasChartContent": false, "songID": "2026-06-01T22:16:31.034642Z" },
+        "expect": { "mode": "pdf" }
+      },
+      {
+        "name": "custom source - pdf",
+        "source": "custom",
+        "catalogSong": { "title": "My Tune", "format": "custom", "hasChartContent": false, "songID": null },
+        "expect": { "mode": "pdf" }
+      },
+      {
+        "name": "title not in this client's catalog - pdf",
+        "source": "barstock",
+        "catalogSong": null,
+        "expect": { "mode": "pdf" }
+      },
+      {
+        "name": "barstock row with no chart text (stale catalog snapshot) - pdf, never an empty chart",
+        "source": "barstock",
+        "catalogSong": { "title": "Peaceful Day", "format": "barstock", "hasChartContent": false, "songID": null },
+        "expect": { "mode": "pdf" }
+      },
+      {
+        "name": "pdf-upload row has no Core to convert - pdf",
+        "source": "barstock",
+        "catalogSong": { "title": "Scanned Thing", "format": "pdf-upload", "hasChartContent": false, "songID": "2026-07-04T10:00:00.000000Z" },
+        "expect": { "mode": "pdf" }
+      }
+    ]
+  },
+
+  "followerChordsView": {
+    "_description": "Which leader shares are followed from the form file (#1087). Input: the leader's source, view, chartId and version. Output: the form's hash, or null for today's resolution. Web: `chordsViewShareHash` (grooveSyncFollowerLogic.ts).",
+    "cases": [
+      {
+        "name": "the chords view of an Eric chart with a Core hash gives the hash",
+        "song": { "source": "barstock", "view": "chords", "chartId": "neonscribe/all-of-me", "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+        "expect": { "formHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+      },
+      {
+        "name": "no view (an older build, on derivedCharts or the chords view) gives null",
+        "song": { "source": "barstock", "chartId": "neonscribe/all-of-me", "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+        "expect": { "formHash": null }
+      },
+      {
+        "name": "source standard with the chords view gives null",
+        "song": { "source": "standard", "view": "chords", "chartId": "neonscribe/all-of-me", "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+        "expect": { "formHash": null }
+      },
+      {
+        "name": "a chart id outside Eric's publisher gives null",
+        "song": { "source": "barstock", "view": "chords", "chartId": "nico/x", "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+        "expect": { "formHash": null }
+      },
+      {
+        "name": "a version that is not a Core hash gives null",
+        "song": { "source": "barstock", "view": "chords", "chartId": "neonscribe/all-of-me", "version": "abc" },
+        "expect": { "formHash": null }
+      },
+      {
+        "name": "no chart id gives null",
+        "song": { "source": "barstock", "view": "chords", "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+        "expect": { "formHash": null }
+      },
+      {
+        "name": "userHeld with the chords view of an Eric chart gives the hash",
+        "song": { "source": "barstock", "view": "chords", "chartId": "neonscribe/all-of-me", "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "userHeld": true },
+        "expect": { "formHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+      }
+    ]
+  }
+}

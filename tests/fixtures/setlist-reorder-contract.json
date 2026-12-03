@@ -1,0 +1,83 @@
+{
+  "_comment": [
+    "Setlist reorder against a FRESH server array (#292).",
+    "",
+    "A drag-reorder used to write the array the dragger's client last saw, so",
+    "anything that landed on the server since — another member's edit, or a band",
+    "gig note autosaved seconds ago (#290) — was silently erased. The write is now",
+    "a transaction that re-reads, and the reorder is expressed as a PERMUTATION OF",
+    "IDS applied to the fresh array. These cases pin what that means at the edges.",
+    "",
+    "Read by frontend/src/services/setlistReorderLogic.test.ts and",
+    "MusicForge/MusicForgeTests/SetlistReorderContractTests.swift. A divergence",
+    "here is two devices disagreeing about where a concurrently added song lands.",
+    "",
+    "In every case the result's `position` fields are the array indices 0..n-1 —",
+    "both suites assert that separately rather than spelling it out per case."
+  ],
+  "cases": [
+    {
+      "name": "the plain reorder",
+      "why": "no concurrency at all: the permutation is the answer",
+      "fresh": ["a", "b", "c"],
+      "ordered": ["c", "a", "b"],
+      "expected": ["c", "a", "b"]
+    },
+    {
+      "name": "an item added on the server since the snapshot SURVIVES",
+      "why": "the whole point of #292 — the dragger has never heard of `d`, and dropping it is the clobber",
+      "fresh": ["a", "b", "c", "d"],
+      "ordered": ["c", "a", "b"],
+      "expected": ["c", "a", "b", "d"]
+    },
+    {
+      "name": "an item deleted on the server STAYS deleted",
+      "why": "the permutation must not resurrect a row: only ids present in the fresh array are placed",
+      "fresh": ["a", "c"],
+      "ordered": ["c", "a", "b"],
+      "expected": ["c", "a"]
+    },
+    {
+      "name": "an add and a delete in the same window",
+      "why": "the two rules compose",
+      "fresh": ["a", "c", "d"],
+      "ordered": ["c", "a", "b"],
+      "expected": ["c", "a", "d"]
+    },
+    {
+      "name": "newcomers APPEND, wherever they sit in the fresh array",
+      "why": "the deliberate placement choice. Items are only ever appended to a setlist, so in practice a newcomer IS at the tail and this is identity; `z` at the head is the synthetic case that pins the rule rather than leaving it accidental",
+      "fresh": ["z", "a", "b"],
+      "ordered": ["b", "a"],
+      "expected": ["b", "a", "z"]
+    },
+    {
+      "name": "newcomers keep their relative order",
+      "why": "two concurrent adds must not shuffle against each other",
+      "fresh": ["a", "d", "e"],
+      "ordered": ["a"],
+      "expected": ["a", "d", "e"]
+    },
+    {
+      "name": "an empty permutation changes nothing",
+      "why": "a caller with no order to express must not empty the setlist",
+      "fresh": ["a", "b"],
+      "ordered": [],
+      "expected": ["a", "b"]
+    },
+    {
+      "name": "a duplicated id is placed once",
+      "why": "defensive: a malformed permutation must not duplicate a row",
+      "fresh": ["a", "b"],
+      "ordered": ["b", "b", "a"],
+      "expected": ["b", "a"]
+    },
+    {
+      "name": "every id unknown to the fresh array",
+      "why": "a permutation for a setlist that has since been rebuilt is inert, not destructive",
+      "fresh": ["a", "b"],
+      "ordered": ["x", "y"],
+      "expected": ["a", "b"]
+    }
+  ]
+}

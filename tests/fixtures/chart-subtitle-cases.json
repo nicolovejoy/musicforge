@@ -1,0 +1,245 @@
+{
+  "_comment": "Shared by tests/test_chart_subtitle.py (app.py chart_subtitle, customizer_default_choice, default_chord_set_for, generate_wrapper_content) and frontend/src/engine/lilypond/subtitleLogic.test.ts + wrapperLogic.test.ts (their web twins). The server and the device must write the same subtitle and the same wrapper for the same inputs (#232, #1020). concertKey/octaveOffset are the render's; a preset is the current one only when its subtitle starts the label and its key and octave are the render's.",
+  "chordLabels": {
+    "hlrb": "Hal Leonard Real Book Chords",
+    "billevans": "Bill Evans Chords",
+    "newreal": "New (Sher Music) Real Book Chords",
+    "simple": "Simple Chords",
+    "557": "557 Jazz Standards Chords",
+    "quote": "Say \"Hi\" Chords",
+    "slash": "Back\\slash Chords"
+  },
+  "subtitleCases": [
+    { "name": "a plain chart stays blank", "params": {}, "defaultChordSet": "hlrb", "presets": [], "concertKey": "c", "octaveOffset": 0, "expected": "" },
+    { "name": "no params at all", "params": null, "defaultChordSet": null, "presets": null, "concertKey": null, "octaveOffset": null, "expected": "" },
+    {
+      "name": "a preset label alone",
+      "params": { "singerPreset": "Ella Fitzgerald Key (E♭ ↓1)" },
+      "defaultChordSet": "hlrb",
+      "presets": [{ "subtitle": "Ella Fitzgerald Key", "key": "ef", "octave": -1, "options": {} }],
+      "concertKey": "ef", "octaveOffset": -1,
+      "expected": "Ella Fitzgerald Key (E♭ ↓1)"
+    },
+    {
+      "name": "a hand-chosen chord set alone",
+      "params": { "alternateChords": "billevans" },
+      "defaultChordSet": "hlrb",
+      "presets": [],
+      "concertKey": "c", "octaveOffset": 0,
+      "expected": "Bill Evans Chords"
+    },
+    {
+      "name": "the default chord set is not named (Chart Options seeds it)",
+      "params": { "alternateChords": "hlrb" },
+      "defaultChordSet": "hlrb",
+      "presets": [],
+      "concertKey": "c", "octaveOffset": 0,
+      "expected": ""
+    },
+    {
+      "name": "a preset label, then a chord set the preset does not set",
+      "params": { "singerPreset": "Rosemary Clooney Key (F)", "alternateChords": "newreal" },
+      "defaultChordSet": "hlrb",
+      "presets": [{ "subtitle": "Rosemary Clooney Key", "key": "f", "octave": 0, "options": {} }],
+      "concertKey": "f", "octaveOffset": 0,
+      "expected": "Rosemary Clooney Key (F), New (Sher Music) Real Book Chords"
+    },
+    {
+      "name": "a preset that sets the chord set names it already",
+      "params": { "singerPreset": "Standard Key, Bill Evans Chords (A♭)", "alternateChords": "billevans" },
+      "defaultChordSet": "hlrb",
+      "presets": [
+        { "subtitle": "Standard Key", "key": "af", "octave": 0, "options": {}, "isStandard": true },
+        { "subtitle": "Standard Key, Bill Evans Chords", "key": "af", "octave": 0, "options": { "alternateChords": "billevans" }, "isStandard": true }
+      ],
+      "concertKey": "af", "octaveOffset": 0,
+      "expected": "Standard Key, Bill Evans Chords (A♭)"
+    },
+    {
+      "name": "a preset that sets the chord set counts as naming it, whatever its label says; a minor key matches by pitch",
+      "params": { "singerPreset": "Billie Holiday Key (B♭m)", "alternateChords": "557" },
+      "defaultChordSet": "hlrb",
+      "presets": [{ "subtitle": "Billie Holiday Key", "key": "bfm", "octave": 0, "options": { "alternateChords": "557" } }],
+      "concertKey": "bf", "octaveOffset": 0,
+      "expected": "Billie Holiday Key (B♭m)"
+    },
+    {
+      "name": "a preset that sets another chord set does not cover this one",
+      "params": { "singerPreset": "Django Key (C)", "alternateChords": "simple" },
+      "defaultChordSet": "hlrb",
+      "presets": [{ "subtitle": "Django Key", "key": "c", "octave": 0, "options": { "alternateChords": "dfb" } }],
+      "concertKey": "c", "octaveOffset": 0,
+      "expected": "Django Key (C), Simple Chords"
+    },
+    {
+      "name": "a preset of the same subtitle in another key is not the current one",
+      "params": { "singerPreset": "Peggy Lee Key (G)", "alternateChords": "557" },
+      "defaultChordSet": "hlrb",
+      "presets": [
+        { "subtitle": "Peggy Lee Key", "key": "g", "octave": 0, "options": {} },
+        { "subtitle": "Peggy Lee Key", "key": "f", "octave": 0, "options": { "alternateChords": "557" } }
+      ],
+      "concertKey": "g", "octaveOffset": 0,
+      "expected": "Peggy Lee Key (G), 557 Jazz Standards Chords"
+    },
+    {
+      "name": "a preset of the same subtitle and key in another octave is not the current one",
+      "params": { "singerPreset": "Peggy Lee Key (F)", "alternateChords": "557" },
+      "defaultChordSet": "hlrb",
+      "presets": [{ "subtitle": "Peggy Lee Key", "key": "f", "octave": 1, "options": { "alternateChords": "557" } }],
+      "concertKey": "f", "octaveOffset": 0,
+      "expected": "Peggy Lee Key (F), 557 Jazz Standards Chords"
+    },
+    {
+      "name": "with no presets known, a label that already contains the chord set's label is not repeated",
+      "params": { "singerPreset": "Standard Key, Bill Evans Chords (A♭)", "alternateChords": "billevans" },
+      "defaultChordSet": "hlrb",
+      "presets": [],
+      "concertKey": null, "octaveOffset": null,
+      "expected": "Standard Key, Bill Evans Chords (A♭)"
+    },
+    {
+      "name": "no known default: the chord set is not named",
+      "params": { "alternateChords": "billevans" },
+      "defaultChordSet": null,
+      "presets": [],
+      "concertKey": "c", "octaveOffset": 0,
+      "expected": ""
+    },
+    {
+      "name": "a chord set with no label is not named",
+      "params": { "alternateChords": "zzz" },
+      "defaultChordSet": "hlrb",
+      "presets": [],
+      "concertKey": "c", "octaveOffset": 0,
+      "expected": ""
+    },
+    {
+      "name": "a chord set named like an object property has no label",
+      "params": { "alternateChords": "constructor" },
+      "defaultChordSet": "hlrb",
+      "presets": [],
+      "concertKey": "c", "octaveOffset": 0,
+      "expected": ""
+    },
+    {
+      "name": "values that are not strings are ignored",
+      "params": { "alternateChords": true, "singerPreset": "" },
+      "defaultChordSet": "hlrb",
+      "presets": [],
+      "concertKey": "c", "octaveOffset": 0,
+      "expected": ""
+    },
+    {
+      "name": "the subtitle is returned unescaped: quotes",
+      "params": { "singerPreset": "Rosemary \"Clooney\" Key (F)", "alternateChords": "quote" },
+      "defaultChordSet": "hlrb",
+      "presets": [],
+      "concertKey": "f", "octaveOffset": 0,
+      "expected": "Rosemary \"Clooney\" Key (F), Say \"Hi\" Chords"
+    },
+    {
+      "name": "the subtitle is returned unescaped: backslashes",
+      "params": { "singerPreset": "Nico O\\Brien Key (C)", "alternateChords": "slash" },
+      "defaultChordSet": "hlrb",
+      "presets": [],
+      "concertKey": "c", "octaveOffset": 0,
+      "expected": "Nico O\\Brien Key (C), Back\\slash Chords"
+    }
+  ],
+  "customizerCases": [
+    {
+      "name": "the first value of the option's list",
+      "coreText": "%{\n\n\"Customizer\": { \"choices\": { \"alternateChords\": [ \"hlrb\", \"oldreal\", \"newreal\" ] } }\n\n%}\n",
+      "option": "alternateChords",
+      "expected": "hlrb"
+    },
+    {
+      "name": "another option listed first",
+      "coreText": "%{\n\"Customizer\": { \"toggles\": [ \"noIntro\" ], \"choices\": { \"singerGender\": [ \"male\", \"female\" ], \"alternateChords\": [ \"dfb\", \"hlrb\" ] } }\n%}\n",
+      "option": "alternateChords",
+      "expected": "dfb"
+    },
+    {
+      "name": "no Customizer block",
+      "coreText": "alternateChords = #(if (and (defined? 'alternateChords) alternateChords) alternateChords \"hlrb\")\n",
+      "option": "alternateChords",
+      "expected": null
+    },
+    {
+      "name": "a Customizer block without the option",
+      "coreText": "%{\n\"Customizer\": { \"toggles\": [ \"hideLyrics\" ] }\n%}\n",
+      "option": "alternateChords",
+      "expected": null
+    }
+  ],
+  "defaultCases": [
+    {
+      "name": "the catalog row's Customizer list wins",
+      "availableOptions": { "toggles": [], "choices": { "alternateChords": ["hlrb", "dfb"] } },
+      "coreText": "%{\n\"Customizer\": { \"choices\": { \"alternateChords\": [ \"dfb\", \"hlrb\" ] } }\n%}\n",
+      "expected": "hlrb"
+    },
+    {
+      "name": "a row with no chord-set list falls back to the Core's own",
+      "availableOptions": { "toggles": ["noIntro"], "choices": {} },
+      "coreText": "%{\n\"Customizer\": { \"choices\": { \"alternateChords\": [ \"dfb\", \"hlrb\" ] } }\n%}\n",
+      "expected": "dfb"
+    },
+    {
+      "name": "no row (a Drive-held Core): the Core's own",
+      "availableOptions": null,
+      "coreText": "%{\n\"Customizer\": { \"choices\": { \"alternateChords\": [ \"simple\", \"hlrb\" ] } }\n%}\n",
+      "expected": "simple"
+    },
+    {
+      "name": "neither says: unknown",
+      "availableOptions": null,
+      "coreText": "% no customizer\n",
+      "expected": null
+    }
+  ],
+  "wrapperCases": [
+    {
+      "name": "no params",
+      "input": { "coreFile": "x.ly", "writtenKey": "c", "clef": "treble", "renderOctave": 0 },
+      "expected": "%% -*- Mode: LilyPond -*-\n\n\\version \"2.24.0\"\n\n\\include \"english.ly\"\n\nsubtitle = \"\"\nwhatKey = c\nbassKey = c\nwhatClef = \"treble\"\nprintPageNumbers = ##t\n\n\\include \"../Core/x.ly\"\n"
+    },
+    {
+      "name": "params, a preset and no subtitle given: the preset label, as before",
+      "input": {
+        "coreFile": "x.ly", "writtenKey": "f", "clef": "treble", "renderOctave": 0,
+        "params": { "whatClef": "treble_8", "singerPreset": "Rosemary \"Clooney\" Key (F)", "useSimpleChords": false }
+      },
+      "expected": "%% -*- Mode: LilyPond -*-\n\n\\version \"2.24.0\"\n\n\\include \"english.ly\"\n\nsubtitle = \"Rosemary \\\"Clooney\\\" Key (F)\"\nwhatKey = f\nbassKey = f\nwhatClef = \"treble_8\"\nuseSimpleChords = ##f\nprintPageNumbers = ##t\n\n\\include \"../Core/x.ly\"\n"
+    },
+    {
+      "name": "a subtitle given is escaped (quotes and backslashes) and wins over the preset label",
+      "input": {
+        "coreFile": "all-of-me.ly", "writtenKey": "ef", "clef": "treble", "renderOctave": 1,
+        "params": { "alternateChords": "newreal", "hideLyrics": true, "singerPreset": "Ella Key (E♭)" },
+        "subtitle": "Ella Key (E♭), Say \"Hi\" Back\\slash Chords"
+      },
+      "expected": "%% -*- Mode: LilyPond -*-\n\n\\version \"2.24.0\"\n\n\\include \"english.ly\"\n\nsubtitle = \"Ella Key (E♭), Say \\\"Hi\\\" Back\\\\slash Chords\"\nwhatKey = ef'\nbassKey = ef\nwhatClef = \"treble\"\nalternateChords = \"newreal\"\nhideLyrics = ##t\nprintPageNumbers = ##t\n\n\\include \"../Core/all-of-me.ly\"\n"
+    },
+    {
+      "name": "an engraving date given: the now line follows the page-number line, before the Core",
+      "input": {
+        "coreFile": "all-of-me.ly", "writtenKey": "c", "clef": "treble", "renderOctave": 0,
+        "params": { "alternateChords": "billevans" },
+        "subtitle": "Bill Evans Chords",
+        "engravedOn": "2026-11-23"
+      },
+      "expected": "%% -*- Mode: LilyPond -*-\n\n\\version \"2.24.0\"\n\n\\include \"english.ly\"\n\nsubtitle = \"Bill Evans Chords\"\nwhatKey = c\nbassKey = c\nwhatClef = \"treble\"\nalternateChords = \"billevans\"\nprintPageNumbers = ##t\nnow = \"2026-11-23\"\n\n\\include \"../Core/all-of-me.ly\"\n"
+    }
+  ],
+  "_engravingDateComment": "The engraving date (#232, ruled 2026-11-22: it fills the `\\now` slot before the copyright line) is the calendar day in America/Los_Angeles, YYYY-MM-DD, on the server (app.py engraving_date) and on the device (wrapperLogic.ts engravingDate). The day turns at Pacific midnight: 08:00 UTC in winter (PST), 07:00 UTC in summer (PDT).",
+  "engravingDateCases": [
+    { "at": "2026-11-23T07:59:59Z", "expected": "2026-11-22" },
+    { "at": "2026-11-23T08:00:00Z", "expected": "2026-11-23" },
+    { "at": "2026-07-01T06:59:59Z", "expected": "2026-06-30" },
+    { "at": "2026-07-01T07:00:00Z", "expected": "2026-07-01" },
+    { "at": "2026-12-31T23:30:00Z", "expected": "2026-12-31" },
+    { "at": "2027-01-01T08:30:00Z", "expected": "2027-01-01" }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "build": "0.2.0-mf2",
+  "lilypond": "2.26.0",
+  "upstream": {
+    "package": "@sightread/lilypond-wasm",
+    "version": "0.2.0",
+    "repository": "https://github.com/sightread/lilypond-wasm",
+    "tag": "v0.2.0",
+    "commit": "c6f21637ef7e9b75f5ab64a06f2762311f564f46",
+    "tarball": "https://registry.npmjs.org/@sightread/lilypond-wasm/-/lilypond-wasm-0.2.0.tgz",
+    "integrity": "sha512-UarvtqoI5SDloGZX/4OmGbD8D5/2X0cXz2cbKAVhEfUOjBZMhoelwVrxKRHRUKIO2JKru+/25q/zYyEbUduoDA==",
+    "tarballSha256": "f9cf95dc54ecbf4db3b08993db5fa09957b3302c5d5e9e593868bcb9530618b8"
+  },
+  "dist": {
+    "lilypond.mjs": ["3fe115d72d1a3b3e345c457e46356646ef131f9adbfeec1d007da05294ec5388", 189241],
+    "lilypond.wasm": ["f267b45340454f472ee6c8a6b0e1b27ee53ce75b8326c0bda6c7ff3e55965137", 15266329],
+    "runtime.data.bin": ["2c823124d890f51b3bff3a617d609aa31c71ce26341cc18558fd10c91dd81117", 15914502]
+  },
+  "optimize": {
+    "file": "lilypond.wasm",
+    "modified": "2026-11-23",
+    "why": "Safari 27.2 overflows its worker stack running a few huge functions (one has 9,061 locals) cold in the interpreter; coalescing locals shrinks their frames. --debuginfo keeps the name section, so a crash still shows function names. Runs at fetch time on the verified upstream bytes; the served src/dist-files.mjs is rewritten to the output below.",
+    "tool": { "package": "binaryen", "version": "123.0.0", "bin": "wasm-opt" },
+    "flags": [
+      "--enable-threads",
+      "--enable-exception-handling",
+      "--enable-nontrapping-float-to-int",
+      "--enable-bulk-memory",
+      "--enable-sign-ext",
+      "--enable-mutable-globals",
+      "--enable-multivalue",
+      "--enable-reference-types",
+      "--simplify-locals",
+      "--coalesce-locals",
+      "--reorder-locals",
+      "--vacuum",
+      "--debuginfo"
+    ],
+    "output": ["a7e97883c8a9f22ca8a035c35e2a460c66bf72cfd4eb36d6191bb337b2e9331d", 14167581]
+  },
+  "fromPackage": [
+    "LICENSE",
+    "licenses",
+    "src/runtime.mjs",
+    "src/dist-files.mjs",
+    "build/sources.json",
+    "dist/lilypond.mjs",
+    "dist/lilypond.wasm",
+    "dist/runtime.data.bin"
+  ],
+  "ours": ["worker.mjs", "worker-logic.mjs", "COPYING"],
+  "fromRepo": [
+    { "path": "lilypond/page-start-clef-key.ily", "sha256": "8a46e531179910640217d3f7322da295dec9560e7f818f81d08226a7c66dc5fc" }
+  ]
+}

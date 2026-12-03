@@ -1,0 +1,298 @@
+import { describe, it, expect } from 'vitest';
+import { InMemoryChartStore, DuplicateTitleError, findPdfClash, type TitleClashCandidate } from './chartStore';
+
+describe('InMemoryChartStore', () => {
+  it('creates a new barstock chart when no existingId is given', async () => {
+    const store = new InMemoryChartStore();
+    const chart = await store.saveBarstockChart('All of Me', 'Title: All of Me\n');
+    expect(chart).toMatchObject({ title: 'All of Me', format: 'barstock', content: 'Title: All of Me\n' });
+    const charts = await store.listCharts();
+    expect(charts).toHaveLength(1);
+  });
+
+  it('updates an existing barstock chart in place when existingId matches', async () => {
+    const store = new InMemoryChartStore();
+    const first = await store.saveBarstockChart('Blue Bossa', 'x');
+    const updated = await store.saveBarstockChart('Blue Bossa', 'y', first.id);
+    expect(updated.id).toBe(first.id);
+    expect(updated.content).toBe('y');
+    const charts = await store.listCharts();
+    expect(charts).toHaveLength(1);
+  });
+
+  it('a read handed an aborted signal rejects, and a live signal changes nothing (#1035)', async () => {
+    const store = new InMemoryChartStore();
+    const chart = await store.saveBarstockChart('Blue Bossa', 'x');
+    const pdf = await store.uploadPdf('Scan', new Blob(['%PDF']));
+    const live = new AbortController();
+    const aborted = new AbortController();
+    aborted.abort();
+
+    expect(await store.getChartText(chart.id, { signal: live.signal })).toBe('x');
+    expect((await store.getPdfBlob(pdf.id, { signal: live.signal })).size).toBe(4);
+    await expect(store.getChartText(chart.id, { signal: aborted.signal })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(store.getPdfBlob(pdf.id, { signal: aborted.signal })).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('rejects a duplicate title unless updating that same chart', async () => {
+    const store = new InMemoryChartStore();
+    await store.saveBarstockChart('Blue Bossa', 'x');
+    await expect(store.saveBarstockChart('blue bossa', 'y')).rejects.toBeInstanceOf(DuplicateTitleError);
+  });
+
+  it('throws when saveBarstockChart is given an existingId that matches no chart', async () => {
+    const store = new InMemoryChartStore();
+    await expect(store.saveBarstockChart('New Title', 'z', 'no-such-id')).rejects.toThrow('not found');
+  });
+
+  it('deletes an existing chart', async () => {
+    const store = new InMemoryChartStore();
+    const chart = await store.saveBarstockChart('All of Me', 'x');
+    await store.deleteChart(chart.id);
+    expect(await store.listCharts()).toHaveLength(0);
+  });
+
+  it('throws when deleteChart is given an unknown id', async () => {
+    const store = new InMemoryChartStore();
+    await expect(store.deleteChart('no-such-id')).rejects.toThrow('not found');
+  });
+
+  it('deletes an existing draft', async () => {
+    const store = new InMemoryChartStore();
+    const draft = await store.createDraft('Title: New Tune\n');
+    await store.deleteDraft(draft.id);
+    expect(await store.listDrafts()).toHaveLength(0);
+  });
+
+  it('throws when deleteDraft is given an unknown id', async () => {
+    const store = new InMemoryChartStore();
+    await expect(store.deleteDraft('no-such-id')).rejects.toThrow('not found');
+  });
+
+  it('stores the chart id on a draft when setDraftCatalogStatus is given one', async () => {
+    const store = new InMemoryChartStore();
+    const draft = await store.createDraft('Title: New Tune\n');
+    await store.setDraftCatalogStatus(draft.id, 'saved', 'chart-1');
+    const [d] = await store.listDrafts();
+    expect(d).toMatchObject({ catalogStatus: 'saved', savedChartFileId: 'chart-1' });
+  });
+
+  it('leaves the draft chart id untouched when none is given', async () => {
+    const store = new InMemoryChartStore();
+    const draft = await store.createDraft('Title: New Tune\n');
+    await store.setDraftCatalogStatus(draft.id, 'draft');
+    const [d] = await store.listDrafts();
+    expect(d.savedChartFileId).toBeUndefined();
+  });
+});
+
+describe('InMemoryChartStore imported charts (bundle redesign)', () => {
+  it('saveImportedChart stores bytes, identity and text for text formats', async () => {
+    const s = new InMemoryChartStore();
+    const saved = await s.saveImportedChart({ title: 'T', format: 'lilypond', bytes: new TextEncoder().encode('\\version "2.26.0"'), identity: { chartId: 'eric/t', sha256: 'h' } });
+    expect(saved.format).toBe('lilypond');
+    expect(saved.chartId).toBe('eric/t');
+    expect(await s.getChartText(saved.id)).toContain('2.26.0');
+  });
+  it('a LilyPond import records the Core\'s refrainKey as defaultKey; a revise rewrites it; setChartIdentity can set it alone (#682)', async () => {
+    const s = new InMemoryChartStore();
+    const saved = await s.saveImportedChart({ title: 'L', format: 'lilypond', bytes: new TextEncoder().encode('refrainKey = df\n'), identity: {} });
+    expect(saved.defaultKey).toBe('df');
+    const revised = await s.updateImportedChart(saved.id, { bytes: new TextEncoder().encode('melody = { c4 }'), identity: {} });
+    expect(revised.defaultKey).toBe('c');
+    await s.setChartIdentity(saved.id, { defaultKey: 'g' });
+    expect((await s.listCharts())[0].defaultKey).toBe('g');
+    const b = await s.saveImportedChart({ title: 'B', format: 'barstock', bytes: new TextEncoder().encode('Title: B\n'), identity: {} });
+    expect(b).not.toHaveProperty('defaultKey');
+  });
+  it('editing an imported chart drops its sha256 and keeps its chartId', async () => {
+    const s = new InMemoryChartStore();
+    const saved = await s.saveImportedChart({ title: 'B', format: 'barstock', bytes: new TextEncoder().encode('Title: B\n'), identity: { chartId: 'nico/b', sha256: 'h' } });
+    const edited = await s.saveBarstockChart('B', 'Title: B\nedited', saved.id);
+    expect(edited.chartId).toBe('nico/b');
+    expect(edited).not.toHaveProperty('sha256');
+    expect(await s.getChartText(saved.id)).toContain('edited');
+    const [listed] = await s.listCharts();
+    expect(listed).not.toHaveProperty('sha256');
+  });
+  it('updateImportedChart replaces bytes and hash in place, keeping the id and title', async () => {
+    const s = new InMemoryChartStore();
+    const saved = await s.saveImportedChart({ title: 'Mine', format: 'barstock', bytes: new TextEncoder().encode('v1'), identity: { chartId: 'nico/b', sha256: 'h1' } });
+    const updated = await s.updateImportedChart(saved.id, { bytes: new TextEncoder().encode('v2'), identity: { chartId: 'nico/b', sha256: 'h2' } });
+    expect(updated).toMatchObject({ id: saved.id, title: 'Mine', chartId: 'nico/b', sha256: 'h2', content: 'v2' });
+    expect(await s.getChartText(saved.id)).toBe('v2');
+    expect(await s.listCharts()).toHaveLength(1);
+  });
+  it('updateImportedChart can retitle, with the duplicate-title rule', async () => {
+    const s = new InMemoryChartStore();
+    const a = await s.saveImportedChart({ title: 'A', format: 'barstock', bytes: new TextEncoder().encode('a'), identity: { chartId: 'nico/a', sha256: 'h' } });
+    await s.saveBarstockChart('Taken', 'x');
+    await expect(s.updateImportedChart(a.id, { bytes: new TextEncoder().encode('b'), identity: { chartId: 'nico/a', sha256: 'h2' }, title: 'taken' }))
+      .rejects.toBeInstanceOf(DuplicateTitleError);
+    await expect(s.updateImportedChart(a.id, { bytes: new TextEncoder().encode('b'), identity: { chartId: 'nico/a', sha256: 'h2' }, title: 'A2' }))
+      .resolves.toMatchObject({ title: 'A2' });
+  });
+  it('updateImportedChart keeping the title passes with two PDFs of that title held; a retitle to a held title still fails', async () => {
+    const s = new InMemoryChartStore();
+    const waveC = await s.uploadPdf('Wave', new Blob(['%PDF']), { writtenFor: 'C' });
+    await s.uploadPdf('Wave', new Blob(['%PDF']), { writtenFor: 'Bb' });
+    await s.saveBarstockChart('Blue', 'x');
+    await expect(s.updateImportedChart(waveC.id, { bytes: new TextEncoder().encode('%PDF-2'), identity: { sha256: 'h2' } }))
+      .resolves.toMatchObject({ id: waveC.id, title: 'Wave', sha256: 'h2' });
+    await expect(s.updateImportedChart(waveC.id, { bytes: new TextEncoder().encode('%PDF-3'), identity: {}, title: 'blue' }))
+      .rejects.toBeInstanceOf(DuplicateTitleError);
+  });
+  it('reserveIds issues unique ids that saveImportedChart takes; count <= 0 issues none', async () => {
+    const store = new InMemoryChartStore();
+    const ids = await store.reserveIds(3);
+    expect(new Set(ids).size).toBe(3);
+    expect(await store.reserveIds(0)).toEqual([]);
+    const saved = await store.saveImportedChart({ title: 'A', format: 'barstock', bytes: new TextEncoder().encode('a'), identity: {}, id: ids[1] });
+    expect(saved.id).toBe(ids[1]);
+    const next = await store.saveImportedChart({ title: 'B', format: 'barstock', bytes: new TextEncoder().encode('b'), identity: {} });
+    expect(ids).not.toContain(next.id);
+    expect(await store.getChartText(ids[1])).toBe('a');
+  });
+
+  it('saveImportedChart and updateImportedChart check titles against `listed` when given', async () => {
+    const store = new InMemoryChartStore();
+    const a = await store.saveImportedChart({ title: 'A', format: 'barstock', bytes: new Uint8Array(), identity: {} });
+    // A listing that already names "B" refuses B, though the store does not hold it.
+    const listed = [...await store.listCharts(), { ...a, id: 'other', title: 'b' }];
+    await expect(store.saveImportedChart({ title: 'B', format: 'barstock', bytes: new Uint8Array(), identity: {} }, { listed }))
+      .rejects.toBeInstanceOf(DuplicateTitleError);
+    await expect(store.updateImportedChart(a.id, { bytes: new Uint8Array(), identity: {}, title: 'B' }, { listed }))
+      .rejects.toBeInstanceOf(DuplicateTitleError);
+    // A chart missing from the listing is not found, as a fresh listing would say.
+    await expect(store.updateImportedChart(a.id, { bytes: new Uint8Array(), identity: {} }, { listed: [] })).rejects.toThrow('not found');
+  });
+
+  it('updateImportedChart throws on an unknown id', async () => {
+    const s = new InMemoryChartStore();
+    await expect(s.updateImportedChart('nope', { bytes: new Uint8Array(), identity: {} })).rejects.toThrow('not found');
+  });
+  it('setChartIdentity merges chartId and sha256 into a chart, keeping title and content', async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.saveBarstockChart('Blue', 'Title: Blue');
+    await s.setChartIdentity(c.id, { chartId: 'nico/blue', sha256: 'h1' });
+    const [listed] = await s.listCharts();
+    expect(listed).toMatchObject({ id: c.id, title: 'Blue', content: 'Title: Blue', chartId: 'nico/blue', sha256: 'h1' });
+    await s.setChartIdentity(c.id, { sha256: 'h2' });
+    expect((await s.listCharts())[0]).toMatchObject({ chartId: 'nico/blue', sha256: 'h2' });
+    await expect(s.setChartIdentity('nope', { chartId: 'nico/x' })).rejects.toThrow('not found');
+  });
+});
+
+describe('InMemoryChartStore uploaded PDF details', () => {
+  const pdf = () => new Blob(['%PDF'], { type: 'application/pdf' });
+  it('uploadPdf records composer, key, written for, pages, hash and a minted chart id', async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.uploadPdf('Wave', pdf(), { composer: 'Jobim', key: 'd', writtenFor: 'Bb', sha256: 'h1', pages: 2, publisherSlug: 'nico' });
+    expect(c).toMatchObject({ title: 'Wave', format: 'pdf-upload', composer: 'Jobim', defaultKey: 'd', writtenFor: 'Bb', sha256: 'h1', pages: 2, chartId: 'nico/wave' });
+  });
+  it('mints past the store\'s own charts and the shelf\'s taken ids; none without a valid slug', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Wave', pdf(), { publisherSlug: 'nico' });
+    const c = await s.uploadPdf('Wave!', pdf(), { publisherSlug: 'nico', takenChartIds: new Set(['nico/wave-2']) });
+    expect(c.chartId).toBe('nico/wave-3');
+    expect((await s.uploadPdf('Other', pdf(), { publisherSlug: 'Bad Slug!' })).chartId).toBeUndefined();
+    expect((await s.uploadPdf('Plain', pdf())).chartId).toBeUndefined();
+  });
+  it('updatePdfDetails keeps hash, chart id, pages and the blob, and replaces title and details', async () => {
+    const s = new InMemoryChartStore();
+    const blob = pdf();
+    const c = await s.uploadPdf('Wave', blob, { composer: 'Jobim', key: 'd', writtenFor: 'Bb', sha256: 'h1', pages: 2, publisherSlug: 'nico' });
+    const u = await s.updatePdfDetails(c.id, { title: 'Wave 2', key: 'f', writtenFor: 'C' });
+    expect(u).toMatchObject({ title: 'Wave 2', defaultKey: 'f', writtenFor: 'C', sha256: 'h1', chartId: 'nico/wave', pages: 2 });
+    expect(u).not.toHaveProperty('composer');
+    const [listed] = await s.listCharts();
+    expect(listed).not.toHaveProperty('composer');
+    expect(await s.getPdfBlob(c.id)).toBe(blob);
+    const cleared = await s.updatePdfDetails(c.id, { title: 'Wave 2' });
+    expect(cleared).not.toHaveProperty('defaultKey');
+    expect(cleared).not.toHaveProperty('writtenFor');
+  });
+  it('updatePdfDetails refuses a duplicate title, allows a recase, and rejects a non-PDF or unknown id', async () => {
+    const s = new InMemoryChartStore();
+    const a = await s.uploadPdf('Wave', pdf());
+    await s.uploadPdf('Other', pdf());
+    const b = await s.saveBarstockChart('Blue', 'Title: Blue');
+    await expect(s.updatePdfDetails(a.id, { title: ' other ' })).rejects.toBeInstanceOf(DuplicateTitleError);
+    expect((await s.updatePdfDetails(a.id, { title: 'WAVE' })).title).toBe('WAVE');
+    await expect(s.updatePdfDetails(b.id, { title: 'Blue 2' })).rejects.toThrow('not a PDF');
+    await expect(s.updatePdfDetails('nope', { title: 'X' })).rejects.toThrow('not found');
+  });
+});
+
+describe('findPdfClash (the relaxed duplicate rule)', () => {
+  const p1: TitleClashCandidate = { id: 'p1', title: 'Wave', format: 'pdf-upload', defaultKey: 'f', writtenFor: 'C' };
+  it('another PDF clashes only on title, key and written for together', () => {
+    expect(findPdfClash([p1], { title: 'Wave', key: 'f', writtenFor: 'Bb' })).toBeUndefined();
+    expect(findPdfClash([p1], { title: 'Wave', key: 'g', writtenFor: 'C' })).toBeUndefined();
+    expect(findPdfClash([p1], { title: 'Wave', writtenFor: 'C' })).toBeUndefined();
+    expect(findPdfClash([p1], { title: ' wave ', key: 'f', writtenFor: 'C' })).toEqual({ chart: p1, sameLabels: true });
+    expect(findPdfClash([p1], { title: 'Wave', key: 'f' })).toEqual({ chart: p1, sameLabels: true });
+  });
+  it('enharmonic keys are one key, and absent equals absent', () => {
+    const fs: TitleClashCandidate = { id: 'p2', title: 'Wave', format: 'pdf-upload', defaultKey: 'fs', writtenFor: 'C' };
+    expect(findPdfClash([fs], { title: 'Wave', key: 'gf', writtenFor: 'C' })).toEqual({ chart: fs, sameLabels: true });
+    const bare: TitleClashCandidate = { id: 'p3', title: 'Wave', format: 'pdf-upload' };
+    expect(findPdfClash([bare], { title: 'Wave', writtenFor: 'C' })).toEqual({ chart: bare, sameLabels: true });
+    expect(findPdfClash([bare], { title: 'Wave', key: 'f' })).toBeUndefined();
+  });
+  it('a score never clashes with a PDF, whatever the title', () => {
+    const bs: TitleClashCandidate = { id: 'b1', title: 'Wave', format: 'barstock' };
+    const ly: TitleClashCandidate = { id: 'l1', title: 'Wave', format: 'lilypond' };
+    expect(findPdfClash([bs], { title: 'Wave', writtenFor: 'C' })).toBeUndefined();
+    expect(findPdfClash([bs], { title: 'Wave', key: 'g', writtenFor: 'Bb' })).toBeUndefined();
+    expect(findPdfClash([ly], { title: 'wave' })).toBeUndefined();
+    expect(findPdfClash([bs, p1], { title: 'Wave', key: 'f', writtenFor: 'C' })).toEqual({ chart: p1, sameLabels: true });
+  });
+  it('skips exceptId', () => {
+    expect(findPdfClash([p1], { title: 'Wave', key: 'f', writtenFor: 'C' }, 'p1')).toBeUndefined();
+  });
+  it('DuplicateTitleError keeps its message and carries sameLabels', () => {
+    const e = new DuplicateTitleError('Wave');
+    expect(e.message).toBe('You already have a chart called Wave');
+    expect(e.sameLabels).toBe(false);
+    expect(new DuplicateTitleError('Wave', true).sameLabels).toBe(true);
+  });
+});
+
+describe('InMemoryChartStore uploadPdf under the relaxed rule', () => {
+  const pdf = () => new Blob(['%PDF'], { type: 'application/pdf' });
+  it('lets one title in twice when the key or written for differs; refuses the same labels', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Wave', pdf(), { key: 'f', writtenFor: 'C' });
+    await expect(s.uploadPdf('Wave', pdf(), { key: 'f', writtenFor: 'Bb' })).resolves.toMatchObject({ writtenFor: 'Bb' });
+    await expect(s.uploadPdf('Wave', pdf(), { key: 'f', writtenFor: 'C' })).rejects.toMatchObject({ name: 'DuplicateTitleError', sameLabels: true });
+  });
+  it('a PDF is accepted beside a score of the title, and a score beside a PDF; two scores still clash', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveBarstockChart('Wave', 'Title: Wave');
+    await expect(s.uploadPdf('Wave', pdf(), { writtenFor: 'C' })).resolves.toMatchObject({ title: 'Wave', format: 'pdf-upload' });
+    await expect(s.saveBarstockChart('Wave', 'Title: Wave')).rejects.toBeInstanceOf(DuplicateTitleError);
+    const t = new InMemoryChartStore();
+    await t.uploadPdf('Wave', pdf());
+    await expect(t.saveBarstockChart('Wave', 'Title: Wave')).resolves.toMatchObject({ title: 'Wave', format: 'barstock' });
+  });
+  it('bundle import keeps the title rule: a score of a held PDF\'s title is still refused', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Wave', pdf());
+    await expect(s.saveImportedChart({ title: 'Wave', format: 'barstock', bytes: new TextEncoder().encode('x'), identity: {} }))
+      .rejects.toBeInstanceOf(DuplicateTitleError);
+  });
+  it('updatePdfDetails into the same labels is refused and leaves the chart as it was', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Wave', pdf(), { key: 'f', writtenFor: 'C' });
+    const bb = await s.uploadPdf('Wave', pdf(), { key: 'f', writtenFor: 'Bb' });
+    await expect(s.updatePdfDetails(bb.id, { title: 'Wave', key: 'f', writtenFor: 'C' })).rejects.toMatchObject({ sameLabels: true });
+    expect((await s.listCharts()).find((c) => c.id === bb.id)).toMatchObject({ writtenFor: 'Bb' });
+  });
+  it('opts.listed stands in for the store\'s own charts', async () => {
+    const s = new InMemoryChartStore();
+    const listed = [{ id: 'x', title: 'Solar', format: 'pdf-upload' as const, createdAt: 't', updatedAt: 't' }];
+    await expect(s.uploadPdf('Solar', pdf(), {}, { listed })).rejects.toBeInstanceOf(DuplicateTitleError);
+    await expect(s.uploadPdf('Solar', pdf(), {})).resolves.toMatchObject({ title: 'Solar' });
+  });
+});

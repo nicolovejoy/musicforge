@@ -1,0 +1,19 @@
+{
+  "title": "Confirm your email",
+  "sent": "We sent a link to {email}. Open it to confirm this is your address.",
+  "unsent": "Confirm {email} is your address: we'll send you a link.",
+  "later": "You can keep going and confirm later. Sharing a setlist and email updates wait until you do.",
+  "send": "Send the link",
+  "resend": "Resend the link",
+  "resending": "Sending…",
+  "sentFirst": "Sent. Check Spam too.",
+  "resent": "Sent again. Check Spam too.",
+  "resendFailed": "Couldn't send the link. Try again in a minute.",
+  "continue": "Continue for now",
+  "signOut": "Sign out",
+  "line": "Confirm your email to share setlists and get email updates. We sent a link to {email}.",
+  "lineUnsent": "Confirm your email to share setlists and get email updates.",
+  "shareRefused": "Confirm your email before sharing a setlist with a band.",
+  "mailWaits": "Email updates start once your address is confirmed.",
+  "confirmed": "Email confirmed"
+}

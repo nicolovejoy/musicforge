@@ -1,0 +1,63 @@
+// Chart import Phase 1: the details of an uploaded PDF, edited from the PDF
+// viewer's ⋯ menu. The same fields as the upload dialog (PdfDetailsFields),
+// seeded from the row; Save writes them to the PDF's Drive file. Chrome comes
+// from the shared Modal, as AddChartDialog's does.
+import { useId, useState } from 'react';
+import copy from '@/content/pdfDetails.json';
+import { useStorage } from '@/contexts/StorageContext';
+import type { SongSummary } from '@/types/catalog';
+import { detailsFromDraft, draftFromRow, type PdfDetailsDraft, type SavedPdfDetails } from '@/utils/pdfDetailsLogic';
+import { Modal } from './Modal';
+import { PdfDetailsFields } from './PdfDetailsFields';
+
+export function EditPdfDetailsDialog({ chart, onClose, onSaved }: {
+  /** An uploaded PDF row (`isUploadedPdfSong`). */
+  chart: SongSummary;
+  onClose: () => void;
+  /** `details` is what was written, for App to seed a reopen before the shelf re-lists. */
+  onSaved: (saved: { songID: string; title: string; key: string; details: SavedPdfDetails }) => void;
+}) {
+  const { mutate } = useStorage();
+  const headingId = useId();
+  const [draft, setDraft] = useState<PdfDetailsDraft>(() => draftFromRow(chart));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Neither store refuses a blank title, so this is the only guard.
+  const canSave = draft.title.trim().length > 0 && !busy;
+
+  const save = async () => {
+    if (!canSave) return;
+    setBusy(true); setError(null);
+    const details = detailsFromDraft(draft);
+    try {
+      await mutate((s) => s.updatePdfDetails(chart.pdf_file_id!, details));
+    } catch (e) {
+      // A title clash is always the same labels (findPdfClash), so a DuplicateTitleError always names them.
+      const err = e as { name?: string; title?: string };
+      const named = err.title ?? details.title;
+      setError(err.name !== 'DuplicateTitleError'
+        ? copy.edit.failed
+        : copy.import.duplicateSameLabels.replace('{title}', named));
+      setBusy(false);
+      return;
+    }
+    onSaved({ songID: chart.song_id!, title: details.title, key: details.key ?? '', details });
+    onClose();
+  };
+
+  return (
+    <Modal onClose={onClose} titleId={headingId}
+      panelClassName="bg-panel border-2 border-line rounded-none w-full max-w-md shadow-2xl">
+      <div className="p-4 border-b border-line"><h3 id={headingId} className="text-lg font-bold text-ink-strong">{copy.edit.heading}</h3></div>
+      <div className="p-4 space-y-3">
+        <PdfDetailsFields value={draft} onChange={setDraft} disabled={busy} />
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      </div>
+      <div className="p-4 border-t border-line flex gap-2">
+        <button onClick={onClose} className="flex-1 py-2 bg-surface-raised hover:bg-surface-active text-ink-strong rounded-none font-medium">{copy.edit.cancel}</button>
+        <button onClick={save} disabled={!canSave} className="flex-1 py-2 bg-accent-tint text-ink-strong border-2 border-line rounded-none font-medium disabled:opacity-50">{busy ? copy.edit.saving : copy.edit.save}</button>
+      </div>
+    </Modal>
+  );
+}

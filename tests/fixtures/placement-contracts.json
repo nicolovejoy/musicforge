@@ -1,0 +1,56 @@
+{
+  "_description": "Placement engine contract fixtures (#259 — singer wrappers are preset-only, excluded from the plain-key octave-placement curve). Both iOS (PlacementTests.swift) and web (placement.test.ts) drive placementOctave from these same cases so the two implementations cannot silently drift. Each case gives a defaultKey, a preset list ({key, octave, isStandard?, isAlternate?} — omitting both flags means a singer-key preset), a targetKey (a plain piano-key tap), and the expectedOctave that placementOctave(targetKey, defaultKey, presets) must return.",
+
+  "cases": [
+    {
+      "name": "singerOnlyKeyExcludedFromPlainKeyCurve",
+      "description": "Target key's ONLY authored wrapper is a singer preset. Pre-#259 this was an exact-anchor match, returned verbatim (-3). Post-#259 the singer preset is excluded from deriveAnchors entirely, so the plain-key tap falls through to nearest-pitch from the nearest INSTRUMENT anchor (the Alternate Key preset one semitone away), not the singer's octave.",
+      "defaultKey": "g",
+      "presets": [
+        { "key": "a", "octave": -3, "subtitle": "Some Singer Key" },
+        { "key": "af", "octave": 1, "isAlternate": true, "subtitle": "Alternate Key" }
+      ],
+      "targetKey": "a",
+      "expectedOctave": 1
+    },
+    {
+      "name": "instrumentAnchorWinsOverSingerAtSamePitchClass",
+      "description": "Both a singer preset and an instrument (Alternate Key) preset land on the same pitch class (East-of-the-Sun-shaped data). #255 resolved this via an instrument-vs-singer tie-break; #259 supersedes it by excluding the singer preset outright — same result, different mechanism.",
+      "defaultKey": "g",
+      "presets": [
+        { "key": "c", "octave": 0, "subtitle": "Ella Fitzgerald Key" },
+        { "key": "c", "octave": 1, "isAlternate": true, "subtitle": "Alternate Key" }
+      ],
+      "targetKey": "c",
+      "expectedOctave": 1
+    },
+    {
+      "name": "defaultAnchorNeverExtrapolatesDown",
+      "description": "#230 rule, unchanged by #259: with no instrument presets, the default is the only anchor and every other key holds at octave 0 rather than guessing a downward nearest-pitch wrap.",
+      "defaultKey": "c",
+      "presets": [],
+      "targetKey": "g",
+      "expectedOctave": 0
+    },
+    {
+      "name": "exactInstrumentAnchorResolvesVerbatim",
+      "description": "A plain-key tap that lands exactly on an authored Alternate Key wrapper resolves to that wrapper's octave verbatim.",
+      "defaultKey": "c",
+      "presets": [
+        { "key": "g", "octave": 1, "isAlternate": true, "subtitle": "Alternate Key" }
+      ],
+      "targetKey": "g",
+      "expectedOctave": 1
+    },
+    {
+      "name": "singerOnlySongHoldsFlatAtDefault",
+      "description": "The dominant corpus-wide shape (#259 corpus scan): a song whose only non-default presets are singer keys, with no Standard/Alternate instrument wrapper of its own. Every plain-key tap away from the default now holds flat at octave 0 instead of following the singer's authored octave nearby.",
+      "defaultKey": "c",
+      "presets": [
+        { "key": "e", "octave": -2, "subtitle": "Some Singer Key" }
+      ],
+      "targetKey": "e",
+      "expectedOctave": 0
+    }
+  ]
+}

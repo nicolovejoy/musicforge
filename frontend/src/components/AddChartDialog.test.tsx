@@ -1,0 +1,375 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { getInstrumentById } from '@/types/catalog';
+
+const storage = vi.hoisted(() => ({
+  status: 'connected', version: 0, error: null, connect: vi.fn(), disconnect: vi.fn(),
+  store: { uploadPdf: vi.fn(async (...args: unknown[]) => ({ id: 'f', title: args[0] as string, format: 'pdf-upload' })) },
+  mutate: vi.fn(async (fn: (s: unknown) => Promise<unknown>) => fn(storage.store)),
+}));
+vi.mock('@/contexts/StorageContext', () => ({ useStorage: () => storage }));
+
+const publisherState = vi.hoisted(() => ({
+  value: { publisher: { slug: 'nico' } as { slug: string } | null, loading: false, error: null as string | null },
+}));
+vi.mock('@/hooks/usePublisher', () => ({ usePublisher: () => publisherState.value }));
+
+const facts = vi.hoisted(() => ({ readPdfFacts: vi.fn() }));
+vi.mock('@/services/pdfFacts', () => facts);
+
+const reading = vi.hoisted(() => ({ readAndGuess: vi.fn() }));
+vi.mock('@/services/importGuess', () => reading);
+
+import { AddChartDialog } from './AddChartDialog';
+import { DuplicateTitleError } from '@/storage/chartStore';
+import type { ReadResult } from '@/services/importGuess';
+
+const TRUMPET = getInstrumentById('trumpet') ?? null;
+const T: ReadonlySet<string> = new Set(['nico/other-song']);
+
+function pickFile(input: HTMLElement, file: File) {
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  fireEvent.change(input);
+}
+
+function renderDialog(props: Partial<React.ComponentProps<typeof AddChartDialog>> = {}) {
+  return render(
+    <AddChartDialog onClose={vi.fn()} onAdded={vi.fn()} instrument={TRUMPET} takenChartIds={T} hostedRows={[]}
+      onPickedMany={vi.fn()} {...props} />,
+  );
+}
+
+function pickBlueBossa() {
+  pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Blue_Bossa.pdf', { type: 'application/pdf' }));
+}
+
+describe('AddChartDialog', () => {
+  beforeEach(() => {
+    storage.store.uploadPdf.mockClear();
+    publisherState.value = { publisher: { slug: 'nico' }, loading: false, error: null };
+    facts.readPdfFacts.mockReset();
+    facts.readPdfFacts.mockResolvedValue({ sha256: 'a'.repeat(64), pages: 2 });
+    reading.readAndGuess.mockReset();
+    // Phase 1's cases: a read that finds nothing leaves the fields as the file name filled them.
+    reading.readAndGuess.mockResolvedValue({ pages: 2, hasText: false, guess: {}, sha256: null } satisfies ReadResult);
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('prefills the title from the file, uploads with the details, and calls onAdded', async () => {
+    const onAdded = vi.fn(); const onClose = vi.fn();
+    renderDialog({ onAdded, onClose });
+    pickBlueBossa();
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Blue Bossa');
+    expect((screen.getByLabelText('B♭ instruments') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Key, as written on the page') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Not set');
+    expect((screen.getByLabelText('Composer') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalledWith(
+      'Blue Bossa', expect.any(File),
+      { writtenFor: 'Bb', sha256: 'a'.repeat(64), pages: 2, publisherSlug: 'nico', takenChartIds: T },
+    ));
+    expect(onAdded).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('sends the composer and the key as concert pitch', async () => {
+    renderDialog();
+    pickBlueBossa();
+    fireEvent.change(screen.getByLabelText('Composer'), { target: { value: 'Jobim' } });
+    fireEvent.change(screen.getByLabelText('Key, as written on the page'), { target: { value: 'g' } });
+    expect(screen.getByRole('option', { name: 'G Major' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
+    expect(storage.store.uploadPdf.mock.calls[0][2]).toMatchObject({ composer: 'Jobim', key: 'f', writtenFor: 'Bb' });
+  });
+
+  it('leaves out publisherSlug when there is no publisher', async () => {
+    publisherState.value = { publisher: null, loading: false, error: null };
+    renderDialog();
+    pickBlueBossa();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
+    expect(storage.store.uploadPdf.mock.calls[0][2]).not.toHaveProperty('publisherSlug');
+  });
+
+  it('does not wait on a publisher that is still loading', async () => {
+    publisherState.value = { publisher: null, loading: true, error: null };
+    renderDialog();
+    pickBlueBossa();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
+    expect(storage.store.uploadPdf.mock.calls[0][2]).not.toHaveProperty('publisherSlug');
+  });
+
+  it('leaves out the hash and pages when they could not be read', async () => {
+    facts.readPdfFacts.mockResolvedValue({ sha256: null, pages: null });
+    renderDialog();
+    pickBlueBossa();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
+    const input = storage.store.uploadPdf.mock.calls[0][2];
+    expect(input).not.toHaveProperty('sha256');
+    expect(input).not.toHaveProperty('pages');
+  });
+
+  it('starts at Concert (C) when the player has no instrument', () => {
+    renderDialog({ instrument: null });
+    expect((screen.getByLabelText('Concert (C)') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('shows a duplicate-title error and stays open', async () => {
+    storage.store.uploadPdf.mockRejectedValueOnce(Object.assign(new Error('dup'), { name: 'DuplicateTitleError', title: 'Blue Bossa' }));
+    const onClose = vi.fn();
+    renderDialog({ onClose });
+    pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Blue Bossa.pdf', { type: 'application/pdf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You already have Blue Bossa with this key and written for. Change one of them.'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('names the labels when the clash is the same key and written for', async () => {
+    storage.store.uploadPdf.mockRejectedValueOnce(new DuplicateTitleError('Wave', true));
+    renderDialog();
+    pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Wave.pdf', { type: 'application/pdf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You already have Wave with this key and written for. Change one of them.'));
+  });
+
+  it('a DuplicateTitleError without sameLabels still names the labels (a clash is always the same labels)', async () => {
+    storage.store.uploadPdf.mockRejectedValueOnce(new DuplicateTitleError('Wave'));
+    renderDialog();
+    pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Wave.pdf', { type: 'application/pdf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You already have Wave with this key and written for. Change one of them.'));
+  });
+
+  it('disables Add until a valid file and a title exist', () => {
+    renderDialog();
+    expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('keeps Tab contained inside the dialog (wraps from the last focusable element to the first)', () => {
+    renderDialog();
+    // Add starts disabled (no file/title yet), so Cancel is the last focusable element.
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.keyDown(cancel, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByLabelText('PDF file'));
+  });
+  describe('one file, filled in from what is read (chart import Phase 2)', () => {
+    const ST_LOUIS = 'St Louis Blues - G.pdf';
+    const READ_ST_LOUIS: ReadResult = {
+      pages: 2, hasText: true, sha256: '1'.repeat(64),
+      guess: {
+        title: { value: 'St. Louis Blues', source: 'pageTop' },
+        composer: { value: 'W. C. Handy', source: 'pageCredit' },
+        pageKey: { value: 'g', source: 'fileName' },
+      },
+    };
+    const stLouis = () => new File(['x'.repeat(1000)], ST_LOUIS, { type: 'application/pdf' });
+
+    interface Gate { resolve: (r: ReadResult) => void }
+    function gatedRead(): Gate {
+      const gate = {} as Gate;
+      reading.readAndGuess.mockImplementation(() => new Promise<ReadResult>((r) => { gate.resolve = r; }));
+      return gate;
+    }
+
+    /** The text an element's aria-describedby points at; null when it has none. */
+    function description(el: HTMLElement): string | null {
+      const ids = el.getAttribute('aria-describedby');
+      if (!ids) return null;
+      return ids.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    }
+    const title = () => screen.getByLabelText('Title') as HTMLInputElement;
+    const composer = () => screen.getByLabelText('Composer') as HTMLInputElement;
+    const key = () => screen.getByLabelText('Key, as written on the page') as HTMLSelectElement;
+
+    async function expectStLouisFilled() {
+      await waitFor(() => expect(title().value).toBe('St. Louis Blues'));
+      expect(description(title())).toBe('Read from the top of page 1');
+      expect(composer().value).toBe('W. C. Handy');
+      expect(key().selectedOptions[0].textContent).toBe('G Major');
+      expect(description(key())).toBe('Read from the file name');
+      expect(screen.getByText('St Louis Blues - G.pdf · 2 pages, 1 KB')).toBeTruthy();
+    }
+
+    it('takes several files and says so', () => {
+      renderDialog();
+      expect((screen.getByLabelText('PDF file') as HTMLInputElement).multiple).toBe(true);
+      expect(screen.getByText('Pick several PDFs to import them at once.')).toBeTruthy();
+    });
+
+    it('(a) fills each field from the read, marked with where it came from', async () => {
+      reading.readAndGuess.mockResolvedValue(READ_ST_LOUIS);
+      renderDialog({ hostedRows: [] });
+      const file = stLouis();
+      pickFile(screen.getByLabelText('PDF file'), file);
+      await expectStLouisFilled();
+      expect(reading.readAndGuess).toHaveBeenCalledWith(file, { catalog: expect.any(Map) });
+    });
+
+    it('(b) a title typed before the read lands is kept, and the other guesses still fill', async () => {
+      const gate = gatedRead();
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), stLouis());
+      expect(title().value).toBe('St Louis Blues');
+      expect(description(title())).toBe('Read from the file name');
+      fireEvent.change(title(), { target: { value: 'My Blues' } });
+      expect(description(title())).toBeNull();
+      await act(async () => { gate.resolve(READ_ST_LOUIS); });
+      await waitFor(() => expect(composer().value).toBe('W. C. Handy'));
+      expect(title().value).toBe('My Blues');
+      expect(description(title())).toBeNull();
+    });
+
+    it('(c) changing a filled field drops its mark', async () => {
+      reading.readAndGuess.mockResolvedValue(READ_ST_LOUIS);
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), stLouis());
+      await waitFor(() => expect(composer().value).toBe('W. C. Handy'));
+      expect(description(composer())).toBe('Read from the top of page 1');
+      fireEvent.change(composer(), { target: { value: 'Handy' } });
+      expect(description(composer())).toBeNull();
+      expect(description(title())).toBe('Read from the top of page 1');
+    });
+
+    it('(d) two files go to the import list, unread and not uploaded', () => {
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      const f1 = stLouis();
+      const f2 = new File(['%PDF'], 'Wave.pdf', { type: 'application/pdf' });
+      Object.defineProperty(screen.getByLabelText('PDF file'), 'files', { value: [f1, f2] });
+      fireEvent.change(screen.getByLabelText('PDF file'));
+      expect(onPickedMany).toHaveBeenCalledWith([f1, f2]);
+      expect(reading.readAndGuess).not.toHaveBeenCalled();
+      expect(storage.store.uploadPdf).not.toHaveBeenCalled();
+      expect(title().value).toBe('');
+    });
+
+    it('(e) a file dropped on the page starts the dialog as if picked', async () => {
+      reading.readAndGuess.mockResolvedValue(READ_ST_LOUIS);
+      const file = stLouis();
+      renderDialog({ initialFile: file });
+      await expectStLouisFilled();
+      expect(reading.readAndGuess).toHaveBeenCalledWith(file, { catalog: expect.any(Map) });
+    });
+
+    it('(f) Add sends what was read, the key as concert pitch for a trumpet', async () => {
+      reading.readAndGuess.mockResolvedValue(READ_ST_LOUIS);
+      renderDialog({ instrument: TRUMPET });
+      const file = stLouis();
+      pickFile(screen.getByLabelText('PDF file'), file);
+      await expectStLouisFilled();
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalledWith(
+        'St. Louis Blues', file, expect.objectContaining({ composer: 'W. C. Handy', writtenFor: 'Bb', key: 'f' }),
+      ));
+    });
+
+    describe('a key read from a "Concert Key" line follows a corrected Written for', () => {
+      const READ_CONCERT_EB: ReadResult = {
+        pages: 1, hasText: true, sha256: '2'.repeat(64),
+        guess: {
+          title: { value: 'Wave', source: 'pageTop' },
+          pageKey: { value: 'ef', source: 'pageKeyLine', concertKey: 'ef' },
+          writtenFor: { value: 'C', source: 'pageKeyLine' },
+        },
+      };
+      const wave = () => new File(['%PDF'], 'Wave.pdf', { type: 'application/pdf' });
+
+      it('B♭ instruments: the Key shows F Major, still marked as read, and the upload stores concert E♭', async () => {
+        reading.readAndGuess.mockResolvedValue(READ_CONCERT_EB);
+        renderDialog();
+        pickFile(screen.getByLabelText('PDF file'), wave());
+        await waitFor(() => expect(key().selectedOptions[0].textContent).toBe('E♭ Major'));
+        fireEvent.click(screen.getByLabelText('B♭ instruments'));
+        expect(key().selectedOptions[0].textContent).toBe('F Major');
+        expect(description(key())).toBe('Read from "Concert Key" on page 1');
+        fireEvent.click(screen.getByLabelText('E♭ instruments'));
+        expect(key().selectedOptions[0].textContent).toBe('C Major');
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalledWith(
+          'Wave', expect.any(File), expect.objectContaining({ writtenFor: 'Eb', key: 'ef' }),
+        ));
+      });
+
+      it('a key the person chose is never touched', async () => {
+        reading.readAndGuess.mockResolvedValue(READ_CONCERT_EB);
+        renderDialog();
+        pickFile(screen.getByLabelText('PDF file'), wave());
+        await waitFor(() => expect(key().selectedOptions[0].textContent).toBe('E♭ Major'));
+        fireEvent.change(key(), { target: { value: 'g' } });
+        fireEvent.click(screen.getByLabelText('B♭ instruments'));
+        expect(key().selectedOptions[0].textContent).toBe('G Major');
+      });
+    });
+
+    it('Add does not wait for the read', async () => {
+      gatedRead();
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), stLouis());
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalledWith(
+        'St Louis Blues', expect.any(File), expect.objectContaining({ writtenFor: 'Bb' }),
+      ));
+    });
+
+    it('a read of a file no longer picked is dropped', async () => {
+      const gates: Gate[] = [];
+      reading.readAndGuess.mockImplementation(() => new Promise<ReadResult>((r) => { gates.push({ resolve: r }); }));
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), stLouis());
+      const input = screen.getByLabelText('PDF file');
+      Object.defineProperty(input, 'files', { value: [new File(['%PDF'], 'Wave.pdf', { type: 'application/pdf' })], configurable: true });
+      fireEvent.change(input);
+      await act(async () => { gates[0].resolve(READ_ST_LOUIS); });
+      expect(title().value).toBe('Wave');
+      expect(composer().value).toBe('');
+    });
+    it('the title from the file name is marked at once, and keeps its mark when the read fails', async () => {
+      reading.readAndGuess.mockRejectedValue(new Error('unreadable'));
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), stLouis());
+      expect(title().value).toBe('St Louis Blues');
+      expect(description(title())).toBe('Read from the file name');
+      await waitFor(() => expect(reading.readAndGuess).toHaveBeenCalled());
+      await act(async () => {});
+      expect(title().value).toBe('St Louis Blues');
+      expect(description(title())).toBe('Read from the file name');
+    });
+
+    it('a title typed and cleared before the pick lets the page\'s title land', async () => {
+      reading.readAndGuess.mockResolvedValue(READ_ST_LOUIS);
+      renderDialog();
+      fireEvent.change(title(), { target: { value: 'Typo' } });
+      fireEvent.change(title(), { target: { value: '' } });
+      pickFile(screen.getByLabelText('PDF file'), stLouis());
+      await waitFor(() => expect(title().value).toBe('St. Louis Blues'));
+      expect(description(title())).toBe('Read from the top of page 1');
+    });
+
+    it('a dropped file that is not a PDF is refused as a pick is, and never read', async () => {
+      renderDialog({ initialFile: new File(['x'], 'photo.jpg', { type: 'image/jpeg' }) });
+      expect(screen.getByRole('alert').textContent).toBe('Choose a PDF file');
+      expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(title().value).toBe('');
+      await act(async () => {});
+      expect(reading.readAndGuess).not.toHaveBeenCalled();
+    });
+
+    it('a dropped PDF over the limit is refused as a pick is, and never read', async () => {
+      const big = stLouis();
+      Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
+      renderDialog({ initialFile: big });
+      expect(screen.getByRole('alert').textContent).toBe('PDF must be 20 MB or smaller');
+      expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(title().value).toBe('');
+      await act(async () => {});
+      expect(reading.readAndGuess).not.toHaveBeenCalled();
+    });
+  });
+});

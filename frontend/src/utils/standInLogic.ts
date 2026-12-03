@@ -1,0 +1,99 @@
+import copy from '@/content/songVersions.json';
+import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
+import { holdingOf } from '@/utils/chartHolding';
+import { uploadedPdfKey } from '@/utils/chartRowPointer';
+import { normalizeKeyToApi } from '@/utils/keyConvert';
+import { groupSongs, isOwnVersion, songGroupKey, type Reader, type SongGroup } from '@/utils/songVersionsLogic';
+
+/** The reader's own chart of a song, standing in for a chart they do not hold. Chart import Phase 3, Part B. */
+export interface StandIn {
+  entry: SongSummary;
+  /** 'hash': the same bytes, an exact match (no line). 'song': another chart of the song. */
+  via: 'hash' | 'song';
+  /** isOwnVersion: 'catalog' for a publisher's chart, a Drive copy of one included. */
+  whose: 'own' | 'catalog';
+  /** Concert keys, API form, set only when the stand-in is a PDF with a key, `theirKey` is set, and they differ. */
+  keys?: { own: string; theirs: string };
+}
+
+/** What finding a stand-in needs: the version a tap on the song opens (`usePreferredVersion`'s pick) and who reads (uid and publisher name). */
+export interface StandInContext extends Reader {
+  pick: (group: SongGroup) => SongSummary;
+}
+
+/** The API-form key of an uploaded PDF stand-in, or null for a score or a PDF with no key. */
+function pdfOwnKey(entry: SongSummary): string | null {
+  return uploadedPdfKey(entry) ?? null;
+}
+
+export function standInFor(
+  wanted: { title: string; sha256?: string | null; theirKey?: string | null },
+  shelf: readonly SongSummary[],
+  ctx: StandInContext,
+): StandIn | null {
+  if (wanted.sha256) {
+    const sameBytes = shelf.filter((r) => isUploadedPdfSong(r) && r.chart_sha256 === wanted.sha256);
+    const hit = sameBytes.find((r) => r.title === wanted.title) ?? sameBytes[0];
+    if (hit) return { entry: hit, via: 'hash', whose: isOwnVersion(hit, ctx) ? 'own' : 'catalog' };
+  }
+  const key = songGroupKey(wanted.title);
+  // Grouped as Browse groups the shelf, so twins of one chart (a hosted row and its Drive copy) are one
+  // candidate and the pick is the chart a tap on the song in Browse opens.
+  const group = groupSongs(shelf.filter((r) => holdingOf(r) !== null)).find((g) => g.key === key);
+  if (!group) return null;
+  const entry = ctx.pick(group);
+  const standIn: StandIn = { entry, via: 'song', whose: isOwnVersion(entry, ctx) ? 'own' : 'catalog' };
+  const own = pdfOwnKey(entry);
+  if (own && wanted.theirKey) {
+    const theirs = normalizeKeyToApi(wanted.theirKey);
+    if (own !== theirs) standIn.keys = { own, theirs };
+  }
+  return standIn;
+}
+
+/** The follower's line, or null for a hash match. */
+export function standInLine(s: StandIn, title: string): string | null {
+  if (s.via === 'hash') return null;
+  if (s.whose === 'catalog') return copy.standIn.catalog.replace('{title}', title);
+  if (!s.keys) return copy.standIn.own.replace('{title}', title);
+  return copy.standIn.ownKeys
+    .replace('{title}', title)
+    .replace('{own}', formatKey(s.keys.own))
+    .replace('{theirs}', formatKey(s.keys.theirs));
+}
+
+/**
+ * The setlist row's text, or null for a hash match. `itemKey` is the row's
+ * effective key; `rowPdfKey` the PDF key the row stored (`pdfKey`), which
+ * stands for the setlist's key when the row has none of its own (a PDF row's
+ * rendition stores none).
+ */
+export function standInRowLine(s: StandIn, itemKey: string | null, rowPdfKey?: string | null): string | null {
+  if (s.via === 'hash') return null;
+  if (s.whose === 'catalog') return copy.standIn.rowCatalog;
+  const own = pdfOwnKey(s.entry);
+  const theirs = itemKey || rowPdfKey;
+  if (own && theirs && normalizeKeyToApi(theirs) !== own) {
+    return copy.standIn.rowOwnKeys.replace('{own}', formatKey(own)).replace('{theirs}', formatKey(normalizeKeyToApi(theirs)));
+  }
+  return copy.standIn.rowOwn;
+}
+
+/**
+ * The key a setlist row opens in, given its effective key (stored, or the
+ * reader's preference on a book) and the stand-in its route took. The
+ * effective key wins. With none, a score (LilyPond or BarStock, the catalog's
+ * or the reader's own) standing in for a PDF row opens in the PDF's key the
+ * row stored, as a Groove Sync follower's score stand-in opens in the
+ * leader's key (`standInOpenKey`). A PDF standing in opens as itself, and an
+ * exact match or a row with no `pdfKey` keeps the effective key, so nothing
+ * changes for them.
+ */
+export function standInRowOpenKey(
+  itemKey: string | null,
+  row: { pdfKey?: string },
+  standIn: StandIn | undefined,
+): string | null {
+  if (itemKey || !standIn || !row.pdfKey || isUploadedPdfSong(standIn.entry)) return itemKey;
+  return row.pdfKey;
+}

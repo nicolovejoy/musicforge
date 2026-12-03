@@ -1,0 +1,24 @@
+{
+  "first": {
+    "title": "Before you play",
+    "intro": "MusicForge is free. Using it means agreeing to our short terms and privacy notes.",
+    "termsLink": "Read the terms and privacy notes",
+    "question": "How did you hear about MusicForge?",
+    "emailLabel": "Email me occasional product updates from Nico (a few a year). You can turn this off in Settings.",
+    "button": "Agree and continue"
+  },
+  "renew": {
+    "title": "Our terms changed",
+    "intro": "Please read the new terms and privacy notes, then continue.",
+    "termsLink": "Read the terms and privacy notes",
+    "button": "Agree and continue"
+  },
+  "signedInAs": "Signed in as {email}.",
+  "signOut": "Sign out",
+  "choices": [
+    { "id": "friend", "label": "A friend", "detailLabel": "Who? (optional)" },
+    { "id": "sam-camp", "label": "SAM Camp" },
+    { "id": "website", "label": "A website", "detailLabel": "Which site? (optional)" },
+    { "id": "web-search", "label": "A web search" }
+  ]
+}

@@ -1,0 +1,109 @@
+# Data Model
+
+Status: working draft; describes the Firestore-era model, superseded in direction by `docs/user-held-data.md` (2026-09-09). The conceptual layer beneath every list, search, and render surface in MusicForge. Intent-forward.
+
+## Primitives
+
+### Chart
+
+The piece of music to be rendered. Often the same as a song, but a song may have several charts (e.g., waltz vs. 4/4, two separate charts with different details).
+
+A chart has:
+
+- Identity. Today: title (legacy). Forward: a stable `chartId` (#88).
+- Format: `standard`, `custom`, `barstock`, `pdf-upload`. Determines the rendering pipeline. The list is extensible; new formats are governed additions.
+- Defaults: chart-provided concert key, tempo, time signature, and the option values the chart was authored with.
+- Content: the source representation. LilyPond `.ly`, barstock chart text, or an uploaded PDF.
+
+The catalog is a chart catalog. The Firestore collection name `publishedSongs` is legacy; the rename is a future migration.
+
+### Song
+
+The abstract musical work — composition-and-lyrics, key-invariant under transposition. Identified by composer and work title regardless of which chart realizes it.
+
+A song groups one or more charts. We do not currently model songs. Charts that are "for the same song" appear as unconnected records sharing some or all of a title. Code that names this concept "song" usually means "chart." There is no `Song` data object today; just charts.
+
+### ChartRendition
+
+A rendition is a particular reading of a chart: which key, which octave, what tempo, vocals or not (and which language if so), which chord-set choice, which verses to show. Informally we say "rendition." Formally, the type is `ChartRendition`.
+
+A ChartRendition carries the rendition's chosen values; anything not specified falls back to the chart's defaults. Today it carries concert key, octave offset, tempo, time signature, lyrics language, and an options map (`name → chosen value`) for chart-format-specific toggles and choices like `hideLyrics` and `useAlternateChords`. The canonical field list lives in the type definition (`frontend/src/types/chartRendition.ts`); the doc deliberately doesn't restate it.
+
+The same ChartRendition shape is what setlist items, history entries, Groove Sync broadcasts, and chart links all carry. Today each of these carriers has its own shape; unifying them on `ChartRendition` is the point of #66.
+
+A setlist item's pointer to its chart sits beside its rendition, built only by `rowPointer` (`frontend/src/utils/chartRowPointer.ts`): `songTitle`, `songID` and `chartId`, plus two fields a row built from an uploaded PDF carries. `pdfSha256` is the file's hash, so a reader holding the same bytes opens them as an exact match. `pdfKey` is the PDF's own key at the time it was added, in API form (`normalizeKeyToApi`), absent when the PDF has none. A PDF row's rendition stores no key (there is nothing to transpose), so `pdfKey` is what a score standing in for that PDF opens in, for a reader who does not hold it (chart import Phase 3, Part B; `standInRowOpenKey`, `utils/standInLogic.ts`). Copy keeps both; JSON import, bundle import and the setlist file export never carry them. `firestore.rules` never reads `items`, so neither needed a rules change.
+
+> Evolving (2026-06-18): under the **Edition + Overlay** model — see [`edition-overlay-model.md`](edition-overlay-model.md) — a rendition's "chosen values vs chart defaults" split becomes explicit. Eric's authored defaults are the read-only **Edition** (resolved from the catalog by songID); the chosen values become the user's **Overlay** of per-aspect overrides (stored as deltas, each with a *basis* for staleness). `ChartRendition` is slated to rename to **`ChartOverlay`** and narrow to that owned override layer; the Edition stops being stored on the carrier and is resolved live. Setlist items hold a live Overlay; history entries freeze the resolved chart so a book revision can't rewrite the past.
+
+### PersonalPresentation
+
+The reader's own layer, applied during rendering. For v1, this carries:
+
+- Instrument. Drives transposition interval and the default clef the reader sees.
+- Clef. The notation clef the reader prefers (treble, bass, alto, treble_8, etc.). Defaults from instrument; overridable per-reader.
+
+Every viewer of a chart sees the same rendered output, except that a reader on a transposing instrument (Bb tenor, Eb alto, etc.) sees the chart written in their instrument's key. That transposition is required for the chart to be useful to that reader; it is not a preference.
+
+The renderer composes:
+
+```
+render(chart source, ChartRendition, PersonalPresentation) → rendered chart
+```
+
+A leader playing a Bb instrument broadcasts in concert pitch; their own renderer applies their PersonalPresentation locally to produce what they see on their stand.
+
+PersonalPresentation never travels with shared data. It lives on the user, not on any carrier. **ChartRendition does not carry clef** — clef lives in PersonalPresentation. A shared chart (setlist item, history entry, Groove Sync broadcast, song URL) carries the rendition's recipe; each reader's renderer composes that recipe with their own profile's clef. (Older code carried `whatClef` in chart-option params; that field is now stripped on read and never encoded.)
+
+### Chart options
+
+The set of available chart options for a chart is defined by the chart's authoring system, not by MusicForge. For LilyPond standard charts, the dictionary is Eric's wrapper files (`Wrappers/options.json`, `Wrappers/choices.json`) plus the Customizer block in each `.ly` source. The catalog surfaces per-chart `availableOptions` so the option-picker UI offers the right toggles and choices for the chart at hand.
+
+A ChartRendition's options map carries the names and values chosen from that dictionary. Names unrecognized at read time are ignored, so newer charts adding new options still load on older clients.
+
+Other formats (barstock, custom, future pdf-upload) define their own option dictionaries in whatever form makes sense for that format. The ChartRendition carries chosen values uniformly across formats.
+
+The chart layout (#987) is one setting stored under three option names, `noManualBreaks`, `noManualPageBreaks` and `noSectionBreaks`, which Eric's LilyPond sources read. The three are written and cleared together and read as a set, never shown or edited as separate toggles. The levels are Spacious (the default), Compact (`noManualBreaks` and `noManualPageBreaks` true) and Extra compact (all three true). A rendition's `options` value may be an explicit `false`, which means "off on this chart whatever the person's preference"; an absent name means "follow the preference". A level chosen in Chart Options is written as all three names, each `true` or `false`: Compact is two `true` and `noSectionBreaks` `false`, and an explicit Spacious is three `false`. "My default" removes all three. Data written before 2026-11-19 holds the `true` names only (a Compact with no third key) and reads the same. A reader finding none of the keys has no choice recorded. Otherwise `noSectionBreaks` true reads as Extra compact, else `noManualBreaks` or `noManualPageBreaks` true reads as Compact, else Spacious, so a combination that is not one of the three levels still reads as a level. The mapping lives in `layoutToOptions` and `layoutFromOptions` (`frontend/src/utils/chartLayout.ts`). The server accepts the three names on every LilyPond song without a per-song declaration (`LAYOUT_BOOL_PARAMS` in `app.py`). They do nothing on BarStock scores or PDFs, and against LilyPond sources older than bundle-10 they change nothing and break nothing.
+
+The two chart preferences (#987) are fields on `users/{uid}`, set in Chart Viewing Options. They are personal: they never enter a rendition, a setlist item, a history entry or an interchange file.
+
+- `chartLayout`: `'compact'` or `'extraCompact'`. Absent means Spacious; `'spacious'` is never stored (choosing it deletes the field). An unknown value reads as Spacious.
+- `hideLyrics`: a boolean.
+
+## Consent record
+
+Added with the sign-up consent gate (#580); built on a branch, not yet deployed. A person agrees to the one-page Terms and privacy once per terms version, answers "how did you hear about MusicForge", and chooses whether to get product email. Two places hold the result.
+
+- **The record**: Firestore `consents/{uid}/acceptances/{version}`, one doc per accepted terms version, created once and never edited or deleted (`firestore.rules`). Fields: `termsVersion` (a string, equal to the doc id), `acceptedAt` (server time), and optionally `heardAbout` (`choice`, at most 40 characters, and `detail`, at most 200), `emailOptIn` (a boolean) and `build`. A renewal for a new terms version omits `heardAbout` and `emailOptIn`: the question is asked once. The owner and the two admin accounts can read it; only the owner can create it.
+- **The profile field**: `acceptedTermsVersion` on `users/{uid}`, a string. The gate reads only this field, so it costs no extra read and works from the offline cache. A value that is absent or not a string means the person has never agreed. A stored version at or above the build's counts as accepted (compared as whole numbers), so a device still on an older cached build does not ask again. One batched write sets the record, this field and `mailingLists.productUpdates` together.
+
+`consentVersion` in `frontend/src/content/terms.json` is the version people agree to. It is bumped by hand, only when the meaning of the terms changes.
+
+Email is opt-in: a profile's `mailingLists.productUpdates` is on only when it stores the literal `true`, and unset means off. The one-time "Email updates" notice and its `mailingListsNoticeSeenAt` profile field are retired; an old stored value is ignored.
+
+## Device rendering
+
+Charts draw on the person's own device by default (device library, Phase 3; `docs/superpowers/specs/2026-11-14-device-library-for-everyone-design.md`). Three places hold the state.
+
+- **`renderFlags/{uid}`**, field `renderOnDevice`: a person's own flag, read only by that person and the two dashboard accounts, written only by the admin route `POST /api/v2/admin/render-on-device`, which `tools/set_render_switch.py` calls, never by a client (`firestore.rules`). The flag is off only when the field stores the literal `false`; a missing doc, a missing field or any other value reads on (`ownSwitchFromDoc` and `OWN_SWITCH_DEFAULT` in `frontend/src/contexts/globalSwitchLogic.ts`). So the collection is an off list.
+- **`catalogMeta/switches`**, fields `renderOnDevice` and `deviceLibrary`: the remote off switch for everyone, edited by hand in the Firebase console. Only the literal `false` is off, and a missing doc is on. A person is drawn on the device only when both their own flag and the global `renderOnDevice` are on.
+- **The profile field `deviceRenderNoticeSeenAt`** on `users/{uid}`: an ISO string in UTC, set when the person closes the one-time notice "Charts now draw on your device", or when the profile is created (a new account never meets the notice). Absent (or not a string) means not yet seen; the notice shows only while render on device and the device library are both on, as the server confirms (#1050, #1061). Once per account, not per device.
+
+## Chart sets
+
+A chart set is an ordered collection of charts. Each item in a set is a chart paired with an optional ChartRendition (overrides for this listing) and an optional context wrapper (the listing's own metadata). Setlists, history-lists, and search results are all chart sets. Browse is a multi-layer view that resolves to a chart set per layer; see `docs/archive.md` for the layer definitions.
+
+- Browse and search results: empty ChartRendition, no wrapper.
+- Setlist: ChartRendition carries the leader's overrides; wrapper carries position, notes, `isSetBreak`.
+- History-list: ChartRendition is the resolved rendition at view time; wrapper carries timestamp, source, instrument-as-recorded.
+
+The same search and filter UI should work the same way in any chart set. The fields available to filter on come from the chart, the ChartRendition, and the wrapper.
+
+## Groove Sync session
+
+A Groove Sync session is a time-bounded broadcast among participants: one leader and zero or more followers, with a defined start and end. The session carries session metadata — participant list, session id — and a current focus controlled by the leader: one chart, one ChartRendition, a current page.
+
+The leader's focus is broadcast to followers. Each follower's renderer composes the broadcast ChartRendition with their own PersonalPresentation to produce what they see. A follower can locally diverge from the leader's rendition (transpose for themselves, change octave) without affecting the broadcast.
+
+A Groove Sync session is not a chart set; it is its own kind of object — closer to a meeting than a list.
+
+The broadcast carries the leader's `ChartRendition` whole: key, octave, lyrics language, chart options, and — since 2026-09-25 — tempo and time signature as top-level `SharedSong` fields. A LilyPond share also carries the leader's resolved chart layout as an optional top-level `layout`, which is not part of the rendition (see `docs/GROOVE_SYNC.md`). Page state (`currentPage`, `pageCount`, `visiblePages`) is session state, not part of the rendition. Which carrier holds which rendition field is declared in one place, `CARRIER_FIELDS` in `frontend/src/types/renditionCodec.ts`.

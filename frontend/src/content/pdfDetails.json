@@ -1,0 +1,92 @@
+{
+  "fields": {
+    "composer": "Composer",
+    "writtenFor": "Written for",
+    "key": "Key, as written on the page",
+    "keyNotSet": "Not set",
+    "major": "Major",
+    "minor": "Minor"
+  },
+  "writtenFor": { "C": "Concert (C)", "Bb": "B♭ instruments", "Eb": "E♭ instruments", "bass": "Bass clef" },
+  "rowLabel": { "Bb": "B♭ part", "Eb": "E♭ part", "bass": "Bass clef" },
+  "edit": {
+    "menuRow": "Edit details",
+    "heading": "Edit details",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "failed": "Couldn't save the details. Check your connection and try again."
+  },
+  "import": {
+    "headingMany": "Import {count} PDFs",
+    "intro": "Details read from each file are filled in. Change anything, then import.",
+    "pickHint": "Pick several PDFs to import them at once.",
+    "legendRead": "Read from the file",
+    "legendNotFound": "Not found",
+    "columns": { "file": "File", "title": "Title", "composer": "Composer", "key": "Key on the page", "writtenFor": "Written for" },
+    "labels": { "title": "Title", "composer": "Composer", "key": "Key", "writtenFor": "Written for" },
+    "composerPlaceholder": "Add",
+    "leaveOut": "Leave this file out",
+    "include": "Include this file",
+    "includeShort": "Include",
+    "reading": "Reading…",
+    "readingProgress": "Reading {done} of {total}…",
+    "noText": "no text",
+    "count": {
+      "fileOne": "1 file",
+      "files": "{count} files",
+      "pageOne": "1 page",
+      "pages": "{count} pages",
+      "sizeKb": "{n} KB",
+      "sizeMb": "{n} MB"
+    },
+    "fileFacts": "{file} · {facts}",
+    "summary": "{files}, {pages}. They are saved to your Google Drive.",
+    "summaryNoPages": "{files}. They are saved to your Google Drive.",
+    "importCount": "Import {count}",
+    "cancel": "Cancel",
+    "needsChange": "Some files need a change or to be left out.",
+    "notes": {
+      "alreadyHeld": "Already in your charts",
+      "sameAsRow": "Same as {file}",
+      "sameFile": "Same file as {file}",
+      "noTitle": "Give this file a title",
+      "alsoInCatalog": "Also in the catalog",
+      "otherCopyHeld": "You have another version of this song",
+      "notPdf": "Not a PDF",
+      "tooBig": "Larger than 20 MB"
+    },
+    "sources": {
+      "properties": "Read from the file's properties",
+      "fileName": "Read from the file name",
+      "pageTop": "Read from the top of page 1",
+      "pageCredit": "Read from \"{label}\" on page 1",
+      "pageChords": "Read from the chords on page 1",
+      "pageKeyLine": "Read from \"Concert Key\" on page 1",
+      "catalog": "From the catalog"
+    },
+    "saving": {
+      "heading": "Saving to your Google Drive",
+      "count": "{saved} of {total} saved",
+      "inLibrary": "Saved charts are already in your library.",
+      "keepOpen": "Keep this open until it finishes.",
+      "finished": "{saved} of {total} saved.",
+      "status": { "waiting": "Waiting", "saving": "Saving", "saved": "Saved", "failed": "Not saved" },
+      "failure": {
+        "network": "Couldn't reach Google Drive.",
+        "quota": "Google Drive is full, or busy. Try again later.",
+        "reconnect": "Google Drive needs connecting again, in Settings.",
+        "duplicate": "Already in your charts.",
+        "stopped": "Stopped before saving.",
+        "other": "Google Drive didn't take this file."
+      },
+      "retry": "Try again",
+      "retryAll": "Try the {count} again",
+      "stop": "Stop after this file",
+      "stopping": "Stopping after this file…",
+      "done": "Done"
+    },
+    "duplicateSameLabels": "You already have {title} with this key and written for. Change one of them.",
+    "dropNeedsDrive": "Connect Google Drive first: tap Upload a PDF in the menu bar."
+  }
+}

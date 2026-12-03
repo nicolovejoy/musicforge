@@ -1,0 +1,1088 @@
+{
+ "build": "20261001T210244",
+ "pageBuild": "20261001T210244",
+ "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15",
+ "standalone": true,
+ "maxTouchPoints": 5,
+ "screen": [
+  1024,
+  1366
+ ],
+ "devicePixelRatio": 2,
+ "onLineAtLoad": true,
+ "swControlled": false,
+ "startedAt": "2026-10-01T21:15:42.532Z",
+ "engineLoadMs": 662,
+ "rows": [
+  {
+   "id": "01-baby-cold",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 1322,
+     "pdfBytes": 116341,
+     "sidecarPages": 3,
+     "sidecarStarts": [
+      [
+       14,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       14,
+       0,
+       1
+      ]
+     ],
+     "ms": 1051,
+     "pdfBytes": 117824,
+     "sidecarPages": 3,
+     "sidecarStarts": [
+      [
+       12,
+       0,
+       1
+      ],
+      [
+       29,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 3,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       12,
+       0,
+       1
+      ],
+      [
+       14,
+       0,
+       1
+      ],
+      [
+       29,
+       0,
+       1
+      ]
+     ],
+     "ms": 1087,
+     "pdfBytes": 117703,
+     "sidecarPages": 3,
+     "sidecarStarts": [
+      [
+       12,
+       0,
+       1
+      ],
+      [
+       29,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "covered",
+   "shippedPass": 3,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "02-lush-life",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 1022,
+     "pdfBytes": 95719,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       29,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       29,
+       0,
+       1
+      ]
+     ],
+     "ms": 1019,
+     "pdfBytes": 95719,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       29,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "03-attorney-bernie",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 1026,
+     "pdfBytes": 114443,
+     "sidecarPages": 3,
+     "sidecarStarts": [
+      [
+       29,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       29,
+       0,
+       1
+      ]
+     ],
+     "ms": 1078,
+     "pdfBytes": 114539,
+     "sidecarPages": 3,
+     "sidecarStarts": [
+      [
+       29,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "04-all-right-w-me",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 933,
+     "pdfBytes": 71253,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       49,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       49,
+       0,
+       1
+      ]
+     ],
+     "ms": 921,
+     "pdfBytes": 71296,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       49,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "05-el-paso",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 909,
+     "pdfBytes": 79827,
+     "sidecarPages": 2,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "06-last-thing",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 1250,
+     "pdfBytes": 122153,
+     "sidecarPages": 4,
+     "sidecarStarts": [
+      [
+       25,
+       0,
+       1
+      ],
+      [
+       49,
+       0,
+       1
+      ],
+      [
+       81,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       25,
+       0,
+       1
+      ],
+      [
+       49,
+       0,
+       1
+      ],
+      [
+       81,
+       0,
+       1
+      ]
+     ],
+     "ms": 1246,
+     "pdfBytes": 122305,
+     "sidecarPages": 4,
+     "sidecarStarts": [
+      [
+       25,
+       0,
+       1
+      ],
+      [
+       49,
+       0,
+       1
+      ],
+      [
+       81,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "07-jazz-blues-cof",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 822,
+     "pdfBytes": 39796,
+     "sidecarPages": 3,
+     "sidecarStarts": [
+      [
+       61,
+       0,
+       1
+      ],
+      [
+       121,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       61,
+       0,
+       1
+      ],
+      [
+       121,
+       0,
+       1
+      ]
+     ],
+     "ms": 824,
+     "pdfBytes": 39796,
+     "sidecarPages": 3,
+     "sidecarStarts": [
+      [
+       61,
+       0,
+       1
+      ],
+      [
+       121,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "08-chega",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 1090,
+     "pdfBytes": 123009,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       33,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       33,
+       0,
+       1
+      ]
+     ],
+     "ms": 1080,
+     "pdfBytes": 123009,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       33,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "09-foggy-day",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 814,
+     "pdfBytes": 59077,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "10-all-the-things",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 898,
+     "pdfBytes": 75192,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       1,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       1,
+       0,
+       1
+      ]
+     ],
+     "ms": 933,
+     "pdfBytes": 75192,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       1,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "11-autumn-leaves",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 809,
+     "pdfBytes": 55998,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "12-blue-bossa",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 865,
+     "pdfBytes": 65906,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "13-body-and-soul",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 898,
+     "pdfBytes": 80245,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "14-misty",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 905,
+     "pdfBytes": 83791,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       25,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       25,
+       0,
+       1
+      ]
+     ],
+     "ms": 906,
+     "pdfBytes": 83634,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       25,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "15-satin-doll",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 854,
+     "pdfBytes": 64028,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "16-a-train",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 822,
+     "pdfBytes": 64202,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "17-all-of-me",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 841,
+     "pdfBytes": 69732,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "18-all-of-me-alt",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 797,
+     "pdfBytes": 65029,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "19-agua",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 983,
+     "pdfBytes": 93433,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       34,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       34,
+       0,
+       1
+      ]
+     ],
+     "ms": 989,
+     "pdfBytes": 93445,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       34,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "20-agua-english",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 988,
+     "pdfBytes": 98881,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       34,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       34,
+       0,
+       1
+      ]
+     ],
+     "ms": 995,
+     "pdfBytes": 98900,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       34,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "21-desafinado",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 1056,
+     "pdfBytes": 108378,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       33,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       33,
+       0,
+       1
+      ]
+     ],
+     "ms": 1054,
+     "pdfBytes": 108378,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       33,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "22-foggy-day-A-bass",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 823,
+     "pdfBytes": 63938,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "23-lush-life-F-bass",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 1034,
+     "pdfBytes": 98581,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       29,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       29,
+       0,
+       1
+      ]
+     ],
+     "ms": 1043,
+     "pdfBytes": 98581,
+     "sidecarPages": 2,
+     "sidecarStarts": [
+      [
+       29,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "24-last-thing-Ab-bass",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 1248,
+     "pdfBytes": 152293,
+     "sidecarPages": 4,
+     "sidecarStarts": [
+      [
+       25,
+       0,
+       1
+      ],
+      [
+       49,
+       0,
+       1
+      ],
+      [
+       81,
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "passNumber": 2,
+     "exitCode": 0,
+     "locationsIn": [
+      [
+       25,
+       0,
+       1
+      ],
+      [
+       49,
+       0,
+       1
+      ],
+      [
+       81,
+       0,
+       1
+      ]
+     ],
+     "ms": 1249,
+     "pdfBytes": 152491,
+     "sidecarPages": 4,
+     "sidecarStarts": [
+      [
+       25,
+       0,
+       1
+      ],
+      [
+       49,
+       0,
+       1
+      ],
+      [
+       81,
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 2,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  },
+  {
+   "id": "25-all-of-me-E-bass",
+   "passes": [
+    {
+     "passNumber": 1,
+     "exitCode": 0,
+     "locationsIn": [],
+     "ms": 829,
+     "pdfBytes": 71850,
+     "sidecarPages": 1,
+     "sidecarStarts": []
+    }
+   ],
+   "finalAction": "done",
+   "shippedPass": 1,
+   "round": 1,
+   "matchDetail": {
+    "passes": true,
+    "bytes": true
+   },
+   "matches": true,
+   "onLine": false
+  }
+ ],
+ "earlier": []
+}

@@ -1,0 +1,244 @@
+# This workflow is meant to be COPIED to Eric's lilypond-lead-sheets repo.
+# It triggers when charts are updated and rebuilds the MusicForge catalog.
+#
+# Setup required in lilypond-lead-sheets repo:
+# 1. Copy this file to .github/workflows/update-catalog.yml
+# 2. Add secret: FLY_API_TOKEN (generate with: fly tokens create deploy -a musicforge)
+# 3. The chart id map must exist in S3 before the first run with this step:
+#    tools/seed_chart_ids.py writes catalog/chart_ids.json; upload it once by
+#    hand (see docs/chart-library-model.md).
+#
+# No AWS secrets needed - uses OIDC for secure, keyless authentication.
+
+name: Update MusicForge Catalog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Wrappers/**'
+      - 'Core/**'
+      - 'Include/**'
+  workflow_dispatch: # Allow manual trigger
+
+# Required for OIDC authentication to AWS
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  update-catalog:
+    runs-on: ubuntu-latest
+    # Two pushes in quick succession must not race on the id map: each run
+    # reads chart_ids.json from S3, mints, and writes it back. Queue, never cancel.
+    concurrency:
+      group: update-catalog
+      cancel-in-progress: false
+    steps:
+      - name: Checkout lilypond-lead-sheets
+        uses: actions/checkout@v6
+        with:
+          path: lilypond-data
+          # Full history is required: build_catalog.py stamps each song's
+          # coreModified from `git log -1 -- <core file>`. A shallow clone
+          # makes every file appear last-touched by HEAD, which restamps the
+          # whole catalog on every push and stales the entire PDF cache.
+          fetch-depth: 0
+
+      - name: Checkout musicforge
+        uses: actions/checkout@v6
+        with:
+          repository: nicolovejoy/musicforge
+          token: ${{ secrets.MUSICFORGE_REPO_TOKEN }}
+          path: musicforge
+          # Full history here too (#413): custom-charts/ songs take their
+          # coreModified from `git log -1` in THIS checkout, so a shallow clone
+          # restamps them on every run and flips them to "updated" in What's New.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::218141621131:role/musicforge-catalog-updater
+          aws-region: us-east-1
+
+      - name: Fetch the chart id map
+        # The live map lives beside catalog.db in S3 (ruled 2026-10-08); the
+        # repo's catalog/chart_ids.json is only the seed. Strict on purpose:
+        # building without the live map would re-mint every id minted since
+        # the seed and then overwrite S3 with that. Fail here instead.
+        run: |
+          mkdir -p musicforge/build
+          aws s3 cp s3://musicforge-pdfs/chart_ids.json musicforge/build/chart_ids.json
+          echo "Chart id map fetched"
+
+      - name: Build catalog
+        run: |
+          cd musicforge
+          # Replace submodule with fresh checkout (copy, not symlink, for Docker)
+          rm -rf lilypond-data
+          cp -r ../lilypond-data .
+          python build_catalog.py --ranges-file lilypond-data/Wrappers/range-data.txt --custom-dir custom-charts --chart-ids build/chart_ids.json --write-chart-ids build/chart_ids.json
+          echo "Catalog built successfully"
+          ls -la catalog.db
+
+      - name: Export song corpus
+        # Derived artifact consumed by split-recording (repertoire matching).
+        # Built from the same catalog.db + Core/ this run just produced so it
+        # can never be staler than the catalog. --min-songs fails the job on a
+        # broken build before anything is uploaded. See
+        # docs/archive.md
+        run: |
+          cd musicforge
+          python tools/export_lyric_corpus.py --db catalog.db --out build/song-corpus.json --min-songs 100
+
+      - name: Stage the device library (Cores and Include set by hash)
+        # Every Core and the Include set under names made from their hashes,
+        # for devices that draw charts themselves. The tool refuses (exit 2)
+        # when a Core's bytes do not match its catalog row.
+        run: |
+          cd musicforge
+          python tools/stage_device_library.py --db catalog.db --repo lilypond-data --out build/device-library
+
+      - name: Copy the device library to S3
+        # Before catalog.db goes to S3: the backend reads it from there when a
+        # machine starts, and a row's hash must never name a file that is not
+        # in the bucket yet. The role can put but not list, so every file is
+        # copied each run; a file named by its hash never changes.
+        run: |
+          aws s3 cp --recursive musicforge/build/device-library/ly/ s3://musicforge-bundles/ --content-type "text/plain; charset=utf-8" --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          aws s3 cp --recursive musicforge/build/device-library/zip/ s3://musicforge-bundles/ --content-type application/zip --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          echo "Device library copied"
+
+      - name: Install LilyPond for the form files
+        # Cannot fail the run: continue-on-error. The form step never blocks a
+        # catalog push (ruled 2026-11-29); if this download fails, the build
+        # and copy steps below are skipped and the catalog still goes out.
+        id: lilypond
+        continue-on-error: true
+        run: |
+          curl -fsSL https://gitlab.com/lilypond/lilypond/-/releases/v2.26.0/downloads/lilypond-2.26.0-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lilypond-2.26.0/bin" >> "$GITHUB_PATH"
+
+      - name: Build the form files (bars, chords, words and played order per Core)
+        # Cannot fail the run: continue-on-error (ruled 2026-11-29: the form
+        # step never blocks a catalog push). Runs only when LilyPond installed;
+        # a failed build leaves the copy step below skipped.
+        # A slow build must not hold the catalog upload: past 20 minutes the
+        # step times out, which counts as failed, so continue-on-error applies.
+        id: forms
+        if: steps.lilypond.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          cd musicforge
+          python tools/build_core_forms.py --db catalog.db --repo lilypond-data --out build/core-forms
+
+      - name: Keep the form files report (an artifact of this run)
+        # Cannot fail or hold the run: continue-on-error and a five-minute
+        # limit. Runs whenever the build ran, also when it failed, since the
+        # report says why; a missing report is not an error.
+        if: always() && steps.forms.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v7
+        with:
+          name: core-forms-report-${{ github.run_attempt }}
+          path: musicforge/build/core-forms/report.json
+          if-no-files-found: ignore
+
+      - name: Copy the form files to S3
+        # Cannot fail the run: continue-on-error (ruled 2026-11-29: the form
+        # step never blocks a catalog push). Runs only when the build
+        # succeeded. Files are named by the Core's hash and never change.
+        if: steps.forms.outcome == 'success'
+        continue-on-error: true
+        run: |
+          aws s3 cp --recursive musicforge/build/core-forms/json/ s3://musicforge-bundles/ --content-type application/json --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          echo "Form files copied"
+
+      - name: Upload the chart id map
+        # Before catalog.db, on purpose: if the catalog upload then fails, S3
+        # holds a map with a few extra append-only ids no catalog serves yet
+        # (harmless; the next run reuses them), never a catalog serving ids the
+        # live map forgot (the next run would re-mint them differently).
+        # Append-only: this file only ever gains keys. A diff of the two
+        # uploads is the list of charts minted by this push.
+        run: |
+          aws s3 cp musicforge/build/chart_ids.json s3://musicforge-pdfs/chart_ids.json --content-type application/json
+          echo "Chart id map uploaded"
+
+      - name: Upload catalog to S3
+        run: |
+          aws s3 cp musicforge/catalog.db s3://musicforge-pdfs/catalog.db
+          echo "Catalog uploaded to S3"
+
+      - name: Upload song corpus to S3
+        # Same bucket, same role, beside catalog.db. Private object; consumers
+        # read it with their own credentials and use the ETag for freshness.
+        run: |
+          aws s3 cp musicforge/build/song-corpus.json s3://musicforge-pdfs/song-corpus.json --content-type application/json
+          echo "Song corpus uploaded to S3"
+
+      - name: Upload Core and Include to S3
+        run: |
+          cd musicforge/lilypond-data
+          tar czf /tmp/lilypond-sources.tar.gz Core/ Include/
+          aws s3 cp /tmp/lilypond-sources.tar.gz s3://musicforge-pdfs/lilypond-sources.tar.gz
+          echo "Uploaded Core + Include to S3"
+
+      - name: Install Fly CLI
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Run catalog smoke tests
+        run: |
+          cd musicforge
+          # test_catalog.py imports pytest at module level since musicforge #615 (2026-09-22);
+          # musicforge's own CI installs it, this workflow did not, so every run since then died here.
+          pip install pytest
+          python test_catalog.py
+
+      - name: Deploy to Fly
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          cd musicforge
+          flyctl deploy
+          echo "Deployed with updated Core/Include files"
+
+      - name: Post-deploy smoke test
+        run: |
+          echo "Waiting for deploy to stabilize..."
+          sleep 15
+          # Verify catalog API returns songs
+          CATALOG=$(curl -sf https://www.musicforge.org/api/v2/catalog)
+          SONG_COUNT=$(echo "$CATALOG" | python3 -c "import sys,json; print(json.load(sys.stdin)['total'])")
+          echo "Catalog returned $SONG_COUNT songs"
+          if [ "$SONG_COUNT" -lt 100 ]; then
+            echo "FAIL: expected 700+ songs, got $SONG_COUNT"
+            exit 1
+          fi
+          # Guard against the duplicate-title regression (#57): the catalog must
+          # not return two entries that share a title.
+          echo "$CATALOG" | python3 -c "
+          import sys, json
+          from collections import Counter
+          songs = json.load(sys.stdin)['songs']
+          dupes = [t for t, n in Counter(s['title'] for s in songs).items() if n > 1]
+          if dupes:
+              print('FAIL: duplicate titles in catalog:', dupes)
+              for t in dupes:
+                  entries = ', '.join(
+                      '{}/owner={}'.format(s.get('format'), s.get('owner_id'))
+                      for s in songs if s['title'] == t
+                  )
+                  print('  {}: {}'.format(t, entries))
+              sys.exit(1)
+          print('No duplicate titles')
+          "
+          echo "Post-deploy smoke test passed"

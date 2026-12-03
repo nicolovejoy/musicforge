@@ -1,0 +1,832 @@
+# Mechanical sort by copyright-string years; not a legal determination. Every row needs human review before anything ships. Fixed cutoff: 1930; candidate=yes means human review only.
+title	source_paths	composer	poet	raw_copyright	extracted_years	bucket	reason	candidate
+'Deed I Do	lilypond-data/Core/Deed I Do - Ly Core - C.ly	Walter Hirsch and Fred Rose		© 1926 Ted Browne Music Co. Inc.	1926	pre_cutoff		yes
+'Round Midnight (major key signature)	lilypond-data/Core/Round Midnight - Ly Core - Eb.ly	Cootie Williams and Thelonious Monk	Bernie Hanighen	© 1944 Advanced Music Corporation	1944	post_cutoff		no
+'Round Midnight (minor key signature)	lilypond-data/Core/Round Midnight - Ly Core - Ebm.ly	Cootie Williams and Thelonious Monk	Bernie Hanighen	© 1944 Advanced Music Corporation	1944	post_cutoff		no
+'S Wonderful	lilypond-data/Core/S Wonderful - Ly Core - Eb.ly	George Gershwin	Ira Gershwin	© 1927 New World Music Corporation	1927	pre_cutoff		yes
+'Tis Autumn	lilypond-data/Core/Tis Autumn - Ly Core - Eb.ly	Henry Nemo		© 1941 Warner Bros. Inc.	1941	post_cutoff		no
+(Ghost) Riders in the Sky (A Cowboy Legend)	lilypond-data/Core/Ghost Riders in the Sky - Ly Core - Em.ly	Stan Jones		© 1949 Edwin H. Morris & Company, Inc.	1949	post_cutoff		no
+(I Don't Stand) A Ghost of a Chance (With You)	lilypond-data/Core/A Ghost of a Chance - Ly Core - C.ly	Victor Young	Bing Crosby and Ned Washington	© 1932 Lawrence Music Publishers, Inc.	1932	post_cutoff		no
+(I Love You) For Sentimental Reasons	lilypond-data/Core/For Sentimental Reasons - Ly Core - F.ly	William Best	Derek Watson	© 1945 Duchess Music Corporation	1945	post_cutoff		no
+(Je Suis) Seul Ce Soir	lilypond-data/Core/Seul Ce Soir - Ly Core - C.ly	Paul Durand	Rose Noel and Jean Casanova	© 1940 Editions Musicales Europa	1940	post_cutoff		no
+(Up a) Lazy River	lilypond-data/Core/Lazy River - Ly Core - F.ly	Hoagy Carmichael and Sidney Arodin		© 1931 Peer International Corporation	1931	post_cutoff		no
+(You'd Be So) Easy to Love	lilypond-data/Core/Easy to Love - Ly Core - C.ly	Cole Porter		© 1936 Chappell & Co.	1936	post_cutoff		no
+502 Blues	lilypond-data/Core/502 Blues - Ly Core - Am.ly	James Rowles		© 1958 Kudu Music	1958	post_cutoff		no
+A Beautiful Friendship	lilypond-data/Core/A Beautiful Friendship - Ly Core - C.ly	Donald Kahn	Stanley Styne	© 1956 Gus Kahn Music	1956	post_cutoff		no
+A Child Is Born	lilypond-data/Core/A Child Is Born - Ly Core - Db.ly	Roland Hanna (credited to Thad Jones)	Alec Wilder	© 1969 D'Accord Music, Inc.	1969	post_cutoff		no
+A Felicidade	lilypond-data/Core/A Felicidade - Ly Core - Am.ly	Antônio Carlos Jobim	Vinicius de Moraes	© 1960 Editora Musical Arapuã Ltda	1960	post_cutoff		no
+A Fine Romance	lilypond-data/Core/A Fine Romance - Ly Core - C.ly	Jerome Kern	Dorothy Fields	© 1936 Chappell & Co.	1936	post_cutoff		no
+A Foggy Day (In London Town)	lilypond-data/Core/A Foggy Day - Ly Core - F.ly	George Gershwin	Ira Gershwin	© 1937 George Gershwin Music and Ira Gershwin Music	1937	post_cutoff		no
+A Hundred Years From Today	lilypond-data/Core/A Hundred Years From Today - Ly Core - Eb.ly	Victor Young	Joe Young, Ned Washington	© 1933 Robbins Music Corporation	1933	post_cutoff		no
+A Kiss to Build a Dream On	lilypond-data/Core/A Kiss to Build a Dream On - Ly Core - C.ly	Bert Kalmar, Harry Ruby and Oscar Hammerstein II		© 1935 Miller Music Corporation	1935	post_cutoff		no
+A Night in Tunisia	lilypond-data/Core/A Night in Tunisia - Ly Core - Dm.ly	Dizzy Gillespie and Frank Paparelli		© 1944 MCA Music Publishing Inc.	1944	post_cutoff		no
+A Nightingale Sang in Berkeley Square	lilypond-data/Core/A Nightingale Sang in Berkeley Square - Ly Core - Eb.ly	Manning Sherwin	Eric Maschwitz	© 1940 The Peter Maurice Music Co. Ltd.	1940	post_cutoff		no
+A Sleepin' Bee	lilypond-data/Core/A Sleepin' Bee - Ly Core - Ab.ly	Harold Arlen	Harold Arlen & Truman Capote	© 1954 Harold Arlen and Truman Capote	1954	post_cutoff		no
+Across the Alley From the Alamo	lilypond-data/Core/Across the Alley From the Alamo - Ly Core - F.ly	Joe Greene		© 1947 Michael H. Goldsen, Inc.	1947	post_cutoff		no
+Act Naturally	lilypond-data/Core/Act Naturally - Ly Core - G Chords.ly, lilypond-data/Core/Act Naturally - Ly Core - G.ly	Voni Morrison, Johnny Russell		© 1963 Blue Book Music Co.	1963	post_cutoff		no
+After You've Gone	lilypond-data/Core/After You've Gone - Ly Core - G.ly	Turner Layton	Henry Creamer	© 1918 Morley Music Company	1918	pre_cutoff		yes
+Afternoon in Paris	lilypond-data/Core/Afternoon in Paris - Ly Core - C.ly	John Lewis		© 1949 MJQ Music	1949	post_cutoff		no
+Ain't Misbehavin'	lilypond-data/Core/Ain't Misbehavin' - Ly Core - C.ly	Fats Waller and Harry Brooks	Andy Razaf	© 1929 Mills Music, Inc.	1929	pre_cutoff		yes
+Ain't Nobody Here but Us Chickens	lilypond-data/Core/Ain't Nobody Here but Us Chickens - Ly Core - F.ly	Joan Whitney and Alex Kramer		© 1947 Sun Music Co., Inc.	1947	post_cutoff		no
+Ain't Nothin' Like Christmas	lilypond-data/Core/Ain't Nothin' Like Christmas - Ly Core - G.ly	Shelby Lynne		© 2010 Swampy Blue	2010	post_cutoff		no
+Ain't She Sweet	lilypond-data/Core/Ain't She Sweet - Ly Core - Eb.ly	Milton Ager	Jack Yellen	© 1927 Ager, Yellen, & Bornstein Inc.	1927	pre_cutoff		yes
+Airegin	lilypond-data/Core/Airegin - Ly Core - Fm.ly	Sonny Rollins		© 1954 Prestige Music	1954	post_cutoff		no
+Alice in Wonderland	lilypond-data/Core/Alice in Wonderland - Ly Core - C.ly	Sammy Fain	Bob Hilliard	© 1951 Walt Disney Music Company	1951	post_cutoff		no
+All  Blues	lilypond-data/Core/All Blues - Ly Core - G.ly	Miles Davis	Oscar Brown, Jr.	© 1959 Jazz Horn Music	1959	post_cutoff		no
+All Alone (Left Alone)	lilypond-data/Core/All Alone (Left Alone) - Ly Core - Dm.ly	Billie Holiday, Mal Waldron		© 1959 Edward B. Marks Music Company	1959	post_cutoff		no
+All of Me	lilypond-data/Core/All of Me - Ly Core - C.ly	Gerald Marks and Seymour Simons		© 1931 Bourne Co.	1931	post_cutoff		no
+All of You	lilypond-data/Core/All of You - Ly Core - Eb.ly	Cole Porter		© 1954 Cole Porter	1954	post_cutoff		no
+All the Things You Are	lilypond-data/Core/All the Things You Are - Ly Core - Ab.ly	Jerome Kern	Oscar Hammerstein II	© 1939 T.B. Harms Co.	1939	post_cutoff		no
+Almost Blue	lilypond-data/Core/Almost Blue - Ly Core - Am.ly	Elvis Costello		© 1982 Universal Music Publishing MGB Ltd.	1982	post_cutoff		no
+Almost Like Being in Love	lilypond-data/Core/Almost Like Being in Love - Ly Core - Bb.ly	Frederick Lowe	Alan Jay Lerner	© 1947 Lerner & Lowe	1947	post_cutoff		no
+Alone Together	lilypond-data/Core/Alone Together - Ly Core - Dm.ly	Howard Dietz and Arthur Schwartz		© 1932 HARMS Incorporated	1932	post_cutoff		no
+Along Came Betty	lilypond-data/Core/Along Came Betty - Ly Core - Ab.ly	Benny Golson		© 1958 Ibbob Music, Inc.	1958	post_cutoff		no
+Alright, Okay, You Win	lilypond-data/Core/Alright Okay You Win - Ly Core - Eb.ly	Sid Wyche and Mayme Watts		© 1955 Cherio Corp.	1955	post_cutoff		no
+Always (3/4)	lilypond-data/Core/Always Waltz - Ly Core - F.ly	Irving Berlin		© 1925 Irving Berlin	1925	pre_cutoff		yes
+Always (4/4)	lilypond-data/Core/Always Swing - Ly Core - F.ly	Irving Berlin		© 1925 Irving Berlin	1925	pre_cutoff		yes
+Am I Blue	lilypond-data/Core/Am I Blue - Ly Core - F.ly	Harry Akst	Grant Clarke	© 1929 M. Witmark & Sons	1929	pre_cutoff		yes
+Angel Eyes	lilypond-data/Core/Angel Eyes - Ly Core - Cm.ly	Matt Dennis	Earl Brent	© 1946 Dorsey Bros. Music	1946	post_cutoff		no
+Angel From Montgomery	lilypond-data/Core/Angel From Montgomery - Ly Core - E.ly	John Prine		© 1971 Walden Music, Inc. and Sour Grapes Music, Inc.	1971	post_cutoff		no
+Anthropology	lilypond-data/Core/Anthropology - Ly Core - Bb.ly	Charlie Parker and Dizzy Gillespie		© 1946 Atlantic Music Corp.	1946	post_cutoff		no
+Any Time (Anytime)	lilypond-data/Core/Any Time - Ly Core - F.ly	Herbert Happy Lawson		© 1921 Herbert Happy Lawson Music Publishing Company	1921	pre_cutoff		yes
+Anything Goes	lilypond-data/Core/Anything Goes - Ly Core - C.ly	Cole Porter		© 1934 Warner Bros Inc.	1934	post_cutoff		no
+Apache	lilypond-data/Core/Apache - Ly Core - Am.ly	Jerry Lordan		© 1959 Francis, Day & Hunter, Ltd.	1959	post_cutoff		no
+April in Paris	lilypond-data/Core/April in Paris - Ly Core - C.ly	Vernon Duke	E.Y. Harburg	© 1932 Kay Duke Music and Glocca Morra Music	1932	post_cutoff		no
+Are You Lonesome Tonight	lilypond-data/Core/Are You Lonesome Tonight - Ly Core - C.ly	Roy Turk and Lou Handman		© 1926 Bourne, Inc.	1926	pre_cutoff		yes
+Artillerie Lourde (Heavy Artillery)	lilypond-data/Core/Artillerie Lourde - Ly Core - C.ly	Django Reinhardt		© 1944 Publications Francis Day S.A.	1944	post_cutoff		no
+As Time Goes By	lilypond-data/Core/As Time Goes By - Ly Core - Eb.ly	Herman Hupfeld		© 1931 Warner Bros. Inc.	1931	post_cutoff		no
+Ashokan Farewell	lilypond-data/Core/Ashokan Farewell - Ly Core - D.ly	Jay Ungar		© 1990 Swinging Door Music, USA	1990	post_cutoff		no
+Ask Me Now (How I Wish)	lilypond-data/Core/Ask Me Now - Ly Core - Db.ly	Thelonius Monk	Jon Hendricks	© 1951 Thelonius Music Corporation	1951	post_cutoff		no
+At Last	lilypond-data/Core/At Last - Ly Core - C.ly	Harry Warren	Mack Gotdon	© 1942 Twentieth Century Music Corporation	1942	post_cutoff		no
+At Sundown	lilypond-data/Core/At Sundown - Ly Core - F.ly	Walter Donaldson		© 1927 Leo Feist, Inc.	1927	pre_cutoff		yes
+Au Privave	lilypond-data/Core/Au Privave - Ly Core - F.ly	Charlie Parker		© 1951 Atlantic Music Corp.	1951	post_cutoff		no
+Autumn Leaves	lilypond-data/Core/Autumn Leaves - Ly Core - Gm.ly	Joseph Kosma	Johnny Mercer	© 1947 T.B. Enoch et Cie.	1947	post_cutoff		no
+Autumn in New York	lilypond-data/Core/Autumn in New York - Ly Core - F.ly	Vernon Duke		© 1934 Kay Duke Music	1934	post_cutoff		no
+Avalon	lilypond-data/Core/Avalon - Ly Core - F.ly	Al Jolson and Vincent Rose		© 1920 Jerome H. Remick & Co.	1920	pre_cutoff		yes
+Baby Elephant Walk	lilypond-data/Core/Baby Elephant Walk - Ly Core - F.ly	Henry Mancini		© 1961 Famous Music Corporation	1961	post_cutoff		no
+Baby, It's Cold Outside	lilypond-data/Core/Baby, It's Cold Outside - Ly Core - Eb.ly	Frank Loesser		© 1948 Frank Music Corp.	1948	post_cutoff		no
+Baby, Won't You Please Come Home	lilypond-data/Core/Baby Won't You Please Come Home - Ly Core - G.ly	Chas. Warfield and Clarence Williams		© 1923 Clarence Williams Music Pub. Co., Inc.	1923	pre_cutoff		yes
+Back Home Again in Turkey	lilypond-data/Core/Back Home Again in Turkey - Ly Core - F.ly	Matt Glaser		© 2014 Berklee College of Music	2014	post_cutoff		no
+Back in Your Own Backyard	lilypond-data/Core/Back in Your Own Backyard - Ly Core - G.ly	Al Jolson, Billy Rose, Dave Dreyer		© 1927 Bourne Co.	1927	pre_cutoff		yes
+Back in the Saddle Again	lilypond-data/Core/Back in the Saddle Again - Ly Core - C.ly	Gene Autry and Ray Whitley		© 1939 Gene Autry's Western Music Publishing Co.	1939	post_cutoff		no
+Bags' Groove	lilypond-data/Core/Bags Groove - Ly Core - F.ly	Milt Jackson		© 1953 Reecie Music	1953	post_cutoff		no
+Basin Street Blues	lilypond-data/Core/Basin Street Blues - Ly Core - Bb.ly	Spencer Williams		© 1928 - 1933 by Mayfair Music Corp., 1619 Broadway, New York, N.Y.	1928, 1933, 1619	ambiguous	3 distinct numbers found: 1928, 1933, 1619	no
+Batida Diferente	lilypond-data/Core/Batida Diferente - Ly Core - G.ly	Durval Ferreira & Maurício Einhorn		© 1963 Casa Editoras Musicais Brasileras Reunidas CEMBRA, São Paulo	1963	post_cutoff		no
+Beale Street Blues	lilypond-data/Core/Beale Street Blues - Ly Core - Bb.ly	W. C. Handy		© 1916 Pack & Handy Music Co. Inc.	1916	pre_cutoff		yes
+Beatrice	lilypond-data/Core/Beatrice - Ly Core - F.ly	Sam Rivers		© 1965 Rivbea Music	1965	post_cutoff		no
+Beaumont Rag	lilypond-data/Core/Beaumont Rag - Ly Core - F.ly	Traditional				no_year	No plausible year found; string was: ''	no
+Beautiful Love	lilypond-data/Core/Beautiful Love - Ly Core - Dm.ly	Victor Young, Wayne King and Egbert van Alstyne	Haven Gillespie	© 1931 Movietone Music Corporation	1931	post_cutoff		no
+Bei Mir Bist Du Schön (Means That You're Grand)	lilypond-data/Core/Bei Mir Bist Du Schoen - Ly Core - Am.ly	Sholom Secunda	Jacob Jacobs, translated by Sammy Cahn and Saul Chaplin	© 1932 J & J Kammen Music Company	1932	post_cutoff		no
+Belleville	lilypond-data/Core/Belleville - Ly Core - D.ly	Django Reinhardt		© 1942 Publications Francis Day S.A.	1942	post_cutoff		no
+Bemsha Swing	lilypond-data/Core/Bemsha Swing - Ly Core - C.ly	Thelonious Monk & Denzil Best		© 1952 Second Floor Music	1952	post_cutoff		no
+Bennie and the Jets	lilypond-data/Core/Bennie and the Jets - Ly Core - G.ly	Elton John	Bernie Taupin	© 1973 Dick James Music Ltd.	1973	post_cutoff		no
+Bernie's Tune	lilypond-data/Core/Bernie's Tune - Ly Core - Dm.ly	Bernie Miller	Mike Stoller and Jerry Lieber	© 1953 Atlantic Music Corp.	1953	post_cutoff		no
+Bessie's Blues	lilypond-data/Core/Bessie's Blues - Ly Core - Eb.ly	John Coltrane		© 1964 Jowcol Music	1964	post_cutoff		no
+Better Than Anything	lilypond-data/Core/Better Than Anything - Ly Core - D.ly	David Wheat	William Loughborough	© 1962 Sanga Music Inc.	1962	post_cutoff		no
+Between the Devil and the Deep Blue Sea	lilypond-data/Core/Between the Devil and the Deep Blue Sea - Ly Core - G.ly	Harold Arlen	Ted Koehler	© 1931 Mills Music, Inc.	1931	post_cutoff		no
+Bewitched	lilypond-data/Core/Bewitched - Ly Core - C.ly	Richard Rodgers	Lorenz Hart	© 1941 Chappell & Co.	1941	post_cutoff		no
+Beyond the Sea	lilypond-data/Core/Beyond the Sea - Ly Core - F.ly	Albert Lasry, Charles Trenet	Jack Lawrence	© 1945 France Music Corp.	1945	post_cutoff		no
+Billie's Bounce	lilypond-data/Core/Billie's Bounce - Ly Core - F.ly	Charlie Parker		© 1945 Atlantic Music Inc.	1945	post_cutoff		no
+Birk's Works	lilypond-data/Core/Birk's Works - Ly Core - Fm.ly	Dizzy Gillespie		© 1951 Dizlo Music Corporation	1951	post_cutoff		no
+Black Coffee	lilypond-data/Core/Black Coffee - Ly Core - F.ly	Paul Francis Webster and Sonny Burke		© 1948 Webster Music Co. and Sondot Music Corporation	1948	post_cutoff		no
+Black Orpheus (A Day in the Life of a Fool)	lilypond-data/Core/Black Orpheus - Ly Core - Am.ly	Luis Bonfa	Carl Sigmand	© 1968 Chappell & Co.	1968	post_cutoff		no
+Blame It on My Youth	lilypond-data/Core/Blame It on My Youth - Ly Core - Eb.ly	Oscar Levant	Edward Heyman	© 1934 Levant Oscar Music	1934	post_cutoff		no
+Blue Bossa	lilypond-data/Core/Blue Bossa - Ly Core - Cm.ly	Kenny Dorham	Joan Cartwright	© 1965 Second Floor Music	1965	post_cutoff		no
+Blue Christmas	lilypond-data/Core/Blue Christmas - Ly Core - F.ly	Billy Hayes and Jay Johnson		© 1948 Choice Music Inc.	1948	post_cutoff		no
+Blue Drag	lilypond-data/Core/Blue Drag - Ly Core - Dm.ly	Josef Myrow		© 1932 EMI Mills Music Inc.	1932	post_cutoff		no
+Blue Lou	lilypond-data/Core/Blue Lou - Ly Core - G.ly	Edgar Sampson	Irving Mills	© 1935 Mills Music	1935	post_cutoff		no
+Blue Monk	lilypond-data/Core/Blue Monk - Ly Core - Bb.ly	Thelonious Monk	Abbey Lincoln	© 1962 Thelonious Music Corp.	1962	post_cutoff		no
+Blue Moon	lilypond-data/Core/Blue Moon - Ly Core - Eb.ly	Richard Rodgers	Lorenz Hart	© 1934 Metro-Goldwyn-Mayer Corp.	1934	post_cutoff		no
+Blue Skies	lilypond-data/Core/Blue Skies - Ly Core - C.ly	Irving Berlin		© 1927 Irving Berlin	1927	pre_cutoff		yes
+Blue Train (Blue Trane)	lilypond-data/Core/Blue Train (Blue Trane) - Ly Core - Eb.ly	John Coltrane		© 1957 Jowcol Music	1957	post_cutoff		no
+Blue and Sentimental	lilypond-data/Core/Blue and Sentimental - Ly Core - Eb.ly	Count Basie, Jerry Livingston, and Mack David		© 1938 Hallmark Music Publishing Company	1938	post_cutoff		no
+Blue in Green	lilypond-data/Core/Blue in Green - Ly Core - Dm.ly	Bill Evans (credited to Miles Davis)		© 1959 Jazz Horn Music	1959	post_cutoff		no
+Blues March	lilypond-data/Core/Blues March - Ly Core - Bb.ly	Benny Golson		© 1958 Ibbob Music, Inc.	1958	post_cutoff		no
+Blues by Five	lilypond-data/Core/Blues by Five - Ly Core - Bb.ly	Red Garland		© 1956 Prestige Music	1956	post_cutoff		no
+Blues for Alice	lilypond-data/Core/Blues for Alice - Ly Core - F.ly	Charlie Parker		© 1951 Atlantic Music Corp.	1951	post_cutoff		no
+Blues in the Closet	lilypond-data/Core/Blues in the Closet - Ly Core - G.ly	Oscar Pettiford		© 1955 Orpheus Music, Inc.	1955	post_cutoff		no
+Blues in the Night	lilypond-data/Core/Blues in the Night - Ly Core - Bb.ly	Harold Arlen	Johnny Mercer	© 1941 Warner Bros. Inc.	1941	post_cutoff		no
+Bluesette	lilypond-data/Core/Bluesette - Ly Core - Bb.ly	Toots Thielmans	Norman Gimbel	© 1961 Duchess Music Corporation	1961	post_cutoff		no
+Body and Soul	lilypond-data/Core/Body and Soul - Ly Core - Db.ly	Johnny Green	Edward Heymon, Robert Sour, and Frank Eyton	© 1930 Chappell & Co. and Harms Inc.	1930	pre_cutoff		yes
+Bohemia After Dark	lilypond-data/Core/Bohemia After Dark - Ly Core - Gm.ly	Oscar Pettiford		© 1955 Orpheus Music, Inc.	1955	post_cutoff		no
+Boplicity	lilypond-data/Core/Boplicity - Ly Core - F.ly	Miles Davis, Gil Evans		© 1949 Jazz Horn Music and Bopper Spock Suns Music	1949	post_cutoff		no
+Born to Be Blue	lilypond-data/Core/Born to Be Blue - Ly Core - C.ly	Mel Tormé & Robert Wells		© 1946 Wells Music Inc. and Arc Music	1946	post_cutoff		no
+Bossa Antigua	lilypond-data/Core/Bossa Antigua - Ly Core - Ab.ly	Paul Desmond		© 1965 Desmond Music Company	1965	post_cutoff		no
+Bossa Dorado	lilypond-data/Core/Bossa Dorado - Ly Core - Dm.ly	Dorado Schmmitt		© 1986 Sterntaler Musikverlag GMBH	1986	post_cutoff		no
+Breezin'	lilypond-data/Core/Breezin' - Ly Core - D.ly	Bobby Womack		© 1971 ABKCO Music, Inc.	1971	post_cutoff		no
+Breezin' Along With the Breeze	lilypond-data/Core/Breezin' Along With the Breeze - Ly Core - F.ly	Haven Gillespie, Seymour Simons and Richard A. Whiting		© 1926 Jerome H. Remick & Co.	1926	pre_cutoff		yes
+Broadway	lilypond-data/Core/Broadway - Ly Core - Eb.ly	Bill Byrd, Teddy McRae and Henri Woode		© 1940 Intersong U.S.A., Inc.	1940	post_cutoff		no
+Bubbles in My Beer	lilypond-data/Core/Bubbles in My Beer - Ly Core - C.ly	Cindy Walker, Tommy Duncan and Bob Wills		© 1947 Chappell & Co.	1947	post_cutoff		no
+Buckaroo	lilypond-data/Core/Buckaroo - Ly Core - D.ly, lilypond-data/Core/Buckaroo Bass Line - Ly Core - D.ly	Bob Morris		© 1965 Tree Publishing Co., Inc.	1965	post_cutoff		no
+Bunko	lilypond-data/Core/Bunko - Ly Core - F.ly	Lennie Niehaus		© 1955 Contemporary Music	1955	post_cutoff		no
+But Beautiful	lilypond-data/Core/But Beautiful - Ly Core - G.ly	Jimmy Van Heusen	Johnny Burke	© 1947 Burke & Van Heusen	1947	post_cutoff		no
+But Not for Me	lilypond-data/Core/But Not for Me - Ly Core - Eb.ly	George Gershwin	Ira Gershwin	© 1930 New World Music Corporation	1930	pre_cutoff		yes
+Bye Bye Blackbird	lilypond-data/Core/Bye Bye Blackbird - Ly Core - F.ly	Ray Henderson	Mort Dixon	© 1926 Jerome H. Remick & Co.	1926	pre_cutoff		yes
+Bye Bye Blues	lilypond-data/Core/Bye Bye Blues - Ly Core - C.ly	Hamm, Bennett, Lown and Gray		© 1930 Bourne Co.	1930	pre_cutoff		yes
+Bésame Mucho	lilypond-data/Core/Besame Mucho - Ly Core - Dm.ly	Consuelo Velázquez	Consuelo Velázquez/Sunny Skylar	© 1941 Promotora Hispano Americana de Musica, S.A.	1941	post_cutoff		no
+C Jam Blues	lilypond-data/Core/C Jam Blues - Ly Core - C.ly	Duke Ellington		© 1942 Famous Music Corporation	1942	post_cutoff		no
+C'est Si Bon (It's So Good)	lilypond-data/Core/C'est Si Bon - Ly Core - Bb.ly	Henri Betti	Andre Hornez/Jerry Seelen	© 1947 Arpege Editions	1947	post_cutoff		no
+California Stars	lilypond-data/Core/California Stars - Ly Core - A.ly	Jay Bennett, Woody Guthrie and Jeff Tweedy		© 1998 Titanic Majesties Music, Woody Guthrie Publications, Words Ampersand Music	1998	post_cutoff		no
+Call Me	lilypond-data/Core/Call Me - Ly Core - C.ly	Tony Hatch		© 1965 Welbeck Music Ltd.	1965	post_cutoff		no
+Can't Help Lovin' Dat Man	lilypond-data/Core/Can't Help Lovin' Dat Man - Ly Core - Eb.ly	Jerome Kern	Oscar Hammerstein II	© 1927 T.B. Harms Company	1927	pre_cutoff		yes
+Can't We Be Friends	lilypond-data/Core/Can't We Be Friends - Ly Core - F.ly	Kay Swift	Paul James	© 1929 HARMS Inc.	1929	pre_cutoff		yes
+Cantaloupe Island	lilypond-data/Core/Cantaloupe Island - Ly Core - Fm.ly	Herbie Hancock		© 1964 Hancock Music Inc.	1964	post_cutoff		no
+Caravan	lilypond-data/Core/Caravan - Ly Core - Fm.ly	Duke Ellington and Juan Tizol	Irving Mills	© 1937 American Academy of Music, Inc.	1937	post_cutoff		no
+Cash on the Barrelhead	lilypond-data/Core/Cash on the Barrelhead - Ly Core - F.ly	Charles Louvin and Ira Louvin		© 1956 Acuff-Rose Music, Inc.	1956	post_cutoff		no
+Castaways, from The Backyardigans	lilypond-data/Core/Castaways - Ly Core - F.ly	Wieselman, Lurie, Valdes and Smith		© 2005 Tunes by Nickleodeon, Inc.	2005	post_cutoff		no
+Centerpiece	lilypond-data/Core/Centerpiece - Ly Core - Ab.ly	Harry Edison	Jon Hendricks	© 1960 Marissa Music	1960	post_cutoff		no
+Central Park West	lilypond-data/Core/Central Park West - Ly Core - B.ly, lilypond-data/Core/Central Park West No Signature - Ly Core - C.ly	John Coltrane		© 1964 Jowcol Music	1964	post_cutoff		no
+Ceora	lilypond-data/Core/Ceora - Ly Core - Ab.ly	Lee Morgan		© 1965 Conrad Music	1965	post_cutoff		no
+Change Partners	lilypond-data/Core/Change Partners - Ly Core - F.ly	Irving Berlin		© 1937 Irving Berlin	1937	post_cutoff		no
+Charade	lilypond-data/Core/Charade - Ly Core - Am.ly	Henry Mancini	Johnny Mercer	© 1963 Northridge Music Co.	1963	post_cutoff		no
+Cheek to Cheek	lilypond-data/Core/Cheek to Cheek - Ly Core - C.ly	Irving Berlin		© 1935 Irving Berlin	1935	post_cutoff		no
+Chega de Saudade (No More Blues)	lilypond-data/Core/Chega de Saudade - Ly Core - D.ly	Antônio Carlos Jobim	Vinicius de Moraes, Jon Hendricks & Jessie Cavanaugh	© 1958 Editora Musical Arapuã, Sao Paulo, Brazil. © 1967 TRO-Hollis Music Inc., New York	1958, 1967	ambiguous	2 distinct numbers found: 1958, 1967	no
+Chelsea Bridge	lilypond-data/Core/Chelsea Bridge - Ly Core - Db.ly	Billy Strayhorn		© 1941 Billy Strayhorn Songs, Inc.	1941	post_cutoff		no
+Cherokee	lilypond-data/Core/Cherokee - Ly Core - Bb.ly	Ray Noble		© 1938 The Peter Maurice Music Co. Ltd.	1938	post_cutoff		no
+Chicago	lilypond-data/Core/Chicago - Ly Core - C.ly	Fred Fisher		© 1922 Fred Fisher, Inc.	1922	pre_cutoff		yes
+Chinatown, My Chinatown	lilypond-data/Core/Chinatown, My Chinatown - Ly Core - C.ly	Jean Schwartz	William Jerome	© 1910 Jerome H. Remick & Co.	1910	pre_cutoff		yes
+Chitlins Con Carne	lilypond-data/Core/Chitlins Con Carne - Ly Core - C.ly	Kenny Burrell		© 1963 Elliot Music	1963	post_cutoff		no
+Christmas Time Is Here	lilypond-data/Core/Christmas Time Is Here - Ly Core - F.ly	Vince Guaraldi	Lee Mendelson	© 1966 Lee Mendelson Film Productions, Inc.	1966	post_cutoff		no
+City Lights	lilypond-data/Core/City Lights - Ly Core - G.ly	Bill Anderson		© 1958 TNT Music, Inc.	1958	post_cutoff		no
+Close Your Eyes	lilypond-data/Core/Close Your Eyes - Ly Core - Fm.ly	Bernice Petkere		© 1933 Miller Music Corporation	1933	post_cutoff		no
+Cold Duck Time	lilypond-data/Core/Cold Duck Time - Ly Core - F.ly	Eddie Harris		© 1969 Seventh House Ltd.	1969	post_cutoff		no
+Come Rain or Come Shine	lilypond-data/Core/Come Rain or Come Shine - Ly Core - F.ly	Harold Arlen	Johnny Mercer	© 1946 A-M Music Corporation	1946	post_cutoff		no
+Come Sunday	lilypond-data/Core/Come Sunday - Ly Core - Bb.ly	Duke Ellington		© 1946 G. Schirmer, Inc.	1946	post_cutoff		no
+Comes Love	lilypond-data/Core/Comes Love - Ly Core - Gm.ly	Lew Brown, Chas. Tobias, Sam H. Stept		© 1939 Chappel & Co., Inc.	1939	post_cutoff		no
+Comin' Home Baby	lilypond-data/Core/Comin' Home Baby - Ly Core - Gm.ly	Ben Tucker	Bob Dorough	© 1960 Cotillion Music Inc.	1960	post_cutoff		no
+Con Alma	lilypond-data/Core/Con Alma - Ly Core - C.ly	Dizzy Gillespie		© 1954 Dizlo Music Corporation	1954	post_cutoff		no
+Confirmation	lilypond-data/Core/Confirmation - Ly Core - F.ly	Charlie Parker		© 1946 Atlantic Music Corp.	1946	post_cutoff		no
+Cool Blues	lilypond-data/Core/Cool Blues - Ly Core - C.ly	Charlie Parker		© 1947 Songs of Universal Inc.	1947	post_cutoff		no
+Coquette (1928 Sheet Music)	lilypond-data/Core/Coquette - Ly Core - Eb.ly	Carmen Lombardo and John Green	Gus Kahn	© 1928 Leo Feist Inc.	1928	pre_cutoff		yes
+Coquette (Django Fakebook)	lilypond-data/Core/Coquette DFB - Ly Core - D.ly	Carmen Lombardo and John Green	Gus Kahn	© 1928 Leo Feist Inc.	1928	pre_cutoff		yes
+Coquette (Firehouse Jazz Band Fake Book)	lilypond-data/Core/Coquette Firehouse - Ly Core - Eb.ly	Carmen Lombardo and John Green	Gus Kahn	© 1928 Leo Feist Inc.	1928	pre_cutoff		yes
+Corcovado (Quiet Nights of Quiet Stars)	lilypond-data/Core/Corcovado - Ly Core - C.ly	Antônio Carlos Jobim	Gene Lees	© 1960 Jobim Music Ltda.	1960	post_cutoff		no
+Cotton Tail	lilypond-data/Core/Cotton Tail - Ly Core - Bb.ly	Duke Ellington		© 1940 Famous Music Corporation	1940	post_cutoff		no
+Countdown	lilypond-data/Core/Countdown - Ly Core - C.ly	John Coltrane		© 1959 Jowcol Music	1959	post_cutoff		no
+Crazy Arms	lilypond-data/Core/Crazy Arms - Ly Core - F.ly	Ralph Mooney, Chuck Seals		© 1955 Songs of Universal, Inc.	1955	post_cutoff		no
+Crazy He (She) Calls Me	lilypond-data/Core/Crazy He Calls Me - Ly Core - F.ly	Carl Sigman	Bob Russell	© 1949 Massey Music	1949	post_cutoff		no
+Crazy Rhythm	lilypond-data/Core/Crazy Rhythm - Ly Core - G.ly	Joseph Meyer and Roger Wolfe Kahn	Irving Caesar	© 1928 HARMS Inc.	1928	pre_cutoff		yes
+Cry Me a River	lilypond-data/Core/Cry Me a River - Ly Core - Eb.ly	Arthur Hamilton		© 1953 Saunders Publications Inc.	1953	post_cutoff		no
+D-Natural Blues (Monterey Blues)	lilypond-data/Core/D Natural Blues - Ly Core - D.ly	Wes Montgomery		© 1961 Taggie Music Co.	1961	post_cutoff		no
+Dance of the Sugar Plum Fairy	lilypond-data/Core/Dance of the Sugar Plum Fairy - Ly Core - Em.ly	Pyotr Il'yich Tchaikovsky (Пётр Ильич Чайковский)		1892	1892	pre_cutoff		yes
+Dancing in the Dark	lilypond-data/Core/Dancing in the Dark - Ly Core - C.ly	Arthur Schwartz	Howard Dietz	© 1931 Schwartz Arthur Music Ltd.	1931	post_cutoff		no
+Daphné	lilypond-data/Core/Daphne - Ly Core - D.ly	Django Reinhardt		© 1938 Publications Francis Day S.A.	1938	post_cutoff		no
+Dark Eyes (Les Yeux Noir, Очи чёрные)	lilypond-data/Core/Dark Eyes - Ly Core - Dm.ly	Florian Hermann	Yevhen Hrebinka	1879	1879	pre_cutoff		yes
+Darktown Strutters Ball	lilypond-data/Core/Darktown Strutters Ball - Ly Core - Bb.ly	Shelton Brooks		© 1917 Leo Feist Inc.	1917	pre_cutoff		yes
+Darn That Dream	lilypond-data/Core/Darn That Dream - Ly Core - G.ly	Jimmy Van Heusen	Eddie DeLange	© 1939 Lewis Music Publishing Co., Inc.	1939	post_cutoff		no
+Dat Dere	lilypond-data/Core/Dat Dere - Ly Core - Cm.ly	Bobby Timmons		© 1960 Upam Music Co.	1960	post_cutoff		no
+Day Dream	lilypond-data/Core/Day Dream - Ly Core - F.ly	Billy Strayhorn, Duke Ellington	John La Touche	© 1940 Robbins Music Corporation	1940	post_cutoff		no
+Day In, Day Out	lilypond-data/Core/Day In Day Out - Ly Core - C.ly	Rube Bloom	Johnny Mercer	© 1939 Warner Bros, Inc.	1939	post_cutoff		no
+Day by Day	lilypond-data/Core/Day by Day - Ly Core - G.ly	Sammy Cahn, Axel Stordahl, Paul Weston		© 1945 Barton Music Corp.	1945	post_cutoff		no
+Dear Mr. Fantasy	lilypond-data/Core/Dear Mr Fantasy - Ly Core - A.ly	Steve Winwood, Chris Wood and Jim Capaldi		© 1968 F.S. Music, Ltd. and Island Music Ltd.	1968	post_cutoff		no
+Dearly Beloved	lilypond-data/Core/Dearly Beloved - Ly Core - C.ly	Jerome Kern	Johnny Mercer	© 1942 Chappell & Co.	1942	post_cutoff		no
+Deep Purple	lilypond-data/Core/Deep Purple - Ly Core - F.ly	Peter DeRose	Mitchell Parish	© 1934 Robbins Music Corporation	1934	post_cutoff		no
+Deep in a Dream	lilypond-data/Core/Deep in a Dream - Ly Core - C.ly	Jimmy Van Heusen	Eddie DeLange	© 1938 Scarsdale Music Corporation and Warner Bros Inc.	1938	post_cutoff		no
+Desafinado	lilypond-data/Core/Desafinado - Ly Core - F.ly	Antônio Carlos Jobim		© 1959 Editora Musical Arapua	1959	post_cutoff		no
+Destination Moon	lilypond-data/Core/Destination Moon - Ly Core - Bb.ly	Marvin Fisher	Roy Alfred	© 1951 Fred Fisher Music Co., Inc.	1951	post_cutoff		no
+Detour	lilypond-data/Core/Detour - Ly Core - Eb.ly	Paul Westmoreland		© 1945 Hill and Range Songs, Inc.	1945	post_cutoff		no
+Detour Ahead	lilypond-data/Core/Detour Ahead - Ly Core - C.ly	Lou Carter, Herb Ellis, Johnny Frigo		© 1947 Woodrow Music	1947	post_cutoff		no
+Devil May Care	lilypond-data/Core/Devil May Care - Ly Core - Gm.ly	Bob Dorough, Terrell Kirk, Jr.		© 1953 Sincere Music	1953	post_cutoff		no
+Dinah	lilypond-data/Core/Dinah - Ly Core - G.ly	Harry Akst	Sam M. Lewis and Joe Young	© 1925 B & G Akst Publishing Co.	1925	pre_cutoff		yes
+Dindi	lilypond-data/Core/Dindi - Ly Core - Eb.ly	Antônio Carlos Jobim		© 1965 Ipanema Music Inc.	1965	post_cutoff		no
+Dinette	lilypond-data/Core/Dinette - Ly Core - Ab.ly	Django Reinhardt		© 1941 Publications Francis Day S.A.	1941	post_cutoff		no
+Django	lilypond-data/Core/Django - Ly Core - Fm.ly	John Lewis		© 1954 MJQ Music Inc.	1954	post_cutoff		no
+Djangology	lilypond-data/Core/Djangology - Ly Core - G.ly	Django Reinhardt		© 1935 Publications Francis Day S.A.	1935	post_cutoff		no
+Do I Love You	lilypond-data/Core/Do I Love You - Ly Core - C.ly	Cole Porter		© 1940 Chappell & Co.	1940	post_cutoff		no
+Do Nothin' Till You Hear From Me	lilypond-data/Core/Do Nothin' Till You Hear From Me - Ly Core - G.ly	Duke Ellington	Bob Russell	© 1943 Famous Music Corporation	1943	post_cutoff		no
+Do You Know What It Means to Miss New Orleans	lilypond-data/Core/Do You Know What It Means to Miss New Orleans - Ly Core - C.ly	Louis Alter	Eddie De Lange	© 1946 De Lange Music Co.	1946	post_cutoff		no
+Dolphin Dance	lilypond-data/Core/Dolphin Dance - Ly Core - C.ly	Herbie Hancock		© 1965 Hancock Music	1965	post_cutoff		no
+Don't Be That Way	lilypond-data/Core/Don't Be That Way - Ly Core - Db.ly	Benny Goodman & Edgar Sampson	Mitchell Parish	© 1935 Robbins Music Corporation	1935	post_cutoff		no
+Don't Blame Me	lilypond-data/Core/Don't Blame Me - Ly Core - C.ly	Jimmy McHugh	Dorothy Fields	© 1932 Metro-Goldwyn-Mayer Inc.	1932	post_cutoff		no
+Don't Fence Me In	lilypond-data/Core/Don't Fence Me In - Ly Core - F.ly	Cole Porter	Bob Fletcher	© 1944 Warner Bros, Inc.	1944	post_cutoff		no
+Don't Get Around Much Anymore	lilypond-data/Core/Don't Get Around Much Anymore - Ly Core - C.ly	Duke Ellington	Bob Russell	© 1942 Robbins Music Corporation	1942	post_cutoff		no
+Don't Think Twice, It's All Right	lilypond-data/Core/Don't Think Twice, It's All Right - Ly Core - G.ly	Bob Dylan		© 1963 Special Rider Music	1963	post_cutoff		no
+Don't Worry 'Bout Me	lilypond-data/Core/Don't Worry 'Bout Me - Ly Core - Ab.ly	Rube Bloom	Ted Koehler	© 1939 Fred Ahlert Music Group, Ted Koehler Music Co.	1939	post_cutoff		no
+Donna Lee	lilypond-data/Core/Donna Lee - Ly Core - Ab.ly	Charlie Parker		© 1947 Atlantic Music Corp.	1947	post_cutoff		no
+Double Scotch (Double Whiskey, Double Whisky)	lilypond-data/Core/Double Scotch - Ly Core - C.ly	Django Reinhardt		© 1950 Publications Francis Day S.A.	1950	post_cutoff		no
+Douce Ambiance	lilypond-data/Core/Douce Ambiance - Ly Core - Gm.ly	Django Reinhardt		© 1944 Publications Francis-Day (S.A.)	1944	post_cutoff		no
+Down for Double	lilypond-data/Core/Down for Double - Ly Core - Bb.ly	Freddie Green		© 1941 Regent Music Corporation	1941	post_cutoff		no
+Doxy	lilypond-data/Core/Doxy - Ly Core - Bb.ly	Sonny Rollins		© 1963 Prestige Music	1963	post_cutoff		no
+Dream	lilypond-data/Core/Dream - Ly Core - Bb.ly	Johnny Mercer		© 1944 Capitol Songs, Inc.	1944	post_cutoff		no
+Dream a Little Dream of Me	lilypond-data/Core/Dream a Little Dream of Me - Ly Core - G.ly	W. Schwandt and F. Andree	Gus Kahn	© 1931 Davis, Coots & Engel, Inc.	1931	post_cutoff		no
+Duff	lilypond-data/Core/Duff - Ly Core - Bb.ly	Hampton Hawes		© 1956 Fort Knox Music Inc.	1956	post_cutoff		no
+E.S.P.	lilypond-data/Core/ESP - Ly Core - C.ly	Wayne Shorter		© 1965 Miyako Music	1965	post_cutoff		no
+East St. Louis Toodle-Oo	lilypond-data/Core/East St Louis Toodle-Oo - Ly Core - Cm.ly	Duke Ellington and Bub Miley		© 1927 Mills Music, Inc.	1927	pre_cutoff		yes
+East of the Sun (and West of the Moon)	lilypond-data/Core/East of the Sun - Ly Core - G.ly	Brooks Bowman		© 1934 Brooks Bowman	1934	post_cutoff		no
+Easy Living	lilypond-data/Core/Easy Living - Ly Core - F.ly	Leo Robin and Ralph Rainger		© 1937 Famous Music Corporation	1937	post_cutoff		no
+Easy Street	lilypond-data/Core/Easy Street - Ly Core - C.ly	Alan Rankin Jones		© 1941 Beechwood Music Corp.	1941	post_cutoff		no
+El Paso	lilypond-data/Core/El Paso - Ly Core - D.ly	Marty Robbins		© 1959 Mariposa Music, Inc.	1959	post_cutoff		no
+Elena's Bossa	lilypond-data/Core/Elena's Bossa - Ly Core - Am.ly	Gonzalo Bergara		© 2008	2008	post_cutoff		no
+Embraceable You	lilypond-data/Core/Embraceable You - Ly Core - G.ly	George Gershwin	Ira Gershwin	© 1930 New World Music Corporation	1930	pre_cutoff		yes
+Emily	lilypond-data/Core/Emily - Ly Core - C.ly	Johnny Mandel	Johnny Mercer	© 1964 Metro-Goldwyn-Mayer, Inc.	1964	post_cutoff		no
+Epistrophy	lilypond-data/Core/Epistrophy - Ly Core - C.ly	Thelonious Monk and Kenny Clarke		© 1947 Embassy Music Corporation and Music Sales Corporation	1947	post_cutoff		no
+Equinox	lilypond-data/Core/Equinox - Ly Core - Csm.ly	John Coltrane		© 1960 Jowcol Music	1960	post_cutoff		no
+Estate	lilypond-data/Core/Estate - Ly Core - Dm.ly	Bruno Martino	Bruno Brighetti	© 1960 Santa Cecilia Casa Musicale	1960	post_cutoff		no
+Este Seu Olhar	lilypond-data/Core/Este Seu Olhar - Ly Core - F.ly	Antônio Carlos Jobim		© 1959 Editora Musical Arapuã	1959	post_cutoff		no
+Ev'ry Time We Say Goodbye	lilypond-data/Core/Ev'ry Time We Say Goodbye - Ly Core - Eb.ly	Cole Porter		© 1944 Chappell & Co.	1944	post_cutoff		no
+Everything Happens to Me	lilypond-data/Core/Everything Happens to Me - Ly Core - Bb.ly	Matt Dennis	Tom Adair	© 1941 Dorsey Bros. Music	1941	post_cutoff		no
+Everything I've Got (Belongs to You)	lilypond-data/Core/Everything I've Got - Ly Core - Eb.ly	Richard Rodgers	Lorenz Hart	© 1942 Chappell & Co.	1942	post_cutoff		no
+Exactly Like You	lilypond-data/Core/Exactly Like You - Ly Core - C.ly	Jimmy McHugh	Dorothy Fields	© 1930 Shapiro, Bernstein & Co. Inc.	1930	pre_cutoff		yes
+Falling in Love With Love (3/4)	lilypond-data/Core/Falling in Love With Love Waltz - Ly Core - Bb.ly	Richard Rodgers	Lorenz Hart	© 1938 Chappell & Co.	1938	post_cutoff		no
+Falling in Love With Love (4/4)	lilypond-data/Core/Falling in Love With Love Swing - Ly Core - Bb.ly	Richard Rodgers	Lorenz Hart	© 1938 Chappell & Co.	1938	post_cutoff		no
+Farewell Party	lilypond-data/Core/Farewell Party - Ly Core - E Chords.ly	Lawton Williams		© 1962 Western Hills Music Corporation	1962	post_cutoff		no
+Fascinating Rhythm	lilypond-data/Core/Fascinating Rhythm - Ly Core - Eb.ly	George Gershwin	Ira Gershwin	© 1924 Warner Bros., Inc.	1924	pre_cutoff		yes
+Favela (O Morro Não Tem Vez)	lilypond-data/Core/Favela - Ly Core - Am.ly	Antônio Carlos Jobim	Vinicius de Moraes	© 1962 Jobim Music	1962	post_cutoff		no
+Fee-Fi-Fo-Fum	lilypond-data/Core/Fee-Fi-Fo-Fum - Ly Core - C.ly	Wayne Shorter		© 1964 Miyako Music	1964	post_cutoff		no
+Feeling Good	lilypond-data/Core/Feeling Good - Ly Core - Dm.ly	Leslie Bricusse, Anthony Newley		© 1964 Musical Comedy Productions	1964	post_cutoff		no
+Fever	lilypond-data/Core/Fever - Ly Core - Am.ly	Eddie Cooley, Otis Blackwell		© 1956 Fort Knox Music Inc.	1956	post_cutoff		no
+Five Spot After Dark	lilypond-data/Core/Five Spot After Dark - Ly Core - Bm.ly	Benny Golson		© 1959 Time Step Music	1959	post_cutoff		no
+Flamingo	lilypond-data/Core/Flamingo - Ly Core - F.ly	Ted Grouya	Ed Anderson	© 1941 Tempo Music Inc.	1941	post_cutoff		no
+Fly Me to the Moon	lilypond-data/Core/Fly Me to the Moon - Ly Core - C.ly	Bart Howard		© 1954 Hampshire House Publishing Corp.	1954	post_cutoff		no
+Flying Home	lilypond-data/Core/Flying Home - Ly Core - Eb.ly	Benny Goodman/Lionel Hampton		© 1940 Regent Music Corporation	1940	post_cutoff		no
+Folsom Prison Blues	lilypond-data/Core/Folsom Prison Blues - Ly Core - E.ly	Johnny Cash, Gordon Jenkins		© 1956 House of Cash Inc.	1956	post_cutoff		no
+Fools Rush In (Where Angels Fear to Tread)	lilypond-data/Core/Fools Rush In - Ly Core - C.ly	Rube Bloom	Johnny Mercer	© 1940 Warner Bros, Inc.	1940	post_cutoff		no
+Footprints	lilypond-data/Core/Footprints - Ly Core - Cm.ly	Wayne Shorter		© 1966 Miyako Music	1966	post_cutoff		no
+For All We Know	lilypond-data/Core/For All We Know - Ly Core - Eb.ly	J. Fred Coots	Sam M. Lewis	© 1934 Cromwell Music, Inc.	1934	post_cutoff		no
+For Sephora	lilypond-data/Core/For Sephora - Ly Core - Em.ly	Stochelo Rosenberg		© 1991 The Rosenberg Trio	1991	post_cutoff		no
+Four	lilypond-data/Core/Four - Ly Core - Eb.ly	Miles Davis		© 1963 Prestige Music Inc.	1963	post_cutoff		no
+Freddie Freeloader	lilypond-data/Core/Freddie Freeloader - Ly Core - Bb.ly	Miles Davis		© 1959 Jazz Horn Music Inc.	1959	post_cutoff		no
+Friend of the Devil	lilypond-data/Core/Friend of the Devil - Ly Core - G.ly	Jerry Garcia and John Dawson	Robert Hunter	© 1970 Ice Nine Publishing Co., Inc.	1970	post_cutoff		no
+Gee Baby, Ain't I Good to You	lilypond-data/Core/Gee Baby Ain't I Good to You - Ly Core - Eb.ly	Don Redman	Don Redman & Andy Razaf	© 1929 Michael H. Golden, Inc.	1929	pre_cutoff		yes
+Georgia on My Mind	lilypond-data/Core/Georgia on My Mind - Ly Core - F.ly	Hoagy Carmichael	Stuart Gorrell	© 1930 Southern Music Publishing Co., Inc.	1930	pre_cutoff		yes
+Get Happy	lilypond-data/Core/Get Happy - Ly Core - F.ly	Harold Arlen	Ted Koehler	© 1929 Warner Bros. Inc.	1929	pre_cutoff		yes
+Giant Steps	lilypond-data/Core/Giant Steps - Ly Core - C.ly	John Coltrane		© 1959 Jowcol Music	1959	post_cutoff		no
+Give Me the Simple Life	lilypond-data/Core/Give Me the Simple Life - Ly Core - Eb.ly	Rube Bloom	Harry Ruby	© 1945 WB Music Corp.	1945	post_cutoff		no
+God Bless the Child	lilypond-data/Core/God Bless the Child - Ly Core - Eb.ly	Arthur Herzog, Jr. and Billie Holiday		© 1941 Edward B. Marks Music Company	1941	post_cutoff		no
+Gone With the Wind	lilypond-data/Core/Gone With the Wind - Ly Core - Eb.ly	Allie Wrubel	Herb Magidson	© 1937 Bourne Co.	1937	post_cutoff		no
+Good Bait	lilypond-data/Core/Good Bait - Ly Core - Bb.ly	Tadd Dameron/Count Basie		© 1944 Bregman-Vocco-Conn Inc.	1944	post_cutoff		no
+Good Morning Heartache	lilypond-data/Core/Good Morning Heartache - Ly Core - F.ly	Irene Higginbotham, Ervin Drake & Dan Fisher		© 1945 Fisher Music Corporation & Lindabet Music Corporation	1945	post_cutoff		no
+Goodbye (Good-Bye)	lilypond-data/Core/Goodbye - Ly Core - Cm.ly	Gordon Jenkins		© 1935 Schuster and Miller, Inc.	1935	post_cutoff		no
+Goodbye Pork Pie Hat	lilypond-data/Core/Goodbye Pork Pie Hat - Ly Core - Eb.ly	Charles Mingus		© 1959 Jazz Workshop, Inc.	1959	post_cutoff		no
+Greensleeves	lilypond-data/Core/Greensleeves Coltrane - Ly Core - Dm.ly	Arrangement by John Coltrane		© 1961 Jowcol Music LLC	1961	post_cutoff		no
+Groovin' High	lilypond-data/Core/Groovin' High - Ly Core - Eb.ly	Dizzy Gillespie		© 1944 MCA Music	1944	post_cutoff		no
+Half Nelson	lilypond-data/Core/Half Nelson - Ly Core - C.ly	Miles Davis		© 1947 Screen Gems Inc.	1947	post_cutoff		no
+Hallelujah I Love Her (Him) So	lilypond-data/Core/Hallelujah I Love Him (Her) So - Ly Core - F.ly	Ray Charles		© 1956 Hill & Range Songs, Inc.	1956	post_cutoff		no
+Hard to Thrill	lilypond-data/Core/Hard to Thrill - Ly Core - Am.ly	Eric Clapton & John Mayer		© 2006 Inc.	2006	post_cutoff		no
+Harlem Nocturne	lilypond-data/Core/Harlem Nocturne - Ly Core - Gm.ly	Earle Hagen	Dick Rogers	© 1940 Shapiro, Bernstein & Co.	1940	post_cutoff		no
+Have You Met Miss Jones	lilypond-data/Core/Have You Met Miss Jones - Ly Core - F.ly	Richard Rodgers	Lorenz Hart	© 1937 Chappell & Co.	1937	post_cutoff		no
+Have Yourself a Merry Little Christmas	lilypond-data/Core/Have Yourself a Merry Little Christmas - Ly Core - Bb.ly	Hugh Martin and Ralph Blane		© 1943 Metro-Goldwyn-Mayer Inc.	1943	post_cutoff		no
+Hawaii Five-O Theme	lilypond-data/Core/Hawaii Five-O Theme - Ly Core - Cm.ly	Mort Stevens		© 1969 Famous Music LLC and Aspenfair Music	1969	post_cutoff		no
+He'll Have to Go	lilypond-data/Core/He'll Have to Go - Ly Core - F.ly	Joe Allison and Audrey Allison		© 1959 Beechwood Music Corp.	1959	post_cutoff		no
+Heart and Soul	lilypond-data/Core/Heart and Soul - Ly Core - F.ly	Hoagy Carmichael	Frank Loesser	© 1938 Famous Music Corporation	1938	post_cutoff		no
+Heartaches by the Number	lilypond-data/Core/Heartaches by the Number - Ly Core - Bb.ly	Harlan Howard		© 1959 Pamper Music Inc.	1959	post_cutoff		no
+Hello Trouble	lilypond-data/Core/Hello Trouble - Ly Core - C.ly	Eddie McDufff and Orville Couch		© 1962 Tyler Publishing Co.	1962	post_cutoff		no
+Hello Walls	lilypond-data/Core/Hello Walls - Ly Core - C.ly	Willie Nelson		© 1961 Tree Publishing Co. Inc.	1961	post_cutoff		no
+Help the Poor	lilypond-data/Core/Help the Poor - Ly Core - Dm.ly	Charlie Singleton		© 1964 Warsing Music	1964	post_cutoff		no
+Here Comes the Bride	lilypond-data/Core/Here Comes the Bride - Ly Core - Bb.ly			1850, based on the “Bridal Chorus” from Lohengrin, by Richard Wagner	1850	pre_cutoff		yes
+Here's That Rainy Day	lilypond-data/Core/Here's That Rainy Day - Ly Core - G.ly	Jimmy Van Heusen	Johnny Burke	© 1949 Burke & Van Heusen, Inc.	1949	post_cutoff		no
+Hickory Wind	lilypond-data/Core/Hickory Wind - Ly Core - F.ly	Gram Parsons and Bob Buchanan		© 1969 GPJ Music, Hot Burrito Music	1969	post_cutoff		no
+Hit That Jive, Jack	lilypond-data/Core/Hit That Jive Jack - Ly Core - F.ly	Johnnie Alston, Skeets Tolbert		© 1940 Universal Music Corporation	1940	post_cutoff		no
+Home (When Shadows Fall)	lilypond-data/Core/Home When Shadows Fall - Ly Core - F.ly	Peter Van Steeden, Jeff Clarkson	Frank Clarkson	© 1931 Songcastle Music	1931	post_cutoff		no
+Honeysuckle Rose	lilypond-data/Core/Honeysuckle Rose - Ly Core - F.ly	Fats Waller	Andy Razaf	© 1929 Santly Bros., Inc.	1929	pre_cutoff		yes
+Hot House	lilypond-data/Core/Hot House - Ly Core - C.ly	Tadd Dameron		© 1945 Redwood Music Ltd.	1945	post_cutoff		no
+How About You	lilypond-data/Core/How About You - Ly Core - G.ly	Burton Lane	Ralph Freed	© 1941 Leo Feist, Inc.	1941	post_cutoff		no
+How Deep Is the Ocean	lilypond-data/Core/How Deep Is the Ocean - Ly Core - Eb.ly	Irving Berlin		© 1932 Irving Berlin	1932	post_cutoff		no
+How High the Moon	lilypond-data/Core/How High the Moon - Ly Core - G.ly	Morgan Lewis	Nancy Hamilton	© 1940 Chappell & Co.	1940	post_cutoff		no
+How Insensitive	lilypond-data/Core/How Insensitive - Ly Core - Dm.ly	Antônio Carlos Jobim	Norman Gimbel	© 1963 MCA-Duchess Music Corp.	1963	post_cutoff		no
+How Long Has This Been Going On?	lilypond-data/Core/How Long Has This Been Going On - Ly Core - G.ly	George Gershwin	Ira Gershwin	© 1927 Chappell & Co.	1927	pre_cutoff		yes
+Husbands and Wives	lilypond-data/Core/Husbands and Wives - Ly Core - F.ly	Roger Miller		© 1966 Roger Miller Music, Inc.	1966	post_cutoff		no
+Hymn to Freedom	lilypond-data/Core/Hymn to Freedom - Ly Core - F.ly	Oscar Peterson		© 1962 Tomi Music Company	1962	post_cutoff		no
+I Ain't Gonna Give Nobody None O' This Jelly Roll	lilypond-data/Core/I Ain't Gonna Give Nobody None O' This Jelly Roll - Ly Core - Bb.ly	Spencer Williams and Clarence Williams		© 1919 Shapiro, Bernstein & Co. Inc.	1919	pre_cutoff		yes
+I Can't Believe That You're in Love With Me	lilypond-data/Core/I Can't Believe That You're in Love With Me - Ly Core - C.ly	Clarence Gaskill and Jimmy McHugh		© 1926 Mills Music, Inc.	1926	pre_cutoff		yes
+I Can't Get Started	lilypond-data/Core/I Can't Get Started - Ly Core - C.ly	Vernon Duke	Ira Gershwin	© 1935 Chappell & Co.	1935	post_cutoff		no
+I Can't Give You Anything but Love	lilypond-data/Core/I Can't Give You Anything but Love - Ly Core - G.ly	Jimmy McHugh	Dorothy Fields	© 1928 Jack Mills Inc.	1928	pre_cutoff		yes
+I Can't Stop Loving You	lilypond-data/Core/I Can't Stop Loving You - Ly Core - B.ly	Don Gibson		© 1958 Acuff-Rose Publications, Inc.	1958	post_cutoff		no
+I Concentrate on You	lilypond-data/Core/I Concentrate on You - Ly Core - Eb.ly	Cole Porter		© 1939 Chappell & Co.	1939	post_cutoff		no
+I Could Write A Book	lilypond-data/Core/I Could Write a Book - Ly Core - C.ly	Richard Rodgers	Lorenz Hart	© 1940 Chapell & Co	1940	post_cutoff		no
+I Cover the Waterfront	lilypond-data/Core/I Cover the Waterfront - Ly Core - G.ly	Johnny Green	Edward Heyman	© 1933 HARMS Incorporated	1933	post_cutoff		no
+I Cried for You	lilypond-data/Core/I Cried for You - Ly Core - F.ly	Gus Arnheim & Abe Lyman	Arthur Freed	© 1923 Miller Music Inc	1923	pre_cutoff		yes
+I Didn't Know What Time It Was	lilypond-data/Core/I Didn't Know What Time It Was - Ly Core - G.ly	Richard Rodgers	Lorenz Hart	© 1939 Chappell & Co.	1939	post_cutoff		no
+I Don't Know Enough About You	lilypond-data/Core/I Don't Know Enough About You - Ly Core - C.ly	Dave Barbour and Peggy Lee		© 1946 Denslow Music Inc.	1946	post_cutoff		no
+I Don't Want to Set the World on Fire	lilypond-data/Core/I Don't Want to Set the World on Fire - Ly Core - F.ly	Bennie Benjamin,Eddie Durham,Eddie Seiler,Sol Marcus		© 1940 Cherio Corp.	1940	post_cutoff		no
+I Fall In Love Too Easily	lilypond-data/Core/I Fall In Love Too Easily - Ly Core - Eb.ly	Jule Styne	Sammy Cahn	© 1944 Metro-Goldwyn Mayer, Inc.	1944	post_cutoff		no
+I Found a Million Dollar Baby (In a Five and Ten Cent Store)	lilypond-data/Core/I Found a Million Dollar Baby - Ly Core - F.ly	Harry Warren	Billy Rose and Mort Dixon	© 1931 Remick Music Corp.	1931	post_cutoff		no
+I Get Along Without You Very Well	lilypond-data/Core/I Get Along Without You Very Well - Ly Core - Bb.ly	Hoagy Carmichael		© 1938 Famous Music Corporation	1938	post_cutoff		no
+I Get a Kick Out of You	lilypond-data/Core/I Get a Kick Out of You - Ly Core - Eb.ly	Cole Porter		© 1934 HARMS, Inc.	1934	post_cutoff		no
+I Get the Blues When It Rains	lilypond-data/Core/I Get the Blues When It Rains - Ly Core - G.ly	Harry Stoddard	Marcy Klauber	© 1928 Harry Stoddard	1928	pre_cutoff		yes
+I Got It Bad and That Ain't Good	lilypond-data/Core/I Got It Bad and That Ain't Good - Ly Core - A.ly	Duke Ellington	Paul Francis Webster	© 1941 Robbins Music Corporation	1941	post_cutoff		no
+I Got Rhythm	lilypond-data/Core/I Got Rhythm - Ly Core - Bb.ly	George Gershwin	Ira Gershwin	© 1930 Gershwin Publishing Corp.	1930	pre_cutoff		yes
+I Guess I'll Hang My Tears Out to Dry	lilypond-data/Core/I Guess I'll Hang My Tears Out to Dry - Ly Core - C.ly	Jule Styne	Sammy Cahn	© 1944 Cahn Music Company and Chappell & Co.	1944	post_cutoff		no
+I Had the Craziest Dream	lilypond-data/Core/I Had the Craziest Dream - Ly Core - C.ly	Harry Warren	Mack Gordon	© 1942 Twentieth Century Music Corporation	1942	post_cutoff		no
+I Hear a Rhapsody	lilypond-data/Core/I Hear a Rhapsody - Ly Core - Eb.ly	George Fragos, Jack Baker and Dick Gasparre		© 1940 Broadcast Music Inc.	1940	post_cutoff		no
+I Just Found Out About Love	lilypond-data/Core/I Just Found Out About Love - Ly Core - Ab.ly	Jimmy McHugh	Harold Adamson	© 1955 Cotton Club Publishing	1955	post_cutoff		no
+I Know That You Know	lilypond-data/Core/I Know That You Know - Ly Core - Eb.ly	Vincent Youmans	Anne Caldwell	© 1926 HARMS Inc.	1926	pre_cutoff		yes
+I Let a Song Go Out of My Heart	lilypond-data/Core/I Let a Song Go Out of My Heart - Ly Core - Eb.ly	Duke Ellington	Henry Nemo	© 1938 Famous Music Corporation	1938	post_cutoff		no
+I Love You	lilypond-data/Core/I Love You - Ly Core - F.ly	Cole Porter		© 1943 Chappell & Co.	1943	post_cutoff		no
+I Only Have Eyes for You	lilypond-data/Core/I Only Have Eyes for You - Ly Core - C.ly	Harry Warren	Al Dubin	© 1934 Remick Music Corp.	1934	post_cutoff		no
+I Remember Clifford	lilypond-data/Core/I Remember Clifford - Ly Core - Eb.ly	Benny Golson		© 1957 Ibbob Music, Inc.	1957	post_cutoff		no
+I Remember You	lilypond-data/Core/I Remember You - Ly Core - G.ly	Victor Schertzinger	Johnny Mercer	© 1942 by Paramount Music Corporation	1942	post_cutoff		no
+I Shot the Sheriff	lilypond-data/Core/I Shot the Sheriff - Ly Core - Gm.ly	Bob Marley		© 1974 Cayman Music, Inc.	1974	post_cutoff		no
+I Should Care	lilypond-data/Core/I Should Care - Ly Core - C.ly	Sammy Cahn, Axel Stordahl and Paul Weston		© 1944 Dorsey Brothers Music, Inc.	1944	post_cutoff		no
+I Surrender, Dear	lilypond-data/Core/I Surrender Dear - Ly Core - C.ly	Harry Barris	Gordon Clifford	© 1931 Freed & Powers Ltd.	1931	post_cutoff		no
+I Think I'll Just Stay Here and Drink	lilypond-data/Core/I Think I'll Just Stay Here and Drink - Ly Core - A.ly	Merle Haggard		© 1979 Shade Tree Music, Inc.	1979	post_cutoff		no
+I Thought About You	lilypond-data/Core/I Thought About You - Ly Core - F.ly	Jimmy Van Heusen	Johnny Mercer	© 1939 Lewis Music Publishing Co.	1939	post_cutoff		no
+I Want to Be Happy	lilypond-data/Core/I Want to Be Happy - Ly Core - C.ly	Vincent Youmans	Irving Caesar	© 1924 HARMS Inc.	1924	pre_cutoff		yes
+I Will Wait for You	lilypond-data/Core/I Will Wait for You - Ly Core - Dm.ly	Michel Legrand	Jacques Demy/Norman Gimbel	© 1964 Productions Michel Legrand and Productions Francis Lemarque	1964	post_cutoff		no
+I Wish I Knew	lilypond-data/Core/I Wish I Knew - Ly Core - G.ly	Harry Warren	Mack Gordon	© 1945 Twentieth Century Music Corporation	1945	post_cutoff		no
+I Wish I Knew How It Would Feel to Be Free	lilypond-data/Core/I Wish I Knew How It Would Feel to Be Free - Ly Core - F.ly	Billy Taylor	Billy Tayor & Dick Dallas	© 1964 Duane Music Inc.	1964	post_cutoff		no
+I Wish I Were Twins	lilypond-data/Core/I Wish I Were Twins - Ly Core - C.ly	Joseph Meyer	Edgar De Lange and Frank Loesser	© 1934 Donaldson, Douglas & Gumble Inc.	1934	post_cutoff		no
+I Wish You Love	lilypond-data/Core/I Wish You Love - Ly Core - Eb.ly	Charles Trenet	Englsh lyrics by Albert Beach	© 1943 Editions Salabert France	1943	post_cutoff		no
+I Wished on the Moon	lilypond-data/Core/I Wished on the Moon - Ly Core - Bb.ly	Ralph Rainger	Dorothy Parker	© 1934 Famous Music Corp.	1934	post_cutoff		no
+I'll Be Around	lilypond-data/Core/I'll Be Around - Ly Core - C.ly	Alec Wilder		© 1942 Ludlow Music,Inc.	1942	post_cutoff		no
+I'll Be Home for Christmas	lilypond-data/Core/I'll Be Home for Christmas - Ly Core - C.ly	Walter Kent	Kim Gannon	© 1943 Gannon & Kent Music Co., Inc.	1943	post_cutoff		no
+I'll Feel a Whole Lot Better	lilypond-data/Core/I'll Feel a Whole Lot Better Bass Line - Ly Core - A.ly	Gene Clark		© 1965 Tickson Music Co., Hollywood, California	1965	post_cutoff		no
+I'll Never Be the Same	lilypond-data/Core/I'll Never Be the Same - Ly Core - F.ly	Matt Malneck and Frank Signorelli	Gus Kahn	© 1932 Robbins Music Corp.	1932	post_cutoff		no
+I'll Never Smile Again	lilypond-data/Core/I'll Never Smile Again - Ly Core - Eb.ly	Ruth Lowe		© 1939 Sun Music Co., Inc.	1939	post_cutoff		no
+I'll Remember April	lilypond-data/Core/I'll Remember April - Ly Core - G.ly	Gene de Paul	Patricia Johnston and Don Raye	© 1942 Leeds Music Corporation	1942	post_cutoff		no
+I'll See You in My Dreams	lilypond-data/Core/I'll See You in My Dreams - Ly Core - F.ly	Isham Jones	Gus Kahn	© 1924 Leo Feist Inc.	1924	pre_cutoff		yes
+I'll Take Romance (3/4)	lilypond-data/Core/I'll Take Romance Waltz - Ly Core - F.ly	Ben Oakland	Oscar Hammerstein II	© 1937 Bourne Co.	1937	post_cutoff		no
+I'll Take Romance (4/4)	lilypond-data/Core/I'll Take Romance Swing - Ly Core - F.ly	Ben Oakland	Oscar Hammerstein II	© 1937 Bourne Co.	1937	post_cutoff		no
+I'm Beginning to See the Light	lilypond-data/Core/I'm Beginning to See the Light - Ly Core - G.ly	Johnny Hodges, Duke Ellington, Harry James	Don George	© 1944 Famous Music Corporation	1944	post_cutoff		no
+I'm Confessin' (That I Love You)	lilypond-data/Core/I'm Confessin' - Ly Core - G.ly	Doc Dougherty and Ellis Reynolds	Al J. Neiburg	© 1930 General Music Publications	1930	pre_cutoff		yes
+I'm Getting Sentimental Over You	lilypond-data/Core/I'm Getting Sentimental Over You - Ly Core - F.ly	George Bassman	Ned Washington	© 1932 Mills Music, Inc.	1932	post_cutoff		no
+I'm Glad There Is You	lilypond-data/Core/I'm Glad There Is You - Ly Core - F.ly	Paul Madeira and Jimmy Dorsey		© 1942 Mayfair Music Corp.	1942	post_cutoff		no
+I'm Gonna Sit Right Down and Write Myself a Letter	lilypond-data/Core/I'm Gonna Sit Right Down and Write Myself a Letter - Ly Core - C.ly	Fred E. Ahlert	Joe Young	© 1935 Crawford Music Corporation	1935	post_cutoff		no
+I'm Left, You're Right, She's Gone	lilypond-data/Core/Im Left Youre Right Shes Gone - Ly Core - F.ly	Stan Kesler and Bill Taylor		© 1955 Hi-Lo Music Inc.	1955	post_cutoff		no
+I'm Old Fashioned	lilypond-data/Core/I'm Old Fashioned - Ly Core - F.ly	Jerome Kern	Johnny Mercer	© 1942 T.B. Harms Co.	1942	post_cutoff		no
+I'm a Fool to Want You	lilypond-data/Core/I'm a Fool to Want You - Ly Core - Em.ly	Jack Wolf, Simple Herron and Frank Sinatra		© 1951 Barton Music Corp.	1951	post_cutoff		no
+I'm a Lonesome Fugitive	lilypond-data/Core/I'm a Lonesome Fugitive - Ly Core - G.ly	Liz Anderson and Casey Anderson		© 1966 Acuff-Rose Music, Inc.	1966	post_cutoff		no
+I'm an Old Cowhand	lilypond-data/Core/I'm an Old Cowhand - Ly Core - Eb.ly	Johnny Mercer		© 1936 EMI Feist Catalog Inc.	1936	post_cutoff		no
+I'm in the Mood for Love	lilypond-data/Core/I'm in the Mood for Love - Ly Core - C.ly	Jimmy McHugh	Dorothy Fields	© 1935 Robbins Music Corporation	1935	post_cutoff		no
+I've Enjoyed as Much of This as I Can Stand	lilypond-data/Core/I've Enjoyed as Much of This as I Can Stand Bass Line - Ly Core - G.ly	Bill Anderson				no_year	No plausible year found; string was: ''	no
+I've Found a New Baby	lilypond-data/Core/I've Found a New Baby - Ly Core - Dm.ly	Jack Palmer and Spencer Williams		© 1926 Clarence Williams Music Publishing Co. Inc.	1926	pre_cutoff		yes
+I've Got My Love to Keep Me Warm	lilypond-data/Core/I've Got My Love to Keep Me Warm - Ly Core - Eb.ly	Irving Berlin		© 1936 Irving Berlin	1936	post_cutoff		no
+I've Got You Under My Skin	lilypond-data/Core/I've Got You Under My Skin - Ly Core - Eb.ly	Cole Porter		© 1936 Chappell & Co.	1936	post_cutoff		no
+I've Got the World on a String	lilypond-data/Core/I've Got the World on a String - Ly Core - F.ly	Harold Arlen	Ted Koehler	© 1932 Ted Koehler Music and S.A. Music Co	1932	post_cutoff		no
+I've Never Been in Love Before	lilypond-data/Core/I've Never Been in Love Before - Ly Core - Bb.ly	Frank Loesser		© 1950 Frank Music Corp.	1950	post_cutoff		no
+If I Could Be With You (One Hour Tonight)	lilypond-data/Core/If I Could Be With You - Ly Core - Eb.ly	Henry Creamer & Jimmy Johnson		© 1926 Jerome H. Remick & Co.	1926	pre_cutoff		yes
+If I Had You	lilypond-data/Core/If I Had You - Ly Core - Bb.ly	Ted Shapiro, Jimmy Campbell & Reg Connelly		© 1928 Campbell Connelly & Company Limited, 8/9 Frith Street, London W1.	1928	pre_cutoff		yes
+If I Only Had a Brain	lilypond-data/Core/If I Only Had a Brain - Ly Core - F.ly	Harold Arlen	E.Y. Harburg	© 1938 Metro-Goldwyn-Mayer, Inc.	1938	post_cutoff		no
+If I Should Lose You	lilypond-data/Core/If I Should Lose You - Ly Core - Bb.ly	Leo Robin and Ralph Rainger		© 1935 Famous Music Corporation	1935	post_cutoff		no
+If I Were a Bell	lilypond-data/Core/If I Were a Bell - Ly Core - F.ly	Frank Loesser		© 1950 Frank Music Corp.	1950	post_cutoff		no
+If It Hadn't Been for Love	lilypond-data/Core/If It Hadn't Been for Love - Ly Core - Am.ly	Michael Henderson and Chris Stapleton		© 2004 Chicken Shack Songs	2004	post_cutoff		no
+If You Could See Me Now	lilypond-data/Core/If You Could See Me Now - Ly Core - Eb.ly	Tadd Dameron	Carl Sigman	© 1946 Warner Bros. Corporation	1946	post_cutoff		no
+Ill Wind	lilypond-data/Core/Ill Wind - Ly Core - Bb.ly	Harold Arlen	Ted Koehler	© 1934 Mills Music, Inc.	1934	post_cutoff		no
+Imagination	lilypond-data/Core/Imagination - Ly Core - Eb.ly	Jimmy Van Heusen	Johnny Burke	© 1939 ABC Music Corporation	1939	post_cutoff		no
+Impressions	lilypond-data/Core/Impressions - Ly Core - Dm.ly	John Coltrane		© 1962 Jowcol Music	1962	post_cutoff		no
+In Love In Vain	lilypond-data/Core/In Love In Vain - Ly Core - Eb.ly	Jerome Kern	Leo Robin	© 1946 T.B. Harms Co.	1946	post_cutoff		no
+In Walked Bud	lilypond-data/Core/In Walked Bud - Ly Core - Fm.ly	Thelonious Monk		© 1948 Embassy Music Corporation	1948	post_cutoff		no
+In Your Own Sweet Way	lilypond-data/Core/In Your Own Sweet Way - Ly Core - Eb.ly	Dave Brubeck	Iola Brubeck	© 1955 Derry Music Co.	1955	post_cutoff		no
+In a Mellow Tone	lilypond-data/Core/In a Mellow Tone - Ly Core - Ab.ly	Duke Ellington	Milt Gabler	© 1940 Famous Music Corporation	1940	post_cutoff		no
+In a Sentimental Mood	lilypond-data/Core/In a Sentimental Mood - Ly Core - F.ly	Duke Ellington	Irving Mills and Manny Kurtz	© 1935 Milsons Music Publishing Corp.	1935	post_cutoff		no
+In the Still of the Night	lilypond-data/Core/In the Still of the Night - Ly Core - F.ly	Cole Porter		© 1937 Chappell & Co.	1937	post_cutoff		no
+In the Wee Small Hours of the Morning	lilypond-data/Core/In the Wee Small Hours of the Morning - Ly Core - C.ly	David Mann	Bob Hilliard	© 1955 Bourne Corp. and Redd Evans Music Corp.	1955	post_cutoff		no
+Indiana (Back Home Again in Indiana)	lilypond-data/Core/Indiana - Ly Core - F.ly	James F. Hanley	Ballard MacDonald	© 1917 Shapiro, Bernstein & Co., Inc.	1917	pre_cutoff		yes
+Inner Urge	lilypond-data/Core/Inner Urge - Ly Core - C.ly	Joe Henderson		© 1964 Johen Music	1964	post_cutoff		no
+Innocent When You Dream	lilypond-data/Core/Innocent When You Dream - Ly Core - F.ly	Tom Waits		© 1987 Jalma Music, Inc.	1987	post_cutoff		no
+Invitation	lilypond-data/Core/Invitation - Ly Core - Cm.ly	Bronislau Kaper	Paul Francis Webster	© 1944 EMI Feist Catalog, Inc.	1944	post_cutoff		no
+Is Anybody Goin' to San Antone	lilypond-data/Core/Is Anybody Goin' to San Antone - Ly Core - F.ly	Dave Kirby and Glenn Martin		© 1969 Pamper Music Inc.	1969	post_cutoff		no
+Is You Is, or Is You Ain't (Ma' Baby)	lilypond-data/Core/Is You Is or Is You Ain't (Ma' Baby) - Ly Core - Fm.ly	Billy Austin and Louis Jordan		© 1944 Leeds Music Corporation	1944	post_cutoff		no
+Isfahan	lilypond-data/Core/Isfahan - Ly Core - Db.ly	Duke Ellington/Billy Strayhorn		© 1964 Famous Music LLC	1964	post_cutoff		no
+Isn't It Romantic	lilypond-data/Core/Isn't It Romantic - Ly Core - Eb.ly	Richard Rodgers	Lorenz Hart	© 1932 Famous Music Corp.	1932	post_cutoff		no
+It Ain't Necessarily So	lilypond-data/Core/It Ain't Necessarily So - Ly Core - Gm.ly	George Gershwin	Ira Gershwin	© 1935 Gershwin Publishing Corporation	1935	post_cutoff		no
+It Could Happen to You	lilypond-data/Core/It Could Happen to You - Ly Core - F.ly	Jimmy Van Heusen	Johnny Burke	© 1944 Famous Music Corp.	1944	post_cutoff		no
+It Don't Mean a Thing (If It Ain't Got That Swing)	lilypond-data/Core/It Don't Mean a Thing - Ly Core - Bb.ly	Duke Ellington	Irving Mills	© 1932 Mills Music	1932	post_cutoff		no
+It Had to Be You	lilypond-data/Core/It Had to Be You - Ly Core - G.ly	Isham Jones	Gus Kahn	© 1924 Jerome H. Remick & Co.	1924	pre_cutoff		yes
+It Might as Well Be Spring	lilypond-data/Core/It Might as Well Be Spring - Ly Core - G.ly	Richard Rodgers	Oscar Hammerstein II	© 1945 Williamson Music	1945	post_cutoff		no
+It Never Entered My Mind	lilypond-data/Core/It Never Entered My Mind - Ly Core - F.ly	Richard Rodgers	Lorenz Hart	© 1940 Chappell & Co.	1940	post_cutoff		no
+It's All Right With Me	lilypond-data/Core/It's All Right With Me - Ly Core - Eb.ly	Cole Porter		© 1953 Chappell & Co.	1953	post_cutoff		no
+It's All Your Fault	lilypond-data/Core/It's All Your Fault - Ly Core - C.ly	Cindy Walker		© 1943	1943	post_cutoff		no
+It's Always You	lilypond-data/Core/It's Always You - Ly Core - Ab.ly	Jimmy Van Heusen	Johnny Burke	© 1941 Famous Music Corp.	1941	post_cutoff		no
+It's Different for Girls	lilypond-data/Core/It's Different for Girls - Ly Core - Fs.ly	Joe Jackson		© 1979 Joe Jackson	1979	post_cutoff		no
+It's Easy to Remember	lilypond-data/Core/It's Easy to Remember - Ly Core - Eb.ly	Richard Rodgers	Lorenz Hart	© 1934 Famous Music Corporation	1934	post_cutoff		no
+It's Only a Paper Moon	lilypond-data/Core/It's Only a Paper Moon - Ly Core - G.ly	Harold Arlen	Billy Rose & E.Y. Harburg	© 1933 Anne Rachel Music Corp	1933	post_cutoff		no
+It's So Peaceful in the Country	lilypond-data/Core/It's So Peaceful in the Country - Ly Core - F.ly	Alec Wilder		© 1941 Ludlow Music, Inc.	1941	post_cutoff		no
+It's You or No One	lilypond-data/Core/It's You or No One - Ly Core - Eb.ly	Jule Styne	Sammy Cahn	© 1948 Warner Bros, Inc.	1948	post_cutoff		no
+It's a Good Day	lilypond-data/Core/It's a Good Day - Ly Core - Eb.ly	Peggy Lee and Dave Barbour		© 1946 Capitol Songs, Inc.	1946	post_cutoff		no
+It's a Sin to Tell a Lie	lilypond-data/Core/It's a Sin to Tell a Lie - Ly Core - C.ly	Billy Mayhew		© 1936 Bregman, Vocco and Conn, Inc.	1936	post_cutoff		no
+J'Attendrai	lilypond-data/Core/J'Attendrai - Ly Core - C.ly	Dino Olivieri	Louis Poterat, Anna Sosenko	© 1938 P. Leonardi, Milano, Italy	1938	post_cutoff		no
+Jambalaya (On the Bayou)	lilypond-data/Core/Jambalaya - Ly Core - C.ly	Hank Williams		© 1952 Acuff-Rose Publications	1952	post_cutoff		no
+Jazz Blues	lilypond-data/Core/Jazz Blues - Ly Core - C.ly					no_year	No plausible year found; string was: ''	no
+Jazz Blues Circle of Fifths	lilypond-data/Core/Jazz Blues Circle of Fifths - Ly Core - C.ly					no_year	No plausible year found; string was: ''	no
+Jazz Blues Flat Keys	lilypond-data/Core/Jazz Blues Flat Keys - Ly Core - C.ly					no_year	No plausible year found; string was: ''	no
+Jazz Blues Sharp Keys	lilypond-data/Core/Jazz Blues Sharp Keys - Ly Core - C.ly					no_year	No plausible year found; string was: ''	no
+Jazz Minor Blues	lilypond-data/Core/Jazz Minor Blues - Ly Core - Cm.ly					no_year	No plausible year found; string was: ''	no
+Jeannine	lilypond-data/Core/Jeannine - Ly Core - Ab.ly	Duke Pearson	Eddie Jefferson	© 1960 Upam Music Co.	1960	post_cutoff		no
+Jeepers Creepers	lilypond-data/Core/Jeepers Creepers - Ly Core - Bb.ly	Harry Warren	Johnny Mercer	© 1938 M. Witmark & Sons	1938	post_cutoff		no
+Jesusita en Chihuahua	lilypond-data/Core/Jesusita in Chihuahua - Ly Core - G.ly	Quirino Mendoza y Cortés		1916	1916	pre_cutoff		yes
+Jingle Bell Rock	lilypond-data/Core/Jingle Bell Rock - Ly Core - C.ly	Joe Beal and Jim Boothe		© 1957 Cornell Music, Inc.	1957	post_cutoff		no
+Jive at Five	lilypond-data/Core/Jive at Five - Ly Core - Eb.ly	Harry Edison & Count Basie		© 1941 Hallmark Music Publishing Company	1941	post_cutoff		no
+Jordu	lilypond-data/Core/Jordu - Ly Core - Eb.ly	Duke Jordan		© 1959 You Look Good Music Publishing	1959	post_cutoff		no
+Joseph, Joseph (Yossel, Yossel, מיין יאסעל)	lilypond-data/Core/Joseph Joseph - Ly Core - Bm.ly	Samuel Steinberg	Nellie Casman	© 1923	1923	pre_cutoff		yes
+Joy Spring	lilypond-data/Core/Joy Spring - Ly Core - F.ly	Clifford Brown		© 1956 Second Floor Music	1956	post_cutoff		no
+June in January	lilypond-data/Core/June in January - Ly Core - Eb.ly	Leo Robin and Ralph Rainger		© 1934 Paramount Productions Music Corp.	1934	post_cutoff		no
+Just Friends	lilypond-data/Core/Just Friends - Ly Core - G.ly	John Klenner	Sam M. Lewis	© 1931 Metro-Goldwyn-Mayer, Inc.	1931	post_cutoff		no
+Just My Kind	lilypond-data/Core/Just My Kind - Ly Core - Ab.ly	Paul Sawyer		© 2019	2019	post_cutoff		no
+Just One of Those Things	lilypond-data/Core/Just One of Those Things - Ly Core - F.ly	Cole Porter		© 1935 HARMS Inc.	1935	post_cutoff		no
+Just Squeeze Me	lilypond-data/Core/Just Squeeze Me - Ly Core - F.ly	Duke Ellington	Lee Gaines	© 1946 Robbins Music Corporation	1946	post_cutoff		no
+Just You, Just Me	lilypond-data/Core/Just You Just Me - Ly Core - C.ly	Jesse Greer	Raymond Klages	© 1929 Metro-Goldwyn Mayer Inc.	1929	pre_cutoff		yes
+Just in Time	lilypond-data/Core/Just in Time - Ly Core - Bb.ly	Jule Styne	Betty Comden and Adolph Green	© 1956 Chappell & Co.	1956	post_cutoff		no
+Kansas City Kitty	lilypond-data/Core/Kansas City Kitty - Ly Core - G.ly	Walter Donaldson	Edgar Leslie	© 1929 Donaldson, Douglas & Gumble, Inc.	1929	pre_cutoff		yes
+Killer Joe	lilypond-data/Core/Killer Joe - Ly Core - C.ly	Benny Golson		© 1959 Ibbob Music, Inc.	1959	post_cutoff		no
+King of the Road	lilypond-data/Core/King of the Road - Ly Core - Bb.ly	Roger Miller		© 1964 Tree Publishing Co. Inc.	1964	post_cutoff		no
+Knee Deep in the Blues	lilypond-data/Core/Knee Deep in the Blues - Ly Core - C.ly	Melvin Endsley		© 1957 Acuff-Rose Publications	1957	post_cutoff		no
+Lady Bird	lilypond-data/Core/Lady Bird - Ly Core - C.ly	Tadd Dameron		© 1947 Consolidated Music Publishers, Inc.	1947	post_cutoff		no
+Lady Madonna	lilypond-data/Core/Lady Madonna - Ly Core - A.ly	John Lennon/Paul McCartney		© 1968 Northern Songs	1968	post_cutoff		no
+Lament	lilypond-data/Core/Lament - Ly Core - F.ly	J.J. Johnson		© 1954 Screen Gems Inc.	1954	post_cutoff		no
+Last Thing I Needed First Thing This Morning	lilypond-data/Core/Last Thing I Needed - Ly Core - E.ly	Gary Nunn and Donna Farar		© 1982 Nunn Publishing Co.	1982	post_cutoff		no
+Laura	lilypond-data/Core/Laura - Ly Core - C.ly	David Raksin	Johnny Mercer	© 1945 Twentieth Century Music Corp.	1945	post_cutoff		no
+Lazy Afternoon	lilypond-data/Core/Lazy Afternoon - Ly Core - Am.ly	Jerome Moross	John La Touche	© 1954 Chappell & Co.	1954	post_cutoff		no
+Lazy Bird	lilypond-data/Core/Lazy Bird - Ly Core - G.ly	John Coltrane		© 1957 Jowcol Music	1957	post_cutoff		no
+Lebanon	lilypond-data/Core/Lebanon - Ly Core - C.ly	J.S. Ondara		© 2019	2019	post_cutoff		no
+Let's Call the Whole Thing Off	lilypond-data/Core/Let's Call the Whole Thing Off - Ly Core - G.ly	George Gershwin	Ira Gershwin	© 1937 Gershwin Publishing Corporation	1937	post_cutoff		no
+Let's Do It (Let's Fall in Love)	lilypond-data/Core/Let's Do It - Ly Core - Bb.ly	Cole Porter		© 1928 Harms, Inc.	1928	pre_cutoff		yes
+Let's Face the Music and Dance	lilypond-data/Core/Let's Face the Music and Dance - Ly Core - C.ly	Irving Berlin		© 1936 Irving Berlin Inc.	1936	post_cutoff		no
+Let's Fall in Love	lilypond-data/Core/Let's Fall in Love - Ly Core - C.ly	Harold Arlen	Ted Koehler	© 1933 Bourne Corp.	1933	post_cutoff		no
+Let's Get Away From It All	lilypond-data/Core/Let's Get Away From It All - Ly Core - Eb.ly	Matt Dennis	Tom Adair	© 1941 Dorsey Bros. Music	1941	post_cutoff		no
+Let's Get Lost	lilypond-data/Core/Let's Get Lost - Ly Core - Eb.ly	Jimmy McHugh	Frank Loesser	© 1943 Paramount Music Corporation	1943	post_cutoff		no
+Like Someone in Love	lilypond-data/Core/Like Someone in Love - Ly Core - C.ly	Jimmy Van Heusen	Johnny Burke	© 1949 Burke & Van Heusen	1949	post_cutoff		no
+Like a Lover (O Cantador)	lilypond-data/Core/Like a Lover - Ly Core - D.ly	Dori Caymmi	Nelson Motta/Alan and Marilyn Bergman	© 1968 Bema Music, Inc.	1968	post_cutoff		no
+Limehouse Blues	lilypond-data/Core/Limehouse Blues - Ly Core - Ab.ly	Philip Braham	Douglas Furber	© 1922 Ascherberg, Hopwood & Crew Ltd.	1922	pre_cutoff		yes
+Line for Lyons	lilypond-data/Core/Line for Lyons - Ly Core - G.ly	Gerry Mulligan		© 1954 Criterion Music Corp.	1954	post_cutoff		no
+Little Boat (O Barquinho)	lilypond-data/Core/Little Boat - Ly Core - Bb.ly	Roberto Menescal	Ronaldo Bocoli, Buddy Kaye	© 1963 Editions Sacha S.A.R.L.	1963	post_cutoff		no
+Little Girl Blue	lilypond-data/Core/Little Girl Blue - Ly Core - F.ly	Richard Rodgers	Lorenz Hart	© 1935 Williamson Music and Lorenz Hart Music	1935	post_cutoff		no
+Little Sunflower	lilypond-data/Core/Little Sunflower - Ly Core - Dm.ly	Freddie Hubbard		© 1967 Hubtones Music Co.	1967	post_cutoff		no
+Liza (All the Clouds'll Roll Away)	lilypond-data/Core/Liza (All the Clouds'll Roll Away) - Ly Core - Eb.ly	George Gershwin	Gus Kahn and Ira Gershwin	© 1929 New World Music Corporation	1929	pre_cutoff		yes
+Long Ago (and Far Away)	lilypond-data/Core/Long Ago and Far Away - Ly Core - F.ly	Jerome Kern	Ira Gershwin	© 1944 T.B. Harms Co.	1944	post_cutoff		no
+Look for the Silver Lining	lilypond-data/Core/Look for the Silver Lining - Ly Core - Eb.ly	Jerome Kern	Bud DeSylva	© 1920 T.B. Harms Co.	1920	pre_cutoff		yes
+Louisiana Fairytale	lilypond-data/Core/Louisiana Fairytale - Ly Core - Bb.ly	Haven Gillespie	Mitchell Parish and J. Fred Coots	© 1935 Mills Music, Inc.	1935	post_cutoff		no
+Love Is Here to Stay	lilypond-data/Core/Love Is Here to Stay - Ly Core - F.ly	George Gershwin	Ira Gershwin	© 1938 Chappell & Co.	1938	post_cutoff		no
+Love Is Just Around the Corner	lilypond-data/Core/Love Is Just Around the Corner - Ly Core - F.ly	Lewis E. Gensler	Leo Robin	© 1934 Famous Music Corporation	1934	post_cutoff		no
+Love Letters (4/4)	lilypond-data/Core/Love Letters - Ly Core - G.ly	Victor Young	Edward Heyman	© 1945 Famous Music Corporation	1945	post_cutoff		no
+Love Letters (6/8)	lilypond-data/Core/Love Letters Three - Ly Core - G.ly	Victor Young	Edward Heyman	© 1945 Famous Music Corporation	1945	post_cutoff		no
+Love Me or Leave Me	lilypond-data/Core/Love Me or Leave Me - Ly Core - Ab.ly	Walter Donaldson	Gus Kahn	© 1928 Donaldson, Douglas & Gumble, Inc.	1928	pre_cutoff		yes
+Love Walked In	lilypond-data/Core/Love Walked In - Ly Core - C.ly	George Gershwin	Ira Gershwin	© 1937 George Gershwin Music and Ira Gershwin Music.	1937	post_cutoff		no
+Love for Sale	lilypond-data/Core/Love for Sale - Ly Core - Bb.ly	Cole Porter		© 1930 Harms Inc.	1930	pre_cutoff		yes
+Lover (3/4)	lilypond-data/Core/Lover Waltz - Ly Core - C.ly	Richard Rodgers	Lorenz Hart	© 1933 Famous Music Corp.	1933	post_cutoff		no
+Lover (4/4)	lilypond-data/Core/Lover Swing - Ly Core - C.ly	Richard Rodgers	Lorenz Hart	© 1933 Famous Music Corp.	1933	post_cutoff		no
+Lover Man (Oh, Where Can You Be?)	lilypond-data/Core/Lover Man - Ly Core - F.ly	Jimmy Davis, Roger Ramirez and Jimmy Sherman		© 1941 MCA Music	1941	post_cutoff		no
+Lover, Come Back to Me!	lilypond-data/Core/Lover Come Back to Me - Ly Core - Eb.ly	Sigmund Romberg	Oscar Hammerstein II	© 1928 T.B. Harms, Inc.	1928	pre_cutoff		yes
+Lucky Southern	lilypond-data/Core/Lucky Southern - Ly Core - D.ly	Keith Jarrett		© 1972 Kundalini Music	1972	post_cutoff		no
+Lucky to Be Me	lilypond-data/Core/Lucky to Be Me - Ly Core - F.ly	Leonard Bernstein	Adolph Green, Betty Comden	© 1944 Warner Bros, Inc.	1944	post_cutoff		no
+Lucy in the Sky With Diamonds	lilypond-data/Core/Lucy in the Sky With Diamonds - Ly Core - A.ly	John Lennon/Paul McCartney		© 1967 Northern Songs Ltd.	1967	post_cutoff		no
+Lullaby in Rhythm	lilypond-data/Core/Lullaby in Rhythm - Ly Core - Eb.ly	Goodman, Sampson, Profit & Hirsch		© 1938 Robbins Music Corporation	1938	post_cutoff		no
+Lullaby of Birdland	lilypond-data/Core/Lullaby of Birdland - Ly Core - Ab.ly	George Shearing	B. Y. Forster	© 1952 Patricia Music Publishing Corp.	1952	post_cutoff		no
+Lullaby of the Leaves	lilypond-data/Core/Lullaby of the Leaves - Ly Core - Cm.ly	Bernice Petkere	Joe Young	© 1932 Irving Berlin, Inc.	1932	post_cutoff		no
+Lulu's Back in Town	lilypond-data/Core/Lulu's Back in Town - Ly Core - Eb.ly	Harry Warren	Al Dubin	© 1935 M. Witmark & Sons	1935	post_cutoff		no
+Lush Life	lilypond-data/Core/Lush Life - Ly Core - Db.ly	Billy Strayhorn		© 1949 Tempo Music Inc.	1949	post_cutoff		no
+Mack the Knife	lilypond-data/Core/Mack the Knife - Ly Core - C.ly	Kurt Weill	Bertolt Brecht/Marc Blitzstein	© 1928 Universal Edition AG Wien	1928	pre_cutoff		yes
+Made for Wesley	lilypond-data/Core/Made for Wesley - Ly Core - Em.ly	Reinus Steinback and Jimmy Rosenberg		© 2004 Jimmy Rosenberg	2004	post_cutoff		no
+Maiden Voyage	lilypond-data/Core/Maiden Voyage - Ly Core - C.ly	Herbie Hancock		© 1965 Hancock Music Inc.	1965	post_cutoff		no
+Make You Feel My Love	lilypond-data/Core/Make You Feel My Love - Ly Core - Bb.ly	Bob Dylan		© 1997 Special Rider Music	1997	post_cutoff		no
+Makin' Whoopee!	lilypond-data/Core/Makin' Whoopee! - Ly Core - F.ly	Walter Donaldson	Gus Kahn	© 1928 Donaldson, Douglas & Gumble, Inc.	1928	pre_cutoff		yes
+Manoir de Mes Rêves (Django's Castle)	lilypond-data/Core/Manoir de Mes Reves - Ly Core - D.ly	Django Reinhardt		© 1945 Publications Francis Day S.A.	1945	post_cutoff		no
+Me and My Shadow	lilypond-data/Core/Me and My Shadow - Ly Core - Eb.ly	Dave Dreyer and Al Jolson	Billy Rose	© 1927 Irving Berlin Inc.	1927	pre_cutoff		yes
+Mean to Me	lilypond-data/Core/Mean to Me - Ly Core - F.ly	Fred E. Ahlert and Roy Turk		© 1929 Chappell & Co.	1929	pre_cutoff		yes
+Meditation (Meditação)	lilypond-data/Core/Meditation - Ly Core - C.ly	Antônio Carlos Jobim	Newton Mendonça, Normal Gimbel	© 1962 Jobim Music	1962	post_cutoff		no
+Memories of You	lilypond-data/Core/Memories of You - Ly Core - Eb.ly	Eubie Blake	Andy Razaf	© 1930 Shapiro, Berstein & Co.	1930	pre_cutoff		yes
+Mercy, Mercy, Mercy	lilypond-data/Core/Mercy Mercy Mercy - Ly Core - Bb.ly	Josef Zawinul		© 1966 Zawinul Music	1966	post_cutoff		no
+Midnight Blue	lilypond-data/Core/Midnight Blue - Ly Core - Fm.ly	Kenny Burrell		© 1963 Elliot Music	1963	post_cutoff		no
+Midnight Sun	lilypond-data/Core/Midnight Sun - Ly Core - C.ly	Lionel Hampton & Sonny Burke	Johnny Mercer	© 1947 Regent Music Corp & Crystal Music Publishers	1947	post_cutoff		no
+Midnight in Moscow	lilypond-data/Core/Midnight in Moscow - Ly Core - Dm.ly	Based on a song by Vassili Soloviev-Sedoy and M. Matusovsky, New Music by Kenny Ball		© 1961 Tyler Music, Ltd.	1961	post_cutoff		no
+Milestones (1947)	lilypond-data/Core/Milestones 1947 - Ly Core - Bb.ly	John Lewis (credited to Miles Davis)		© 1948 Screen Gems Inc.	1948	post_cutoff		no
+Milestones (1958)	lilypond-data/Core/Milestones 1958 - Ly Core - Gm.ly	Miles Davis		© 1958 Jazz Horn Inc.	1958	post_cutoff		no
+Mimosa	lilypond-data/Core/Mimosa - Ly Core - Gm.ly	Dorado Schmitt & Hono Winterstein		© 1986 Dorado Schmitt & Hono Winterstein	1986	post_cutoff		no
+Minor Blues (Blues en Mineur)	lilypond-data/Core/Minor Blues - Ly Core - Gm.ly	Django Reinhardt		© 1941 Publications Francis Day S.A.	1941	post_cutoff		no
+Minor Swing	lilypond-data/Core/Minor Swing - Ly Core - Am.ly	Django Reinhardt		© 1938 Publications Francis Day S.A.	1938	post_cutoff		no
+Minority	lilypond-data/Core/Minority - Ly Core - Fm.ly	Gigi Gryce		© 1953 Twenty-Eighth Street Music	1953	post_cutoff		no
+Miss Otis Regrets	lilypond-data/Core/Miss Otis Regrets - Ly Core - Eb.ly	Cole Porter		© 1934 Chappell & Co.	1934	post_cutoff		no
+Misty	lilypond-data/Core/Misty - Ly Core - Eb.ly	Erroll Garner	Johnny Burke	© 1954 Vernon Music Corporation	1954	post_cutoff		no
+Moanin'	lilypond-data/Core/Moanin' - Ly Core - Fm.ly	Bobby Timmons		© 1958 Second Floor Music	1958	post_cutoff		no
+Moanin' Low	lilypond-data/Core/Moanin' Low - Ly Core - F.ly	Ralph Rainger	Howard Dietz	© 1929 HARMS Inc.	1929	pre_cutoff		yes
+Moment's Notice	lilypond-data/Core/Moment's Notice - Ly Core - Eb.ly	John Coltrane		© 1957 Jowcol Music	1957	post_cutoff		no
+Money	lilypond-data/Core/Money - Ly Core - Bm.ly	Roger Waters		© 1973 Hampshire House Publishing Corp.	1973	post_cutoff		no
+Mood Indigo	lilypond-data/Core/Mood Indigo - Ly Core - Ab.ly	Duke Ellington, Irving Mills, and Albany Bigard		© 1930 Gotham Music Service, Inc.	1930	pre_cutoff		yes
+Moon River	lilypond-data/Core/Moon River - Ly Core - C.ly	Henry Mancini	Johnny Mercer	© 1961 Famous Music Corporation	1961	post_cutoff		no
+Moonglow	lilypond-data/Core/Moonglow - Ly Core - G.ly	Will Hudson and Irving Mills	Eddie DeLange	© 1934 Mills Music, Inc.	1934	post_cutoff		no
+Moonlight Saving Time	lilypond-data/Core/Moonlight Saving Time - Ly Core - F.ly	Irving Kahal and Harry Richman		© 1931 Leo Feist, Inc.	1931	post_cutoff		no
+Moonlight in Vermont	lilypond-data/Core/Moonlight in Vermont - Ly Core - Eb.ly	Karl Suessdorf	John Blackburn	© 1944 Michael H. Golden, Inc.	1944	post_cutoff		no
+More Than You Know	lilypond-data/Core/More Than You Know - Ly Core - C.ly	Vincent Youmans	William Rose & Edward Eliscu	© 1929 Chappell & Co.	1929	pre_cutoff		yes
+Mr. P.C.	lilypond-data/Core/Mr PC - Ly Core - Cm.ly	John Coltrane		© 1959 Jowcol Music	1959	post_cutoff		no
+My Adobe Hacienda	lilypond-data/Core/My Adobe Hacienda - Ly Core - C.ly	Louise Massey and Lee Penny		© 1941 Peer International Corp.	1941	post_cutoff		no
+My Attorney Bernie	lilypond-data/Core/My Attorney Bernie - Ly Core - Gm.ly	Dave Frishberg		© 1982 Swiftwater Music	1982	post_cutoff		no
+My Baby Just Cares for Me	lilypond-data/Core/My Baby Just Cares for Me - Ly Core - G.ly	Walter Donaldson	Gus Kahn	© 1930 Donaldson Publishing Co.	1930	pre_cutoff		yes
+My Blue Heaven	lilypond-data/Core/My Blue Heaven - Ly Core - Eb.ly	Walter Donaldson	George Whiting	© 1927 Leo Feist Inc.	1927	pre_cutoff		yes
+My Buddy (Swing)	lilypond-data/Core/My Buddy Swing - Ly Core - G.ly	Walter Donaldson	Gus Kahn	© 1922 Jerome H. Remick & Co.	1922	pre_cutoff		yes
+My Buddy (Waltz)	lilypond-data/Core/My Buddy - Ly Core - G.ly	Walter Donaldson	Gus Kahn	© 1922 Jerome H. Remick & Co.	1922	pre_cutoff		yes
+My Favorite Things	lilypond-data/Core/My Favorite Things - Ly Core - Em.ly	Richard Rodgers	Oscar Hammerstein II	© 1959 Richard Rodgers and Oscar Hammerstein II	1959	post_cutoff		no
+My Foolish Heart	lilypond-data/Core/My Foolish Heart - Ly Core - Bb.ly	Victor Young	Ned Washington	© 1949 Joy Music, Inc., 1619 Broadway, New York, N.Y.	1949, 1619	ambiguous	2 distinct numbers found: 1949, 1619	no
+My Funny Valentine	lilypond-data/Core/My Funny Valentine - Ly Core - Eb.ly	Richard Rodgers	Lorenz Hart	© 1937 Chappell & Co.	1937	post_cutoff		no
+My Heart Stood Still	lilypond-data/Core/My Heart Stood Still - Ly Core - F.ly	Richard Rodgers	Lorenz Hart	© 1927 Chappell & Co.	1927	pre_cutoff		yes
+My Ideal	lilypond-data/Core/My Ideal - Ly Core - Eb.ly	Richard A. Whiting and Newell Chase	Leo Robin	© 1930 Famous Music Corporation	1930	pre_cutoff		yes
+My Little Suede Shoes	lilypond-data/Core/My Little Suede Shoes - Ly Core - Eb.ly	Charlie Parker		© 1951 Atlantic Music Corp.	1951	post_cutoff		no
+My Old Flame	lilypond-data/Core/My Old Flame - Ly Core - G.ly	Arthur Johnson and Sam Coslow		© 1934 Famous Music Corporation	1934	post_cutoff		no
+My One and Only Love	lilypond-data/Core/My One and Only Love - Ly Core - C.ly	Guy Wood	Robert Mellin	© 1952 EMI Music Publishing Ltd.	1952	post_cutoff		no
+My Romance	lilypond-data/Core/My Romance - Ly Core - C.ly	Richard Rodgers	Lorenz Hart	© 1935 T.B. Harms Co.	1935	post_cutoff		no
+My Shining Hour	lilypond-data/Core/My Shining Hour - Ly Core - Eb.ly	Harold Arlen	Johnny Mercer	© 1943 Harwin Music Co.	1943	post_cutoff		no
+My Ship	lilypond-data/Core/My Ship - Ly Core - F.ly	Kurt Weill	Ira Gershwin	© 1941 Chappell & Co.	1941	post_cutoff		no
+Naima	lilypond-data/Core/Naima - Ly Core - Ab.ly	John Coltrane		© 1959 Jowcol Music	1959	post_cutoff		no
+Nancy With the Laughing Face	lilypond-data/Core/Nancy With the Laughing Face - Ly Core - Eb.ly	James Van Heusen	Phil Silvers	© 1944 Sands Music Corporation	1944	post_cutoff		no
+Nardis	lilypond-data/Core/Nardis - Ly Core - Em.ly	Miles Davis		© 1958 Jazz Horn Music	1958	post_cutoff		no
+Nature Boy (3/4)	lilypond-data/Core/Nature Boy Three - Ly Core - Em.ly	eden ahbez		© 1948 Crestview Music Corp.	1948	post_cutoff		no
+Nature Boy (4/4)	lilypond-data/Core/Nature Boy Four - Ly Core - Em.ly	eden ahbez		© 1948 Crestview Music Corp.	1948	post_cutoff		no
+New Orleans	lilypond-data/Core/New Orleans - Ly Core - Bb.ly	Hoagy Carmichael		© 1932 Southern Music Publishing Co.	1932	post_cutoff		no
+Nica's Dream	lilypond-data/Core/Nica's Dream - Ly Core - Bbm.ly	Horace Silver		© 1956 Ecaroh Music, Inc.	1956	post_cutoff		no
+Nice Work if You Can Get It	lilypond-data/Core/Nice Work if You Can Get It - Ly Core - G.ly	George Gershwin	Ira Gershwin	© 1937 Nokawi Music, Frankie G. Songs and Ira Gershwin Music	1937	post_cutoff		no
+Night Life	lilypond-data/Core/Night Life - Ly Core - Eb.ly	Willie Nelson		© 1960 Tree Publishing Co. Inc.	1960	post_cutoff		no
+Night Train	lilypond-data/Core/Night Train - Ly Core - Bb.ly	Jimmy Forrest	Oscar Washington, Lewis C. Simpkins	© 1952 Pamlee Music Co.	1952	post_cutoff		no
+Night and Day	lilypond-data/Core/Night and Day - Ly Core - C.ly	Cole Porter		© 1932 Warner Bros. Inc.	1932	post_cutoff		no
+No Moon at All	lilypond-data/Core/No Moon at All - Ly Core - Dm.ly	Redd Evans & Dave Mann		© 1947 Jefferson Music Co., Inc.	1947	post_cutoff		no
+No Regrets	lilypond-data/Core/No Regrets - Ly Core - G.ly	Roy Ingraham	Harry Tobias	© 1936 Tobias Harry Music	1936	post_cutoff		no
+Nobody Knows You When You're Down and Out	lilypond-data/Core/Nobody Knows You When You're Down and Out - Ly Core - F.ly	Jimmie Cox		© 1923 Universal Music Corp.	1923	pre_cutoff		yes
+Norwegian Wood	lilypond-data/Core/Norwegian Wood - Ly Core - E.ly	John Lennon/Paul McCartney		© 1966 Northern Songs Ltd.	1966	post_cutoff		no
+Now's the Time	lilypond-data/Core/Now's the Time - Ly Core - F.ly	Charlie Parker		© 1945 Atlantic Music Corp.	1945	post_cutoff		no
+Nuages	lilypond-data/Core/Nuages - Ly Core - G.ly	Django Reinhardt	Jacques Larue	© 1940 Peter Maurice Music Ltd.	1940	post_cutoff		no
+O Pato	lilypond-data/Core/O Pato - Ly Core - D.ly	Jaime Silva, Neuza Teixera	English lyrics by Jon Hendricks	© 1960 Fermata International Melodies, Inc.	1960	post_cutoff		no
+Oh, Lady Be Good	lilypond-data/Core/Lady Be Good - Ly Core - G.ly	George Gershwin	Ira Gershwin	© 1924 WB Music Corp.	1924	pre_cutoff		yes
+Oh, Lonesome Me (in 3, Neil Young Style)	lilypond-data/Core/Oh Lonesome Me Waltz - Ly Core - E.ly	Don Gibson		© 1957 Acuff Rose Music	1957	post_cutoff		no
+Oh, Lonesome Me (in 4, Don Gibson Style)	lilypond-data/Core/Oh, Lonesome Me Four - Ly Core - Eb.ly	Don Gibson		© 1957 Acuff Rose Music	1957	post_cutoff		no
+Old Devil Moon	lilypond-data/Core/Old Devil Moon - Ly Core - F.ly	Burton Lane	E.Y. Harburg	© 1946 Chappell & Co.	1946	post_cutoff		no
+Ole Buttermilk Sky	lilypond-data/Core/Ole Buttermilk Sky - Ly Core - Eb.ly	Hoagy Carmichael and Jack Brooks		© 1946 Morley Music Co.	1946	post_cutoff		no
+Oleo	lilypond-data/Core/Oleo - Ly Core - Bb.ly	Sonny Rollins		© 1954 Prestige Music	1954	post_cutoff		no
+On Green Dolphin Street	lilypond-data/Core/On Green Dolphin Street - Ly Core - C.ly	Bronislau Kaper	Ned Washington	© 1947 Metro-Goldwyn Mayer Inc.	1947	post_cutoff		no
+On a Slow Boat to China	lilypond-data/Core/On a Slow Boat to China - Ly Core - Bb.ly	Frank Loesser		© 1948 Frank Music Corp.	1948	post_cutoff		no
+On the Alamo	lilypond-data/Core/On the Alamo - Ly Core - F.ly	Isham Jones	Gus Kahn	© 1922 Tell Taylor Inc.	1922	pre_cutoff		yes
+On the Street Where You Live	lilypond-data/Core/On the Street Where You Live - Ly Core - Bb.ly	Frederick Loewe	Alan Jay Lerner	© 1956 Alan Jay Lerner and Frederick Loewe	1956	post_cutoff		no
+On the Sunny Side of the Street	lilypond-data/Core/On the Sunny Side of the Street - Ly Core - C.ly	Jimmy McHugh	Dorothy Fields	© 1930 Shapiro, Bernstein, & Co. Inc.	1930	pre_cutoff		yes
+On the Trail	lilypond-data/Core/On the Trail - Ly Core - F.ly	Ferde Grofé		© 1932 Robbins Music Corporation	1932	post_cutoff		no
+Once I Loved (Amor Em Paz)	lilypond-data/Core/Once I Loved (Amor Em Paz) - Ly Core - Fsm.ly	Antônio Carlos Jobim		© 1965 Ipanema Music	1965	post_cutoff		no
+Once in a While	lilypond-data/Core/Once in a While - Ly Core - Eb.ly	Michael Edwards	Bud Green	© 1937 Miller Music Corporation	1937	post_cutoff		no
+One Note Samba (Samba de uma Nota Só)	lilypond-data/Core/One Note Samba - Ly Core - Bb.ly	Antônio Carlos Jobim	Newton Mendonça, Jon Hendricks	© 1960 Jobim Music	1960	post_cutoff		no
+One for Daddy-O	lilypond-data/Core/One for Daddy-O - Ly Core - Bbm.ly	Nat Adderley		© 1958 Upam Music Co.	1958	post_cutoff		no
+Only Daddy That'll Walk the Line	lilypond-data/Core/Only Daddy That'll Walk the Line - Ly Core - E.ly	Jimmy Bryant		© 1967 Beechwood Music Corp.	1967	post_cutoff		no
+Only Trust Your Heart	lilypond-data/Core/Only Trust Your Heart - Ly Core - C.ly	Benny Carter	Sammy Cahn	© 1964 Universal Music Company	1964	post_cutoff		no
+Ornithology	lilypond-data/Core/Ornithology - Ly Core - G.ly	Charlie Parker and Bennie Harris		© 1946 Atlantic Music Corp.	1946	post_cutoff		no
+Out of Nowhere	lilypond-data/Core/Out of Nowhere - Ly Core - G.ly	Johnny Green	Edward Heyman	© 1931 Famous Music Corporation	1931	post_cutoff		no
+Over the Rainbow	lilypond-data/Core/Over the Rainbow - Ly Core - Eb.ly	Harold Arlen	E.Y. Harburg	© 1938 Metro-Goldwyn-Mayer, Inc.	1938	post_cutoff		no
+Paquito	lilypond-data/Core/Paquito - Ly Core - Em.ly	Ninine Garcia		© 2003 Ninine Garcia	2003	post_cutoff		no
+Peace	lilypond-data/Core/Peace - Ly Core - Bb.ly	Horace Silver		© 1959 Ecaroh Music, Inc.	1959	post_cutoff		no
+Peel Me a Grape	lilypond-data/Core/Peel Me a Grape - Ly Core - Dm.ly	Dave Frishberg		© 1962 Swiftwater Music	1962	post_cutoff		no
+Pennies From Heaven	lilypond-data/Core/Pennies From Heaven - Ly Core - C.ly	Arthur Johnston	John Burke	© 1936 Select Music Publications, Inc.	1936	post_cutoff		no
+Pent Up House	lilypond-data/Core/Pent Up House - Ly Core - G.ly	Sonny Rollins		© 1956 Prestige Music	1956	post_cutoff		no
+Perdido	lilypond-data/Core/Perdido - Ly Core - Bb.ly	Juan Tizol	H.J Lengsfelder and Ervin Drake	© 1942 Tempo Music, Inc.	1942	post_cutoff		no
+Perfidia	lilypond-data/Core/Perfidia - Ly Core - C.ly	Alberto Dominguez	Milton Leeds	© 1939 Southern Music Publishing Co., Inc.	1939	post_cutoff		no
+Petite Fleur	lilypond-data/Core/Petite Fleur - Ly Core - Gm.ly	Sidney Bechet		© 1952 Chappell & Co.	1952	post_cutoff		no
+Pick Me Up on Your Way Down	lilypond-data/Core/Pick Me Up on Your Way Down - Ly Core - A.ly	Harlan Howard		© 1958 Good Ol Harlan Songs	1958	post_cutoff		no
+Pick Yourself Up	lilypond-data/Core/Pick Yourself Up - Ly Core - F.ly	Jerome Kern	Dorothy Fields	© 1936 T.B. Harms, Inc.	1936	post_cutoff		no
+Please Don't Talk About Me When I'm Gone	lilypond-data/Core/Please Don't Talk About Me When I'm Gone - Ly Core - Eb.ly	Sam H. Stept	Sidney Clare	© 1930 Remick Music Corp.	1930	pre_cutoff		yes
+Poinciana	lilypond-data/Core/Poinciana - Ly Core - G.ly	Nat Simon	Buddy Bernier	© 1936 Chappell & Co.	1936	post_cutoff		no
+Polkadots and Moonbeams	lilypond-data/Core/Polkadots and Moonbeams - Ly Core - F.ly	Jimmy Van Heusen	Johnny Burke	© 1940 ABC Music Corp.	1940	post_cutoff		no
+Poor Butterfly	lilypond-data/Core/Poor Butterfly - Ly Core - Ab.ly	Raymond Hubbell	John L. Golden	© 1916 T.B. Harms and Francis, Day & Hunter	1916	pre_cutoff		yes
+Portrait of Jennie	lilypond-data/Core/Portrait of Jennie - Ly Core - Eb.ly	J. Russel Robinson	Gordon Burdge	© 1948 Chappell & Co.	1948	post_cutoff		no
+Prelude to a Kiss	lilypond-data/Core/Prelude to a Kiss - Ly Core - C.ly	Duke Ellington, Irving Gordon & Irving Mills		© 1938 American Academy of Music, Inc.	1938	post_cutoff		no
+Recado Bossa Nova	lilypond-data/Core/Recado Bossa Nova - Ly Core - Dm.ly	Djalma Ferreira	Luís Antônio	© 1959 Editions Drink Ltda.	1959	post_cutoff		no
+Recorda-Me	lilypond-data/Core/Recorda-Me - Ly Core - Am.ly	Joe Henderson		© 1963 Blue Horizon Music, Inc.	1963	post_cutoff		no
+Red Clay	lilypond-data/Core/Red Clay - Ly Core - Cm.ly	Freddie Hubbard		© 1972 Hubtones Music Co.	1972	post_cutoff		no
+Remember (4/4)	lilypond-data/Core/Remember - Ly Core - Ab.ly	Irving Berlin (arranged by Hank Mobley)		© 1925 Irving Berlin, Inc.	1925	pre_cutoff		yes
+Repetition	lilypond-data/Core/Repetition - Ly Core - Eb.ly	Neal Hefti		© 1947 Encino Music	1947	post_cutoff		no
+Rhode Island Is Famous for You	lilypond-data/Core/Rhode Island Is Famous for You - Ly Core - G.ly	Arthur Schwartz	Howard Dietz	© 1948 Chappell & Co.	1948	post_cutoff		no
+Right or Wrong	lilypond-data/Core/Right or Wrong - Ly Core - G.ly	Arthur Sizemore and Paul Biese	Haven Gillespie	© 1921 Triangle Music Pub. Co.	1921	pre_cutoff		yes
+Ring of Fire	lilypond-data/Core/Ring of Fire - Ly Core - G.ly	June Carter, Merle Kilgore		© 1962 Painted Desert Music Corporation	1962	post_cutoff		no
+River, Stay 'Way From My Door	lilypond-data/Core/River Stay Way From My Door - Ly Core - C.ly	Harry Woods	Mort Dixon	© 1931 Shapiro, Bernstein & Co., Inc., New York	1931	post_cutoff		no
+Road Song	lilypond-data/Core/Road Song - Ly Core - Gm.ly	Wes Montgomery		© 1968 Taggie Music Co.	1968	post_cutoff		no
+Robbin's Nest	lilypond-data/Core/Robbin's Nest - Ly Core - C.ly	Illinois Jacquet and Sir Charles Thompson		© 1947 Atlantic Music Corp.	1947	post_cutoff		no
+Rose Room	lilypond-data/Core/Rose Room - Ly Core - Ab.ly	Art Hickman	Harry Williams	© 1917 Art Hickman	1917	pre_cutoff		yes
+Rosetta	lilypond-data/Core/Rosetta - Ly Core - F.ly	Earl Hines and Henri Woode		© 1933 Morley Music Co., Inc.	1933	post_cutoff		no
+Route 66	lilypond-data/Core/Route 66 - Ly Core - F.ly, lilypond-data/Core/Route 66 Guitar Solo - Ly Core - G.ly	Bobby Troup		© 1946 Burke & Van Heusen, Inc.	1946	post_cutoff		no
+Russian Lullaby (Swing)	lilypond-data/Core/Russian Lullaby Swing - Ly Core - Dm.ly	Irving Berlin		© 1927 Irving Berlin	1927	pre_cutoff		yes
+Russian Lullaby (Waltz)	lilypond-data/Core/Russian Lullaby Waltz - Ly Core - Cm.ly	Irving Berlin		© 1927 Irving Berlin	1927	pre_cutoff		yes
+Sabor a Mí	lilypond-data/Core/Sabor a Mi - Ly Core - G.ly	Alvaro Carillo	Mel Mitchell	© 1959 Promontora Hispano Americana de Musica S.A.	1959	post_cutoff		no
+Samba de Orfeu	lilypond-data/Core/Samba de Orfeu - Ly Core - C.ly	Luiz Bonfá	Antônio Maria	© 1959 Nouvelles Editions Meridian	1959	post_cutoff		no
+Samba de Verão (So Nice, Summer Samba)	lilypond-data/Core/So Nice - Ly Core - F.ly	Marcos Valle	Paulo Sérgio Valle, Norman Gimbel	© 1965 Marcos Valle and Paulo Sérgio Valle	1965	post_cutoff		no
+San Antonio Rose	lilypond-data/Core/San Antonio Rose - Ly Core - Bb.ly	Bob Wills		© 1940 Bourne Co.	1940	post_cutoff		no
+Sandu	lilypond-data/Core/Sandu - Ly Core - Eb.ly	Clifford Brown		© 1955 Second Floor Music	1955	post_cutoff		no
+Satin Doll	lilypond-data/Core/Satin Doll - Ly Core - C.ly	Duke Ellington and Billy Strayhorn	Johnny Mercer	© 1953 Tempo Music, Inc.	1953	post_cutoff		no
+Scotch and Soda	lilypond-data/Core/Scotch and Soda - Ly Core - Eb.ly	David Guard		© 1959 Beechwood Music Corp.	1959	post_cutoff		no
+Scrapple From the Apple	lilypond-data/Core/Scrapple From the Apple - Ly Core - F.ly	Charlie Parker		© 1947 Atlantic Music Corp.	1947	post_cutoff		no
+Secret Love	lilypond-data/Core/Secret Love - Ly Core - Eb.ly	Sammy Fain	Paul Francis Webster	© 1953 Remick Music Corporation	1953	post_cutoff		no
+Sentimental Journey	lilypond-data/Core/Sentimental Journey - Ly Core - C.ly	Bud Green, Les Brown, Ben Homer		© 1944 Edwin H. Morris & Company, Inc.	1944	post_cutoff		no
+September Song	lilypond-data/Core/September Song - Ly Core - Bb.ly	Kurt Weill	Maxwell Anderson	© 1938 Chappell & Co.	1938	post_cutoff		no
+September in the Rain	lilypond-data/Core/September in the Rain - Ly Core - Eb.ly	Harry Warren	Al Dubin	© 1937 Remick Music Corp.	1937	post_cutoff		no
+Serenade to a Cuckoo	lilypond-data/Core/Serenade to a Cuckoo - Ly Core - Ab.ly	Roland Kirk		© 1964 Second Floor Music	1964	post_cutoff		no
+Seven Steps to Heaven	lilypond-data/Core/Seven Steps to Heaven - Ly Core - F.ly	Miles Davis, Victor Feldman		© 1963 Jazz Horn Music Corporation	1963	post_cutoff		no
+She's (He's) Funny That Way	lilypond-data/Core/She's Funny That Way - Ly Core - Eb.ly	Neil Moret	Richard A. Whiting	© 1928 Robbins Music Corporation	1928	pre_cutoff		yes
+Si Tu Vois Ma Mère	lilypond-data/Core/Si Tu Vois Ma Mere - Ly Core - C.ly	Sidney Bechet	Jean Broussole	© 1952	1952	post_cutoff		no
+Sidewinder	lilypond-data/Core/Sidewinder - Ly Core - Eb.ly	Lee Morgan		© 1959 Conrad Music	1959	post_cutoff		no
+Silver Bells	lilypond-data/Core/Silver Bells - Ly Core - Bb.ly	Jay Livingston and Ray Evans		© 1950 Paramount Music Corporation	1950	post_cutoff		no
+Sin City	lilypond-data/Core/Sin City - Ly Core - F.ly	Chris Hillman and Gram Parsons		© 1969 Irving Music Incorporated	1969	post_cutoff		no
+Since I Fell for You	lilypond-data/Core/Since I Fell for You - Ly Core - Eb.ly	Buddy Johnson		© 1945 Warner Bros Inc.	1945	post_cutoff		no
+Singin' in the Rain	lilypond-data/Core/Singin' in the Rain - Ly Core - G.ly	Nacio Herb Brown	Arthur Freed	© 1929 Metro-Goldwyn-Mayer Inc.	1929	pre_cutoff		yes
+Sixteen Tons	lilypond-data/Core/Sixteen Tons - Ly Core - Bm.ly	Merle Travis		© 1947 Merle's Girls Music	1947	post_cutoff		no
+Skylark	lilypond-data/Core/Skylark - Ly Core - Eb.ly	Hoagy Carmichael	Johnny Mercer	© 1941 Edwin H. Morris & Co.	1941	post_cutoff		no
+Sleepwalk	lilypond-data/Core/Sleepwalk - Ly Core - C.ly	Santo Farina, John Farina & Ann Farina		© 1959 Carbert Music, Inc.	1959	post_cutoff		no
+Sleigh Ride	lilypond-data/Core/Sleigh Ride - Ly Core - G.ly	Leroy Anderson	Mitchell Parish	© 1948 Woodbury Music Company	1948	post_cutoff		no
+Small Day Tomorrow	lilypond-data/Core/Small Day Tomorrow - Ly Core - Am.ly	Bob Dorough	Fran Landesman	© 1972 Cromwell Music, Inc.	1972	post_cutoff		no
+Smile	lilypond-data/Core/Smile - Ly Core - F.ly	Charlie Chaplin	John Turner and Geoffrey Parsons	© 1936, 1954 Bourne Co.	1936, 1954	ambiguous	2 distinct numbers found: 1936, 1954	no
+Smoke Gets in Your Eyes	lilypond-data/Core/Smoke Gets in Your Eyes - Ly Core - Eb.ly	Jerome Kern	Otto Harbach	© 1933 T.B. Harms Company	1933	post_cutoff		no
+So What	lilypond-data/Core/So What - Ly Core - C.ly	Miles Davis		© 1959 Jazz Horn Music	1959	post_cutoff		no
+Softly, as in a Morning Sunrise	lilypond-data/Core/Softly as in a Morning Sunrise - Ly Core - Cm.ly	Sigmund Romberg	Oscar Hammerstein II	© 1928 Bambalina Music Publishing Co.	1928	pre_cutoff		yes
+Solar	lilypond-data/Core/Solar - Ly Core - Cm.ly	Chuck Wayne (credited to Miles Davis)		© 1954 Prestige Music	1954	post_cutoff		no
+Solitude	lilypond-data/Core/Solitude - Ly Core - Eb.ly	Duke Ellington	Eddie de Lange & Irving Mills	© 1934 Milsons Music Publishing Corp.	1934	post_cutoff		no
+Some Other Spring	lilypond-data/Core/Some Other Spring - Ly Core - C.ly	Arthur Herzog, Jr. and Irene Kitchings		© 1939 Edward B. Marks Music Company	1939	post_cutoff		no
+Some Other Time	lilypond-data/Core/Some Other Time - Ly Core - C.ly	Leonard Bernstein	Betty Comden & Adolph Green	© 1945 Warner Bros. Inc.	1945	post_cutoff		no
+Someday My Prince Will Come	lilypond-data/Core/Someday My Prince Will Come - Ly Core - Bb.ly	Frank Churchill	Larry Morey	© 1937 Bourne Co.	1937	post_cutoff		no
+Someone to Light Up My Life (Se todos fossem iguais a você)	lilypond-data/Core/Someone to Light Up My Life - Ly Core - Bb.ly	Antônio Carlos Jobim	Vinícius de Moraes, English lyrics by Gene Lees	© 1958 Antônio Carlos Jobim and Vinícius de Moraes	1958	post_cutoff		no
+Someone to Watch Over Me	lilypond-data/Core/Someone to Watch Over Me - Ly Core - Eb.ly	George Gershwin	Ira Gershwin	© 1926 New World Music Corporation	1926	pre_cutoff		yes
+Something to Live For	lilypond-data/Core/Something to Live For - Ly Core - D.ly	Duke Ellington, Billy Strayhorn		© 1939 Mills Music, Inc. Billy Strayhorn Songs Inc.	1939	post_cutoff		no
+Sometime Ago	lilypond-data/Core/Sometime Ago - Ly Core - C.ly	Sergio Mihanovich		© 1963 Second Floor Music	1963	post_cutoff		no
+Song for My Father	lilypond-data/Core/Song for My Father - Ly Core - Fm.ly	Horace Silver		© 1964 Ecaroh Music, Inc.	1964	post_cutoff		no
+Song for My Father (with Lyrics)	lilypond-data/Core/Song for My Father Lyrics - Ly Core - Fm.ly	Horace Silver	Ellen May Shashoyan	© 1964 Ecaroh Music, Inc.	1964	post_cutoff		no
+Songe d'Automne	lilypond-data/Core/Songe d'Automne Waltz - Ly Core - Cm.ly	Archibald Joyce		© 1908 Francis, Day & Hunter	1908	pre_cutoff		yes
+Songe d'Automne (1947 Hubert Rostaing Clarinet Melody)	lilypond-data/Core/Songe d'Automne Swing - Ly Core - Cm.ly	Archibald Joyce		© 1908 Francis, Day & Hunter	1908	pre_cutoff		yes
+Sonnymoon for Two	lilypond-data/Core/Sonnymoon for Two - Ly Core - Bb.ly	Sonny Rollins		© 1957 Son Rol Music Co.	1957	post_cutoff		no
+Sophisticated Lady	lilypond-data/Core/Sophisticated Lady - Ly Core - Ab.ly	Duke Ellington	Irving Mills and Mitchell Parish	© 1933 Gotham Music Service, Inc.	1933	post_cutoff		no
+Soul Eyes	lilypond-data/Core/Soul Eyes - Ly Core - Eb.ly	Mal Waldron		© 1957 Prestige Music	1957	post_cutoff		no
+Sous le Ciel de Paris (Under Paris Skies)	lilypond-data/Core/Under Paris Skies - Ly Core - Fm.ly	Hubert Giraud	Jean Drejac	© 1951 Editions Choudens	1951	post_cutoff		no
+Speak Low	lilypond-data/Core/Speak Low - Ly Core - F.ly	Kurt Weill	Ogden Nash	© 1948 Chappell & Co.	1948	post_cutoff		no
+Speak Softly, Love (Love Theme from The Godfather)	lilypond-data/Core/Speak Softly, Love - Ly Core - Cm.ly	Nino Rota	Larry Kusik	© 1972 Famous Music Corporation	1972	post_cutoff		no
+Spring Can Really Hang You Up the Most	lilypond-data/Core/Spring Can Really Hang You Up the Most - Ly Core - C.ly	Tommy Wolf	Fran Landesman	© 1955 Wolf-Mills Music, Inc.	1955	post_cutoff		no
+Spring Is Here	lilypond-data/Core/Spring Is Here - Ly Core - Ab.ly	Richard Rodgers	Lorenz Hart	© 1938 Chappell & Co.	1938	post_cutoff		no
+Spring Will Be a Little Late This Year	lilypond-data/Core/Spring Will Be a Little Late This Year - Ly Core - Eb.ly	Frank Loesser		© 1943 Frank Music Corp.	1943	post_cutoff		no
+Squeeze Me	lilypond-data/Core/Squeeze Me - Ly Core - Db.ly	Clarence Willians and Fats Waller		© 1926 Clarence Williams Music Co., Inc.	1926	pre_cutoff		yes
+St. James Infirmary	lilypond-data/Core/St James Infirmary - Ly Core - Dm.ly	Joe Primrose		© 1929 Gotham Music Service Inc.	1929	pre_cutoff		yes
+St. Louis Blues	lilypond-data/Core/St Louis Blues - Ly Core - G.ly	W.C. Handy		© 1914 Handy Bros. Music Co. Inc.	1914	pre_cutoff		yes
+St. Thomas	lilypond-data/Core/St Thomas - Ly Core - C.ly	Sonny Rollins		© 1955 Prestige Music	1955	post_cutoff		no
+Stablemates	lilypond-data/Core/Stablemates - Ly Core - Db.ly	Benny Golson		© 1955 Ibbob Music, Inc.	1955	post_cutoff		no
+Stairway to the Stars	lilypond-data/Core/Stairway to the Stars - Ly Core - C.ly	Matt Malneck and Frank Signorelli	Mitchell Parish	© 1935 Robbins Music Corporation	1935	post_cutoff		no
+Star Dust (Stardust)	lilypond-data/Core/Stardust - Ly Core - C.ly	Hoagy Carmichael	Mitchell Parish	© 1929 Mills Music Inc.	1929	pre_cutoff		yes
+Star Eyes	lilypond-data/Core/Star Eyes - Ly Core - Eb.ly	Don Raye and Gene dePaul		© 1943 Leo Feist, Inc.	1943	post_cutoff		no
+Star Trek Theme	lilypond-data/Core/Star Trek - Ly Core - C.ly	Alexander Courage	Gene Roddenberry	© 1966 Bruin Music Co.	1966	post_cutoff		no
+Stars Fell on Alabama	lilypond-data/Core/Stars Fell on Alabama - Ly Core - C.ly	Frank Perkins	Mitchell Parish	© 1934 by Mills Music Inc., 1619 Broadway, New York, N.Y.	1934, 1619	ambiguous	2 distinct numbers found: 1934, 1619	no
+Starting A Rumor	lilypond-data/Core/Starting A Rumor Bass Line - Ly Core - G.ly	Delbert McClinton / Gary Nicholson / Guy Clark		© 2009 EMI April Music Inc., Sony/ATV Cross Keys Publishing, Gary NicholsheaderOn Music	2009	post_cutoff		no
+Stay a Little Longer	lilypond-data/Core/Stay a Little Longer - Ly Core - F.ly	Tommy Duncan		© 1947 Red River Songs, Inc.	1947	post_cutoff		no
+Steel Guitar Rag	lilypond-data/Core/Steel Guitar Rag - Ly Core - F.ly	Leon McAuliffe	Merle Travis and Cliff Stone	© 1941 Bourne Co.	1941	post_cutoff		no
+Stella by Starlight	lilypond-data/Core/Stella by Starlight - Ly Core - Bb.ly	Victor Young	Ned Washington	© 1946 Famous Music Corporation	1946	post_cutoff		no
+Stolen Moments	lilypond-data/Core/Stolen Moments - Ly Core - Cm.ly	Oliver Nelson		© 1962 Oliver E. Nelson	1962	post_cutoff		no
+Stompin' at the Savoy	lilypond-data/Core/Stompin' at the Savoy - Ly Core - Db.ly	Benny Goodman, Chick Webb and Edgar Sampson	Andy Razaf	© 1936 Robbins Music Corporation.	1936	post_cutoff		no
+Stormy Weather (Keeps Rainin' All the Time)	lilypond-data/Core/Stormy Weather - Ly Core - G.ly	Harold Arlen	Ted Koehler	© 1933 Mills Music Inc.	1933	post_cutoff		no
+Straight No Chaser	lilypond-data/Core/Straight No Chaser - Ly Core - Bb.ly	Thelonious Monk		© 1951 Thelonious Music, Inc.	1951	post_cutoff		no
+Straighten Up and Fly Right	lilypond-data/Core/Straighten Up and Fly Right - Ly Core - Ab.ly	Nat King Cole and Irving Mills		© 1944 American Academy of Music, Inc.	1944	post_cutoff		no
+Strawberry Fields Forever	lilypond-data/Core/Strawberry Fields Forever - Ly Core - A.ly	John Lennon/Paul McCartney		© 1967 Northern Songs Ltd.	1967	post_cutoff		no
+Street of Dreams	lilypond-data/Core/Street of Dreams - Ly Core - Eb.ly	Victor Young	Sam M. Lewis	© 1932 Leo Feist Inc.	1932	post_cutoff		no
+Strode Rode	lilypond-data/Core/Strode Rode - Ly Core - Fm.ly	Sonny Rollins		© 1956 Prestige Music	1956	post_cutoff		no
+Struttin' With Some Barbecue	lilypond-data/Core/Struttin' With Some Berbecue - Ly Core - F.ly	Lil Armstrong		© 1928 Universal Music Corp.	1928	pre_cutoff		yes
+Stumbling	lilypond-data/Core/Stumbling - Ly Core - F.ly, lilypond-data/Core/Stumbling - Ly Core - G.ly	Zez Confrey		© 1922 Leo Feist, Inc.	1922	pre_cutoff		yes
+Sugar	lilypond-data/Core/Sugar - Ly Core - Cm.ly	Stanley Turrentine		© 1970 La Place Music	1970	post_cutoff		no
+Sugar (That Sugar Baby O' Mine)	lilypond-data/Core/Sugar (That Sugar Baby O' Mine) - Ly Core - G.ly	Maceo Pinkard	Sidney Mitchell and Edna Alexander	© 1927 Robbins Music Corporation	1927	pre_cutoff		yes
+Summertime	lilypond-data/Core/Summertime - Ly Core - Am.ly	George Gershwin	Du Bose Heyward	© 1935 Gershwin Publishing Corp.	1935	post_cutoff		no
+Sunday	lilypond-data/Core/Sunday - Ly Core - Bb.ly	Chester Conn, Bennie Krueger, Ned Miller, Jule Styne		© 1926 Leo Feist Inc.	1926	pre_cutoff		yes
+Sunny	lilypond-data/Core/Sunny - Ly Core - Am.ly	Bobby Hebb		© 1966 Portable Music Company, Inc.	1966	post_cutoff		no
+Sway (¿Quién será?)	lilypond-data/Core/Sway - Ly Core - Em.ly	Pablo Beltrán Ruiz	English lyrics by Norman Gimbel	© 1953 Editorial Mexicana de Musica International SA	1953	post_cutoff		no
+Sweet Georgia Brown	lilypond-data/Core/Sweet Georgia Brown - Ly Core - Ab.ly	Ben Bernie, Maceo Pinkard, Kenneth Casey		© 1925 Warner Bros., Inc.	1925	pre_cutoff		yes
+Sweet Lorraine	lilypond-data/Core/Sweet Lorraine - Ly Core - G.ly	Cliff Burwell	Mitchell Parish	© 1928 Mills Music Inc.	1928	pre_cutoff		yes
+Sweet Sue - Just You	lilypond-data/Core/Sweet Sue - Ly Core - G.ly	Victor Young	Will J. Harris	© 1928 Shapiro, Bernstein & Co.	1928	pre_cutoff		yes
+Sweet and Lovely	lilypond-data/Core/Sweet and Lovely - Ly Core - C.ly	Gus Arnheim, Harry Tobias and Jules Lemare		© 1931 Metro-Goldwyn-Mayer Corp.	1931	post_cutoff		no
+Swing 42	lilypond-data/Core/Swing 42 - Ly Core - C.ly	Django Reinhardt		© 1941 Publications Francis Day S.A.	1941	post_cutoff		no
+Swing Gitan	lilypond-data/Core/Swing Gitan - Ly Core - Gm.ly	Angelo Debarre		2002	2002	post_cutoff		no
+Swing Guitars	lilypond-data/Core/Swing Guitars - Ly Core - C.ly	Django Reinhardt		© 1937 Publications Francis Day S.A.	1937	post_cutoff		no
+Só Danço Samba (Jazz 'n' Samba)	lilypond-data/Core/So Danco Samba - Ly Core - C.ly	Antônio Carlos Jobim	Vinicius de Moraes	© 1962 Corcovado Music Corporation	1962	post_cutoff		no
+Take Five	lilypond-data/Core/Take Five - Ly Core - Ebm.ly	Paul Desmond		© 1960 Desmond Music Co.	1960	post_cutoff		no
+Take the “A” Train	lilypond-data/Core/Take the A Train - Ly Core - C.ly	Billy Strayhorn		© 1941 Billy Strayhorn Songs Inc.	1941	post_cutoff		no
+Taking a Chance on Love	lilypond-data/Core/Taking a Chance on Love - Ly Core - C.ly	Vernon Duke	John LaTouche & Ted Fetter	© 1940 Leo Feist, Inc.	1940	post_cutoff		no
+Tangerine	lilypond-data/Core/Tangerine - Ly Core - F.ly	Victor Schertzinger	Johnny Mercer	© 1942 Famous Music Corporation	1942	post_cutoff		no
+Tea for Two	lilypond-data/Core/Tea for Two - Ly Core - Ab.ly	Vincent Youmans	Irving Caesar	© 1924 HARMS Inc.	1924	pre_cutoff		yes
+Tenderly	lilypond-data/Core/Tenderly - Ly Core - Eb.ly	Walter Gross	Jack Lawrence	© 1946 Edwin H. Morris & Co.	1946	post_cutoff		no
+Tennessee Waltz	lilypond-data/Core/Tennessee Waltz - Ly Core - C.ly	Redd Stewart and Pee Wee King		© 1948 Acuff-Rose Publications	1948	post_cutoff		no
+Tenor Madness	lilypond-data/Core/Tenor Madness - Ly Core - Bb.ly	Sonny Rollins		© 1956 Prestige Music	1956	post_cutoff		no
+That Old Black Magic	lilypond-data/Core/That Old Black Magic - Ly Core - Eb.ly	Harold Arlen	Johnny Mercer	© 1942 Famous Music Corporation	1942	post_cutoff		no
+That Old Feeling	lilypond-data/Core/That Old Feeling - Ly Core - Eb.ly	Lew Brown and Sammy Fain		© 1937 Leo Feist Inc.	1937	post_cutoff		no
+That's All	lilypond-data/Core/That's All - Ly Core - Bb.ly	Alan Brandt and Bob Haynes		© 1952 Mixed Bag Music	1952	post_cutoff		no
+The Best Things in Life Are Free	lilypond-data/Core/The Best Things in Life Are Free - Ly Core - C.ly	B.G. DeSylva, Lew Brown and Ray Henderson		© 1927 Crawford Music Corporation	1927	pre_cutoff		yes
+The Bottle Never Lets Me Down	lilypond-data/Core/The Bottle Never Lets Me Down Bass Line - Ly Core - Em.ly	Sarah Shook				no_year	No plausible year found; string was: ''	no
+The Boulevard of Broken Dreams	lilypond-data/Core/The Boulevard of Broken Dreams - Ly Core - Dm.ly	Harry Warren	Al Dubin	© 1934 Warner Bros. Inc.	1934	post_cutoff		no
+The Christmas Song (Chestnuts Roasting)	lilypond-data/Core/The Christmas Song - Ly Core - Eb.ly	Mel Tormé	Robert Wells	© 1946 Edwin H. Morris & Co.	1946	post_cutoff		no
+The Days of Wine and Roses	lilypond-data/Core/The Days of Wine and Roses - Ly Core - F.ly	Henry Mancini	Johnny Mercer	© 1962 M. Witmark & Sons	1962	post_cutoff		no
+The End of a Love Affair	lilypond-data/Core/The End of a Love Affair - Ly Core - F.ly	Edward C. Redding		© 1950 Universal Music Corp.	1950	post_cutoff		no
+The Flat Foot Floogie (Flat Fleet Floogee)	lilypond-data/Core/The Flat Foot Floogie - Ly Core - F.ly	Slim Gaillard, Slam Stewart and Bud Green		© 1938 Jewel Music Publishing Co., Inc.	1938	post_cutoff		no
+The Folks Who Live on the Hill	lilypond-data/Core/The Folks Who Live on the Hill - Ly Core - C.ly	Jerome Kern	Oscar Hammerstein II	© 1937 Chappell & Co.	1937	post_cutoff		no
+The Frim Fram Sauce	lilypond-data/Core/The Frim Fram Sauce - Ly Core - Bb.ly	Joe Ricardel and Redd Evans		© 1946 Music Sales Corporation	1946	post_cutoff		no
+The Gaby Glide	lilypond-data/Core/Gaby Glide Bass Line - Ly Core - F.ly	Louis H. Hirsch				no_year	No plausible year found; string was: ''	no
+The Gentle Rain	lilypond-data/Core/The Gentle Rain - Ly Core - Cm.ly	Luiz Bonfá	Matt Dubey	© 1965 EMI Unart Catalog, Inc.	1965	post_cutoff		no
+The Girl From Ipanema	lilypond-data/Core/The Girl From Ipanema - Ly Core - F.ly	Antônio Carlos Jobim	Norman Gimbel	© 1963 Jobim Music	1963	post_cutoff		no
+The Jitterbug Waltz	lilypond-data/Core/The Jitterbug Waltz - Ly Core - Eb.ly	Fats Waller		© 1942 Robbins Music Corporation	1942	post_cutoff		no
+The Lady Is a Tramp	lilypond-data/Core/The Lady Is a Tramp - Ly Core - C.ly	Richard Rodgers	Lorenz Hart	© 1937 Chappell & Co.	1937	post_cutoff		no
+The Lamp Is Low	lilypond-data/Core/The Lamp Is Low - Ly Core - G.ly	Peter De Rose and Bert Shefter	Mitchell Parish	© 1939 Robbins Music Corporation, based on Maurice Ravel's Pavane pour une infante défunte	1939	post_cutoff		no
+The Late Late Show	lilypond-data/Core/The Late Late Show - Ly Core - Ab.ly	Murray Berlin	Roy Alfred	© 1956 Kahl Music	1956	post_cutoff		no
+The Long Black Veil (Country Gentlemen Arrangement)	lilypond-data/Core/The Long Black Veil - Ly Core - D.ly	Marijohn Wilkin and Danny Dill		© 1959 Cedarwood Publishing	1959	post_cutoff		no
+The Long Black Veil (Lefty Frizzell Arrangement)	lilypond-data/Core/The Long Black Veil - Ly Core - E.ly	Marijohn Wilkin and Danny Dill		© 1959 Cedarwood Publishing	1959	post_cutoff		no
+The Look of Love	lilypond-data/Core/The Look of Love - Ly Core - F.ly	Burt Bacharach	Hal David	© 1967 Colgems Music Corp.	1967	post_cutoff		no
+The Love Nest	lilypond-data/Core/The Love Nest - Ly Core - Eb.ly	Louis A. Hirsch	Otto Harbach	© 1920 Victoria Publishing Corporation	1920	pre_cutoff		yes
+The Man I Love	lilypond-data/Core/The Man I Love - Ly Core - Eb.ly	George Gershwin	Ira Gershwin	© 1924 T.B. Harms & Co.	1924	pre_cutoff		yes
+The More I See You	lilypond-data/Core/The More I See You - Ly Core - F.ly	Harry Warren	Mack Gordon	© 1945 Twentieth Century Music Corporation	1945	post_cutoff		no
+The Music Goes 'Round and Around	lilypond-data/Core/The Music Goes Round and Around - Ly Core - C.ly	Edward Farley, Michael Riley	“Red” Hodgson	© 1935 Anne Rachel Music Corp.	1935	post_cutoff		no
+The Music Goes 'Round and Around (Ella Fitzgerald 1961)	lilypond-data/Core/The Music Goes Round Ella - Ly Core - C.ly	Edward Farley, Michael Riley	“Red” Hodgson	© 1935 Anne Rachel Music Corp.	1935	post_cutoff		no
+The Nearness of You	lilypond-data/Core/The Nearness of You - Ly Core - F.ly	Hoagy Carmichael	Ned Washington	© 1937 Famous Music Corp.	1937	post_cutoff		no
+The Night Has a Thousand Eyes	lilypond-data/Core/The Night Has a Thousand Eyes - Ly Core - C.ly	Jerry Brainin	Buddy Bernier	© 1948 Paramount Music Corporation	1948	post_cutoff		no
+The Night We Called It a Day	lilypond-data/Core/The Night We Called It a Day - Ly Core - F.ly	Matt Dennis	Tom Adair	© 1941 Music Sales Corp.	1941	post_cutoff		no
+The Preacher	lilypond-data/Core/The Preacher - Ly Core - F.ly	Horace Silver	Babs Gonzales	© 1956 Ecaroh Music, Inc.	1956	post_cutoff		no
+The Rainbow Connection	lilypond-data/Core/The Rainbow Connection - Ly Core - G.ly	Ken Ascher, Paul Williams		© 1979 Fuzzy Muppet Songs	1979	post_cutoff		no
+The Shadow of Your Smile	lilypond-data/Core/The Shadow of Your Smile - Ly Core - G.ly	Johnny Mandel	Paul Francis Webster	© 1965 Miller Music Corp.	1965	post_cutoff		no
+The Shiek of Araby	lilypond-data/Core/The Shiek of Araby - Ly Core - Bb.ly	Ted Snyder	Harry B Smith and Francis Wheeler	© 1921 Ted Snyder Music Publishing Co.	1921	pre_cutoff		yes
+The Song Is You	lilypond-data/Core/The Song Is You - Ly Core - C.ly	Jerome Kern	Oscar Hammerstein II	© 1932 T.B. Harms Co.	1932	post_cutoff		no
+The Thrill Is Gone (not B.B. King)	lilypond-data/Core/The Thrill Is Gone - Ly Core - Dm.ly	Ray Henderson/Lew Brown		© 1931 DeSylva, Brown & Henderson, Inc.	1931	post_cutoff		no
+The Touch of Your Lips	lilypond-data/Core/The Touch of Your Lips - Ly Core - C.ly	Ray Noble		© 1936 Chappell & Co.	1936	post_cutoff		no
+The Very Thought of You	lilypond-data/Core/The Very Thought of You - Ly Core - Ab.ly	Ray Noble		© 1934 Campbell Connelly & Co. Ltd.	1934	post_cutoff		no
+The Way You Look Tonight	lilypond-data/Core/The Way You Look Tonight - Ly Core - F.ly	Jerome Kern	Dorothy Fields	© 1936 T.B. Harms Co.	1936	post_cutoff		no
+The Weight, Chorus Only	lilypond-data/Core/The Weight Chorus - Ly Core - A.ly	J.R. Robertson		© 1968 Dwarf Music	1968	post_cutoff		no
+The World Is Waiting for the Sunrise	lilypond-data/Core/The World Is Waiting for the Sunrise 1919 - Ly Core - C.ly	Ernest Seitz	Eugene Lockhart	© 1919 Chappell & Co.	1919	pre_cutoff		yes
+The World Is Waiting for the Sunrise (1951 Les Paul)	lilypond-data/Core/The World Is Waiting for the Sunrise Les Paul - Ly Core - C.ly	Ernest Seitz	Eugene Lockhart	© 1919 Chappell & Co.	1919	pre_cutoff		yes
+The World Is Waiting for the Sunrise (Firehouse Book)	lilypond-data/Core/The World Is Waiting for the Sunrise Firehouse - Ly Core - Bb.ly	Ernest Seitz	Eugene Lockhart	© 1919 Chappell & Co.	1919	pre_cutoff		yes
+The “In” Crowd	lilypond-data/Core/The In Crowd - Ly Core - D.ly	Billy Page		© 1964 American Music, Inc.	1964	post_cutoff		no
+Them There Eyes	lilypond-data/Core/Them There Eyes - Ly Core - C.ly	Maceo Pinkard, William Tracy & Doris Tauber		© 1930 Bourne, Inc.	1930	pre_cutoff		yes
+There Is No Greater Love	lilypond-data/Core/There Is No Greater Love - Ly Core - Bb.ly	Isham Jones	Marty Symes	© 1936 Music Sales Corporation	1936	post_cutoff		no
+There Will Never Be Another You	lilypond-data/Core/There Will Never Be Another You - Ly Core - Eb.ly	Mack Gordon	Harry Warren	© 1942 Twentieth Century Music Corporation.	1942	post_cutoff		no
+These Foolish Things	lilypond-data/Core/These Foolish Things - Ly Core - Eb.ly	Jack Strachey & Harry Link	Holt Marvell	© 1935 Boosey & Co. Ltd., London, England	1935	post_cutoff		no
+They All Laughed	lilypond-data/Core/They All Laughed - Ly Core - G.ly	George Gershwin	Ira Gershwin	© 1937 George Gershwin Music	1937	post_cutoff		no
+They Can't Take That Away From Me	lilypond-data/Core/They Can't Take That Away From Me - Ly Core - F.ly	George Gershwin	Ira Gershwin	© 1936 Chappell & Co.	1936	post_cutoff		no
+They Say It's Spring	lilypond-data/Core/They Say It's Spring - Ly Core - Ab.ly	Bob Haymes, Marty Clarke		© 1958 Jatap Publishing Co.	1958	post_cutoff		no
+Things Ain't What They Used to Be	lilypond-data/Core/Things Ain't What They Used to Be - Ly Core - Db.ly	Mercer Ellington	Ted Persons	© 1942 Tempo Music Inc.	1942	post_cutoff		no
+This Can't Be Love	lilypond-data/Core/This Can't Be Love - Ly Core - G.ly	Richard Rodgers	Lorenz Hart	© 1938 Chappell & Co.	1938	post_cutoff		no
+This Is Always	lilypond-data/Core/This Is Always - Ly Core - G.ly	Harry Warren	Mack Gordon	© 1946 Twentieth Century Music Corporation	1946	post_cutoff		no
+This Masquerade	lilypond-data/Core/This Masquerade - Ly Core - Fm.ly	Leon Russell		© 1977 Skyhill Music	1977	post_cutoff		no
+This Time the Dream's on Me	lilypond-data/Core/This Time the Dream's on Me - Ly Core - G.ly	Harold Arlen	Johnny Mercer	© 1941 Warner Bros. Inc.	1941	post_cutoff		no
+Thou Swell	lilypond-data/Core/Thou Swell - Ly Core - Eb.ly	Richard Rodgers	Lorenz Hart	© 1927 Chappell & Co.	1927	pre_cutoff		yes
+Three Little Words	lilypond-data/Core/Three Little Words - Ly Core - C.ly	Harry Ruby	Bert Kalmar	© 1930 Warner Bros. Inc.	1930	pre_cutoff		yes
+Time After Time (not Cyndi Lauper!)	lilypond-data/Core/Time After Time - Ly Core - C.ly	Jule Styne	Sammy Cahn	© 1947 Barton Music Corp.	1947	post_cutoff		no
+Time Changes Everything	lilypond-data/Core/Time Changes Everything - Ly Core - F.ly	Tommy Duncan		© 1941 Red River Songs, Inc.	1941	post_cutoff		no
+Time on My Hands (You in My Arms)	lilypond-data/Core/Time on My Hands - Ly Core - F.ly	Vincent Youmans	Harold Adamson and Mack Gordon	© 1930 Vincent Youmans, Inc.	1930	pre_cutoff		yes
+Tin Roof Blues	lilypond-data/Core/Tin Roof Blues - Ly Core - Bb.ly	New Orleans Rhythm Kings	Walter Melrose	© 1923 Melrose Bros. Music Company	1923	pre_cutoff		yes
+Tin Tin Deo	lilypond-data/Core/Tin Tin Deo - Ly Core - Fm.ly	Walter Gil Fuller and Luciano Pozo Gonzales		© 1948 Consolidated Music Publishers	1948	post_cutoff		no
+Tired of Waiting for You	lilypond-data/Core/Tired of Waiting for You - Ly Core - G.ly	Ray Davies		© 1964 Edward Kassner Music Co. Ltd.	1964	post_cutoff		no
+Too Close for Comfort	lilypond-data/Core/Too Close for Comfort - Ly Core - C.ly	Jerry Bock, Larry Holofcener and George Weiss		© 1956 The Herald Square Music Co.	1956	post_cutoff		no
+Too Darn Hot	lilypond-data/Core/Too Darn Hot - Ly Core - Cm.ly	Cole Porter		© 1949 Cole Porter	1949	post_cutoff		no
+Too Marvelous for Words	lilypond-data/Core/Too Marvelous for Words - Ly Core - Ab.ly	Richard A. Whiting	Johnny Mercer	© 1937 Warner Bros. Inc.	1937	post_cutoff		no
+Topsy	lilypond-data/Core/Topsy - Ly Core - Dm.ly	Edgar Battle/Eddie Durham		© 1938 Vanessa Music Corp.	1938	post_cutoff		no
+Trav'lin' Light	lilypond-data/Core/Travlin Light - Ly Core - F.ly	Jimmy Mundy and Trummy Young	Johnny Mercer	© 1943 Warner Bros Inc.	1943	post_cutoff		no
+Triste	lilypond-data/Core/Triste - Ly Core - Bb.ly	Antônio Carlos Jobim		© 1967 Corcovado Music Corp.	1967	post_cutoff		no
+Troublant Bolero	lilypond-data/Core/Troublant Bolero - Ly Core - E.ly	Django Reinhardt		© 1948 Publications Francis Day S.A.	1948	post_cutoff		no
+True Love	lilypond-data/Core/True Love - Ly Core - G.ly	Cole Porter		© 1955 Chappell & Co.	1955	post_cutoff		no
+Tulsa Time	lilypond-data/Core/Tulsa Time - Ly Core - E.ly	Danny Flowers		© 1978 Universal Polygram International Publishing Inc.	1978	post_cutoff		no
+Tumbling Tumbleweeds	lilypond-data/Core/Tumbling Tumbleweeds - Ly Core - D.ly	Bob Nolan		© 1934 Music of the West	1934	post_cutoff		no
+Tune Up	lilypond-data/Core/Tune Up - Ly Core - D.ly	Miles Davis/Eddie Vinson		© 1953 Prestige Music	1953	post_cutoff		no
+Twisted	lilypond-data/Core/Twisted - Ly Core - C.ly	Wardell Gray	Annie Ross	© 1949,1952 Prestige Music	1949, 1952	ambiguous	2 distinct numbers found: 1949, 1952	no
+Unchain My Heart	lilypond-data/Core/Unchain My Heart - Ly Core - Am.ly	Bobby Sharp/Teddy Powell		© 1960 B. Sharp Music	1960	post_cutoff		no
+Undecided	lilypond-data/Core/Undecided - Ly Core - Bb.ly	Charlie Shavers	Sid Robin	© 1939 Leeds Music Corp.	1939	post_cutoff		no
+Until the Real Thing Comes Along	lilypond-data/Core/Until the Real Thing Comes Along - Ly Core - Eb.ly	Holiner/Nichols/Chaplin/Freeman/Cahn		© 1936 Chappel & Co. and Cahn Music Company	1936	post_cutoff		no
+Up Jumped Spring	lilypond-data/Core/Up Jumped Spring - Ly Core - Bb.ly	Freddie Hubbard	Abbey Lincoln	© 1962 Hubtones Music Co.	1962	post_cutoff		no
+Upper Manhattan Medical Group (UMMG)	lilypond-data/Core/Upper Manhattan Medical Group - Ly Core - Db.ly	Billy Strayhorn		© 1956 Tempo Music, Inc.	1956	post_cutoff		no
+Vivo Sonhando (Dreamer)	lilypond-data/Core/Vivo Sonhando - Ly Core - G.ly	Antônio Carlos Jobim	English lyrics by Gene Lees	© 1963 Jobim Music Ltda.	1963	post_cutoff		no
+Wait Till You See Her (Him)	lilypond-data/Core/Wait Till You See Her (Him) - Ly Core - Eb.ly	Richard Rodgers	Lorenz Hart	© 1942 Chappell & Co.	1942	post_cutoff		no
+Walk, Don't Run (as recorded by The Ventures)	lilypond-data/Core/Walk Don't Run - Ly Core - C.ly	Johnny Smith		© 1960 Peermusic Ltd. and Mesa Verde Music Co.	1960	post_cutoff		no
+Walkin' My Baby Back Home	lilypond-data/Core/Walkin' My Baby Back Home - Ly Core - Eb.ly	Roy Turk, Fred E. Ahlert		© 1930 De Sylva Brown & Henderson Inc.	1930	pre_cutoff		yes
+Waltz for Debby (Bill Evans)	lilypond-data/Core/Waltz for Debby Bill Evans - Ly Core - F.ly	Bill Evans		© 1964 Acorn Music Corp.	1964	post_cutoff		no
+Waltz for Debby (Lyrics)	lilypond-data/Core/Waltz for Debby Lyrics - Ly Core - Eb.ly	Bill Evans	Gene Lees	© 1964 Acorn Music Corp.	1964	post_cutoff		no
+Watch What Happens	lilypond-data/Core/Watch What Happens - Ly Core - Eb.ly	Michel Legrand	Norman Gimbel	© 1964 Productions Michel Legrand, Paris, France	1964	post_cutoff		no
+Watermelon Man	lilypond-data/Core/Watermelon Man - Ly Core - F.ly	Herbie Hancock		© 1962 Hancock Music	1962	post_cutoff		no
+Wave	lilypond-data/Core/Wave - Ly Core - D.ly	Antônio Carlos Jobim		© 1967 Corcovado Music Corp.	1967	post_cutoff		no
+We Kiss in a Shadow	lilypond-data/Core/We Kiss in a Shadow - Ly Core - F.ly	Richard Rodgers	Oscar Hammerstein II	© 1951 Richard Rodgers and Oscar Hammerstein II	1951	post_cutoff		no
+We Three Kings of Orient Are	lilypond-data/Core/We Three Kings Five Four - Ly Core - Em.ly, lilypond-data/Core/We Three Kings Waltz - Ly Core - Em.ly					no_year	No plausible year found; string was: ''	no
+We'll Be Together Again	lilypond-data/Core/We'll Be Together Again - Ly Core - C.ly	Carl Fischer	Frankie Laine	© 1945 Fischer-Carey Music	1945	post_cutoff		no
+Well You Needn't	lilypond-data/Core/Well You Needn't - Ly Core - F.ly	Thelonious Monk	Mike Perro	© 1944 Regent Music Corporation	1944	post_cutoff		no
+West Coast Blues	lilypond-data/Core/West Coast Blues - Ly Core - Bb.ly	Wes Montgomery		© 1960 Taggie Music Co.	1960	post_cutoff		no
+What Am I Here For	lilypond-data/Core/What Am I Here For - Ly Core - Bb.ly	Duke Ellington	Frankie Laine	© 1942 Famous Music Corporation	1942	post_cutoff		no
+What Is There to Say	lilypond-data/Core/What Is There to Say - Ly Core - Eb.ly	Vernon Duke	E.Y. Harburg	© 1933 by Kay Duke Music and Glocca Morra Music	1933	post_cutoff		no
+What Is This Thing Called Love?	lilypond-data/Core/What Is This Thing Called Love - Ly Core - C.ly	Cole Porter		© 1929 Chappell & Co.	1929	pre_cutoff		yes
+What's Made Milwaukee Famous (Has Made a Loser Out of Me)	lilypond-data/Core/What's Made Milwaukee Famous - Ly Core - C.ly	Glenn Sutton		© 1968 EMI Al Gallico Music Corp.	1968	post_cutoff		no
+What's New	lilypond-data/Core/What's New - Ly Core - C.ly	Bob Haggard	Johnny Burke	© 1939 M. Witmark & Sons, New York	1939	post_cutoff		no
+When I Fall in Love	lilypond-data/Core/When I Fall in Love - Ly Core - Eb.ly	Victor Young	Edward Heyman	© 1952 Chappell & Co.	1952	post_cutoff		no
+When I Take My Sugar to Tea	lilypond-data/Core/When I Take My Sugar to Tea - Ly Core - F.ly	Sammy Fain, Irving Kahal and Pierre Norman		© 1931 Famous Music Corp.	1931	post_cutoff		no
+When It's Sleepy Time Down South	lilypond-data/Core/When It's Sleepy Time Down South - Ly Core - C.ly	Leon & Otis René & Clarence Muse		© 1931 Freed & Powers, Ltd.	1931	post_cutoff		no
+When Lights Are Low	lilypond-data/Core/When Lights Are Low - Ly Core - Eb.ly	Benny Carter	Spencer Williams	© 1936 Bee Cee Music Company	1936	post_cutoff		no
+When Sunny Gets Blue	lilypond-data/Core/When Sunny Gets Blue - Ly Core - F.ly	Marvin Fisher	Jack Segal	© 1956 Marvin Music Company	1956	post_cutoff		no
+When You Wish Upon a Star	lilypond-data/Core/When You Wish Upon a Star - Ly Core - C.ly	Leigh Harline	Ned Washington	© 1940 Bourne Co.	1940	post_cutoff		no
+When You're Smiling (the Whole World Smiles with You)	lilypond-data/Core/When You're Smiling - Ly Core - Bb.ly	Mark Fisher & Larry Shay	Joe Goodwin	© 1928 Harold Rossiter Music Co.	1928	pre_cutoff		yes
+When Your Lover Has Gone	lilypond-data/Core/When Your Lover Has Gone - Ly Core - G.ly	E.A. Swan		© 1931 Warner Bros. Inc.	1931	post_cutoff		no
+Where Are You	lilypond-data/Core/Where Are You - Ly Core - G.ly	Jimmy McHugh	Harold Adamson	© 1936 Cotton Club Publishing	1936	post_cutoff		no
+Where or When	lilypond-data/Core/Where or When - Ly Core - Eb.ly	Richard Rodgers	Lorenz Hart	© 1937 Chappell & Co.	1937	post_cutoff		no
+While My Guitar Gently Weeps	lilypond-data/Core/While My Guitar Gently Weeps - Ly Core - Am.ly	George Harrison		© 1968 Harrisongs Limited	1968	post_cutoff		no
+Whisper Not	lilypond-data/Core/Whisper Not - Ly Core - Cm.ly	Benny Golson	Leonard Feather	© 1956 Ibbob Music, Inc.	1956	post_cutoff		no
+Whispering	lilypond-data/Core/Whispering - Ly Core - Eb.ly	John Schonberger	Malvin Schonberger	© 1920 Sherman, Clay & Co.	1920	pre_cutoff		yes
+Who Walks In When I Walk Out?	lilypond-data/Core/Who Walks In When I Walk Out - Ly Core - Gm.ly	Ralph Freed, Al Hoffman and Al Goodhart		© 1933 Southern Music Pub. Co. Inc.	1933	post_cutoff		no
+Why Don't We Do This More Often	lilypond-data/Core/Why Don't We Do This More Often - Ly Core - Bb.ly	Allie Wrubel	Charles Newman	© 1941 Bregman, Vocco and Conn, Inc.	1941	post_cutoff		no
+Why Try to Change Me Now?	lilypond-data/Core/Why Try to Change Me Now - Ly Core - F.ly	Cy Coleman	Joseph McCarthy	© 1952 Notable Music Co., Inc.	1952	post_cutoff		no
+Wichita Lineman	lilypond-data/Core/Wichita Lineman - Ly Core - F.ly	Jimmy Webb		© 1968 Canopy Music Inc.	1968	post_cutoff		no
+Willow Weep for Me	lilypond-data/Core/Willow Weep for Me - Ly Core - G.ly	Ann Ronnell		© 1932 Irving Berlin Inc.	1932	post_cutoff		no
+Winter Wonderland	lilypond-data/Core/Winter Wonderland - Ly Core - Eb.ly	Felix Bernard	Dick Smith	© 1934 Bregman, Vocco and Conn, Inc.	1934	post_cutoff		no
+Witchcraft	lilypond-data/Core/Witchcraft - Ly Core - F.ly	Cy Coleman	Carolyn Leigh	© 1957 Morley Music Co.	1957	post_cutoff		no
+With a Gun	lilypond-data/Core/With a Gun - Ly Core - Am.ly	Walter Becker and Donald Fagen		© 1974 Universal Music Corp.	1974	post_cutoff		no
+Without a Song	lilypond-data/Core/Without a Song - Ly Core - Eb.ly	Vincent Youmans	William Rose and Edward Eliscu	© 1929 Vincent Youmans, Inc.	1929	pre_cutoff		yes
+Woody 'n' You	lilypond-data/Core/Woody 'n' You - Ly Core - Db.ly	Dizzy Gillespie		© 1943 Edwin H. Morris & Company	1943	post_cutoff		no
+Work Song	lilypond-data/Core/Work Song - Ly Core - Fm.ly	Nat Adderley	Oscar Brown, Jr.	© 1960 Upam Music Co.	1960	post_cutoff		no
+Wrap Your Troubles in Dreams	lilypond-data/Core/Wrap Your Troubles in Dreams - Ly Core - C.ly	Harry Barris	Ted Koehler and Billy Moll	© 1931 Shapiro, Bernstein & Co., Inc.	1931	post_cutoff		no
+Yardbird Suite	lilypond-data/Core/Yardbird Suite - Ly Core - C.ly	Charlie Parker		© 1946 Atlantic Music Corp.	1946	post_cutoff		no
+Yes Sir, That's My Baby	lilypond-data/Core/Yes Sir That's My Baby - Ly Core - Eb.ly	Walter Donaldson	Gus Kahn	© 1925 Irving Berlin, Inc.	1925	pre_cutoff		yes
+Yesterdays	lilypond-data/Core/Yesterdays - Ly Core - Dm.ly	Jerome Kern	Otto Harbach	© 1933 T.B. Harms Co.	1933	post_cutoff		no
+You Belong to Me (Jo Stafford arrangement)	lilypond-data/Core/You Belong to Me - Ly Core - F.ly	Pee Wee King, Redd Stewart and Chilton Price		© 1952 Ridgeway Music Company, Inc.	1952	post_cutoff		no
+You Belong to Me (vanilla arrangement)	lilypond-data/Core/You Belong to Me - Ly Core - Bb.ly	Pee Wee King, Redd Stewart and Chilton Price		© 1952 Ridgeway Music Company, Inc.	1952	post_cutoff		no
+You Broke My Heart (In Little Bitty Pieces)	lilypond-data/Core/You Broke My Heart in Little Bitty Pieces - Ly Core - G.ly	Hank Thompson		© 1947 Metro Music, Inc.	1947	post_cutoff		no
+You Do Something to Me	lilypond-data/Core/You Do Something to Me - Ly Core - Eb.ly	Cole Porter		© 1929 Chappell & Co.	1929	pre_cutoff		yes
+You Don't Know Me	lilypond-data/Core/You Don't Know Me - Ly Core - Eb.ly	Cindy Walker and Eddy Arnold		© 1955 Hill and Range Songs, Inc.	1955	post_cutoff		no
+You Don't Know What Love Is	lilypond-data/Core/You Don't Know What Love Is - Ly Core - Fm.ly	Gene de Paul	Don Raye	© 1941 Universal Music Corp.	1941	post_cutoff		no
+You Go To My Head	lilypond-data/Core/You Go To My Head - Ly Core - Eb.ly	J. Fred Coots	Haven Gillespie	© 1938 Remick Music Corp.	1938	post_cutoff		no
+You Make Me Feel So Young	lilypond-data/Core/You Make Me Feel So Young - Ly Core - Bb.ly	Josef Myrow	Mack Gordon	© 1946 Triangle Music Corporation	1946	post_cutoff		no
+You Stepped Out of a Dream	lilypond-data/Core/You Stepped Out of a Dream - Ly Core - C.ly	Nacio Herb Brown	Gus Kahn	© 1940 Leo Feist, Inc.	1940	post_cutoff		no
+You Turned the Tables on Me	lilypond-data/Core/You Turned the Tables on Me - Ly Core - F.ly	Louis Alter	Sidney D. Mitchell	© 1936 Warner Bros, Inc.	1936	post_cutoff		no
+You and the Night and the Music	lilypond-data/Core/You and the Night and the Music - Ly Core - Cm.ly	Arthur Schwartz	Howard Dietz	© 1934 Warner Bros. Inc.	1934	post_cutoff		no
+You'd Be So Nice to Come Home To	lilypond-data/Core/You'd Be So Nice to Come Home To - Ly Core - Am.ly	Cole Porter		© 1942 Chappell & Co.	1942	post_cutoff		no
+You're Driving Me Crazy	lilypond-data/Core/You're Driving Me Crazy - Ly Core - F.ly	Walter Donaldson		© 1930 Donaldson Publishing Co.	1930	pre_cutoff		yes
+You're a Heavenly Thing	lilypond-data/Core/You're a Heavenly Thing - Ly Core - C.ly	Joe Young and Little Jack Little		© 1935 Shapiro, Bernstein & Co. Inc.	1935	post_cutoff		no
+You've Changed	lilypond-data/Core/You've Changed - Ly Core - Eb.ly	Carl Fischer	Bill Carey	© 1941 Southern Music Publishing Company Inc.	1941	post_cutoff		no
+Young and Foolish	lilypond-data/Core/Young and Foolish - Ly Core - C.ly	Albert Hague	Arnold B. Horwitt	© 1954 Chappell & Co.	1954	post_cutoff		no
+Young at Heart	lilypond-data/Core/Young at Heart - Ly Core - Bb.ly	Johnny Richards	Carolyn Leigh	© 1954 Sunbeam Music Corporation	1954	post_cutoff		no
+Água de Beber (Water to Drink)	lilypond-data/Core/Agua de Beber - Ly Core - Am.ly	Antônio Carlos Jobim		© 1963 Jobim Music	1963	post_cutoff		no

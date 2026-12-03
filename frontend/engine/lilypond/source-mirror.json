@@ -1,0 +1,122 @@
+{
+ "bucketUrl": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com",
+ "upstreamVersion": "0.2.0",
+ "files": [
+  {
+   "name": "lilypond-wasm-0.2.0.tgz",
+   "sha256": "f9cf95dc54ecbf4db3b08993db5fa09957b3302c5d5e9e593868bcb9530618b8",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/lilypond-wasm-0.2.0.tgz",
+   "upstream": "https://registry.npmjs.org/@sightread/lilypond-wasm/-/lilypond-wasm-0.2.0.tgz"
+  },
+  {
+   "name": "zlib-1.3.1.tar.gz",
+   "sha256": "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/zlib-1.3.1.tar.gz",
+   "upstream": "https://zlib.net/fossils/zlib-1.3.1.tar.gz"
+  },
+  {
+   "name": "libpng-1.6.50.tar.gz",
+   "sha256": "708f4398f996325819936d447f982e0db90b6b8212b7507e7672ea232210949a",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/libpng-1.6.50.tar.gz",
+   "upstream": "https://download.sourceforge.net/libpng/libpng-1.6.50.tar.gz"
+  },
+  {
+   "name": "expat-2.7.3.tar.xz",
+   "sha256": "71df8f40706a7bb0a80a5367079ea75d91da4f8c65c58ec59bcdfbf7decdab9f",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/expat-2.7.3.tar.xz",
+   "upstream": "https://github.com/libexpat/libexpat/releases/download/R_2_7_3/expat-2.7.3.tar.xz"
+  },
+  {
+   "name": "freetype-2.13.3.tar.xz",
+   "sha256": "0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/freetype-2.13.3.tar.xz",
+   "upstream": "https://downloads.sourceforge.net/freetype/freetype-2.13.3.tar.xz"
+  },
+  {
+   "name": "harfbuzz-11.2.1.tar.xz",
+   "sha256": "093714c8548a285094685f0bdc999e202d666b59eeb3df2ff921ab68b8336a49",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/harfbuzz-11.2.1.tar.xz",
+   "upstream": "https://github.com/harfbuzz/harfbuzz/releases/download/11.2.1/harfbuzz-11.2.1.tar.xz"
+  },
+  {
+   "name": "libunistring-1.4.2.tar.gz",
+   "sha256": "e82664b170064e62331962126b259d452d53b227bb4a93ab20040d846fec01d8",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/libunistring-1.4.2.tar.gz",
+   "upstream": "https://ftp.gnu.org/gnu/libunistring/libunistring-1.4.2.tar.gz"
+  },
+  {
+   "name": "libffi-3.5.2.tar.gz",
+   "sha256": "f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/libffi-3.5.2.tar.gz",
+   "upstream": "https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz"
+  },
+  {
+   "name": "gc-8.2.12.tar.gz",
+   "sha256": "42e5194ad06ab6ffb806c83eb99c03462b495d979cda782f3c72c08af833cd4e",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/gc-8.2.12.tar.gz",
+   "upstream": "https://github.com/ivmai/bdwgc/releases/download/v8.2.12/gc-8.2.12.tar.gz"
+  },
+  {
+   "name": "guile-3.0.11.tar.gz",
+   "sha256": "3c9c16972a73bb792752f2e4f1cce7212d7638d5494b5f7e8e19f3819dbf3a19",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/guile-3.0.11.tar.gz",
+   "upstream": "https://ftp.gnu.org/gnu/guile/guile-3.0.11.tar.gz"
+  },
+  {
+   "name": "glib-2.82.5.tar.xz",
+   "sha256": "05c2031f9bdf6b5aba7a06ca84f0b4aced28b19bf1b50c6ab25cc675277cbc3f",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/glib-2.82.5.tar.xz",
+   "upstream": "https://download.gnome.org/sources/glib/2.82/glib-2.82.5.tar.xz"
+  },
+  {
+   "name": "fribidi-1.0.16.tar.xz",
+   "sha256": "1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/fribidi-1.0.16.tar.xz",
+   "upstream": "https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz"
+  },
+  {
+   "name": "pixman-0.46.4.tar.gz",
+   "sha256": "d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/pixman-0.46.4.tar.gz",
+   "upstream": "https://cairographics.org/releases/pixman-0.46.4.tar.gz"
+  },
+  {
+   "name": "fontconfig-2.17.1.tar.xz",
+   "sha256": "9f5cae93f4fffc1fbc05ae99cdfc708cd60dfd6612ffc0512827025c026fa541",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/fontconfig-2.17.1.tar.xz",
+   "upstream": "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1/fontconfig-2.17.1.tar.xz"
+  },
+  {
+   "name": "cairo-1.18.4.tar.xz",
+   "sha256": "445ed8208a6e4823de1226a74ca319d3600e83f6369f99b14265006599c32ccb",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/cairo-1.18.4.tar.xz",
+   "upstream": "https://cairographics.org/releases/cairo-1.18.4.tar.xz"
+  },
+  {
+   "name": "pango-1.56.4.tar.xz",
+   "sha256": "17065e2fcc5f5a5bdbffc884c956bfc7c451a96e8c4fb2f8ad837c6413cb5a01",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/pango-1.56.4.tar.xz",
+   "upstream": "https://download.gnome.org/sources/pango/1.56/pango-1.56.4.tar.xz"
+  },
+  {
+   "name": "lilypond-2.26.0.tar.gz",
+   "sha256": "bbe82dbeba7f7f99ddcd8d1fa134a0d89cafa6e8f815fde5bb01f4208b06fe05",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/lilypond-2.26.0.tar.gz",
+   "upstream": "https://lilypond.org/download/sources/v2.26/lilypond-2.26.0.tar.gz"
+  },
+  {
+   "name": "pcre2-10.42.tar.bz2",
+   "sha256": "8d36cd8cb6ea2a4c2bb358ff6411b0c788633a2a45dabbf1aeb4b701d1b5e840",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/pcre2-10.42.tar.bz2",
+   "upstream": "https://github.com/PhilipHazel/pcre2/releases/download/pcre2-10.42/pcre2-10.42.tar.bz2",
+   "from": "glib-2.82.5.tar.xz:glib-2.82.5/subprojects/pcre2.wrap"
+  },
+  {
+   "name": "pcre2_10.42-2_patch.zip",
+   "sha256": "350dc342b81a1611af43e5cc23f1b10453c7df51d5bb60ab9ee247daf03802bc",
+   "url": "https://musicforge-engine-sources.s3.us-east-1.amazonaws.com/lilypond-wasm/0.2.0/pcre2_10.42-2_patch.zip",
+   "upstream": "https://wrapdb.mesonbuild.com/v2/pcre2_10.42-2/get_patch",
+   "from": "glib-2.82.5.tar.xz:glib-2.82.5/subprojects/pcre2.wrap"
+  }
+ ]
+}

@@ -1,0 +1,182 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <style>
+    body { margin: 0; }
+    a { color: inherit; } a:hover { color: inherit; }
+  </style>
+</helmet>
+<div style="width: 1180px; height: 820px; overflow: hidden; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 0; background: #F7F4EE; color: #1B1815; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;">
+
+<div style="display: flex; flex-direction: column; gap: 10px; flex: none;">
+  <div role="heading" aria-level="1" style="font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 22px; font-weight: 600; line-height: 30px; color: #1B1815;">Row states in ink</div>
+  <div style="font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; color: #504D49;">Every state today's setlist page marks with color, redrawn with ink, icons and mono labels. One danger color survives.</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; flex: 1; min-height: 0; box-sizing: border-box; padding-top: 28px;">
+
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+  <div style="font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Today, by color</div>
+  <div style="display: flex; flex-direction: column; gap: 0; border-top: 1px solid #C7C4BE;">
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #22C55E;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Tempo slower</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">green-500 on the bpm, with a ▼</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #F97316;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Tempo faster</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">orange-500 on the bpm, with a ▲</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #22C55E;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Ready offline</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">green-500 on the song number once cached</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #4ADE80;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Saved offline</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">green-400 check on the Save offline button</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #FB923C;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Octave offset</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">orange-400 on the “+1 oct” badge</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #FBBF24;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Charts missing</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">amber-400 detail line; also chart-option chips</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #22D3EE;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Lyrics language</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">cyan-400 rendition chip, e.g. French</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #38BDF8;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Tempo / time sig</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">sky-400 rendition chips on the rendition</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; height: 45px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span aria-hidden="true" style="display: block; width: 10px; height: 10px; flex: none; background: #34D399;"></span>
+      <span style="width: 128px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815;">Chart toggle on</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #504D49;">emerald-400 chip per boolean option</span>
+    </div>
+
+  </div>
+  <div style="font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #6A6763; padding-top: 6px;">Nine markers, eight hues, no legend anywhere in the product.</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+  <div style="font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Direction A, in ink</div>
+
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: none;">
+    <div role="button" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; flex: none; box-sizing: border-box; padding: 0 16px 0 13px; border: 1px solid #898682; border-radius: 4px; background: transparent; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 20px; font-weight: 500; color: #1B1815; white-space: nowrap;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; display: block;"><path d="M7.5 17.500a4 4 0 0 1-.4-7.980 5.5 5.5 0 0 1 10.7-1.020A4.5 4.5 0 0 1 17 17.5"></path><path d="M12 11v8"></path><path d="M9.5 16.500L12 19l2.5-2.5"></path></svg><span>Save offline</span></div>
+    <div role="button" aria-disabled="true" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; flex: none; box-sizing: border-box; padding: 0 16px 0 13px; border: 1px solid #C7C4BE; border-radius: 4px; background: transparent; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 20px; font-weight: 500; color: #6A6763; white-space: nowrap;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; display: block;"><circle cx="12" cy="12" r="8" stroke-dasharray="5 4"></circle><path d="M12 8.5v5"></path><path d="M9.5 11.5L12 14l2.5-2.5"></path></svg><span>Caching 9/14…</span></div>
+    <div role="button" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; flex: none; box-sizing: border-box; padding: 0 16px 0 13px; border: 1px solid #1B1815; border-radius: 4px; background: transparent; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 20px; font-weight: 600; color: #1B1815; white-space: nowrap;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; display: block;"><circle cx="12" cy="12" r="8" fill="#1B1815" stroke="#1B1815"></circle><path d="M8.3 12.1l2.6 2.6 4.8-5.4" stroke="#F7F4EE"></path></svg><span>Saved offline (14)</span></div>
+    <div role="button" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; flex: none; box-sizing: border-box; padding: 0 16px 0 13px; border: 1px solid #9B2C2C; border-radius: 4px; background: transparent; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 20px; font-weight: 500; color: #9B2C2C; white-space: nowrap;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; display: block;"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4.6"></path><path d="M12 15.6v0.01"></path></svg><span>Save 3 missing</span></div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 0; flex: none; border-top: 1px solid #C7C4BE; padding-top: 0;">
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 55px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span style="width: 74px; flex: none; text-align: right; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Plain</span>
+      <span style="display: block; width: 22px; height: 20px; flex: none;"></span>
+      <span style="width: 18px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums;">1</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 18px; font-weight: 500; line-height: 25px; color: #1B1815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">All of Me</span>
+      <span style="width: 40px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 17px; font-weight: 500; line-height: 22px; color: #1B1815; white-space: nowrap;">C</span>
+      <span style="width: 70px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; color: #504D49; font-variant-numeric: tabular-nums; white-space: nowrap;">132 bpm</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 55px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span style="width: 74px; flex: none; text-align: right; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Saved</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Saved offline" style="flex: none; display: block; color: #1B1815;"><circle cx="12" cy="12" r="8" fill="#1B1815" stroke="#1B1815"></circle><path d="M8.3 12.1l2.6 2.6 4.8-5.4" stroke="#F7F4EE"></path></svg>
+      <span style="width: 18px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums;">2</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 18px; font-weight: 500; line-height: 25px; color: #1B1815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Blue Bossa</span>
+      <span style="width: 40px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 17px; font-weight: 500; line-height: 22px; color: #1B1815; white-space: nowrap;">Cm</span>
+      <span style="width: 70px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; color: #504D49; font-variant-numeric: tabular-nums; white-space: nowrap;">140 bpm</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 55px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span style="width: 74px; flex: none; text-align: right; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Caching</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Not saved yet — downloading" style="flex: none; display: block; color: #6A6763;"><circle cx="12" cy="12" r="8" stroke-dasharray="5 4"></circle><path d="M12 8.5v5"></path><path d="M9.5 11.5L12 14l2.5-2.5"></path></svg>
+      <span style="width: 18px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums;">3</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 18px; font-weight: 500; line-height: 25px; color: #1B1815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Autumn Leaves</span>
+      <span style="width: 40px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 17px; font-weight: 500; line-height: 22px; color: #1B1815; white-space: nowrap;">Em</span>
+      <span style="width: 70px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; color: #504D49; font-variant-numeric: tabular-nums; white-space: nowrap;">120 bpm</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 55px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span style="width: 74px; flex: none; text-align: right; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #9B2C2C;">Failed</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Offline save failed for this chart" style="flex: none; display: block; color: #9B2C2C;"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4.6"></path><path d="M12 15.6v0.01"></path></svg>
+      <span style="width: 18px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums;">4</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 18px; font-weight: 500; line-height: 25px; color: #1B1815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Caravan</span>
+      <span style="flex: none; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #9B2C2C; white-space: nowrap;">Not saved</span>
+      <span style="width: 40px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 17px; font-weight: 500; line-height: 22px; color: #1B1815; white-space: nowrap;">Fm</span>
+      <span style="width: 70px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; color: #504D49; font-variant-numeric: tabular-nums; white-space: nowrap;">220 bpm</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 55px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span style="width: 74px; flex: none; text-align: right; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Faster</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Saved offline" style="flex: none; display: block; color: #1B1815;"><circle cx="12" cy="12" r="8" fill="#1B1815" stroke="#1B1815"></circle><path d="M8.3 12.1l2.6 2.6 4.8-5.4" stroke="#F7F4EE"></path></svg>
+      <span style="width: 18px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums;">5</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 18px; font-weight: 500; line-height: 25px; color: #1B1815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Bernie's Tune</span>
+      <span style="width: 40px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 17px; font-weight: 500; line-height: 22px; color: #1B1815; white-space: nowrap;">Dm</span>
+      <span style="display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 70px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums; white-space: nowrap;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; display: block;"><path d="M7 14l5-5 5 5"></path></svg><span>184 bpm</span></span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 55px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span style="width: 74px; flex: none; text-align: right; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Slower</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Saved offline" style="flex: none; display: block; color: #1B1815;"><circle cx="12" cy="12" r="8" fill="#1B1815" stroke="#1B1815"></circle><path d="M8.3 12.1l2.6 2.6 4.8-5.4" stroke="#F7F4EE"></path></svg>
+      <span style="width: 18px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums;">6</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 18px; font-weight: 500; line-height: 25px; color: #1B1815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">But Not for Me</span>
+      <span style="width: 40px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 17px; font-weight: 500; line-height: 22px; color: #1B1815; white-space: nowrap;">E<span style="font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;">♭</span></span>
+      <span style="display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 70px; flex: none; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums; white-space: nowrap;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; display: block;"><path d="M7 10l5 5 5-5"></path></svg><span>108 bpm</span></span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 55px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span style="width: 74px; flex: none; text-align: right; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Octave</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Saved offline" style="flex: none; display: block; color: #1B1815;"><circle cx="12" cy="12" r="8" fill="#1B1815" stroke="#1B1815"></circle><path d="M8.3 12.1l2.6 2.6 4.8-5.4" stroke="#F7F4EE"></path></svg>
+      <span style="width: 18px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums;">7</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 18px; font-weight: 500; line-height: 25px; color: #1B1815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Body and Soul</span>
+      <span style="flex: none; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #1B1815; white-space: nowrap;">+1 oct</span>
+      <span style="width: 40px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 17px; font-weight: 500; line-height: 22px; color: #1B1815; white-space: nowrap;">D<span style="font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;">♭</span></span>
+      <span style="width: 70px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; color: #504D49; font-variant-numeric: tabular-nums; white-space: nowrap;">60 bpm</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 55px; flex: none; box-sizing: border-box; border-bottom: 1px solid #C7C4BE;">
+      <span style="width: 74px; flex: none; text-align: right; font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #6A6763;">Chips</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Saved offline" style="flex: none; display: block; color: #1B1815;"><circle cx="12" cy="12" r="8" fill="#1B1815" stroke="#1B1815"></circle><path d="M8.3 12.1l2.6 2.6 4.8-5.4" stroke="#F7F4EE"></path></svg>
+      <span style="width: 18px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; color: #1B1815; font-variant-numeric: tabular-nums;">8</span>
+      <span style="flex: 1; min-width: 0; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 18px; font-weight: 500; line-height: 25px; color: #1B1815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Alone Together</span>
+      <span style="display: flex; align-items: center; gap: 8px; flex: none;"><span style="font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #504D49; white-space: nowrap;">French</span><span style="font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; color: #504D49; white-space: nowrap;">Chart Dm</span></span>
+      <span style="width: 40px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 17px; font-weight: 500; line-height: 22px; color: #1B1815; white-space: nowrap;">Gm</span>
+      <span style="width: 70px; flex: none; text-align: right; font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; color: #504D49; font-variant-numeric: tabular-nums; white-space: nowrap;">126 bpm</span>
+    </div>
+
+  </div>
+  <div style="font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 400; line-height: 18px; color: #6A6763; padding-top: 6px;">One icon column at the left edge carries the offline story: filled disc means it's on the iPad, dashed ring means not yet, danger ring means it failed.</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<!--
+  Gate C soak page (render on device, #834, Task 3.6): N compiles of public-domain charts through
+  the LilyPond engine in one tab, for Safari on an iPad, which cannot run scripts/lilypond-engine/soak.mjs.
+  A Vite entry (vite.config.ts build.rollupOptions.input), served at /engine/soak.html: under /engine/
+  so the SPA rewrite and the service worker's navigation fallback leave it alone, and outside
+  /engine/lilypond/ so it is neither cached as immutable nor runtime-cached by the service worker.
+  Every string it shows is in src/engine/lilypond/soakCopy.ts; the shell is soakPage.ts.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title></title>
+<style>
+  :root { color-scheme: light dark; --fail: #b3261e; --rule: color-mix(in srgb, currentColor 20%, transparent); }
+  @media (prefers-color-scheme: dark) { :root { --fail: #ff8a80; } }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 1.5rem auto; padding: 0 1rem; background: Canvas; color: CanvasText; }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 1rem 0; }
+  .controls input { width: 6rem; font: inherit; padding: 0.3rem 0.4rem; }
+  .controls button { font: inherit; padding: 0.4rem 1rem; }
+  .summary { font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  td.num { text-align: right; white-space: nowrap; }
+  tr.fail td { color: var(--fail); }
+  textarea { width: 100%; min-height: 10rem; font: 12px/1.4 ui-monospace, monospace; }
+</style>
+</head>
+<body data-soak="idle">
+<h1 id="soak-title"></h1>
+<p id="soak-intro"></p>
+<p id="soak-keep-awake"></p>
+<div class="controls">
+  <label id="soak-count-label" for="soak-count"></label>
+  <input id="soak-count" type="text" inputmode="numeric" autocomplete="off">
+  <button id="soak-start" type="button"></button>
+  <button id="soak-copy" type="button" disabled></button>
+</div>
+<p id="soak-status" role="status" aria-live="polite"></p>
+<p id="soak-summary" class="summary"></p>
+<textarea id="soak-fallback" readonly hidden></textarea>
+<div class="table-wrap">
+  <table>
+    <thead><tr id="soak-head"></tr></thead>
+    <tbody id="soak-rows"></tbody>
+  </table>
+</div>
+<script type="module" src="/src/engine/lilypond/soakPage.ts"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+**/node_modules/
+npm-debug.log
+
+# Not in the backend image: the Dockerfile copies named root modules,
+# lilypond/, custom-charts/Core and two lilypond-data/Wrappers JSON files.
+# Without these a local `fly deploy` uploads a 1.3 GB context (frontend and
+# rules-tests node_modules, the barstock-core Rust target).
+frontend/
+rules-tests/
+barstock-core/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Cache
+cache/
+catalog.json
+
+# Symlinks (local only)
+Alto Voice
+Baritone Voice
+Standard
+Others
+Midi
+
+# Documentation
+*.md
+!README.md

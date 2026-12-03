@@ -1,0 +1,71 @@
+// Chart library model, stage 1: the one place a setlist row's pointer fields
+// are built. Every writer of rows (both viewers' Add to Setlist, search inside
+// a setlist, My Compositions, Copy, JSON import, bundle import) goes through
+// `rowPointer`; `buildItem` in setlistFirestoreService.ts accepts nothing else.
+// Browse's new setlist from the songs shown (#943) builds its rows outside
+// `buildItem`, in `itemsFromBrowseRows`, and takes its pointer from here too.
+//
+// Stage 1 ruling 4: a row for a Drive chart still writes `songID: drv:<file id>`,
+// plus `chartId` when the holding already has one. Ids are minted at export.
+
+import { isUploadedPdfSong, type SongSummary } from '@/types/catalog';
+import type { WrittenRowPointer } from '@/types/chartRef';
+import { normalizeKeyToApi } from '@/utils/keyConvert';
+import { findRowForOpenSong } from './chartHolding';
+
+export function rowPointer(fields: { songTitle: string; songID?: string | null; chartId?: string | null; pdfSha256?: string | null; pdfKey?: string | null }): WrittenRowPointer {
+  return {
+    songTitle: fields.songTitle,
+    ...(fields.songID ? { songID: fields.songID } : {}),
+    ...(fields.chartId ? { chartId: fields.chartId } : {}),
+    ...(fields.pdfSha256 ? { pdfSha256: fields.pdfSha256 } : {}),
+    ...(fields.pdfKey ? { pdfKey: fields.pdfKey } : {}),
+  } as WrittenRowPointer;
+}
+
+/**
+ * An uploaded PDF entry's own key in API form, or undefined for a PDF with no
+ * key and for every score. A row stores it (`pdfKey`), and a PDF standing in
+ * for a row compares it, in this one form.
+ */
+export function uploadedPdfKey(entry: SongSummary | undefined): string | undefined {
+  return entry && isUploadedPdfSong(entry) && entry.default_key ? normalizeKeyToApi(entry.default_key) : undefined;
+}
+
+/** An uploaded PDF entry's file hash, the only entry kind a row stores one for (chart import Phase 3, Part B). Its key rides beside it (`uploadedPdfKey`). */
+function pdfSha256Of(entry: SongSummary | undefined): string | undefined {
+  return entry && isUploadedPdfSong(entry) ? entry.chart_sha256 || undefined : undefined;
+}
+
+/** From a shelf entry (search inside a setlist). `songTitle` defaults to the entry's own. */
+export function rowPointerForEntry(entry: SongSummary, songTitle: string = entry.title): WrittenRowPointer {
+  return rowPointer({ songTitle, songID: entry.song_id, chartId: entry.chart_id, pdfSha256: pdfSha256Of(entry), pdfKey: uploadedPdfKey(entry) });
+}
+
+/**
+ * From a chart open in a viewer, which knows its title and songID but not the
+ * shelf. The chart id comes only from the entry that songID names, never from
+ * a same-titled one; on the render switch that is the Drive row standing in
+ * for a dropped hosted row (findRowForOpenSong).
+ */
+export function rowPointerForOpenChart(
+  open: { songTitle: string; songID?: string | null },
+  shelf: readonly SongSummary[],
+): WrittenRowPointer {
+  const entry = findRowForOpenSong(shelf, open.songID, open.songTitle);
+  return rowPointer({ songTitle: open.songTitle, songID: open.songID, chartId: entry?.chart_id, pdfSha256: pdfSha256Of(entry), pdfKey: uploadedPdfKey(entry) });
+}
+
+/**
+ * The version (`chart_sha256`) of a chart open in a viewer, from the same
+ * entry `rowPointerForOpenChart` takes its chart id from: the one its songID
+ * names, never a same-titled one. A Groove Sync leader broadcasts it with the
+ * chart id (#683). Undefined with no songID, no entry or no version.
+ */
+export function chartVersionOfOpenChart(
+  open: { songTitle: string; songID?: string | null },
+  shelf: readonly SongSummary[],
+): string | undefined {
+  const entry = findRowForOpenSong(shelf, open.songID, open.songTitle);
+  return entry?.chart_sha256 || undefined;
+}

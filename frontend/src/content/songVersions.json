@@ -1,0 +1,28 @@
+{
+  "count": { "one": "1 version", "many": "{count} versions" },
+  "rowButton": "{count} versions of {title}",
+  "kind": { "score": "Score", "pdf": "PDF" },
+  "whose": { "own": "Yours", "catalog": "Catalog" },
+  "standIn": {
+    "own": "Your own chart of {title}",
+    "ownKeys": "Your own chart of {title}: yours in {own}, the leader's in {theirs}",
+    "catalog": "The catalog's chart of {title}",
+    "rowOwn": "Your own chart",
+    "rowOwnKeys": "Your own chart, in {own}; the setlist has {theirs}",
+    "rowCatalog": "The catalog's chart"
+  },
+  "menuRow": "Versions",
+  "opening": "Opening this version…",
+  "dialog": {
+    "heading": "Versions of {title}",
+    "intro": "Tap a version to open it.",
+    "firstMark": "Opens first",
+    "defaultMark": "Your default",
+    "openMark": "Open now",
+    "makeDefault": "Make default",
+    "makeDefaultLabel": "Make default: {line}",
+    "clearDefault": "Clear default",
+    "pinFailed": "Couldn't save your default. Check your connection and try again.",
+    "close": "Close"
+  }
+}

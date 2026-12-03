@@ -1,0 +1,51 @@
+<!doctype html>
+<!--
+  Book spike page (#1014): one LilyPond \book of N public-domain charts compiled twice in one tab,
+  to learn whether a setlist can be made into a book PDF on a device. A Vite entry
+  (vite.config.ts build.rollupOptions.input), served at /engine/book-spike.html for the same reasons
+  as soak.html. Every string it shows is in src/engine/lilypond/bookSpikeCopy.ts; the shell is
+  bookSpikePage.ts. A spike: delete it once the question is answered.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title></title>
+<style>
+  :root { color-scheme: light dark; --fail: #b3261e; --rule: color-mix(in srgb, currentColor 20%, transparent); }
+  @media (prefers-color-scheme: dark) { :root { --fail: #ff8a80; } }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 1.5rem auto; padding: 0 1rem; background: Canvas; color: CanvasText; }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 1rem 0; }
+  .controls input { width: 6rem; font: inherit; padding: 0.3rem 0.4rem; }
+  .controls button { font: inherit; padding: 0.4rem 1rem; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  td.num { text-align: right; white-space: nowrap; }
+  tr.fail td { color: var(--fail); }
+  textarea { width: 100%; min-height: 10rem; font: 12px/1.4 ui-monospace, monospace; }
+</style>
+</head>
+<body data-spike="idle">
+<h1 id="spike-title"></h1>
+<p id="spike-intro"></p>
+<p id="spike-keep-awake"></p>
+<div class="controls">
+  <label id="spike-count-label" for="spike-count"></label>
+  <input id="spike-count" type="text" inputmode="numeric" autocomplete="off">
+  <button id="spike-start" type="button"></button>
+  <button id="spike-copy" type="button" disabled></button>
+</div>
+<p id="spike-status" role="status" aria-live="polite"></p>
+<p id="spike-links"></p>
+<textarea id="spike-fallback" readonly hidden></textarea>
+<div class="table-wrap">
+  <table>
+    <thead><tr id="spike-head"></tr></thead>
+    <tbody id="spike-rows"></tbody>
+  </table>
+</div>
+<script type="module" src="/src/engine/lilypond/bookSpikePage.ts"></script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+import 'fake-indexeddb/auto';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { createScoreMirror, InMemoryScoreMirror, MIRROR_PDF_MAX_ENTRIES } from './scoreMirror';
+import type { MirroredScore, ScoreMirror } from './scoreMirror';
+import { parseCoreForm } from '@/lib/coreForm';
+import type { CoreForm } from '@/lib/coreForm';
+import canthelp from '@/lib/__fixtures__/coreForms/canthelp.json';
+
+const score = (key: string, over: Partial<MirroredScore> = {}): MirroredScore => ({
+  key, fileId: `file-${key}`, form: 'lilypond', version: 'abc', updatedAt: '2026-01-01T00:00:00Z', text: `\\score ${key}`, ...over,
+});
+const pdf = (fileId: string, lastUsedAt: number) => ({ fileId, blob: new Blob([fileId]), lastUsedAt });
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('score mirror', () => {
+  it('round-trip scores, include set and a PDF through fake-indexeddb', async () => {
+    const m = createScoreMirror('rt-' + Math.random());
+    await m.putScores([score('a'), score('b', { baseOctave: 1, release: 3 })]);
+    expect(await m.getScore('a')).toEqual(score('a'));
+    expect((await m.getScore('b'))?.baseOctave).toBe(1);
+    expect(await m.getScore('zzz')).toBeUndefined();
+    expect((await m.listHeads()).map(h => h.key).sort()).toEqual(['a', 'b']);
+    expect((await m.listHeads())[0]).toEqual({ key: 'a', fileId: 'file-a', version: 'abc', updatedAt: '2026-01-01T00:00:00Z' });
+    await m.deleteScores(['a']);
+    expect(await m.getScore('a')).toBeUndefined();
+
+    await m.putInclude({ includeVersion: 'v1', release: 2, files: { 'x.ily': 'body' } });
+    expect(await m.getInclude('v1')).toEqual({ includeVersion: 'v1', release: 2, files: { 'x.ily': 'body' } });
+    expect(await m.getInclude('nope')).toBeUndefined();
+
+    await m.putPdf(pdf('p1', 5));
+    const got = await m.getPdf('p1');
+    expect(got?.fileId).toBe('p1');
+    expect(got?.blob.size).toBe(2);
+    expect(await m.getPdf('none')).toBeUndefined();
+  });
+
+  async function findByChartIdCheck(m: ScoreMirror) {
+    await m.putScores([
+      score('drv:f3', { fileId: 'f3', chartId: 'eric/x', version: '' }),
+      score('drv:f2', { fileId: 'f2', chartId: 'eric/x', version: 'h' }),
+      score('drv:f1', { fileId: 'f1', chartId: 'eric/x', version: '' }),
+      score('drv:f4', { fileId: 'f4', chartId: 'eric/y', version: 'h' }),
+      score('drv:f5', { fileId: 'f5' }),
+    ]);
+    expect((await m.findByChartId('eric/x')).map(s => s.key)).toEqual(['drv:f2', 'drv:f1', 'drv:f3']);
+    expect((await m.findByChartId('eric/x'))[0]).toEqual(score('drv:f2', { fileId: 'f2', chartId: 'eric/x', version: 'h' }));
+    expect(await m.findByChartId('nobody')).toEqual([]);
+    // Two copies of one chart id are two scores: both listed as heads.
+    expect((await m.listHeads()).filter(h => ['drv:f1', 'drv:f2', 'drv:f3'].includes(h.key))).toHaveLength(3);
+  }
+
+  it('findByChartId returns every copy, pristine first, through fake-indexeddb', async () => {
+    await findByChartIdCheck(createScoreMirror('fbc-' + Math.random()));
+  });
+
+  it('InMemoryScoreMirror.findByChartId applies the same order', async () => {
+    await findByChartIdCheck(new InMemoryScoreMirror());
+  });
+
+  async function evictionCheck(m: ScoreMirror) {
+    for (let i = 0; i < MIRROR_PDF_MAX_ENTRIES; i++) await m.putPdf(pdf(`p${i}`, i + 1));
+    await m.putPdf(pdf('extra', 1000));
+    expect(await m.getPdf('p0')).toBeUndefined();
+    expect(await m.getPdf('p1')).toBeDefined();
+    expect(await m.getPdf('extra')).toBeDefined();
+  }
+
+  it('putPdf evicts the least recently used past the cap', async () => {
+    await evictionCheck(createScoreMirror('lru-' + Math.random()));
+  });
+
+  it('InMemoryScoreMirror applies the same LRU rule', async () => {
+    await evictionCheck(new InMemoryScoreMirror());
+  });
+
+  it('createScoreMirror resolves to a no-op mirror when indexedDB is unavailable', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const m = createScoreMirror('none');
+    await expect(m.putScores([score('a')])).resolves.toBeUndefined();
+    expect(await m.getScore('a')).toBeUndefined();
+    expect(await m.listHeads()).toEqual([]);
+    expect(await m.findByChartId('x')).toEqual([]);
+    await expect(m.putPdf(pdf('p', 1))).resolves.toBeUndefined();
+    expect(await m.getPdf('p')).toBeUndefined();
+  });
+});
+
+describe('deletePdf: a kept PDF goes when its Drive file does', () => {
+  async function deleteCheck(m: ScoreMirror) {
+    await m.putPdf(pdf('p1', 1));
+    await m.putPdf(pdf('p2', 2));
+    await m.deletePdf('p1');
+    expect(await m.getPdf('p1')).toBeUndefined();
+    expect(await m.getPdf('p2')).toBeDefined();
+    await expect(m.deletePdf('never-held')).resolves.toBeUndefined();
+  }
+  it('through fake-indexeddb', async () => { await deleteCheck(createScoreMirror('pdfs-' + Math.random())); });
+  it('InMemoryScoreMirror applies the same rule', async () => { await deleteCheck(new InMemoryScoreMirror()); });
+  it('resolves with no IndexedDB', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    await expect(createScoreMirror('none-pdfs').deletePdf('p')).resolves.toBeUndefined();
+  });
+});
+
+describe('fillScore: the Drive fill reads and writes in one step (Task 2.10)', () => {
+  it.each([
+    ['fake-indexeddb', () => createScoreMirror('fill-' + Math.random())],
+    ['in memory', () => new InMemoryScoreMirror()],
+  ] as Array<[string, () => ScoreMirror]>)('%s: a same-version copy keeps its bundle fields, another version loses them', async (_name, make) => {
+    const m = make();
+    await m.putScores([score('a', { baseOctave: 1, release: 3, includeVersion: 'iv1' })]);
+    await m.fillScore(score('a', { updatedAt: '2026-02-01T00:00:00Z' }));
+    expect(await m.getScore('a')).toEqual(score('a', { updatedAt: '2026-02-01T00:00:00Z', baseOctave: 1, release: 3, includeVersion: 'iv1' }));
+    await m.fillScore(score('a', { version: 'def', text: 'new text' }));
+    expect(await m.getScore('a')).toEqual(score('a', { version: 'def', text: 'new text' }));
+    await m.fillScore(score('b'));
+    expect(await m.getScore('b')).toEqual(score('b'));
+  });
+});
+
+describe('heads carry the include version', () => {
+  it.each([
+    ['fake-indexeddb', () => createScoreMirror('headiv-' + Math.random())],
+    ['in memory', () => new InMemoryScoreMirror()],
+  ] as Array<[string, () => ScoreMirror]>)('%s: a head carries the score\'s includeVersion, and a score without one has no such key', async (_name, make) => {
+    const m = make();
+    await m.putScores([score('a', { includeVersion: 'v1' }), score('b')]);
+    const heads = await m.listHeads();
+    expect(heads.find(h => h.key === 'a')?.includeVersion).toBe('v1');
+    expect(heads.find(h => h.key === 'b')).not.toHaveProperty('includeVersion');
+  });
+});
+
+describe('pending scores (a bundle import ahead of Drive)', () => {
+  it.each([
+    ['fake-indexeddb', () => createScoreMirror('pend-' + Math.random())],
+    ['in memory', () => new InMemoryScoreMirror()],
+  ] as Array<[string, () => ScoreMirror]>)('%s: listHeads returns pendingSince; the fill of the listed file clears it', async (_name, make) => {
+    const m = make();
+    const since = '2026-11-06T12:00:00.000Z';
+    await m.putScores([score('a', { updatedAt: '', pendingSince: since, release: 4 }), score('b')]);
+    const heads = await m.listHeads();
+    expect(heads.find(h => h.key === 'a')).toEqual({ key: 'a', fileId: 'file-a', version: 'abc', updatedAt: '', pendingSince: since });
+    expect(heads.find(h => h.key === 'b')).not.toHaveProperty('pendingSince');
+    await m.fillScore(score('a', { updatedAt: '2026-11-06T12:00:05.000Z' }));
+    expect(await m.getScore('a')).toEqual(score('a', { updatedAt: '2026-11-06T12:00:05.000Z', release: 4 }));
+    expect((await m.listHeads()).find(h => h.key === 'a')).not.toHaveProperty('pendingSince');
+  });
+});
+
+describe('putScoresIfUnchanged: a put guarded by what the caller saw', () => {
+  it.each([
+    ['fake-indexeddb', () => createScoreMirror('guard-' + Math.random())],
+    ['in memory', () => new InMemoryScoreMirror()],
+  ] as Array<[string, () => ScoreMirror]>)('%s: writes only keys still absent or still at the seen version and updatedAt', async (_name, make) => {
+    const m = make();
+    const T = '2026-01-01T00:00:00Z';
+    // The caller saw: a and b absent, c and d at abc/T, e at abc/T.
+    await m.putScores([score('b', { version: 'newer', text: 'sync' }), score('c'), score('d', { updatedAt: '2026-02-01T00:00:00Z' })]);
+    // Meanwhile a sync stored b, rewrote d, and dropped e (never put here).
+    const seed = (key: string) => score(key, { version: 'rel', text: `release ${key}` });
+    const skipped = await m.putScoresIfUnchanged([
+      { score: seed('a'), prior: null },
+      { score: seed('b'), prior: null },
+      { score: seed('c'), prior: { version: 'abc', updatedAt: T } },
+      { score: seed('d'), prior: { version: 'abc', updatedAt: T } },
+      { score: seed('e'), prior: { version: 'abc', updatedAt: T } },
+    ]);
+    expect([...skipped].sort()).toEqual(['b', 'd', 'e']);
+    expect(await m.getScore('a')).toEqual(seed('a'));
+    expect(await m.getScore('b')).toEqual(score('b', { version: 'newer', text: 'sync' }));
+    expect(await m.getScore('c')).toEqual(seed('c'));
+    expect(await m.getScore('d')).toEqual(score('d', { updatedAt: '2026-02-01T00:00:00Z' }));
+    expect(await m.getScore('e')).toBeUndefined();
+  });
+
+  it.each([
+    ['fake-indexeddb', () => createScoreMirror('guard-same-' + Math.random())],
+    ['in memory', () => new InMemoryScoreMirror()],
+  ] as Array<[string, () => ScoreMirror]>)('%s: a key a sync filled with the write\'s own version and updatedAt still takes the write', async (_name, make) => {
+    const m = make();
+    // The caller saw f absent; a sync then stored the same bytes without the bundle fields.
+    await m.putScores([score('f', { version: 'rel', text: 'release f' })]);
+    const write = score('f', { version: 'rel', text: 'release f', baseOctave: 1, release: 2 });
+    expect(await m.putScoresIfUnchanged([{ score: write, prior: null }])).toEqual([]);
+    expect(await m.getScore('f')).toEqual(write);
+  });
+
+  it('with no IndexedDB writes nothing and reports nothing stale', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const m = createScoreMirror('none-guard');
+    expect(await m.putScoresIfUnchanged([{ score: score('a'), prior: null }])).toEqual([]);
+    expect(await m.getScore('a')).toBeUndefined();
+  });
+});
+
+describe('mergeScoreFields: an atomic, version-guarded merge', () => {
+  async function mergeCheck(m: ScoreMirror) {
+    await m.putScores([score('a'), score('b')]);
+    // Both were read at version 'abc'; a sync stores new bytes for b before the merge lands, and c was deleted.
+    await m.putScores([score('b', { version: 'new', text: 'new text' })]);
+    const fields = { release: 2, includeVersion: 'inc-2', baseOctave: 1 };
+    // The count is of merges applied: a only (#916).
+    expect(await m.mergeScoreFields([
+      { key: 'a', version: 'abc', fields },
+      { key: 'b', version: 'abc', fields },
+      { key: 'c', version: 'abc', fields },
+    ])).toBe(1);
+    expect(await m.mergeScoreFields([])).toBe(0);
+    expect(await m.getScore('a')).toEqual(score('a', fields));
+    expect(await m.getScore('b')).toEqual(score('b', { version: 'new', text: 'new text' }));
+    expect(await m.getScore('c')).toBeUndefined();
+  }
+  it('through fake-indexeddb', async () => { await mergeCheck(createScoreMirror('merge-' + Math.random())); });
+  it('InMemoryScoreMirror applies the same rule', async () => { await mergeCheck(new InMemoryScoreMirror()); });
+  it('applies none with no IndexedDB', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    expect(await createScoreMirror('none-merge').mergeScoreFields([{ key: 'a', version: 'abc', fields: { release: 2 } }])).toBe(0);
+  });
+});
+
+describe('strict: the reads and the merge a caller must not mistake for empty (#916)', () => {
+  const failOnce = (method: 'get' | 'getAll' | 'put') =>
+    vi.spyOn(IDBObjectStore.prototype, method).mockImplementationOnce(() => { throw new Error('disk'); });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('the plain methods swallow a storage failure; the strict ones reject', async () => {
+    const m = createScoreMirror('strict-' + Math.random());
+    await m.putScores([score('a')]);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    failOnce('getAll');
+    expect(await m.listHeads()).toEqual([]);
+    failOnce('getAll');
+    await expect(m.strict!.listHeads()).rejects.toThrow('disk');
+    failOnce('get');
+    expect(await m.getScore('a')).toBeUndefined();
+    failOnce('get');
+    await expect(m.strict!.getScore('a')).rejects.toThrow('disk');
+    const merge = [{ key: 'a', version: 'abc', fields: { includeVersion: 'inc-2' } }];
+    failOnce('put');
+    expect(await m.mergeScoreFields(merge)).toBe(0);
+    failOnce('put');
+    await expect(m.strict!.mergeScoreFields(merge)).rejects.toThrow('disk');
+    expect((await m.getScore('a'))!.includeVersion).toBeUndefined();
+  });
+
+  it('answers as the plain methods when storage works, a version-guarded skip included', async () => {
+    const m = createScoreMirror('strict-' + Math.random());
+    await m.putScores([score('a'), score('b', { version: 'new' })]);
+    expect((await m.strict!.listHeads()).map((h) => h.key).sort()).toEqual(['a', 'b']);
+    expect(await m.strict!.getScore('zzz')).toBeUndefined();
+    const fields = { includeVersion: 'inc-2' };
+    expect(await m.strict!.mergeScoreFields([{ key: 'a', version: 'abc', fields }, { key: 'b', version: 'abc', fields }])).toBe(1);
+  });
+
+  it('with no IndexedDB there is nothing to fail: empty answers, no rejection', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const m = createScoreMirror('strict-none');
+    expect(await m.strict!.listHeads()).toEqual([]);
+    expect(await m.strict!.getScore('a')).toBeUndefined();
+    expect(await m.strict!.mergeScoreFields([{ key: 'a', version: 'abc', fields: {} }])).toBe(0);
+  });
+});
+
+describe('forms store: a second database beside the mirror (#1087)', () => {
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+  const formOf = (sha: string): CoreForm => ({ ...parseCoreForm(canthelp)!, coreSha256: sha });
+
+  const rawOpen = (name: string, upgrade?: (db: IDBDatabase) => void): Promise<IDBDatabase> =>
+    new Promise((resolve, reject) => {
+      const req = indexedDB.open(name, 1);
+      req.onupgradeneeded = () => upgrade?.(req.result);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  const makeV1 = (db: IDBDatabase) => {
+    db.createObjectStore('scores', { keyPath: 'key' }).createIndex('chartId', 'chartId');
+    db.createObjectStore('includes', { keyPath: 'includeVersion' });
+    db.createObjectStore('pdfs', { keyPath: 'fileId' });
+  };
+  const rawPut = (db: IDBDatabase, value: MirroredScore): Promise<void> =>
+    new Promise((resolve, reject) => {
+      const tx = db.transaction('scores', 'readwrite');
+      tx.objectStore('scores').put(value);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+
+  it.each([
+    ['fake-indexeddb', () => createScoreMirror('forms-' + Math.random())],
+    ['in memory', () => new InMemoryScoreMirror()],
+  ] as Array<[string, () => ScoreMirror]>)('%s: forms round-trip', async (_name, make) => {
+    const m = make();
+    await m.putForms([formOf(A), formOf(B)]);
+    expect(await m.getForm(A)).toEqual(formOf(A));
+    expect([...(await m.listFormKeys())].sort()).toEqual([A, B]);
+    await m.deleteForms([A]);
+    expect(await m.listFormKeys()).toEqual([B]);
+    expect(await m.getForm(A)).toBeUndefined();
+    expect(await m.getForm('c'.repeat(64))).toBeUndefined();
+    await m.putForms([{ ...formOf(A), schema: 2 } as unknown as CoreForm]);
+    expect(await m.getForm(A)).toBeUndefined();
+  });
+
+  it('a version-1 mirror with data opens unchanged, and forms land beside it', async () => {
+    const name = 'forms-v1-' + Math.random();
+    const raw = await rawOpen(name, makeV1);
+    await rawPut(raw, score('a'));
+    raw.close();
+    const m = createScoreMirror(name);
+    expect(await m.getScore('a')).toEqual(score('a'));
+    await m.putForms([formOf(A)]);
+    expect(await m.getForm(A)).toEqual(formOf(A));
+    const check = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(name);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    expect(check.version).toBe(1);
+    expect(check.objectStoreNames.contains('forms')).toBe(false);
+    check.close();
+  });
+
+  it('an old tab\'s open connection blocks nothing', async () => {
+    const name = 'forms-old-tab-' + Math.random();
+    const raw = await rawOpen(name, makeV1);
+    await rawPut(raw, score('a'));
+    const m = createScoreMirror(name);
+    expect(await m.getScore('a')).toEqual(score('a'));
+    await m.putForms([formOf(A)]);
+    expect(await m.getForm(A)).toEqual(formOf(A));
+    raw.close();
+  });
+
+  it('with no IndexedDB the four methods answer empty and resolve', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const m = createScoreMirror('forms-none');
+    await expect(m.putForms([formOf(A)])).resolves.toBeUndefined();
+    expect(await m.getForm(A)).toBeUndefined();
+    expect(await m.listFormKeys()).toEqual([]);
+    await expect(m.deleteForms([A])).resolves.toBeUndefined();
+  });
+});

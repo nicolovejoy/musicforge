@@ -1,0 +1,34 @@
+{
+  "_readme": "Feature notes on the How it works page (HowItWorksPage.tsx, section #features). Each sentence was checked against the app code; HowItWorksPage.test.tsx checks that every title renders. Change a sentence only after checking it against the code.",
+  "heading": "What you can do",
+  "items": [
+    {
+      "title": "Search & Play",
+      "text": "Search the songbook by title or composer from the box on Home, or press F to search. Open a chart, then tap the key button to open Chart Options and pick any of the 12 keys."
+    },
+    {
+      "title": "Transposition",
+      "text": "Choose your instrument in Settings and lead sheets are engraved for it. Trumpet, clarinet, and tenor and soprano sax read B♭ parts; alto and bari sax read E♭ parts; bass and trombone read bass clef. Chart Options shows your written key next to the concert key."
+    },
+    {
+      "title": "Setlists",
+      "text": "Build a list for a gig: tap Add songs on the setlist page, or Add to Setlist while you are looking at a chart. Each item remembers its own key, octave, tempo and Chart Options, so the list opens the way you set it up. If the setlist is yours, drag the handle to reorder it."
+    },
+    {
+      "title": "Chart Options",
+      "text": "Tap the key button on a chart to open Chart Options: pick the key, move the octave up or down by as much as two, set the tempo, and, on songs that offer them, hide the lyrics, swap the chord voicings (Simple Chords, Bill Evans Chords, Real Book versions and more), or switch the singer's voice or the lyrics language. Every change applies as you tap it. Your key is remembered for the song, and a chart opened from a setlist you own saves each change on that setlist item."
+    },
+    {
+      "title": "Bands",
+      "text": "Create a band in Settings, under Bands, and share its code, its invite link or its QR code; bandmates tap Join Band, or just open the link. Share a setlist with your band and everyone in it can open it, read-only. A bandmate can Copy it to make a setlist of their own, and you can Transfer yours to another band member."
+    },
+    {
+      "title": "Groove Sync",
+      "text": "Lead the band from your own device. Once you are in a band, open a chart, tap Share with band and pick the band. Bandmates see a Join session button on their home page, and after they join, every song you open appears on their screen in your key, engraved for their own instrument. Open the Sharing menu and tap Stop Sharing to end it."
+    },
+    {
+      "title": "SongForge",
+      "text": "Write your own chord charts in plain-text BarStock format, with a live preview beside the editor. With Google Drive connected, your drafts and finished charts stay in your own Drive (Save to my charts); without it they stay in your account, and Add to Catalog publishes the chart. Good for originals, tunes the songbook does not have yet, and quick gig sketches."
+    }
+  ]
+}

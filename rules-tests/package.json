@@ -1,0 +1,17 @@
+{
+  "name": "musicforge-rules-tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tests for firestore.rules. Runs against the Firestore emulator, so it is a separate package from frontend/ \u2014 it must not run in the normal `npm test` gate, which has no emulator.",
+  "scripts": {
+    "test": "./run.sh",
+    "test:watch": "./run.sh --watch"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^13.29.1",
+    "vitest": "4.0.18"
+  }
+}

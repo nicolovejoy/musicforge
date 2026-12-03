@@ -1,0 +1,20 @@
+{
+  "framework": "vite",
+  "buildCommand": "node scripts/vercel-build.mjs",
+  "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/camp", "destination": "/how-it-works", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://musicforge.fly.dev/api/:path*" },
+    { "source": "/__/auth/:path*", "destination": "https://jazz-picker.firebaseapp.com/__/auth/:path*" },
+    { "source": "/how-it-works", "destination": "/how-it-works.html" },
+    { "source": "/((?!engine/).*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/engine/lilypond/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ]
+}

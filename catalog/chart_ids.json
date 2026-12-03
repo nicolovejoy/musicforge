@@ -1,0 +1,4210 @@
+{
+  "version": 1,
+  "ids": {
+    "2026-06-01T22:14:05.720278Z": {
+      "chartId": "neonscribe/502-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "502 Blues - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:14:47.680265Z": {
+      "chartId": "neonscribe/a-beautiful-friendship",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Beautiful Friendship - Ly Core - C.ly"
+    },
+    "2026-06-01T22:15:01.834389Z": {
+      "chartId": "neonscribe/a-child-is-born",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Child Is Born - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:15:01.874432Z": {
+      "chartId": "neonscribe/a-felicidade",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Felicidade - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:15:01.913808Z": {
+      "chartId": "neonscribe/a-fine-romance",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Fine Romance - Ly Core - C.ly"
+    },
+    "2026-06-01T22:15:01.972534Z": {
+      "chartId": "neonscribe/a-foggy-day",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Foggy Day - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:23.626162Z": {
+      "chartId": "neonscribe/a-ghost-of-a-chance",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Ghost of a Chance - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:23.668603Z": {
+      "chartId": "neonscribe/a-hundred-years-from-today",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Hundred Years From Today - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:23.709589Z": {
+      "chartId": "neonscribe/a-kiss-to-build-a-dream-on",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Kiss to Build a Dream On - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:23.749093Z": {
+      "chartId": "neonscribe/a-night-in-tunisia",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Night in Tunisia - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:23.80641Z": {
+      "chartId": "neonscribe/a-nightingale-sang-in-berkeley-square",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Nightingale Sang in Berkeley Square - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:23.844529Z": {
+      "chartId": "neonscribe/a-sleepin-bee",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "A Sleepin' Bee - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:23.885726Z": {
+      "chartId": "neonscribe/across-the-alley-from-the-alamo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Across the Alley From the Alamo - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:23.966804Z": {
+      "chartId": "neonscribe/after-you-ve-gone",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "After You've Gone - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:24.007736Z": {
+      "chartId": "neonscribe/afternoon-in-paris",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Afternoon in Paris - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:24.048466Z": {
+      "chartId": "neonscribe/agua-de-beber",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Agua de Beber - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:24.087337Z": {
+      "chartId": "neonscribe/ain-t-misbehavin",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ain't Misbehavin' - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:24.125647Z": {
+      "chartId": "neonscribe/ain-t-nothin-like-christmas",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ain't Nothin' Like Christmas - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:24.165093Z": {
+      "chartId": "neonscribe/ain-t-she-sweet",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ain't She Sweet - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:24.206116Z": {
+      "chartId": "neonscribe/airegin",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Airegin - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:24.248874Z": {
+      "chartId": "neonscribe/alice-in-wonderland",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Alice in Wonderland - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:24.290189Z": {
+      "chartId": "neonscribe/all-alone-left-alone",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "All Alone (Left Alone) - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:24.330816Z": {
+      "chartId": "neonscribe/all-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "All Blues - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:24.370417Z": {
+      "chartId": "neonscribe/all-of-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "All of Me - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:24.412564Z": {
+      "chartId": "neonscribe/all-of-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "All of You - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:24.454948Z": {
+      "chartId": "neonscribe/all-the-things-you-are",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "All the Things You Are - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:24.4982Z": {
+      "chartId": "neonscribe/almost-blue",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Almost Blue - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:24.561379Z": {
+      "chartId": "neonscribe/almost-like-being-in-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Almost Like Being in Love - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:24.6038Z": {
+      "chartId": "neonscribe/alone-together",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Alone Together - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:24.646341Z": {
+      "chartId": "neonscribe/along-came-betty",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Along Came Betty - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:24.690751Z": {
+      "chartId": "neonscribe/alright-okay-you-win",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Alright Okay You Win - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:24.739311Z": {
+      "chartId": "neonscribe/always-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Always Swing - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:24.785327Z": {
+      "chartId": "neonscribe/always-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Always Waltz - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:24.832183Z": {
+      "chartId": "neonscribe/am-i-blue",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Am I Blue - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:24.87613Z": {
+      "chartId": "neonscribe/angel-eyes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Angel Eyes - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:24.919421Z": {
+      "chartId": "neonscribe/angel-from-montgomery",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Angel From Montgomery - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:24.965888Z": {
+      "chartId": "neonscribe/anthropology",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Anthropology - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:25.007553Z": {
+      "chartId": "neonscribe/any-time",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Any Time - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:25.052596Z": {
+      "chartId": "neonscribe/anything-goes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Anything Goes - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:25.096869Z": {
+      "chartId": "neonscribe/apache",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Apache - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:25.138715Z": {
+      "chartId": "neonscribe/april-in-paris",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "April in Paris - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:25.181413Z": {
+      "chartId": "neonscribe/are-you-lonesome-tonight",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Are You Lonesome Tonight - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:25.223491Z": {
+      "chartId": "neonscribe/artillerie-lourde",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Artillerie Lourde - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:25.263696Z": {
+      "chartId": "neonscribe/as-time-goes-by",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "As Time Goes By - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:25.323795Z": {
+      "chartId": "neonscribe/ashokan-farewell",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ashokan Farewell - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:25.365717Z": {
+      "chartId": "neonscribe/ask-me-now",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ask Me Now - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:25.4062Z": {
+      "chartId": "neonscribe/at-last",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "At Last - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:25.450611Z": {
+      "chartId": "neonscribe/at-sundown",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "At Sundown - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:25.497604Z": {
+      "chartId": "neonscribe/au-privave",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Au Privave - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:25.540026Z": {
+      "chartId": "neonscribe/autumn-leaves",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Autumn Leaves - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:25.58228Z": {
+      "chartId": "neonscribe/autumn-in-new-york",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Autumn in New York - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:25.625237Z": {
+      "chartId": "neonscribe/avalon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Avalon - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:25.670829Z": {
+      "chartId": "neonscribe/baby-elephant-walk",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Baby Elephant Walk - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:25.719385Z": {
+      "chartId": "neonscribe/baby-won-t-you-please-come-home",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Baby Won't You Please Come Home - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:25.766781Z": {
+      "chartId": "neonscribe/baby-it-s-cold-outside",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Baby, It's Cold Outside - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:25.814864Z": {
+      "chartId": "neonscribe/back-home-again-in-turkey",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Back Home Again in Turkey - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:25.861717Z": {
+      "chartId": "neonscribe/back-in-your-own-backyard",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Back in Your Own Backyard - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:25.910727Z": {
+      "chartId": "neonscribe/back-in-the-saddle-again",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Back in the Saddle Again - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:25.955342Z": {
+      "chartId": "neonscribe/bags-groove",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bags Groove - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:26.000532Z": {
+      "chartId": "neonscribe/basin-street-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Basin Street Blues - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:26.044401Z": {
+      "chartId": "neonscribe/batida-diferente",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Batida Diferente - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:26.108982Z": {
+      "chartId": "neonscribe/beale-street-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Beale Street Blues - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:26.153431Z": {
+      "chartId": "neonscribe/beatrice",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Beatrice - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:26.196489Z": {
+      "chartId": "neonscribe/beaumont-rag",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Beaumont Rag - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:26.240339Z": {
+      "chartId": "neonscribe/beautiful-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Beautiful Love - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:26.288887Z": {
+      "chartId": "neonscribe/bei-mir-bist-du-schoen",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bei Mir Bist Du Schoen - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:26.333358Z": {
+      "chartId": "neonscribe/belleville",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Belleville - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:26.377631Z": {
+      "chartId": "neonscribe/bemsha-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bemsha Swing - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:26.420445Z": {
+      "chartId": "neonscribe/bennie-and-the-jets",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bennie and the Jets - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:26.467927Z": {
+      "chartId": "neonscribe/bernie-s-tune",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bernie's Tune - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:26.511658Z": {
+      "chartId": "neonscribe/besame-mucho",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Besame Mucho - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:26.554012Z": {
+      "chartId": "neonscribe/bessie-s-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bessie's Blues - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:26.596087Z": {
+      "chartId": "neonscribe/better-than-anything",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Better Than Anything - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:26.638426Z": {
+      "chartId": "neonscribe/between-the-devil-and-the-deep-blue-sea",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Between the Devil and the Deep Blue Sea - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:26.683428Z": {
+      "chartId": "neonscribe/bewitched",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bewitched - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:26.729694Z": {
+      "chartId": "neonscribe/beyond-the-sea",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Beyond the Sea - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:26.77412Z": {
+      "chartId": "neonscribe/billie-s-bounce",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Billie's Bounce - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:26.818429Z": {
+      "chartId": "neonscribe/birk-s-works",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Birk's Works - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:26.884976Z": {
+      "chartId": "neonscribe/black-coffee",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Black Coffee - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:26.931469Z": {
+      "chartId": "neonscribe/black-orpheus",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Black Orpheus - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:26.976169Z": {
+      "chartId": "neonscribe/blame-it-on-my-youth",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blame It on My Youth - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:27.019348Z": {
+      "chartId": "neonscribe/blue-bossa",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue Bossa - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:27.061676Z": {
+      "chartId": "neonscribe/blue-christmas",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue Christmas - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:27.104404Z": {
+      "chartId": "neonscribe/blue-drag",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue Drag - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:27.14945Z": {
+      "chartId": "neonscribe/blue-lou",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue Lou - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:27.193357Z": {
+      "chartId": "neonscribe/blue-monk",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue Monk - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:27.236044Z": {
+      "chartId": "neonscribe/blue-moon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue Moon - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:27.278957Z": {
+      "chartId": "neonscribe/blue-skies",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue Skies - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:27.322723Z": {
+      "chartId": "neonscribe/blue-train-blue-trane",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue Train (Blue Trane) - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:27.369006Z": {
+      "chartId": "neonscribe/blue-and-sentimental",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue and Sentimental - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:27.413266Z": {
+      "chartId": "neonscribe/blue-in-green",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blue in Green - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:27.458702Z": {
+      "chartId": "neonscribe/blues-march",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blues March - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:27.502259Z": {
+      "chartId": "neonscribe/blues-by-five",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blues by Five - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:27.545473Z": {
+      "chartId": "neonscribe/blues-for-alice",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blues for Alice - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:27.590432Z": {
+      "chartId": "neonscribe/blues-in-the-closet",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blues in the Closet - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:27.654918Z": {
+      "chartId": "neonscribe/blues-in-the-night",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Blues in the Night - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:27.69888Z": {
+      "chartId": "neonscribe/bluesette",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bluesette - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:27.744603Z": {
+      "chartId": "neonscribe/body-and-soul",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Body and Soul - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:27.79167Z": {
+      "chartId": "neonscribe/bohemia-after-dark",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bohemia After Dark - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:27.837015Z": {
+      "chartId": "neonscribe/born-to-be-blue",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Born to Be Blue - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:27.883732Z": {
+      "chartId": "neonscribe/bossa-antigua",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bossa Antigua - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:27.928097Z": {
+      "chartId": "neonscribe/bossa-dorado",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bossa Dorado - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:27.973431Z": {
+      "chartId": "neonscribe/breezin-along-with-the-breeze",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Breezin' Along With the Breeze - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:28.01819Z": {
+      "chartId": "neonscribe/broadway",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Broadway - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:28.061119Z": {
+      "chartId": "neonscribe/bubbles-in-my-beer",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bubbles in My Beer - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:28.103947Z": {
+      "chartId": "neonscribe/buckaroo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Buckaroo - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:28.146253Z": {
+      "chartId": "neonscribe/buckaroo-bass-line",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Buckaroo Bass Line - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:28.189034Z": {
+      "chartId": "neonscribe/bunko",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bunko - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:28.235351Z": {
+      "chartId": "neonscribe/but-beautiful",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "But Beautiful - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:28.280355Z": {
+      "chartId": "neonscribe/but-not-for-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "But Not for Me - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:28.323961Z": {
+      "chartId": "neonscribe/bye-bye-blackbird",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bye Bye Blackbird - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:28.366007Z": {
+      "chartId": "neonscribe/bye-bye-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Bye Bye Blues - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:28.42867Z": {
+      "chartId": "neonscribe/c-jam-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "C Jam Blues - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:28.47165Z": {
+      "chartId": "neonscribe/c-est-si-bon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "C'est Si Bon - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:28.517012Z": {
+      "chartId": "neonscribe/california-stars",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "California Stars - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:28.560394Z": {
+      "chartId": "neonscribe/call-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Call Me - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:28.60319Z": {
+      "chartId": "neonscribe/can-t-help-lovin-dat-man",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Can't Help Lovin' Dat Man - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:28.646226Z": {
+      "chartId": "neonscribe/can-t-we-be-friends",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Can't We Be Friends - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:28.691934Z": {
+      "chartId": "neonscribe/cantaloupe-island",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Cantaloupe Island - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:28.736312Z": {
+      "chartId": "neonscribe/caravan",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Caravan - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:28.782399Z": {
+      "chartId": "neonscribe/cash-on-the-barrelhead",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Cash on the Barrelhead - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:28.826447Z": {
+      "chartId": "neonscribe/castaways",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Castaways - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:28.871784Z": {
+      "chartId": "neonscribe/centerpiece",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Centerpiece - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:28.917368Z": {
+      "chartId": "neonscribe/central-park-west",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Central Park West - Ly Core - B.ly"
+    },
+    "2026-06-01T22:16:28.962233Z": {
+      "chartId": "neonscribe/central-park-west-no-signature",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Central Park West No Signature - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:29.006724Z": {
+      "chartId": "neonscribe/ceora",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ceora - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:29.052666Z": {
+      "chartId": "neonscribe/change-partners",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Change Partners - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:29.10034Z": {
+      "chartId": "neonscribe/charade",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Charade - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:29.144791Z": {
+      "chartId": "neonscribe/cheek-to-cheek",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Cheek to Cheek - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:29.210373Z": {
+      "chartId": "neonscribe/chega-de-saudade",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Chega de Saudade - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:29.256842Z": {
+      "chartId": "neonscribe/chelsea-bridge",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Chelsea Bridge - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:29.301688Z": {
+      "chartId": "neonscribe/cherokee",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Cherokee - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:29.345851Z": {
+      "chartId": "neonscribe/chicago",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Chicago - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:29.389366Z": {
+      "chartId": "neonscribe/chinatown-my-chinatown",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Chinatown, My Chinatown - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:29.433157Z": {
+      "chartId": "neonscribe/chitlins-con-carne",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Chitlins Con Carne - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:29.478443Z": {
+      "chartId": "neonscribe/christmas-time-is-here",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Christmas Time Is Here - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:29.522989Z": {
+      "chartId": "neonscribe/city-lights",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "City Lights - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:29.567367Z": {
+      "chartId": "neonscribe/close-your-eyes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Close Your Eyes - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:29.611221Z": {
+      "chartId": "neonscribe/cold-duck-time",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Cold Duck Time - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:29.65454Z": {
+      "chartId": "neonscribe/come-rain-or-come-shine",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Come Rain or Come Shine - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:29.697164Z": {
+      "chartId": "neonscribe/come-sunday",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Come Sunday - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:29.742535Z": {
+      "chartId": "neonscribe/comes-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Comes Love - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:29.788488Z": {
+      "chartId": "neonscribe/comin-home-baby",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Comin' Home Baby - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:29.834154Z": {
+      "chartId": "neonscribe/con-alma",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Con Alma - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:29.877614Z": {
+      "chartId": "neonscribe/confirmation",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Confirmation - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:29.925446Z": {
+      "chartId": "neonscribe/cool-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Cool Blues - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:29.972309Z": {
+      "chartId": "neonscribe/coquette",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Coquette - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:30.037066Z": {
+      "chartId": "neonscribe/coquette-dfb",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Coquette DFB - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:30.080501Z": {
+      "chartId": "neonscribe/coquette-firehouse",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Coquette Firehouse - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:30.123694Z": {
+      "chartId": "neonscribe/corcovado",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Corcovado - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:30.166604Z": {
+      "chartId": "neonscribe/cotton-tail",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Cotton Tail - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:30.210147Z": {
+      "chartId": "neonscribe/countdown",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Countdown - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:30.254339Z": {
+      "chartId": "neonscribe/crazy-arms",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Crazy Arms - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:30.297266Z": {
+      "chartId": "neonscribe/crazy-he-calls-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Crazy He Calls Me - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:30.341119Z": {
+      "chartId": "neonscribe/crazy-rhythm",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Crazy Rhythm - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:30.386176Z": {
+      "chartId": "neonscribe/cry-me-a-river",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Cry Me a River - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:30.430405Z": {
+      "chartId": "neonscribe/d-natural-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "D Natural Blues - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:30.474424Z": {
+      "chartId": "neonscribe/dance-of-the-sugar-plum-fairy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dance of the Sugar Plum Fairy - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:30.51869Z": {
+      "chartId": "neonscribe/dancing-in-the-dark",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dancing in the Dark - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:30.561732Z": {
+      "chartId": "neonscribe/daphne",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Daphne - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:30.604466Z": {
+      "chartId": "neonscribe/dark-eyes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dark Eyes - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:30.648568Z": {
+      "chartId": "neonscribe/darktown-strutters-ball",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Darktown Strutters Ball - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:30.693846Z": {
+      "chartId": "neonscribe/darn-that-dream",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Darn That Dream - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:30.74695Z": {
+      "chartId": "neonscribe/dat-dere",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dat Dere - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:30.815704Z": {
+      "chartId": "neonscribe/day-dream",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Day Dream - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:30.860169Z": {
+      "chartId": "neonscribe/day-in-day-out",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Day In Day Out - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:30.904734Z": {
+      "chartId": "neonscribe/day-by-day",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Day by Day - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:30.948887Z": {
+      "chartId": "neonscribe/dear-mr-fantasy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dear Mr Fantasy - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:30.991599Z": {
+      "chartId": "neonscribe/dearly-beloved",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dearly Beloved - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.034642Z": {
+      "chartId": "neonscribe/deed-i-do",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Deed I Do - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.080093Z": {
+      "chartId": "neonscribe/deep-purple",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Deep Purple - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:31.125285Z": {
+      "chartId": "neonscribe/deep-in-a-dream",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Deep in a Dream - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.166348Z": {
+      "chartId": "neonscribe/desafinado",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Desafinado - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:31.20916Z": {
+      "chartId": "neonscribe/destination-moon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Destination Moon - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:31.253848Z": {
+      "chartId": "neonscribe/detour",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Detour - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:31.295648Z": {
+      "chartId": "neonscribe/detour-ahead",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Detour Ahead - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.334411Z": {
+      "chartId": "neonscribe/devil-may-care",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Devil May Care - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:31.373406Z": {
+      "chartId": "neonscribe/dinah",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dinah - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:31.412247Z": {
+      "chartId": "neonscribe/dindi",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dindi - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:31.451054Z": {
+      "chartId": "neonscribe/django",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Django - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:31.493353Z": {
+      "chartId": "neonscribe/djangology",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Djangology - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:31.554388Z": {
+      "chartId": "neonscribe/do-i-love-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Do I Love You - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.597574Z": {
+      "chartId": "neonscribe/do-nothin-till-you-hear-from-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Do Nothin' Till You Hear From Me - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:31.641812Z": {
+      "chartId": "neonscribe/do-you-know-what-it-means-to-miss-new-orleans",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Do You Know What It Means to Miss New Orleans - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.686122Z": {
+      "chartId": "neonscribe/dolphin-dance",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dolphin Dance - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.735858Z": {
+      "chartId": "neonscribe/don-t-be-that-way",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Don't Be That Way - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:31.784448Z": {
+      "chartId": "neonscribe/don-t-blame-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Don't Blame Me - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.827598Z": {
+      "chartId": "neonscribe/don-t-fence-me-in",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Don't Fence Me In - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:31.874097Z": {
+      "chartId": "neonscribe/don-t-get-around-much-anymore",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Don't Get Around Much Anymore - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:31.918834Z": {
+      "chartId": "neonscribe/don-t-think-twice-it-s-all-right",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Don't Think Twice, It's All Right - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:31.966709Z": {
+      "chartId": "neonscribe/don-t-worry-bout-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Don't Worry 'Bout Me - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:32.012757Z": {
+      "chartId": "neonscribe/donna-lee",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Donna Lee - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:32.054942Z": {
+      "chartId": "neonscribe/douce-ambiance",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Douce Ambiance - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:32.09475Z": {
+      "chartId": "neonscribe/down-for-double",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Down for Double - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:32.134552Z": {
+      "chartId": "neonscribe/doxy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Doxy - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:32.175166Z": {
+      "chartId": "neonscribe/dream",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dream - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:32.215347Z": {
+      "chartId": "neonscribe/dream-a-little-dream-of-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dream a Little Dream of Me - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:32.254899Z": {
+      "chartId": "neonscribe/duff",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Duff - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:32.294426Z": {
+      "chartId": "neonscribe/esp",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "ESP - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:32.357871Z": {
+      "chartId": "neonscribe/east-of-the-sun",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "East of the Sun - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:32.401013Z": {
+      "chartId": "neonscribe/easy-living",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Easy Living - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:32.44423Z": {
+      "chartId": "neonscribe/easy-street",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Easy Street - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:32.488046Z": {
+      "chartId": "neonscribe/easy-to-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Easy to Love - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:32.532473Z": {
+      "chartId": "neonscribe/el-paso",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "El Paso - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:32.575153Z": {
+      "chartId": "neonscribe/elena-s-bossa",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Elena's Bossa - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:32.617454Z": {
+      "chartId": "neonscribe/embraceable-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Embraceable You - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:32.659588Z": {
+      "chartId": "neonscribe/emily",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Emily - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:32.702234Z": {
+      "chartId": "neonscribe/epistrophy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Epistrophy - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:32.747129Z": {
+      "chartId": "neonscribe/equinox",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Equinox - Ly Core - Csm.ly"
+    },
+    "2026-06-01T22:16:32.796794Z": {
+      "chartId": "neonscribe/este-seu-olhar",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Este Seu Olhar - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:32.841894Z": {
+      "chartId": "neonscribe/ev-ry-time-we-say-goodbye",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ev'ry Time We Say Goodbye - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:32.888506Z": {
+      "chartId": "neonscribe/everything-happens-to-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Everything Happens to Me - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:32.931638Z": {
+      "chartId": "neonscribe/everything-i-ve-got",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Everything I've Got - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:32.979131Z": {
+      "chartId": "neonscribe/exactly-like-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Exactly Like You - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:33.022618Z": {
+      "chartId": "neonscribe/falling-in-love-with-love-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Falling in Love With Love Swing - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:33.066763Z": {
+      "chartId": "neonscribe/falling-in-love-with-love-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Falling in Love With Love Waltz - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:33.109288Z": {
+      "chartId": "neonscribe/fascinating-rhythm",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Fascinating Rhythm - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:33.148878Z": {
+      "chartId": "neonscribe/fee-fi-fo-fum",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Fee-Fi-Fo-Fum - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:33.208646Z": {
+      "chartId": "neonscribe/fever",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Fever - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:33.25026Z": {
+      "chartId": "neonscribe/five-spot-after-dark",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Five Spot After Dark - Ly Core - Bm.ly"
+    },
+    "2026-06-01T22:16:33.294174Z": {
+      "chartId": "neonscribe/flamingo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Flamingo - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:33.33702Z": {
+      "chartId": "neonscribe/fly-me-to-the-moon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Fly Me to the Moon - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:33.377183Z": {
+      "chartId": "neonscribe/flying-home",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Flying Home - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:33.42152Z": {
+      "chartId": "neonscribe/folsom-prison-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Folsom Prison Blues - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:33.464208Z": {
+      "chartId": "neonscribe/fools-rush-in",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Fools Rush In - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:33.507202Z": {
+      "chartId": "neonscribe/footprints",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Footprints - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:33.550289Z": {
+      "chartId": "neonscribe/for-all-we-know",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "For All We Know - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:33.593274Z": {
+      "chartId": "neonscribe/for-sentimental-reasons",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "For Sentimental Reasons - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:33.638167Z": {
+      "chartId": "neonscribe/for-sephora",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "For Sephora - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:33.679848Z": {
+      "chartId": "neonscribe/four",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Four - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:33.722729Z": {
+      "chartId": "neonscribe/freddie-freeloader",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Freddie Freeloader - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:33.772725Z": {
+      "chartId": "neonscribe/friend-of-the-devil",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Friend of the Devil - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:33.82001Z": {
+      "chartId": "neonscribe/gaby-glide-bass-line",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Gaby Glide Bass Line - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:33.867933Z": {
+      "chartId": "neonscribe/gee-baby-ain-t-i-good-to-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Gee Baby Ain't I Good to You - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:33.915275Z": {
+      "chartId": "neonscribe/georgia-on-my-mind",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Georgia on My Mind - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:33.98266Z": {
+      "chartId": "neonscribe/get-happy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Get Happy - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:34.027632Z": {
+      "chartId": "neonscribe/ghost-riders-in-the-sky",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ghost Riders in the Sky - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:34.072141Z": {
+      "chartId": "neonscribe/giant-steps",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Giant Steps - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:34.11789Z": {
+      "chartId": "neonscribe/give-me-the-simple-life",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Give Me the Simple Life - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:34.163265Z": {
+      "chartId": "neonscribe/god-bless-the-child",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "God Bless the Child - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:34.210828Z": {
+      "chartId": "neonscribe/gone-with-the-wind",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Gone With the Wind - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:34.253316Z": {
+      "chartId": "neonscribe/good-bait",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Good Bait - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:34.296719Z": {
+      "chartId": "neonscribe/good-morning-heartache",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Good Morning Heartache - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:34.342993Z": {
+      "chartId": "neonscribe/goodbye",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Goodbye - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:34.388641Z": {
+      "chartId": "neonscribe/goodbye-pork-pie-hat",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Goodbye Pork Pie Hat - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:34.427799Z": {
+      "chartId": "neonscribe/groovin-high",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Groovin' High - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:34.466559Z": {
+      "chartId": "neonscribe/half-nelson",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Half Nelson - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:34.505911Z": {
+      "chartId": "neonscribe/hallelujah-i-love-him-her-so",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hallelujah I Love Him (Her) So - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:34.544878Z": {
+      "chartId": "neonscribe/hard-to-thrill",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hard to Thrill - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:34.584114Z": {
+      "chartId": "neonscribe/harlem-nocturne",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Harlem Nocturne - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:34.625592Z": {
+      "chartId": "neonscribe/have-you-met-miss-jones",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Have You Met Miss Jones - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:34.666814Z": {
+      "chartId": "neonscribe/have-yourself-a-merry-little-christmas",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Have Yourself a Merry Little Christmas - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:34.706144Z": {
+      "chartId": "neonscribe/hawaii-five-o-theme",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hawaii Five-O Theme - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:34.770392Z": {
+      "chartId": "neonscribe/he-ll-have-to-go",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "He'll Have to Go - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:34.820661Z": {
+      "chartId": "neonscribe/heart-and-soul",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Heart and Soul - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:34.867824Z": {
+      "chartId": "neonscribe/heartaches-by-the-number",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Heartaches by the Number - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:34.91383Z": {
+      "chartId": "neonscribe/hello-trouble",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hello Trouble - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:34.956987Z": {
+      "chartId": "neonscribe/hello-walls",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hello Walls - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:34.99828Z": {
+      "chartId": "neonscribe/help-the-poor",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Help the Poor - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:35.039293Z": {
+      "chartId": "neonscribe/here-comes-the-bride",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Here Comes the Bride - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:35.079435Z": {
+      "chartId": "neonscribe/here-s-that-rainy-day",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Here's That Rainy Day - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:35.119306Z": {
+      "chartId": "neonscribe/hickory-wind",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hickory Wind - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:35.159539Z": {
+      "chartId": "neonscribe/hit-that-jive-jack",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hit That Jive Jack - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:35.207854Z": {
+      "chartId": "neonscribe/home-when-shadows-fall",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Home When Shadows Fall - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:35.252334Z": {
+      "chartId": "neonscribe/honeysuckle-rose",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Honeysuckle Rose - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:35.294428Z": {
+      "chartId": "neonscribe/hot-house",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hot House - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:35.334113Z": {
+      "chartId": "neonscribe/how-deep-is-the-ocean",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "How Deep Is the Ocean - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:35.372775Z": {
+      "chartId": "neonscribe/how-high-the-moon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "How High the Moon - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:35.411671Z": {
+      "chartId": "neonscribe/how-insensitive",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "How Insensitive - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:35.451006Z": {
+      "chartId": "neonscribe/how-long-has-this-been-going-on",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "How Long Has This Been Going On - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:35.510181Z": {
+      "chartId": "neonscribe/husbands-and-wives",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Husbands and Wives - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:35.551142Z": {
+      "chartId": "neonscribe/hymn-to-freedom",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Hymn to Freedom - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:35.593615Z": {
+      "chartId": "neonscribe/i-ain-t-gonna-give-nobody-none-o-this-jelly-roll",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Ain't Gonna Give Nobody None O' This Jelly Roll - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:35.63755Z": {
+      "chartId": "neonscribe/i-can-t-believe-that-you-re-in-love-with-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Can't Believe That You're in Love With Me - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:35.681157Z": {
+      "chartId": "neonscribe/i-can-t-get-started",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Can't Get Started - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:35.724457Z": {
+      "chartId": "neonscribe/i-can-t-give-you-anything-but-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Can't Give You Anything but Love - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:35.770769Z": {
+      "chartId": "neonscribe/i-can-t-stop-loving-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Can't Stop Loving You - Ly Core - B.ly"
+    },
+    "2026-06-01T22:16:35.819197Z": {
+      "chartId": "neonscribe/i-concentrate-on-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Concentrate on You - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:35.866075Z": {
+      "chartId": "neonscribe/i-could-write-a-book",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Could Write a Book - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:35.910825Z": {
+      "chartId": "neonscribe/i-cover-the-waterfront",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Cover the Waterfront - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:35.956772Z": {
+      "chartId": "neonscribe/i-cried-for-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Cried for You - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:36.000782Z": {
+      "chartId": "neonscribe/i-didn-t-know-what-time-it-was",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Didn't Know What Time It Was - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:36.044674Z": {
+      "chartId": "neonscribe/i-don-t-know-enough-about-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Don't Know Enough About You - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:36.088276Z": {
+      "chartId": "neonscribe/i-don-t-want-to-set-the-world-on-fire",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Don't Want to Set the World on Fire - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:36.131795Z": {
+      "chartId": "neonscribe/i-fall-in-love-too-easily",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Fall In Love Too Easily - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:36.173925Z": {
+      "chartId": "neonscribe/i-found-a-million-dollar-baby",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Found a Million Dollar Baby - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:36.216366Z": {
+      "chartId": "neonscribe/i-get-along-without-you-very-well",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Get Along Without You Very Well - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:36.258757Z": {
+      "chartId": "neonscribe/i-get-a-kick-out-of-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Get a Kick Out of You - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:36.322354Z": {
+      "chartId": "neonscribe/i-get-the-blues-when-it-rains",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Get the Blues When It Rains - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:36.368803Z": {
+      "chartId": "neonscribe/i-got-it-bad-and-that-ain-t-good",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Got It Bad and That Ain't Good - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:36.414098Z": {
+      "chartId": "neonscribe/i-got-rhythm",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Got Rhythm - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:36.457683Z": {
+      "chartId": "neonscribe/i-guess-i-ll-hang-my-tears-out-to-dry",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Guess I'll Hang My Tears Out to Dry - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:36.499723Z": {
+      "chartId": "neonscribe/i-had-the-craziest-dream",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Had the Craziest Dream - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:36.540319Z": {
+      "chartId": "neonscribe/i-hear-a-rhapsody",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Hear a Rhapsody - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:36.579277Z": {
+      "chartId": "neonscribe/i-just-found-out-about-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Just Found Out About Love - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:36.618066Z": {
+      "chartId": "neonscribe/i-know-that-you-know",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Know That You Know - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:36.656703Z": {
+      "chartId": "neonscribe/i-let-a-song-go-out-of-my-heart",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Let a Song Go Out of My Heart - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:36.695886Z": {
+      "chartId": "neonscribe/i-love-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Love You - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:36.734507Z": {
+      "chartId": "neonscribe/i-only-have-eyes-for-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Only Have Eyes for You - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:36.776259Z": {
+      "chartId": "neonscribe/i-remember-clifford",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Remember Clifford - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:36.81878Z": {
+      "chartId": "neonscribe/i-remember-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Remember You - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:36.863932Z": {
+      "chartId": "neonscribe/i-shot-the-sheriff",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Shot the Sheriff - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:36.911387Z": {
+      "chartId": "neonscribe/i-should-care",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Should Care - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:36.958544Z": {
+      "chartId": "neonscribe/i-surrender-dear",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Surrender Dear - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:37.005945Z": {
+      "chartId": "neonscribe/i-think-i-ll-just-stay-here-and-drink",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Think I'll Just Stay Here and Drink - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:37.070004Z": {
+      "chartId": "neonscribe/i-thought-about-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Thought About You - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:37.111272Z": {
+      "chartId": "neonscribe/i-want-to-be-happy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Want to Be Happy - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:37.150491Z": {
+      "chartId": "neonscribe/i-will-wait-for-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Will Wait for You - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:37.189574Z": {
+      "chartId": "neonscribe/i-wish-i-knew",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Wish I Knew - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:37.229102Z": {
+      "chartId": "neonscribe/i-wish-i-knew-how-it-would-feel-to-be-free",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Wish I Knew How It Would Feel to Be Free - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:37.268278Z": {
+      "chartId": "neonscribe/i-wish-i-were-twins",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Wish I Were Twins - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:37.307577Z": {
+      "chartId": "neonscribe/i-wish-you-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Wish You Love - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:37.348522Z": {
+      "chartId": "neonscribe/i-wished-on-the-moon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I Wished on the Moon - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:37.388905Z": {
+      "chartId": "neonscribe/i-ll-be-around",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll Be Around - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:37.428232Z": {
+      "chartId": "neonscribe/i-ll-be-home-for-christmas",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll Be Home for Christmas - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:37.46759Z": {
+      "chartId": "neonscribe/i-ll-feel-a-whole-lot-better-bass-line",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll Feel a Whole Lot Better Bass Line - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:37.508076Z": {
+      "chartId": "neonscribe/i-ll-never-be-the-same",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll Never Be the Same - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:37.548009Z": {
+      "chartId": "neonscribe/i-ll-never-smile-again",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll Never Smile Again - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:37.589101Z": {
+      "chartId": "neonscribe/i-ll-remember-april",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll Remember April - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:37.631493Z": {
+      "chartId": "neonscribe/i-ll-see-you-in-my-dreams",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll See You in My Dreams - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:37.671712Z": {
+      "chartId": "neonscribe/i-ll-take-romance-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll Take Romance Swing - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:37.711809Z": {
+      "chartId": "neonscribe/i-ll-take-romance-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'll Take Romance Waltz - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:37.753496Z": {
+      "chartId": "neonscribe/i-m-beginning-to-see-the-light",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm Beginning to See the Light - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:37.822676Z": {
+      "chartId": "neonscribe/i-m-confessin",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm Confessin' - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:37.867028Z": {
+      "chartId": "neonscribe/i-m-getting-sentimental-over-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm Getting Sentimental Over You - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:37.912333Z": {
+      "chartId": "neonscribe/i-m-glad-there-is-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm Glad There Is You - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:37.958125Z": {
+      "chartId": "neonscribe/i-m-gonna-sit-right-down-and-write-myself-a-letter",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm Gonna Sit Right Down and Write Myself a Letter - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:37.998106Z": {
+      "chartId": "neonscribe/i-m-old-fashioned",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm Old Fashioned - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:38.039784Z": {
+      "chartId": "neonscribe/i-m-a-fool-to-want-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm a Fool to Want You - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:38.080095Z": {
+      "chartId": "neonscribe/i-m-a-lonesome-fugitive",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm a Lonesome Fugitive - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:38.119982Z": {
+      "chartId": "neonscribe/i-m-an-old-cowhand",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm an Old Cowhand - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:38.16333Z": {
+      "chartId": "neonscribe/i-m-in-the-mood-for-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I'm in the Mood for Love - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:38.207476Z": {
+      "chartId": "neonscribe/i-ve-enjoyed-as-much-of-this-as-i-can-stand-bass-line",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I've Enjoyed as Much of This as I Can Stand Bass Line - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:38.249842Z": {
+      "chartId": "neonscribe/i-ve-found-a-new-baby",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I've Found a New Baby - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:38.292981Z": {
+      "chartId": "neonscribe/i-ve-got-my-love-to-keep-me-warm",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I've Got My Love to Keep Me Warm - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:38.333349Z": {
+      "chartId": "neonscribe/i-ve-got-you-under-my-skin",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I've Got You Under My Skin - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:38.373588Z": {
+      "chartId": "neonscribe/i-ve-got-the-world-on-a-string",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I've Got the World on a String - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:38.416498Z": {
+      "chartId": "neonscribe/i-ve-never-been-in-love-before",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "I've Never Been in Love Before - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:38.460009Z": {
+      "chartId": "neonscribe/if-i-could-be-with-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "If I Could Be With You - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:38.502675Z": {
+      "chartId": "neonscribe/if-i-had-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "If I Had You - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:38.546134Z": {
+      "chartId": "neonscribe/if-i-only-had-a-brain",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "If I Only Had a Brain - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:38.589341Z": {
+      "chartId": "neonscribe/if-i-should-lose-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "If I Should Lose You - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:38.655384Z": {
+      "chartId": "neonscribe/if-i-were-a-bell",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "If I Were a Bell - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:38.699216Z": {
+      "chartId": "neonscribe/if-it-hadn-t-been-for-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "If It Hadn't Been for Love - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:38.743881Z": {
+      "chartId": "neonscribe/if-you-could-see-me-now",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "If You Could See Me Now - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:38.791419Z": {
+      "chartId": "neonscribe/ill-wind",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ill Wind - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:38.839934Z": {
+      "chartId": "neonscribe/im-left-youre-right-shes-gone",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Im Left Youre Right Shes Gone - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:38.888579Z": {
+      "chartId": "neonscribe/imagination",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Imagination - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:38.932521Z": {
+      "chartId": "neonscribe/impressions",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Impressions - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:38.979734Z": {
+      "chartId": "neonscribe/in-love-in-vain",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "In Love In Vain - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:39.026013Z": {
+      "chartId": "neonscribe/in-walked-bud",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "In Walked Bud - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:39.070287Z": {
+      "chartId": "neonscribe/in-your-own-sweet-way",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "In Your Own Sweet Way - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:39.114565Z": {
+      "chartId": "neonscribe/in-a-mellow-tone",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "In a Mellow Tone - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:39.159579Z": {
+      "chartId": "neonscribe/in-a-sentimental-mood",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "In a Sentimental Mood - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:39.203264Z": {
+      "chartId": "neonscribe/in-the-still-of-the-night",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "In the Still of the Night - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:39.246314Z": {
+      "chartId": "neonscribe/in-the-wee-small-hours-of-the-morning",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "In the Wee Small Hours of the Morning - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:39.290232Z": {
+      "chartId": "neonscribe/indiana",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Indiana - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:39.334672Z": {
+      "chartId": "neonscribe/inner-urge",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Inner Urge - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:39.380638Z": {
+      "chartId": "neonscribe/innocent-when-you-dream",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Innocent When You Dream - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:39.429039Z": {
+      "chartId": "neonscribe/invitation",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Invitation - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:39.496161Z": {
+      "chartId": "neonscribe/is-anybody-goin-to-san-antone",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Is Anybody Goin' to San Antone - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:39.542212Z": {
+      "chartId": "neonscribe/is-you-is-or-is-you-ain-t-ma-baby",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Is You Is or Is You Ain't (Ma' Baby) - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:39.590452Z": {
+      "chartId": "neonscribe/isfahan",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Isfahan - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:39.635704Z": {
+      "chartId": "neonscribe/isn-t-it-romantic",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Isn't It Romantic - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:39.679402Z": {
+      "chartId": "neonscribe/it-ain-t-necessarily-so",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It Ain't Necessarily So - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:39.72483Z": {
+      "chartId": "neonscribe/it-could-happen-to-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It Could Happen to You - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:39.77076Z": {
+      "chartId": "neonscribe/it-don-t-mean-a-thing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It Don't Mean a Thing - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:39.817712Z": {
+      "chartId": "neonscribe/it-had-to-be-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It Had to Be You - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:39.864155Z": {
+      "chartId": "neonscribe/it-might-as-well-be-spring",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It Might as Well Be Spring - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:39.908809Z": {
+      "chartId": "neonscribe/it-never-entered-my-mind",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It Never Entered My Mind - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:39.953298Z": {
+      "chartId": "neonscribe/it-s-all-right-with-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's All Right With Me - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:40.000846Z": {
+      "chartId": "neonscribe/it-s-all-your-fault",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's All Your Fault - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:40.047167Z": {
+      "chartId": "neonscribe/it-s-always-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's Always You - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:40.092319Z": {
+      "chartId": "neonscribe/it-s-different-for-girls",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's Different for Girls - Ly Core - Fs.ly"
+    },
+    "2026-06-01T22:16:40.139777Z": {
+      "chartId": "neonscribe/it-s-easy-to-remember",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's Easy to Remember - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:40.184331Z": {
+      "chartId": "neonscribe/it-s-only-a-paper-moon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's Only a Paper Moon - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:40.231976Z": {
+      "chartId": "neonscribe/it-s-so-peaceful-in-the-country",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's So Peaceful in the Country - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:40.276453Z": {
+      "chartId": "neonscribe/it-s-you-or-no-one",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's You or No One - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:40.340843Z": {
+      "chartId": "neonscribe/it-s-a-good-day",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's a Good Day - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:40.384012Z": {
+      "chartId": "neonscribe/it-s-a-sin-to-tell-a-lie",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "It's a Sin to Tell a Lie - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:40.427636Z": {
+      "chartId": "neonscribe/j-attendrai",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "J'Attendrai - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:40.470917Z": {
+      "chartId": "neonscribe/jambalaya",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jambalaya - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:40.515157Z": {
+      "chartId": "neonscribe/jazz-blues-circle-of-fifths",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jazz Blues Circle of Fifths - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:40.559114Z": {
+      "chartId": "neonscribe/jazz-blues-flat-keys",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jazz Blues Flat Keys - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:40.603207Z": {
+      "chartId": "neonscribe/jazz-blues-sharp-keys",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jazz Blues Sharp Keys - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:40.694067Z": {
+      "chartId": "neonscribe/jeannine",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jeannine - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:40.739393Z": {
+      "chartId": "neonscribe/jeepers-creepers",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jeepers Creepers - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:40.786302Z": {
+      "chartId": "neonscribe/jesusita-in-chihuahua",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jesusita in Chihuahua - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:40.831152Z": {
+      "chartId": "neonscribe/jingle-bell-rock",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jingle Bell Rock - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:40.876862Z": {
+      "chartId": "neonscribe/jive-at-five",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jive at Five - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:40.92262Z": {
+      "chartId": "neonscribe/jordu",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Jordu - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:40.96708Z": {
+      "chartId": "neonscribe/joseph-joseph",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Joseph Joseph - Ly Core - Bm.ly"
+    },
+    "2026-06-01T22:16:41.010809Z": {
+      "chartId": "neonscribe/joy-spring",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Joy Spring - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:41.056308Z": {
+      "chartId": "neonscribe/june-in-january",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "June in January - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:41.100649Z": {
+      "chartId": "neonscribe/just-friends",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Just Friends - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:41.165923Z": {
+      "chartId": "neonscribe/just-my-kind",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Just My Kind - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:41.210585Z": {
+      "chartId": "neonscribe/just-one-of-those-things",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Just One of Those Things - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:41.255181Z": {
+      "chartId": "neonscribe/just-squeeze-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Just Squeeze Me - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:41.300034Z": {
+      "chartId": "neonscribe/just-you-just-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Just You Just Me - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:41.344342Z": {
+      "chartId": "neonscribe/just-in-time",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Just in Time - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:41.388626Z": {
+      "chartId": "neonscribe/kansas-city-kitty",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Kansas City Kitty - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:41.433053Z": {
+      "chartId": "neonscribe/killer-joe",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Killer Joe - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:41.477291Z": {
+      "chartId": "neonscribe/king-of-the-road",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "King of the Road - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:41.522389Z": {
+      "chartId": "neonscribe/knee-deep-in-the-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Knee Deep in the Blues - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:41.568025Z": {
+      "chartId": "neonscribe/lady-be-good",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lady Be Good - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:41.611343Z": {
+      "chartId": "neonscribe/lady-bird",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lady Bird - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:41.655856Z": {
+      "chartId": "neonscribe/lady-madonna",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lady Madonna - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:41.702972Z": {
+      "chartId": "neonscribe/lament",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lament - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:41.747137Z": {
+      "chartId": "neonscribe/last-thing-i-needed",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Last Thing I Needed - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:41.7951Z": {
+      "chartId": "neonscribe/laura",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Laura - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:41.84494Z": {
+      "chartId": "neonscribe/lazy-afternoon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lazy Afternoon - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:41.893918Z": {
+      "chartId": "neonscribe/lazy-bird",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lazy Bird - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:41.942805Z": {
+      "chartId": "neonscribe/lazy-river",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lazy River - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:42.010961Z": {
+      "chartId": "neonscribe/lebanon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lebanon - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:42.055988Z": {
+      "chartId": "neonscribe/let-s-call-the-whole-thing-off",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Let's Call the Whole Thing Off - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:42.101546Z": {
+      "chartId": "neonscribe/let-s-do-it",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Let's Do It - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:42.148682Z": {
+      "chartId": "neonscribe/let-s-face-the-music-and-dance",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Let's Face the Music and Dance - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:42.193424Z": {
+      "chartId": "neonscribe/let-s-fall-in-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Let's Fall in Love - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:42.239433Z": {
+      "chartId": "neonscribe/let-s-get-away-from-it-all",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Let's Get Away From It All - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:42.284638Z": {
+      "chartId": "neonscribe/let-s-get-lost",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Let's Get Lost - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:42.32983Z": {
+      "chartId": "neonscribe/like-someone-in-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Like Someone in Love - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:42.373346Z": {
+      "chartId": "neonscribe/like-a-lover",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Like a Lover - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:42.416757Z": {
+      "chartId": "neonscribe/limehouse-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Limehouse Blues - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:42.460649Z": {
+      "chartId": "neonscribe/line-for-lyons",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Line for Lyons - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:42.504881Z": {
+      "chartId": "neonscribe/little-boat",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Little Boat - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:42.549994Z": {
+      "chartId": "neonscribe/little-girl-blue",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Little Girl Blue - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:42.593776Z": {
+      "chartId": "neonscribe/little-sunflower",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Little Sunflower - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:42.636629Z": {
+      "chartId": "neonscribe/liza-all-the-clouds-ll-roll-away",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Liza (All the Clouds'll Roll Away) - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:42.67983Z": {
+      "chartId": "neonscribe/long-ago-and-far-away",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Long Ago and Far Away - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:42.72349Z": {
+      "chartId": "neonscribe/look-for-the-silver-lining",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Look for the Silver Lining - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:42.767291Z": {
+      "chartId": "neonscribe/louisiana-fairytale",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Louisiana Fairytale - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:42.811978Z": {
+      "chartId": "neonscribe/love-is-here-to-stay",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Love Is Here to Stay - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:42.881567Z": {
+      "chartId": "neonscribe/love-is-just-around-the-corner",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Love Is Just Around the Corner - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:42.927634Z": {
+      "chartId": "neonscribe/love-letters",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Love Letters - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:42.976585Z": {
+      "chartId": "neonscribe/love-letters-three",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Love Letters Three - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:43.023175Z": {
+      "chartId": "neonscribe/love-me-or-leave-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Love Me or Leave Me - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:43.067399Z": {
+      "chartId": "neonscribe/love-walked-in",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Love Walked In - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:43.1125Z": {
+      "chartId": "neonscribe/love-for-sale",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Love for Sale - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:43.157352Z": {
+      "chartId": "neonscribe/lover-come-back-to-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lover Come Back to Me - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:43.202355Z": {
+      "chartId": "neonscribe/lover-man",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lover Man - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:43.246844Z": {
+      "chartId": "neonscribe/lover-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lover Swing - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:43.291293Z": {
+      "chartId": "neonscribe/lover-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lover Waltz - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:43.336458Z": {
+      "chartId": "neonscribe/lucky-southern",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lucky Southern - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:43.380478Z": {
+      "chartId": "neonscribe/lucky-to-be-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lucky to Be Me - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:43.42588Z": {
+      "chartId": "neonscribe/lucy-in-the-sky-with-diamonds",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lucy in the Sky With Diamonds - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:43.471057Z": {
+      "chartId": "neonscribe/lullaby-in-rhythm",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lullaby in Rhythm - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:43.515612Z": {
+      "chartId": "neonscribe/lullaby-of-birdland",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lullaby of Birdland - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:43.561189Z": {
+      "chartId": "neonscribe/lullaby-of-the-leaves",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lullaby of the Leaves - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:43.607138Z": {
+      "chartId": "neonscribe/lulu-s-back-in-town",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lulu's Back in Town - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:43.651944Z": {
+      "chartId": "neonscribe/lush-life",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Lush Life - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:43.722234Z": {
+      "chartId": "neonscribe/mack-the-knife",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Mack the Knife - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:43.770181Z": {
+      "chartId": "neonscribe/maiden-voyage",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Maiden Voyage - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:43.821702Z": {
+      "chartId": "neonscribe/make-you-feel-my-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Make You Feel My Love - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:43.869501Z": {
+      "chartId": "neonscribe/makin-whoopee",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Makin' Whoopee! - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:43.916888Z": {
+      "chartId": "neonscribe/manoir-de-mes-reves",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Manoir de Mes Reves - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:43.963315Z": {
+      "chartId": "neonscribe/me-and-my-shadow",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Me and My Shadow - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:44.009539Z": {
+      "chartId": "neonscribe/mean-to-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Mean to Me - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:44.052694Z": {
+      "chartId": "neonscribe/meditation",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Meditation - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:44.097544Z": {
+      "chartId": "neonscribe/memories-of-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Memories of You - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:44.141075Z": {
+      "chartId": "neonscribe/mercy-mercy-mercy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Mercy Mercy Mercy - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:44.184811Z": {
+      "chartId": "neonscribe/midnight-blue",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Midnight Blue - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:44.228388Z": {
+      "chartId": "neonscribe/midnight-sun",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Midnight Sun - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:44.272909Z": {
+      "chartId": "neonscribe/midnight-in-moscow",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Midnight in Moscow - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:44.317271Z": {
+      "chartId": "neonscribe/milestones-1947",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Milestones 1947 - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:44.361912Z": {
+      "chartId": "neonscribe/milestones-1958",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Milestones 1958 - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:44.405981Z": {
+      "chartId": "neonscribe/mimosa",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Mimosa - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:44.449607Z": {
+      "chartId": "neonscribe/minor-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Minor Blues - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:44.49361Z": {
+      "chartId": "neonscribe/minor-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Minor Swing - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:44.559806Z": {
+      "chartId": "neonscribe/minority",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Minority - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:44.603883Z": {
+      "chartId": "neonscribe/miss-otis-regrets",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Miss Otis Regrets - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:44.64875Z": {
+      "chartId": "neonscribe/misty",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Misty - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:44.69412Z": {
+      "chartId": "neonscribe/moanin",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Moanin' - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:44.740102Z": {
+      "chartId": "neonscribe/moanin-low",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Moanin' Low - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:44.785697Z": {
+      "chartId": "neonscribe/moment-s-notice",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Moment's Notice - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:44.833242Z": {
+      "chartId": "neonscribe/money",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Money - Ly Core - Bm.ly"
+    },
+    "2026-06-01T22:16:44.882561Z": {
+      "chartId": "neonscribe/mood-indigo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Mood Indigo - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:44.930842Z": {
+      "chartId": "neonscribe/moon-river",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Moon River - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:44.978307Z": {
+      "chartId": "neonscribe/moonglow",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Moonglow - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:45.024885Z": {
+      "chartId": "neonscribe/moonlight-saving-time",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Moonlight Saving Time - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:45.071141Z": {
+      "chartId": "neonscribe/moonlight-in-vermont",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Moonlight in Vermont - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:45.117888Z": {
+      "chartId": "neonscribe/more-than-you-know",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "More Than You Know - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:45.165357Z": {
+      "chartId": "neonscribe/mr-pc",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Mr PC - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:45.211832Z": {
+      "chartId": "neonscribe/my-adobe-hacienda",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Adobe Hacienda - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:45.257013Z": {
+      "chartId": "neonscribe/my-attorney-bernie",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Attorney Bernie - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:45.299611Z": {
+      "chartId": "neonscribe/my-baby-just-cares-for-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Baby Just Cares for Me - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:45.343799Z": {
+      "chartId": "neonscribe/my-blue-heaven",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Blue Heaven - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:45.408699Z": {
+      "chartId": "neonscribe/my-buddy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Buddy - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:45.452493Z": {
+      "chartId": "neonscribe/my-buddy-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Buddy Swing - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:45.495821Z": {
+      "chartId": "neonscribe/my-favorite-things",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Favorite Things - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:45.540353Z": {
+      "chartId": "neonscribe/my-foolish-heart",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Foolish Heart - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:45.586018Z": {
+      "chartId": "neonscribe/my-funny-valentine",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Funny Valentine - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:45.633195Z": {
+      "chartId": "neonscribe/my-heart-stood-still",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Heart Stood Still - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:45.678803Z": {
+      "chartId": "neonscribe/my-ideal",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Ideal - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:45.728461Z": {
+      "chartId": "neonscribe/my-little-suede-shoes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Little Suede Shoes - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:45.774622Z": {
+      "chartId": "neonscribe/my-old-flame",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Old Flame - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:45.825727Z": {
+      "chartId": "neonscribe/my-one-and-only-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My One and Only Love - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:45.874504Z": {
+      "chartId": "neonscribe/my-romance",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Romance - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:45.91873Z": {
+      "chartId": "neonscribe/my-shining-hour",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Shining Hour - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:45.964828Z": {
+      "chartId": "neonscribe/my-ship",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "My Ship - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:46.010423Z": {
+      "chartId": "neonscribe/naima",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Naima - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:46.055254Z": {
+      "chartId": "neonscribe/nancy-with-the-laughing-face",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Nancy With the Laughing Face - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:46.09993Z": {
+      "chartId": "neonscribe/nardis",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Nardis - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:46.143757Z": {
+      "chartId": "neonscribe/nature-boy-four",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Nature Boy Four - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:46.187706Z": {
+      "chartId": "neonscribe/nature-boy-three",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Nature Boy Three - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:46.231607Z": {
+      "chartId": "neonscribe/nica-s-dream",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Nica's Dream - Ly Core - Bbm.ly"
+    },
+    "2026-06-01T22:16:46.300462Z": {
+      "chartId": "neonscribe/nice-work-if-you-can-get-it",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Nice Work if You Can Get It - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:46.346749Z": {
+      "chartId": "neonscribe/night-life",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Night Life - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:46.391718Z": {
+      "chartId": "neonscribe/night-train",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Night Train - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:46.43611Z": {
+      "chartId": "neonscribe/night-and-day",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Night and Day - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:46.481428Z": {
+      "chartId": "neonscribe/no-moon-at-all",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "No Moon at All - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:46.526694Z": {
+      "chartId": "neonscribe/no-regrets",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "No Regrets - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:46.571051Z": {
+      "chartId": "neonscribe/nobody-knows-you-when-you-re-down-and-out",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Nobody Knows You When You're Down and Out - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:46.616582Z": {
+      "chartId": "neonscribe/norwegian-wood",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Norwegian Wood - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:46.662238Z": {
+      "chartId": "neonscribe/now-s-the-time",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Now's the Time - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:46.705787Z": {
+      "chartId": "neonscribe/nuages",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Nuages - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:46.749682Z": {
+      "chartId": "neonscribe/o-pato",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "O Pato - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:46.794586Z": {
+      "chartId": "neonscribe/oh-lonesome-me-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Oh Lonesome Me Waltz - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:46.839747Z": {
+      "chartId": "neonscribe/oh-lonesome-me-four",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Oh, Lonesome Me Four - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:46.886004Z": {
+      "chartId": "neonscribe/old-devil-moon",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Old Devil Moon - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:46.931087Z": {
+      "chartId": "neonscribe/ole-buttermilk-sky",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ole Buttermilk Sky - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:46.973957Z": {
+      "chartId": "neonscribe/oleo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Oleo - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:47.015742Z": {
+      "chartId": "neonscribe/on-green-dolphin-street",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "On Green Dolphin Street - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:47.060984Z": {
+      "chartId": "neonscribe/on-a-slow-boat-to-china",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "On a Slow Boat to China - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:47.104437Z": {
+      "chartId": "neonscribe/on-the-alamo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "On the Alamo - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:47.169401Z": {
+      "chartId": "neonscribe/on-the-street-where-you-live",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "On the Street Where You Live - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:47.215397Z": {
+      "chartId": "neonscribe/on-the-sunny-side-of-the-street",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "On the Sunny Side of the Street - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:47.261063Z": {
+      "chartId": "neonscribe/on-the-trail",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "On the Trail - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:47.307178Z": {
+      "chartId": "neonscribe/once-i-loved-amor-em-paz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Once I Loved (Amor Em Paz) - Ly Core - Fsm.ly"
+    },
+    "2026-06-01T22:16:47.351747Z": {
+      "chartId": "neonscribe/once-in-a-while",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Once in a While - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:47.396097Z": {
+      "chartId": "neonscribe/one-note-samba",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "One Note Samba - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:47.441804Z": {
+      "chartId": "neonscribe/one-for-daddy-o",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "One for Daddy-O - Ly Core - Bbm.ly"
+    },
+    "2026-06-01T22:16:47.485392Z": {
+      "chartId": "neonscribe/only-daddy-that-ll-walk-the-line",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Only Daddy That'll Walk the Line - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:47.530115Z": {
+      "chartId": "neonscribe/only-trust-your-heart",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Only Trust Your Heart - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:47.573523Z": {
+      "chartId": "neonscribe/ornithology",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ornithology - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:47.617376Z": {
+      "chartId": "neonscribe/out-of-nowhere",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Out of Nowhere - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:47.662741Z": {
+      "chartId": "neonscribe/over-the-rainbow",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Over the Rainbow - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:47.707337Z": {
+      "chartId": "neonscribe/peace",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Peace - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:47.753058Z": {
+      "chartId": "neonscribe/peel-me-a-grape",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Peel Me a Grape - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:47.800241Z": {
+      "chartId": "neonscribe/pennies-from-heaven",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Pennies From Heaven - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:47.847878Z": {
+      "chartId": "neonscribe/pent-up-house",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Pent Up House - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:47.896549Z": {
+      "chartId": "neonscribe/perdido",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Perdido - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:47.943242Z": {
+      "chartId": "neonscribe/perfidia",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Perfidia - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:47.990945Z": {
+      "chartId": "neonscribe/petite-fleur",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Petite Fleur - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:48.060936Z": {
+      "chartId": "neonscribe/pick-me-up-on-your-way-down",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Pick Me Up on Your Way Down - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:48.108002Z": {
+      "chartId": "neonscribe/pick-yourself-up",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Pick Yourself Up - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:48.150289Z": {
+      "chartId": "neonscribe/please-don-t-talk-about-me-when-i-m-gone",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Please Don't Talk About Me When I'm Gone - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:48.194895Z": {
+      "chartId": "neonscribe/poinciana",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Poinciana - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:48.239334Z": {
+      "chartId": "neonscribe/polkadots-and-moonbeams",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Polkadots and Moonbeams - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:48.283742Z": {
+      "chartId": "neonscribe/poor-butterfly",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Poor Butterfly - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:48.328753Z": {
+      "chartId": "neonscribe/portrait-of-jennie",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Portrait of Jennie - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:48.375258Z": {
+      "chartId": "neonscribe/prelude-to-a-kiss",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Prelude to a Kiss - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:48.419544Z": {
+      "chartId": "neonscribe/recorda-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Recorda-Me - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:48.465281Z": {
+      "chartId": "neonscribe/red-clay",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Red Clay - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:48.511701Z": {
+      "chartId": "neonscribe/remember",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Remember - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:48.558152Z": {
+      "chartId": "neonscribe/repetition",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Repetition - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:48.60459Z": {
+      "chartId": "neonscribe/rhode-island-is-famous-for-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Rhode Island Is Famous for You - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:48.650615Z": {
+      "chartId": "neonscribe/right-or-wrong",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Right or Wrong - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:48.69583Z": {
+      "chartId": "neonscribe/river-stay-way-from-my-door",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "River Stay Way From My Door - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:48.744065Z": {
+      "chartId": "neonscribe/road-song",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Road Song - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:48.792368Z": {
+      "chartId": "neonscribe/robbin-s-nest",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Robbin's Nest - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:48.841951Z": {
+      "chartId": "neonscribe/rose-room",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Rose Room - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:48.889335Z": {
+      "chartId": "neonscribe/rosetta",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Rosetta - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:48.934054Z": {
+      "chartId": "neonscribe/round-midnight",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Round Midnight - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:49.046257Z": {
+      "chartId": "neonscribe/route-66",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Route 66 - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:49.091367Z": {
+      "chartId": "neonscribe/route-66-guitar-solo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Route 66 Guitar Solo - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:49.135566Z": {
+      "chartId": "neonscribe/russian-lullaby-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Russian Lullaby Swing - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:49.17932Z": {
+      "chartId": "neonscribe/russian-lullaby-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Russian Lullaby Waltz - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:49.222688Z": {
+      "chartId": "neonscribe/s-wonderful",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "S Wonderful - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:49.267799Z": {
+      "chartId": "neonscribe/sabor-a-mi",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sabor a Mi - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:49.311605Z": {
+      "chartId": "neonscribe/samba-de-orfeu",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Samba de Orfeu - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:49.35595Z": {
+      "chartId": "neonscribe/san-antonio-rose",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "San Antonio Rose - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:49.400161Z": {
+      "chartId": "neonscribe/sandu",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sandu - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:49.444879Z": {
+      "chartId": "neonscribe/satin-doll",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Satin Doll - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:49.48918Z": {
+      "chartId": "neonscribe/scotch-and-soda",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Scotch and Soda - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:49.533871Z": {
+      "chartId": "neonscribe/scrapple-from-the-apple",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Scrapple From the Apple - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:49.578674Z": {
+      "chartId": "neonscribe/secret-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Secret Love - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:49.621346Z": {
+      "chartId": "neonscribe/sentimental-journey",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sentimental Journey - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:49.665021Z": {
+      "chartId": "neonscribe/september-song",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "September Song - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:49.709469Z": {
+      "chartId": "neonscribe/september-in-the-rain",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "September in the Rain - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:49.755066Z": {
+      "chartId": "neonscribe/serenade-to-a-cuckoo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Serenade to a Cuckoo - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:49.801156Z": {
+      "chartId": "neonscribe/seul-ce-soir",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Seul Ce Soir - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:49.874347Z": {
+      "chartId": "neonscribe/seven-steps-to-heaven",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Seven Steps to Heaven - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:49.926329Z": {
+      "chartId": "neonscribe/she-s-funny-that-way",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "She's Funny That Way - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:49.976202Z": {
+      "chartId": "neonscribe/si-tu-vois-ma-mere",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Si Tu Vois Ma Mere - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:50.024182Z": {
+      "chartId": "neonscribe/sidewinder",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sidewinder - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:50.070556Z": {
+      "chartId": "neonscribe/silver-bells",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Silver Bells - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:50.116982Z": {
+      "chartId": "neonscribe/sin-city",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sin City - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:50.162184Z": {
+      "chartId": "neonscribe/since-i-fell-for-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Since I Fell for You - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:50.205813Z": {
+      "chartId": "neonscribe/singin-in-the-rain",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Singin' in the Rain - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:50.249873Z": {
+      "chartId": "neonscribe/sixteen-tons",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sixteen Tons - Ly Core - Bm.ly"
+    },
+    "2026-06-01T22:16:50.293501Z": {
+      "chartId": "neonscribe/skylark",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Skylark - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:50.337799Z": {
+      "chartId": "neonscribe/sleepwalk",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sleepwalk - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:50.382134Z": {
+      "chartId": "neonscribe/sleigh-ride",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sleigh Ride - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:50.425611Z": {
+      "chartId": "neonscribe/small-day-tomorrow",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Small Day Tomorrow - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:50.469951Z": {
+      "chartId": "neonscribe/smile",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Smile - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:50.513806Z": {
+      "chartId": "neonscribe/smoke-gets-in-your-eyes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Smoke Gets in Your Eyes - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:50.556337Z": {
+      "chartId": "neonscribe/so-danco-samba",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "So Danco Samba - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:50.601749Z": {
+      "chartId": "neonscribe/so-nice",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "So Nice - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:50.64598Z": {
+      "chartId": "neonscribe/so-what",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "So What - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:50.690135Z": {
+      "chartId": "neonscribe/softly-as-in-a-morning-sunrise",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Softly as in a Morning Sunrise - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:50.735146Z": {
+      "chartId": "neonscribe/solar",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Solar - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:50.805334Z": {
+      "chartId": "neonscribe/solitude",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Solitude - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:50.852308Z": {
+      "chartId": "neonscribe/some-other-spring",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Some Other Spring - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:50.900314Z": {
+      "chartId": "neonscribe/some-other-time",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Some Other Time - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:50.944439Z": {
+      "chartId": "neonscribe/someday-my-prince-will-come",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Someday My Prince Will Come - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:50.990562Z": {
+      "chartId": "neonscribe/someone-to-light-up-my-life",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Someone to Light Up My Life - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:51.036921Z": {
+      "chartId": "neonscribe/someone-to-watch-over-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Someone to Watch Over Me - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:51.083429Z": {
+      "chartId": "neonscribe/something-to-live-for",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Something to Live For - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:51.13026Z": {
+      "chartId": "neonscribe/sometime-ago",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sometime Ago - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:51.176058Z": {
+      "chartId": "neonscribe/song-for-my-father",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Song for My Father - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:51.226002Z": {
+      "chartId": "neonscribe/song-for-my-father-lyrics",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Song for My Father Lyrics - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:51.273904Z": {
+      "chartId": "neonscribe/songe-d-automne-swing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Songe d'Automne Swing - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:51.320434Z": {
+      "chartId": "neonscribe/songe-d-automne-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Songe d'Automne Waltz - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:51.366645Z": {
+      "chartId": "neonscribe/sonnymoon-for-two",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sonnymoon for Two - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:51.411564Z": {
+      "chartId": "neonscribe/sophisticated-lady",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sophisticated Lady - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:51.455453Z": {
+      "chartId": "neonscribe/soul-eyes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Soul Eyes - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:51.499269Z": {
+      "chartId": "neonscribe/speak-low",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Speak Low - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:51.54406Z": {
+      "chartId": "neonscribe/spring-can-really-hang-you-up-the-most",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Spring Can Really Hang You Up the Most - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:51.588539Z": {
+      "chartId": "neonscribe/spring-is-here",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Spring Is Here - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:51.63336Z": {
+      "chartId": "neonscribe/spring-will-be-a-little-late-this-year",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Spring Will Be a Little Late This Year - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:51.700798Z": {
+      "chartId": "neonscribe/squeeze-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Squeeze Me - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:51.745535Z": {
+      "chartId": "neonscribe/st-james-infirmary",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "St James Infirmary - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:51.789629Z": {
+      "chartId": "neonscribe/st-louis-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "St Louis Blues - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:51.836007Z": {
+      "chartId": "neonscribe/st-thomas",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "St Thomas - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:51.882978Z": {
+      "chartId": "neonscribe/stablemates",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stablemates - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:51.929105Z": {
+      "chartId": "neonscribe/stairway-to-the-stars",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stairway to the Stars - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:51.976318Z": {
+      "chartId": "neonscribe/star-eyes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Star Eyes - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:52.021211Z": {
+      "chartId": "neonscribe/star-trek",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Star Trek - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:52.067487Z": {
+      "chartId": "neonscribe/stardust",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stardust - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:52.11297Z": {
+      "chartId": "neonscribe/stars-fell-on-alabama",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stars Fell on Alabama - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:52.158965Z": {
+      "chartId": "neonscribe/starting-a-rumor-bass-line",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Starting A Rumor Bass Line - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:52.203397Z": {
+      "chartId": "neonscribe/stay-a-little-longer",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stay a Little Longer - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:52.249131Z": {
+      "chartId": "neonscribe/steel-guitar-rag",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Steel Guitar Rag - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:52.298108Z": {
+      "chartId": "neonscribe/stella-by-starlight",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stella by Starlight - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:52.343016Z": {
+      "chartId": "neonscribe/stolen-moments",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stolen Moments - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:52.387547Z": {
+      "chartId": "neonscribe/stompin-at-the-savoy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stompin' at the Savoy - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:52.433993Z": {
+      "chartId": "neonscribe/stormy-weather",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stormy Weather - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:52.479216Z": {
+      "chartId": "neonscribe/straight-no-chaser",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Straight No Chaser - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:52.547374Z": {
+      "chartId": "neonscribe/straighten-up-and-fly-right",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Straighten Up and Fly Right - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:52.593598Z": {
+      "chartId": "neonscribe/strawberry-fields-forever",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Strawberry Fields Forever - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:52.63828Z": {
+      "chartId": "neonscribe/street-of-dreams",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Street of Dreams - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:52.68345Z": {
+      "chartId": "neonscribe/strode-rode",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Strode Rode - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:52.729231Z": {
+      "chartId": "neonscribe/struttin-with-some-berbecue",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Struttin' With Some Berbecue - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:52.774436Z": {
+      "chartId": "neonscribe/stumbling-harmony",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stumbling Harmony - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:52.820142Z": {
+      "chartId": "neonscribe/stumbling",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Stumbling - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:52.867548Z": {
+      "chartId": "neonscribe/sugar-that-sugar-baby-o-mine",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sugar (That Sugar Baby O' Mine) - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:52.918545Z": {
+      "chartId": "neonscribe/sugar",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sugar - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:52.964831Z": {
+      "chartId": "neonscribe/summertime",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Summertime - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:53.011527Z": {
+      "chartId": "neonscribe/sunday",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sunday - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:53.062841Z": {
+      "chartId": "neonscribe/sunny",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sunny - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:53.108934Z": {
+      "chartId": "neonscribe/sway",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sway - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:53.153648Z": {
+      "chartId": "neonscribe/sweet-georgia-brown",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sweet Georgia Brown - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:53.198362Z": {
+      "chartId": "neonscribe/sweet-lorraine",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sweet Lorraine - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:53.242793Z": {
+      "chartId": "neonscribe/sweet-sue",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sweet Sue - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:53.28667Z": {
+      "chartId": "neonscribe/sweet-and-lovely",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Sweet and Lovely - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:53.330755Z": {
+      "chartId": "neonscribe/swing-42",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Swing 42 - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:53.374827Z": {
+      "chartId": "neonscribe/swing-gitan",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Swing Gitan - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:53.442713Z": {
+      "chartId": "neonscribe/take-five",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Take Five - Ly Core - Ebm.ly"
+    },
+    "2026-06-01T22:16:53.488808Z": {
+      "chartId": "neonscribe/take-the-a-train",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Take the A Train - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:53.534606Z": {
+      "chartId": "neonscribe/taking-a-chance-on-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Taking a Chance on Love - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:53.580004Z": {
+      "chartId": "neonscribe/tangerine",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tangerine - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:53.626144Z": {
+      "chartId": "neonscribe/tea-for-two",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tea for Two - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:53.67016Z": {
+      "chartId": "neonscribe/tenderly",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tenderly - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:53.715295Z": {
+      "chartId": "neonscribe/tennessee-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tennessee Waltz - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:53.759762Z": {
+      "chartId": "neonscribe/tenor-madness",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tenor Madness - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:53.804615Z": {
+      "chartId": "neonscribe/that-old-black-magic",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "That Old Black Magic - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:53.852159Z": {
+      "chartId": "neonscribe/that-old-feeling",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "That Old Feeling - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:53.898914Z": {
+      "chartId": "neonscribe/that-s-all",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "That's All - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:53.9444Z": {
+      "chartId": "neonscribe/the-best-things-in-life-are-free",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Best Things in Life Are Free - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:53.992293Z": {
+      "chartId": "neonscribe/the-bottle-never-lets-me-down-bass-line",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Bottle Never Lets Me Down Bass Line - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:54.036218Z": {
+      "chartId": "neonscribe/the-boulevard-of-broken-dreams",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Boulevard of Broken Dreams - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:54.08268Z": {
+      "chartId": "neonscribe/the-christmas-song",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Christmas Song - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:54.128143Z": {
+      "chartId": "neonscribe/the-days-of-wine-and-roses",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Days of Wine and Roses - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:54.173409Z": {
+      "chartId": "neonscribe/the-end-of-a-love-affair",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The End of a Love Affair - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:54.262705Z": {
+      "chartId": "neonscribe/the-flat-foot-floogie",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Flat Foot Floogie - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:54.329927Z": {
+      "chartId": "neonscribe/the-folks-who-live-on-the-hill",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Folks Who Live on the Hill - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:54.375276Z": {
+      "chartId": "neonscribe/the-frim-fram-sauce",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Frim Fram Sauce - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:54.419335Z": {
+      "chartId": "neonscribe/the-gentle-rain",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Gentle Rain - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:54.464316Z": {
+      "chartId": "neonscribe/the-girl-from-ipanema",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Girl From Ipanema - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:54.510613Z": {
+      "chartId": "neonscribe/the-in-crowd",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The In Crowd - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:54.555642Z": {
+      "chartId": "neonscribe/the-jitterbug-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Jitterbug Waltz - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:54.600452Z": {
+      "chartId": "neonscribe/the-lady-is-a-tramp",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Lady Is a Tramp - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:54.64485Z": {
+      "chartId": "neonscribe/the-lamp-is-low",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Lamp Is Low - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:54.689498Z": {
+      "chartId": "neonscribe/the-late-late-show",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Late Late Show - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:54.735419Z": {
+      "chartId": "neonscribe/the-long-black-veil",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Long Black Veil - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:54.780787Z": {
+      "chartId": "neonscribe/the-look-of-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Look of Love - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:54.828913Z": {
+      "chartId": "neonscribe/the-love-nest",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Love Nest - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:54.877696Z": {
+      "chartId": "neonscribe/the-man-i-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Man I Love - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:54.924958Z": {
+      "chartId": "neonscribe/the-more-i-see-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The More I See You - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:54.972137Z": {
+      "chartId": "neonscribe/the-music-goes-round-ella",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Music Goes Round Ella - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:55.019618Z": {
+      "chartId": "neonscribe/the-music-goes-round-and-around",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Music Goes Round and Around - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:55.067055Z": {
+      "chartId": "neonscribe/the-nearness-of-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Nearness of You - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:55.114053Z": {
+      "chartId": "neonscribe/the-night-has-a-thousand-eyes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Night Has a Thousand Eyes - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:55.160385Z": {
+      "chartId": "neonscribe/the-night-we-called-it-a-day",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Night We Called It a Day - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:55.23041Z": {
+      "chartId": "neonscribe/the-preacher",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Preacher - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:55.281372Z": {
+      "chartId": "neonscribe/the-rainbow-connection",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Rainbow Connection - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:55.328882Z": {
+      "chartId": "neonscribe/the-shadow-of-your-smile",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Shadow of Your Smile - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:55.375517Z": {
+      "chartId": "neonscribe/the-shiek-of-araby",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Shiek of Araby - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:55.420651Z": {
+      "chartId": "neonscribe/the-song-is-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Song Is You - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:55.465785Z": {
+      "chartId": "neonscribe/the-thrill-is-gone",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Thrill Is Gone - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:55.510386Z": {
+      "chartId": "neonscribe/the-touch-of-your-lips",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Touch of Your Lips - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:55.556251Z": {
+      "chartId": "neonscribe/the-very-thought-of-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Very Thought of You - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:55.601004Z": {
+      "chartId": "neonscribe/the-way-you-look-tonight",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Way You Look Tonight - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:55.645987Z": {
+      "chartId": "neonscribe/the-weight-chorus",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Weight Chorus - Ly Core - A.ly"
+    },
+    "2026-06-01T22:16:55.691386Z": {
+      "chartId": "neonscribe/the-world-is-waiting-for-the-sunrise-1919",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The World Is Waiting for the Sunrise 1919 - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:55.736096Z": {
+      "chartId": "neonscribe/the-world-is-waiting-for-the-sunrise-firehouse",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The World Is Waiting for the Sunrise Firehouse - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:55.781756Z": {
+      "chartId": "neonscribe/the-world-is-waiting-for-the-sunrise-les-paul",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The World Is Waiting for the Sunrise Les Paul - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:55.831003Z": {
+      "chartId": "neonscribe/them-there-eyes",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Them There Eyes - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:55.879601Z": {
+      "chartId": "neonscribe/there-is-no-greater-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "There Is No Greater Love - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:55.927273Z": {
+      "chartId": "neonscribe/there-will-never-be-another-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "There Will Never Be Another You - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:55.97527Z": {
+      "chartId": "neonscribe/these-foolish-things",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "These Foolish Things - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:56.022148Z": {
+      "chartId": "neonscribe/they-all-laughed",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "They All Laughed - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:56.068002Z": {
+      "chartId": "neonscribe/they-can-t-take-that-away-from-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "They Can't Take That Away From Me - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:56.136753Z": {
+      "chartId": "neonscribe/they-say-it-s-spring",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "They Say It's Spring - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:56.181423Z": {
+      "chartId": "neonscribe/things-ain-t-what-they-used-to-be",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Things Ain't What They Used to Be - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:56.226304Z": {
+      "chartId": "neonscribe/this-can-t-be-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "This Can't Be Love - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:56.271741Z": {
+      "chartId": "neonscribe/this-is-always",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "This Is Always - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:56.31725Z": {
+      "chartId": "neonscribe/this-masquerade",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "This Masquerade - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:56.36257Z": {
+      "chartId": "neonscribe/this-time-the-dream-s-on-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "This Time the Dream's on Me - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:56.408318Z": {
+      "chartId": "neonscribe/thou-swell",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Thou Swell - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:56.453327Z": {
+      "chartId": "neonscribe/three-little-words",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Three Little Words - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:56.498868Z": {
+      "chartId": "neonscribe/time-after-time",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Time After Time - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:56.544125Z": {
+      "chartId": "neonscribe/time-changes-everything",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Time Changes Everything - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:56.58971Z": {
+      "chartId": "neonscribe/time-on-my-hands",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Time on My Hands - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:56.634798Z": {
+      "chartId": "neonscribe/tin-roof-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tin Roof Blues - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:56.678779Z": {
+      "chartId": "neonscribe/tin-tin-deo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tin Tin Deo - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:56.722184Z": {
+      "chartId": "neonscribe/tired-of-waiting-for-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tired of Waiting for You - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:56.766809Z": {
+      "chartId": "neonscribe/tis-autumn",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tis Autumn - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:56.812702Z": {
+      "chartId": "neonscribe/too-close-for-comfort",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Too Close for Comfort - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:56.860785Z": {
+      "chartId": "neonscribe/too-darn-hot",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Too Darn Hot - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:56.907531Z": {
+      "chartId": "neonscribe/too-marvelous-for-words",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Too Marvelous for Words - Ly Core - Ab.ly"
+    },
+    "2026-06-01T22:16:56.953958Z": {
+      "chartId": "neonscribe/topsy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Topsy - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:57.025204Z": {
+      "chartId": "neonscribe/travlin-light",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Travlin Light - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:57.072457Z": {
+      "chartId": "neonscribe/triste",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Triste - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:57.118866Z": {
+      "chartId": "neonscribe/troublant-bolero",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Troublant Bolero - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:57.164648Z": {
+      "chartId": "neonscribe/true-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "True Love - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:57.210026Z": {
+      "chartId": "neonscribe/tulsa-time",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tulsa Time - Ly Core - E.ly"
+    },
+    "2026-06-01T22:16:57.25548Z": {
+      "chartId": "neonscribe/tumbling-tumbleweeds",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tumbling Tumbleweeds - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:57.302209Z": {
+      "chartId": "neonscribe/tune-up",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Tune Up - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:57.34756Z": {
+      "chartId": "neonscribe/twisted",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Twisted - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:57.393194Z": {
+      "chartId": "neonscribe/unchain-my-heart",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Unchain My Heart - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:57.438006Z": {
+      "chartId": "neonscribe/undecided",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Undecided - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:57.479974Z": {
+      "chartId": "neonscribe/under-paris-skies",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Under Paris Skies - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:57.525384Z": {
+      "chartId": "neonscribe/up-jumped-spring",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Up Jumped Spring - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:57.571558Z": {
+      "chartId": "neonscribe/upper-manhattan-medical-group",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Upper Manhattan Medical Group - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:57.616311Z": {
+      "chartId": "neonscribe/vivo-sonhando",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Vivo Sonhando - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:57.660475Z": {
+      "chartId": "neonscribe/wait-till-you-see-her-him",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Wait Till You See Her (Him) - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:57.706579Z": {
+      "chartId": "neonscribe/walk-don-t-run",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Walk Don't Run - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:57.752376Z": {
+      "chartId": "neonscribe/walkin-my-baby-back-home",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Walkin' My Baby Back Home - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:57.800888Z": {
+      "chartId": "neonscribe/waltz-for-debby-lyrics",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Waltz for Debby Lyrics - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:57.850704Z": {
+      "chartId": "neonscribe/watch-what-happens",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Watch What Happens - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:57.901181Z": {
+      "chartId": "neonscribe/watermelon-man",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Watermelon Man - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:57.976746Z": {
+      "chartId": "neonscribe/wave",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Wave - Ly Core - D.ly"
+    },
+    "2026-06-01T22:16:58.023796Z": {
+      "chartId": "neonscribe/we-kiss-in-a-shadow",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "We Kiss in a Shadow - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:58.068957Z": {
+      "chartId": "neonscribe/we-three-kings-five-four",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "We Three Kings Five Four - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:58.11616Z": {
+      "chartId": "neonscribe/we-three-kings-waltz",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "We Three Kings Waltz - Ly Core - Em.ly"
+    },
+    "2026-06-01T22:16:58.161876Z": {
+      "chartId": "neonscribe/we-ll-be-together-again",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "We'll Be Together Again - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:58.206672Z": {
+      "chartId": "neonscribe/well-you-needn-t",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Well You Needn't - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:58.252141Z": {
+      "chartId": "neonscribe/west-coast-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "West Coast Blues - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:58.296725Z": {
+      "chartId": "neonscribe/what-am-i-here-for",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "What Am I Here For - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:58.342512Z": {
+      "chartId": "neonscribe/what-is-there-to-say",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "What Is There to Say - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:58.389027Z": {
+      "chartId": "neonscribe/what-is-this-thing-called-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "What Is This Thing Called Love - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:58.432972Z": {
+      "chartId": "neonscribe/what-s-new",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "What's New - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:58.478811Z": {
+      "chartId": "neonscribe/when-i-fall-in-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "When I Fall in Love - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:58.522998Z": {
+      "chartId": "neonscribe/when-i-take-my-sugar-to-tea",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "When I Take My Sugar to Tea - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:58.566957Z": {
+      "chartId": "neonscribe/when-it-s-sleepy-time-down-south",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "When It's Sleepy Time Down South - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:58.612186Z": {
+      "chartId": "neonscribe/when-lights-are-low",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "When Lights Are Low - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:58.657858Z": {
+      "chartId": "neonscribe/when-sunny-gets-blue",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "When Sunny Gets Blue - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:58.703307Z": {
+      "chartId": "neonscribe/when-you-wish-upon-a-star",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "When You Wish Upon a Star - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:58.748924Z": {
+      "chartId": "neonscribe/when-you-re-smiling",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "When You're Smiling - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:58.794821Z": {
+      "chartId": "neonscribe/when-your-lover-has-gone",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "When Your Lover Has Gone - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:58.841683Z": {
+      "chartId": "neonscribe/where-are-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Where Are You - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:58.915164Z": {
+      "chartId": "neonscribe/where-or-when",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Where or When - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:58.963083Z": {
+      "chartId": "neonscribe/while-my-guitar-gently-weeps",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "While My Guitar Gently Weeps - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:59.010412Z": {
+      "chartId": "neonscribe/whisper-not",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Whisper Not - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:16:59.056873Z": {
+      "chartId": "neonscribe/whispering",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Whispering - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:59.10248Z": {
+      "chartId": "neonscribe/who-walks-in-when-i-walk-out",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Who Walks In When I Walk Out - Ly Core - Gm.ly"
+    },
+    "2026-06-01T22:16:59.148749Z": {
+      "chartId": "neonscribe/why-don-t-we-do-this-more-often",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Why Don't We Do This More Often - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:59.193791Z": {
+      "chartId": "neonscribe/why-try-to-change-me-now",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Why Try to Change Me Now - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:59.239473Z": {
+      "chartId": "neonscribe/wichita-lineman",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Wichita Lineman - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:59.285088Z": {
+      "chartId": "neonscribe/willow-weep-for-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Willow Weep for Me - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:59.330715Z": {
+      "chartId": "neonscribe/winter-wonderland",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Winter Wonderland - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:59.376344Z": {
+      "chartId": "neonscribe/witchcraft",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Witchcraft - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:59.421822Z": {
+      "chartId": "neonscribe/with-a-gun",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "With a Gun - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:16:59.467217Z": {
+      "chartId": "neonscribe/without-a-song",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Without a Song - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:59.513782Z": {
+      "chartId": "neonscribe/woody-n-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Woody 'n' You - Ly Core - Db.ly"
+    },
+    "2026-06-01T22:16:59.561962Z": {
+      "chartId": "neonscribe/work-song",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Work Song - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:16:59.610173Z": {
+      "chartId": "neonscribe/wrap-your-troubles-in-dreams",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Wrap Your Troubles in Dreams - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:59.656048Z": {
+      "chartId": "neonscribe/yardbird-suite",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Yardbird Suite - Ly Core - C.ly"
+    },
+    "2026-06-01T22:16:59.700854Z": {
+      "chartId": "neonscribe/yes-sir-that-s-my-baby",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Yes Sir That's My Baby - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:16:59.745164Z": {
+      "chartId": "neonscribe/yesterdays",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Yesterdays - Ly Core - Dm.ly"
+    },
+    "2026-06-01T22:16:59.813891Z": {
+      "chartId": "neonscribe/you-belong-to-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Belong to Me - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:16:59.86035Z": {
+      "chartId": "neonscribe/you-belong-to-me-jo-stafford",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Belong to Me Jo Stafford - Ly Core - F.ly"
+    },
+    "2026-06-01T22:16:59.90983Z": {
+      "chartId": "neonscribe/you-broke-my-heart-in-little-bitty-pieces",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Broke My Heart in Little Bitty Pieces - Ly Core - G.ly"
+    },
+    "2026-06-01T22:16:59.959797Z": {
+      "chartId": "neonscribe/you-do-something-to-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Do Something to Me - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:17:00.009117Z": {
+      "chartId": "neonscribe/you-don-t-know-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Don't Know Me - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:17:00.056259Z": {
+      "chartId": "neonscribe/you-don-t-know-what-love-is",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Don't Know What Love Is - Ly Core - Fm.ly"
+    },
+    "2026-06-01T22:17:00.103479Z": {
+      "chartId": "neonscribe/you-go-to-my-head",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Go To My Head - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:17:00.149736Z": {
+      "chartId": "neonscribe/you-make-me-feel-so-young",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Make Me Feel So Young - Ly Core - Bb.ly"
+    },
+    "2026-06-01T22:17:00.195657Z": {
+      "chartId": "neonscribe/you-stepped-out-of-a-dream",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Stepped Out of a Dream - Ly Core - C.ly"
+    },
+    "2026-06-01T22:17:00.240472Z": {
+      "chartId": "neonscribe/you-turned-the-tables-on-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You Turned the Tables on Me - Ly Core - F.ly"
+    },
+    "2026-06-01T22:17:00.285078Z": {
+      "chartId": "neonscribe/you-and-the-night-and-the-music",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You and the Night and the Music - Ly Core - Cm.ly"
+    },
+    "2026-06-01T22:17:00.330311Z": {
+      "chartId": "neonscribe/you-d-be-so-nice-to-come-home-to",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You'd Be So Nice to Come Home To - Ly Core - Am.ly"
+    },
+    "2026-06-01T22:17:00.374542Z": {
+      "chartId": "neonscribe/you-re-driving-me-crazy",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You're Driving Me Crazy - Ly Core - F.ly"
+    },
+    "2026-06-01T22:17:00.419658Z": {
+      "chartId": "neonscribe/you-re-a-heavenly-thing",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You're a Heavenly Thing - Ly Core - C.ly"
+    },
+    "2026-06-01T22:17:00.460908Z": {
+      "chartId": "neonscribe/you-ve-changed",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "You've Changed - Ly Core - Eb.ly"
+    },
+    "2026-06-01T22:17:00.506285Z": {
+      "chartId": "neonscribe/young-and-foolish",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Young and Foolish - Ly Core - C.ly"
+    },
+    "2026-06-01T22:17:00.552222Z": {
+      "chartId": "neonscribe/young-at-heart",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Young at Heart - Ly Core - Bb.ly"
+    },
+    "2026-06-25T14:18:10.232273Z": {
+      "chartId": "neonscribe/ain-t-nobody-here-but-us-chickens",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ain't Nobody Here but Us Chickens - Ly Core - F.ly"
+    },
+    "2026-06-27T04:47:52.346225Z": {
+      "chartId": "neonscribe/speak-softly-love",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Speak Softly, Love - Ly Core - Cm.ly"
+    },
+    "2026-07-01T15:43:46.29601Z": {
+      "chartId": "neonscribe/recado-bossa-nova",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Recado Bossa Nova - Ly Core - Dm.ly"
+    },
+    "2026-07-05T23:34:15.430499Z": {
+      "chartId": "neonscribe/boplicity",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Boplicity - Ly Core - F.ly"
+    },
+    "2026-07-12T15:01:51.683982Z": {
+      "chartId": "neonscribe/waltz-for-debby-bill-evans",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Waltz for Debby Bill Evans - Ly Core - F.ly"
+    },
+    "2026-07-29T02:06:09.71791Z": {
+      "chartId": "neonscribe/favela",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Favela - Ly Core - Am.ly"
+    },
+    "2026-07-30T19:03:25.159973Z": {
+      "chartId": "neonscribe/what-s-made-milwaukee-famous",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "What's Made Milwaukee Famous - Ly Core - C.ly"
+    },
+    "2026-08-09T17:51:09.409553Z": {
+      "chartId": "neonscribe/the-long-black-veil-long-chorus",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Long Black Veil Long Chorus - Ly Core - D.ly"
+    },
+    "2026-08-11T00:11:12.25397Z": {
+      "chartId": "neonscribe/greensleeves-coltrane",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Greensleeves Coltrane - Ly Core - Dm.ly"
+    },
+    "2026-08-11T16:26:30.917548Z": {
+      "chartId": "neonscribe/feeling-good",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Feeling Good - Ly Core - Dm.ly"
+    },
+    "2026-08-19T05:36:10.277854Z": {
+      "chartId": "neonscribe/ring-of-fire",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ring of Fire - Ly Core - G.ly"
+    },
+    "2026-08-23T18:19:39.609131Z": {
+      "chartId": "neonscribe/farewell-party-chords",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Farewell Party - Ly Core - E Chords.ly"
+    },
+    "2026-08-25T00:39:27.436052Z": {
+      "chartId": "neonscribe/dinette",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Dinette - Ly Core - Ab.ly"
+    },
+    "2026-08-26T14:16:26.476703Z": {
+      "chartId": "neonscribe/breezin",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Breezin' - Ly Core - D.ly"
+    },
+    "2026-08-27T23:09:12.887463Z": {
+      "chartId": "neonscribe/double-scotch",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Double Scotch - Ly Core - C.ly"
+    },
+    "2026-08-28T04:13:56.806867Z": {
+      "chartId": "neonscribe/made-for-wesley",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Made for Wesley - Ly Core - Em.ly"
+    },
+    "2026-08-28T21:13:55.191985Z": {
+      "chartId": "neonscribe/swing-guitars",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Swing Guitars - Ly Core - C.ly"
+    },
+    "2026-08-28T22:07:58.837907Z": {
+      "chartId": "neonscribe/paquito",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Paquito - Ly Core - Em.ly"
+    },
+    "2026-08-31T21:21:22.639304Z": {
+      "chartId": "neonscribe/until-the-real-thing-comes-along",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Until the Real Thing Comes Along - Ly Core - Eb.ly"
+    },
+    "2026-09-01T15:03:29.48671Z": {
+      "chartId": "neonscribe/new-orleans",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "New Orleans - Ly Core - Bb.ly"
+    },
+    "2026-09-02T22:02:29.397721Z": {
+      "chartId": "neonscribe/east-st-louis-toodle-oo",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "East St Louis Toodle-Oo - Ly Core - Cm.ly"
+    },
+    "2026-09-03T22:31:22.454763Z": {
+      "chartId": "neonscribe/how-about-you",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "How About You - Ly Core - G.ly"
+    },
+    "2026-09-04T05:53:17.752094Z": {
+      "chartId": "neonscribe/estate",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Estate - Ly Core - Dm.ly"
+    },
+    "2026-09-07T18:32:20.878585Z": {
+      "chartId": "neonscribe/ruby-my-dear",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Ruby, My Dear - Ly Core - C.ly"
+    },
+    "2026-09-09T14:13:18.110659Z": {
+      "chartId": "neonscribe/amie",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Amie - Ly Core - A.ly"
+    },
+    "2026-09-16T14:35:25.106543Z": {
+      "chartId": "neonscribe/devil-in-disguise",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Devil in Disguise - Ly Core - F.ly"
+    },
+    "2026-09-17T22:50:43.093971Z": {
+      "chartId": "neonscribe/half-as-much",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Half as Much - Ly Core - D.ly"
+    },
+    "2026-09-18T14:05:02.115461Z": {
+      "chartId": "neonscribe/into-the-mystic",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Into the Mystic - Ly Core - Eb.ly"
+    },
+    "2026-09-19T15:41:29.400127Z": {
+      "chartId": "neonscribe/the-dock-of-the-bay",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Dock of the Bay - Ly Core - G.ly"
+    },
+    "2026-09-23T20:39:38.243814Z": {
+      "chartId": "neonscribe/and-it-stoned-me",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "And It Stoned Me - Ly Core - G.ly"
+    },
+    "2026-09-24T03:04:19.279125Z": {
+      "chartId": "neonscribe/the-pink-panther-piano",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Pink Panther Piano - Ly Core - Em.ly"
+    },
+    "2026-09-25T16:51:50.005021Z": {
+      "chartId": "neonscribe/the-pink-panther",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "The Pink Panther - Ly Core - Em.ly"
+    },
+    "2026-10-01T01:52:31.544288Z": {
+      "chartId": "neonscribe/singing-the-blues",
+      "mintedAt": "2026-10-09T03:57:49Z",
+      "core": "Singing the Blues - Ly Core - F.ly"
+    }
+  }
+}

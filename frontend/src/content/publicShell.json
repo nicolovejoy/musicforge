@@ -1,0 +1,18 @@
+{
+  "_readme": "Copy for the shared shell around the public pages (About, How it works, Privacy, Terms): PublicPageShell.tsx. Signed out, or with no profile yet, the pages use the light standalone shell, which shows the brand (a link to brandPath) and the back link. A signed-in person with a profile gets them inside the app, where TopNav carries the brand and the back link is left out; only the page nav and the footer are shared. PublicPageShell.test.tsx checks the brand, the nav, the back label and the footer in both forms.",
+  "brand": "MusicForge",
+  "brandPath": "/",
+  "backLabelSignedIn": "← Back to the app",
+  "backLabelSignedOut": "← Sign in",
+  "backPath": "/",
+  "navLabel": "MusicForge pages",
+  "pages": [
+    { "id": "about", "label": "About", "path": "/about" },
+    { "id": "how-it-works", "label": "How it works", "path": "/how-it-works" },
+    { "id": "privacy", "label": "Privacy", "path": "/privacy" },
+    { "id": "terms", "label": "Terms", "path": "/terms" }
+  ],
+  "feedbackLabel": "Send feedback",
+  "feedbackFallbackEmail": "nico@musicforge.org",
+  "buildStampPrefix": "MusicForge · Built"
+}

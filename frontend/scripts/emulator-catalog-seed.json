@@ -1,0 +1,124 @@
+{
+  "publishedSongs": {
+    "fixture-paged-short-song": {
+      "title": "Paged Short Song",
+      "format": "barstock",
+      "ownerId": null,
+      "defaultKey": "c",
+      "composer": "E2E Fixture",
+      "tempoBpm": 120,
+      "tempoStyle": null,
+      "tempoSource": null,
+      "tempoNoteValue": null,
+      "timeSignature": "4/4",
+      "lowNoteMidi": null,
+      "highNoteMidi": null,
+      "availableParams": [],
+      "hasLyrics": true,
+      "coreFiles": [
+        "Paged Short Song.chart"
+      ],
+      "coreModified": "2026-11-12T00:00:00+00:00",
+      "scoreId": null,
+      "partName": null,
+      "s3SourceKey": null,
+      "chartContent": "Title: Paged Short Song\nKey: C\nTempo: 120\nTime: 4/4\n\n[A]\n| C | Am7 | Dm7 | G7 |\nWalking down the road on a morning bright\n| Em7 | A7 | Dm7 | G7 |\nSinging out a song for the coming light\n| C | Am7 | Dm7 | G7 |\nEvery step I take brings me closer home\n| Fmaj7 | G7 | C | C |\nNever again will I roam\n",
+      "draftId": null,
+      "audiences": [
+        "public"
+      ],
+      "syncedFrom": null,
+      "firstPublishedAt": "2026-11-12T00:00:00.000Z"
+    },
+    "fixture-paged-long-song": {
+      "title": "Paged Long Song",
+      "format": "barstock",
+      "ownerId": null,
+      "defaultKey": "c",
+      "composer": "E2E Fixture",
+      "tempoBpm": 120,
+      "tempoStyle": null,
+      "tempoSource": null,
+      "tempoNoteValue": null,
+      "timeSignature": "4/4",
+      "lowNoteMidi": null,
+      "highNoteMidi": null,
+      "availableParams": [],
+      "hasLyrics": true,
+      "coreFiles": [
+        "Paged Long Song.chart"
+      ],
+      "coreModified": "2026-11-12T00:00:00+00:00",
+      "scoreId": null,
+      "partName": null,
+      "s3SourceKey": null,
+      "chartContent": "Title: Paged Long Song\nKey: C\nTempo: 120\nTime: 4/4\n\n[A]\n| C | Am7 | Dm7 | G7 |\nSection A line 1 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 2 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 3 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 4 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 5 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 6 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 7 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 8 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 9 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 10 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 11 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 12 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 13 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 14 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 15 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 16 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 17 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 18 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 19 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 20 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 21 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 22 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 23 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection A line 24 the words go here for a full row\n\n[B]\n| C | Am7 | Dm7 | G7 |\nSection B line 25 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 26 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 27 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 28 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 29 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 30 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 31 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 32 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 33 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 34 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 35 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 36 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 37 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 38 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 39 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 40 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 41 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 42 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 43 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 44 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 45 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 46 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 47 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection B line 48 the words go here for a full row\n\n[C]\n| C | Am7 | Dm7 | G7 |\nSection C line 49 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 50 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 51 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 52 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 53 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 54 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 55 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 56 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 57 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 58 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 59 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 60 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 61 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 62 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 63 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 64 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 65 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 66 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 67 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 68 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 69 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 70 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 71 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection C line 72 the words go here for a full row\n\n[D]\n| C | Am7 | Dm7 | G7 |\nSection D line 73 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 74 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 75 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 76 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 77 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 78 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 79 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 80 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 81 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 82 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 83 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 84 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 85 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 86 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 87 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 88 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 89 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 90 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 91 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 92 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 93 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 94 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 95 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection D line 96 the words go here for a full row\n\n[E]\n| C | Am7 | Dm7 | G7 |\nSection E line 97 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 98 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 99 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 100 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 101 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 102 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 103 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 104 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 105 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 106 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 107 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 108 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 109 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 110 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 111 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 112 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 113 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 114 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 115 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 116 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 117 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 118 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 119 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection E line 120 the words go here for a full row\n\n[F]\n| C | Am7 | Dm7 | G7 |\nSection F line 121 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 122 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 123 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 124 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 125 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 126 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 127 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 128 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 129 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 130 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 131 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 132 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 133 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 134 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 135 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 136 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 137 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 138 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 139 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 140 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 141 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 142 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 143 the words go here for a full row\n| C | Am7 | Dm7 | G7 |\nSection F line 144 the words go here for a full row\n",
+      "draftId": null,
+      "audiences": [
+        "public"
+      ],
+      "syncedFrom": null,
+      "firstPublishedAt": "2026-11-12T00:00:00.000Z"
+    },
+    "fixture-paged-lyrics-song": {
+      "title": "Paged Lyrics Song",
+      "format": "barstock",
+      "ownerId": null,
+      "defaultKey": "c",
+      "composer": "E2E Fixture",
+      "tempoBpm": 120,
+      "tempoStyle": null,
+      "tempoSource": null,
+      "tempoNoteValue": null,
+      "timeSignature": "4/4",
+      "lowNoteMidi": null,
+      "highNoteMidi": null,
+      "availableParams": [],
+      "hasLyrics": true,
+      "coreFiles": [
+        "Paged Lyrics Song.chart"
+      ],
+      "coreModified": "2026-11-12T00:00:00+00:00",
+      "scoreId": null,
+      "partName": null,
+      "s3SourceKey": null,
+      "chartContent": "Title: Paged Lyrics Song\nKey: C\nTempo: 120\nTime: 4/4\n\n[Verse 1]\nWoke up this morning with a cup of something strong\nThought about the road ahead and how it goes along\nNothing on my mind but a simple little song\n\n[Chorus]\nSing it out loud for everyone to hear\nSing it out loud and hold the ones you hold dear\n\n[Verse 2]\nEvening settles in with a quiet kind of grace\nLantern light is flickering on a friendly face\n",
+      "draftId": null,
+      "audiences": [
+        "public"
+      ],
+      "syncedFrom": null,
+      "firstPublishedAt": "2026-11-12T00:00:00.000Z"
+    }
+  },
+  "catalogMeta": {
+    "current": {
+      "providers": {
+        "standard": {
+          "id": "standard",
+          "name": "Eric Royer",
+          "includeVersion": "emulator-seed"
+        },
+        "custom": {
+          "id": "custom",
+          "name": "Custom Charts",
+          "includeVersion": "emulator-seed"
+        }
+      },
+      "chartOptionsRegistry": {
+        "options": [
+          {
+            "name": "noIntro",
+            "category": "structure",
+            "type": "toggle",
+            "description": "Skip the intro",
+            "label": "Skip intro"
+          }
+        ],
+        "choices": []
+      },
+      "catalogDbHash": "emulator-seed",
+      "builtAt": "2026-11-12T00:00:00"
+    }
+  }
+}

@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Barstock Rendering Lab</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1a1a1a; color: #e0e0e0; font-family: system-ui, -apple-system, sans-serif; padding: 16px; height: 100vh; display: flex; flex-direction: column; }
+
+  .toolbar { display: flex; align-items: center; gap: 20px; padding: 8px 0 12px; flex-shrink: 0; }
+  .toolbar h1 { font-size: 16px; color: #aaa; white-space: nowrap; }
+  .toolbar label { color: #888; font-size: 12px; white-space: nowrap; }
+  .toolbar input[type=range] { width: 140px; vertical-align: middle; accent-color: #ff8000; }
+  .toolbar .val { color: #ccc; font-size: 12px; min-width: 28px; display: inline-block; }
+  .toolbar button {
+    background: #333; border: 1px solid #555; color: #ccc; padding: 4px 10px;
+    cursor: pointer; border-radius: 4px; font-size: 14px;
+  }
+  .toolbar button:hover { background: #444; }
+  .toolbar button.active { background: #444; border-color: #ff8000; color: #ff8000; }
+  .toolbar .group { display: flex; align-items: center; gap: 4px; }
+
+  .main { display: flex; gap: 16px; flex: 1; min-height: 0; }
+
+  /* Left: editor */
+  .editor { width: 40%; display: flex; flex-direction: column; }
+  .editor textarea {
+    flex: 1;
+    background: #0d0d0d;
+    color: #c0c0c0;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 16px;
+    font-family: 'SF Mono', 'Menlo', 'Monaco', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
+    tab-size: 4;
+  }
+  .editor textarea:focus { border-color: #555; }
+  .editor textarea::placeholder { color: #444; }
+
+  /* Right: preview */
+  .preview {
+    width: 60%;
+    background: #111;
+    border-radius: 6px;
+    padding: 24px;
+    overflow-y: auto;
+    border: 1px solid #222;
+  }
+
+  /* Chart header */
+  .chart-title { font-size: 1.3em; font-weight: 700; color: #e0e0e0; margin-bottom: 2px; }
+  .chart-meta { font-size: 0.8em; color: #777; margin-bottom: 16px; }
+  .chart-meta span { margin-right: 12px; }
+
+  /* Section */
+  .section { margin-bottom: 20px; }
+  .section-name {
+    font-size: 0.8em; font-weight: 600; color: #ff8000;
+    text-transform: uppercase; letter-spacing: 1.5px;
+    margin-bottom: 6px;
+  }
+
+  /* Chart lines */
+  .chart-line {
+    display: flex;
+    align-items: flex-end;
+    margin-bottom: 3px;
+    padding-top: 2px;
+  }
+  .measure {
+    position: relative;
+    padding: 0 6px 4px 8px;
+    min-width: 0;
+    overflow: visible;
+  }
+  /* Barlines as pseudo-elements — trimmed to chord-top → lyric-baseline */
+  .measure::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.1em;      /* align with top of chord text */
+    bottom: 0.45em;   /* stop above descenders */
+    width: 1px;
+    background: rgba(255,255,255,0.1);
+  }
+  .measure:first-child::before {
+    width: 1.5px;
+    background: rgba(255,255,255,0.22);
+  }
+  .measure:first-child { padding-left: 8px; }
+  .measure:last-child { padding-right: 8px; }
+  .measure:last-child::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0.1em;
+    bottom: 0.45em;
+    width: 1.5px;
+    background: rgba(255,255,255,0.22);
+  }
+  /* Hide barlines when toggled off */
+  .no-barlines .measure::before,
+  .no-barlines .measure::after { display: none; }
+  .measure-num {
+    font-size: 9px;
+    color: #555;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    line-height: 1;
+    margin-bottom: 1px;
+  }
+  .measure-chord {
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-weight: 600;
+    font-size: 0.75em;
+    color: #999;
+    white-space: nowrap;
+    margin-bottom: 1px;
+    min-height: 1.1em;
+  }
+  .measure-chord sup { font-size: 0.7em; }
+  .measure-lyric {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 1em;
+    color: #e0e0e0;
+    line-height: 1.35;
+  }
+  .chart-line.bars-only .measure { padding-bottom: 2px; }
+  .lyric-only {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 1em; color: #aaa; font-style: italic;
+    padding: 1px 0;
+  }
+  .line-break { height: 10px; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>Barstock Lab</h1>
+  <div class="group">
+    <label>Spacing:</label>
+    <input type="range" id="balance" min="0" max="100" value="40" oninput="render()">
+    <span class="val" id="balance-val">40%</span>
+  </div>
+  <div class="group">
+    <button onclick="scaleDown()">&#128269;&#8722;</button>
+    <span class="val" id="scale-label">100%</span>
+    <button onclick="scaleUp()">&#128269;&#43;</button>
+  </div>
+  <div class="group">
+    <button id="barlines-btn" onclick="toggleBarlines()">&#9614; Barlines</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="editor">
+    <textarea id="source" placeholder="Paste barstock here..." spellcheck="false"></textarea>
+  </div>
+  <div class="preview" id="preview"></div>
+</div>
+
+<script>
+// --- Barlines toggle ---
+let barlinesOn = true;
+function toggleBarlines() {
+  barlinesOn = !barlinesOn;
+  document.getElementById('preview').classList.toggle('no-barlines', !barlinesOn);
+  document.getElementById('barlines-btn').classList.toggle('active', barlinesOn);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('barlines-btn').classList.add('active');
+});
+
+// --- Scale ---
+const SCALES = [0.85, 0.95, 1.0, 1.1, 1.3, 1.6, 2.0];
+let scaleIdx = 2;
+function updateScale() {
+  document.getElementById('preview').style.fontSize = SCALES[scaleIdx] + 'rem';
+  document.getElementById('scale-label').textContent = Math.round(SCALES[scaleIdx] * 100) + '%';
+  reflow();
+}
+function scaleUp() { if (scaleIdx < SCALES.length - 1) { scaleIdx++; updateScale(); } }
+function scaleDown() { if (scaleIdx > 0) { scaleIdx--; updateScale(); } }
+
+// --- Parser ---
+function parseHeaders(text) {
+  const h = { title: '', author: '', key: '', tempo: null, timeSignature: '4/4' };
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*(title|author|key|tempo|time)\s*:\s*(.+)/i);
+    if (!m) continue;
+    const field = m[1].toLowerCase();
+    const val = m[2].trim();
+    if (field === 'title') h.title = val;
+    else if (field === 'author') h.author = val;
+    else if (field === 'key') h.key = val;
+    else if (field === 'tempo') { const n = parseInt(val); if (!isNaN(n)) h.tempo = n; }
+    else if (field === 'time') h.timeSignature = val;
+  }
+  return h;
+}
+
+function parseBars(line) {
+  // "| Ab | Db |" → ["Ab", "Db"]
+  // "| E9  Eb9 | Ab |" → ["E9  Eb9", "Ab"]  (multi-chord measure kept as one string)
+  const stripped = line.replace(/^\s*\|/, '').replace(/\|\s*$/, '');
+  if (!stripped.trim()) return [];
+  return stripped.split('|').map(s => s.trim());
+}
+
+function parseChart(text) {
+  const headers = parseHeaders(text);
+  const sections = [];
+  let currentSection = null;
+  let inBody = false;
+
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.trimEnd();
+
+    // Skip header lines
+    if (!inBody && /^\s*(title|author|key|tempo|time)\s*:/i.test(line)) continue;
+
+    // Section marker
+    const secMatch = line.match(/^\s*\[(.+)\]\s*$/);
+    if (secMatch) {
+      inBody = true;
+      currentSection = { name: secMatch[1], lines: [] };
+      sections.push(currentSection);
+      continue;
+    }
+
+    if (!inBody && line.trim() === '') continue;
+    if (!inBody) { inBody = true; currentSection = { name: '', lines: [] }; sections.push(currentSection); }
+    if (!currentSection) { currentSection = { name: '', lines: [] }; sections.push(currentSection); }
+
+    // Comment
+    if (/^\s*#/.test(line)) continue;
+
+    // Blank line = break
+    if (line.trim() === '' || line.trim() === ';') {
+      currentSection.lines.push({ type: 'break' });
+      continue;
+    }
+
+    // Bar line
+    if (line.includes('|')) {
+      const chords = parseBars(line);
+      currentSection.lines.push({ type: 'bars', chords });
+      continue;
+    }
+
+    // Lyrics
+    currentSection.lines.push({ type: 'lyrics', content: line.replace(/^\s+/, '') });
+  }
+  return { headers, sections };
+}
+
+// --- Word splitting ---
+function splitEvenlyByWords(text, n) {
+  if (n <= 1) return [text];
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length < n) {
+    // character-based fallback
+    const segLen = Math.ceil(text.length / n);
+    const parts = [];
+    for (let i = 0; i < n; i++) parts.push(text.slice(i * segLen, (i + 1) * segLen));
+    return parts;
+  }
+  const parts = [];
+  const wpp = words.length / n;
+  let start = 0;
+  for (let i = 0; i < n; i++) {
+    const end = Math.round(wpp * (i + 1));
+    parts.push(words.slice(start, end).join(' '));
+    start = end;
+  }
+  return parts;
+}
+
+// --- Pretty chord formatting ---
+function prettyChord(chord) {
+  if (!chord || chord === '%') return chord || '';
+  // Handle multi-chord measures: "E9  Eb9" → format each separately
+  if (/\s{2,}/.test(chord)) {
+    return chord.split(/\s{2,}/).map(c => prettyChord(c.trim())).join(' &ensp;');
+  }
+  // Parse on raw string first, then format for display
+  const m = chord.match(/^([A-G][b#]?)(.*)/);
+  if (!m) return esc(chord);
+  let root = m[1];
+  let quality = m[2];
+  // Convert accidentals for display
+  root = root.replace(/b$/, '\u266D').replace(/#$/, '\u266F');
+  // Minor shorthand
+  if (quality === '-') quality = 'm';
+  if (quality && quality !== 'm') {
+    const minMatch = quality.match(/^(m(?!aj)|min|-)(.*)/);
+    if (minMatch) {
+      return root + '<span style="font-size:0.85em">' + esc(minMatch[1]) + '</span>' +
+             (minMatch[2] ? '<sup>' + esc(minMatch[2]) + '</sup>' : '');
+    }
+    return root + '<sup>' + esc(quality) + '</sup>';
+  }
+  return root + quality;
+}
+
+// --- Render ---
+function render() {
+  const text = document.getElementById('source').value;
+  const { headers, sections } = parseChart(text);
+  const preview = document.getElementById('preview');
+
+  let html = '';
+
+  // Header
+  if (headers.title) html += `<div class="chart-title">${esc(headers.title)}</div>`;
+  const meta = [];
+  if (headers.author) meta.push(esc(headers.author));
+  if (headers.key) meta.push('Key: ' + esc(headers.key));
+  if (headers.tempo) meta.push(esc(headers.tempo) + ' bpm');
+  if (headers.timeSignature !== '4/4') meta.push(esc(headers.timeSignature));
+  if (meta.length) html += `<div class="chart-meta">${meta.map(m => '<span>' + m + '</span>').join('')}</div>`;
+
+  let measureCount = 0;
+
+  for (const section of sections) {
+    html += '<div class="section">';
+    if (/[a-zA-Z]/.test(section.name)) {
+      html += `<div class="section-name">${esc(section.name)}</div>`;
+    }
+
+    // Group bars+lyrics
+    const items = groupLines(section.lines);
+    for (const item of items) {
+      if (item.type === 'break') {
+        html += '<div class="line-break"></div>';
+      } else if (item.type === 'lyric') {
+        html += `<div class="lyric-only">${esc(item.content.replace(/\^/g, ''))}</div>`;
+      } else if (item.type === 'bars') {
+        measureCount = renderBarsOnly(item.chords, measureCount, html);
+        // awkward but we need to capture html
+        html += renderBarsOnlyHtml(item.chords, measureCount - item.chords.length);
+      } else if (item.type === 'pair') {
+        const startMeasure = measureCount + 1;
+        measureCount += item.chords.length;
+        html += renderPairHtml(item.chords, item.lyric, startMeasure);
+      }
+    }
+    html += '</div>';
+  }
+
+  preview.innerHTML = html;
+  reflow();
+}
+
+function groupLines(lines) {
+  const items = [];
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (l.type === 'break') {
+      items.push({ type: 'break' });
+      i++;
+    } else if (l.type === 'bars') {
+      const next = lines[i + 1];
+      if (next && next.type === 'lyrics') {
+        items.push({ type: 'pair', chords: l.chords, lyric: next.content });
+        i += 2;
+      } else {
+        items.push({ type: 'bars', chords: l.chords });
+        i++;
+      }
+    } else {
+      items.push({ type: 'lyric', content: l.content });
+      i++;
+    }
+  }
+  return items;
+}
+
+function renderBarsOnly(chords, measureCount) {
+  return measureCount + chords.length;
+}
+
+function renderBarsOnlyHtml(chords, startMeasure) {
+  let html = `<div class="chart-line bars-only" data-measures="${chords.length}">`;
+  chords.forEach((chord, i) => {
+    html += '<div class="measure">';
+    if (i === 0) html += `<div class="measure-num">${startMeasure + 1}</div>`;
+    html += `<div class="measure-chord">${prettyChord(chord)}</div>`;
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function renderPairHtml(chords, lyric, startMeasure) {
+  const hasCarets = lyric.includes('^');
+  let fragments;
+  let leading = '';
+
+  if (hasCarets) {
+    const parts = lyric.split('^');
+    leading = parts[0];
+    fragments = parts.slice(1);
+  } else {
+    fragments = splitEvenlyByWords(lyric, chords.length);
+  }
+
+  // Pad fragments to match chord count
+  while (fragments.length < chords.length) fragments.push('');
+
+  let html = `<div class="chart-line" data-measures="${chords.length}">`;
+
+  // If there's leading text (before first caret), prepend it to first fragment
+  if (leading) {
+    fragments[0] = leading + fragments[0];
+  }
+
+  for (let i = 0; i < chords.length; i++) {
+    html += '<div class="measure">';
+    if (i === 0) html += `<div class="measure-num">${startMeasure}</div>`;
+    html += `<div class="measure-chord">${prettyChord(chords[i])}</div>`;
+    html += `<div class="measure-lyric">${esc(fragments[i] || '')}</div>`;
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// --- Reflow ---
+function reflow() {
+  const balance = parseInt(document.getElementById('balance').value) / 100;
+  document.getElementById('balance-val').textContent = Math.round(balance * 100) + '%';
+
+  document.querySelectorAll('#preview .chart-line').forEach(line => {
+    const measures = line.querySelectorAll('.measure');
+    const n = measures.length;
+    if (n === 0) return;
+
+    // Reset to measure natural widths
+    measures.forEach(m => { m.style.width = 'auto'; m.style.flex = 'none'; });
+
+    const naturalWidths = Array.from(measures).map(m => m.scrollWidth);
+    const lineWidth = line.clientWidth;
+    const equalWidth = lineWidth / n;
+
+    // Blend: 0% = natural (packed left), 100% = equal (fills line)
+    const blendedWidths = naturalWidths.map(nw => {
+      return nw * (1 - balance) + equalWidth * balance;
+    });
+
+    measures.forEach((m, i) => {
+      m.style.flex = 'none';
+      m.style.width = blendedWidths[i] + 'px';
+    });
+  });
+}
+
+// --- Init with sample ---
+const SAMPLE = `Title: Monday Comes Too Early
+Author: Nico
+Key: Ab
+Tempo: 92
+Time: 4/4
+
+[Verse]
+| Ab | Db |
+Monday comes too early
+| Ab | Db |
+When every night's a late night
+| Ab | Db |
+^Never ready for the ^morning grind
+| Ab | Db |
+But I drag myself to daylight
+
+[Bridge]
+| Ab | Db |
+There was a day when Monday seemed so damn exciting
+| Ab  | Db |
+I had a role where every-one
+| Ab | F- |
+^wanted me there and I ^felt I had a purpose
+| E9  Eb9 | Ab |
+^...    Where did my ^purpose go?^
+
+[Rap]
+| Ab |  Db |
+Monday never feels so normal
+| Ab  | Db |
+All the zombies come out and play
+| Eb | Db |
+When I ^walk my dog, I gotta be more ^careful cause the drivers they ain't
+| Ab |  | F- |
+looking where they're going they're just driving down the road with their
+| Db6 || Eb7 |
+phones tied to their noses and they don't think for a second where they're
+| Ab | Db |
+going    ...
+| Ab | Db |
+`;
+
+document.getElementById('source').value = SAMPLE;
+render();
+
+// Re-render on input
+document.getElementById('source').addEventListener('input', render);
+window.addEventListener('resize', reflow);
+</script>
+
+</body>
+</html>

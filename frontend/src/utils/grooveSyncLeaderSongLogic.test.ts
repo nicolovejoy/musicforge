@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest';
+import { barstockLeaderSong, pdfLeaderSong, type PdfLeaderView } from './grooveSyncLeaderSongLogic';
+
+const view = (extra: Partial<PdfLeaderView> = {}): PdfLeaderView => ({
+  rendition: { title: 'All of Me', concertKey: 'c', octaveOffset: 0 },
+  source: 'standard',
+  wire: {},
+  layout: undefined,
+  page: 1,
+  pageCount: 3,
+  broadcastPages: 1,
+  ...extra,
+});
+
+describe('pdfLeaderSong (#1073)', () => {
+  it('page 2 of 3, one page per view: page 1 (0-indexed), the count, one visible page', () => {
+    expect(pdfLeaderSong(view({ page: 2 }))).toMatchObject({ currentPage: 1, pageCount: 3, visiblePages: 1 });
+  });
+
+  it('no count yet, on page 3: page 0 and no pageCount', () => {
+    const song = pdfLeaderSong(view({ page: 3, pageCount: 0 }));
+    expect(song.currentPage).toBe(0);
+    expect(song).not.toHaveProperty('pageCount');
+  });
+
+  it('two pages per view on page 3 of 3: the pair that holds it starts at page 2 (0-indexed 1)', () => {
+    expect(pdfLeaderSong(view({ page: 3, broadcastPages: 2 }))).toMatchObject({ currentPage: 1, pageCount: 3, visiblePages: 2 });
+  });
+
+  it('the layout, the source and the wire fields pass through', () => {
+    const song = pdfLeaderSong(view({
+      source: 'pdf',
+      layout: 'compact',
+      wire: { chartId: 'nico/x', version: 'sha-x', userHeld: true },
+    }));
+    expect(song).toMatchObject({ source: 'pdf', layout: 'compact', chartId: 'nico/x', version: 'sha-x', userHeld: true });
+  });
+
+  it('carries no songSeq', () => {
+    expect(pdfLeaderSong(view())).not.toHaveProperty('songSeq');
+  });
+});
+
+describe('barstockLeaderSong (#1073)', () => {
+  const rendition = { title: 'Blue Bossa', concertKey: 'c', octaveOffset: 0, tempoBpm: 140 };
+
+  it('page 0 and no pageCount: a BarStock follower turns its own pages', () => {
+    const song = barstockLeaderSong(rendition, {});
+    expect(song).toMatchObject({ title: 'Blue Bossa', concertKey: 'c', source: 'barstock', currentPage: 0, tempoBpm: 140 });
+    expect(song).not.toHaveProperty('pageCount');
+  });
+
+  it('the wire fields pass through', () => {
+    expect(barstockLeaderSong(rendition, { chartId: 'nico/x', version: 'sha-x', userHeld: true }))
+      .toMatchObject({ chartId: 'nico/x', version: 'sha-x', userHeld: true });
+  });
+
+  it('carries no songSeq', () => {
+    expect(barstockLeaderSong(rendition, {})).not.toHaveProperty('songSeq');
+  });
+
+  it("a leader on the chords view says so: view 'chords' with the sheet's chart id and version (#1087)", () => {
+    const version = 'a'.repeat(64);
+    expect(barstockLeaderSong(rendition, { chartId: 'neonscribe/x', version }, 'chords'))
+      .toMatchObject({ source: 'barstock', chartId: 'neonscribe/x', version, view: 'chords' });
+  });
+
+  it('with no view argument there is no view property', () => {
+    expect(barstockLeaderSong(rendition, { chartId: 'neonscribe/x', version: 'a'.repeat(64) })).not.toHaveProperty('view');
+  });
+});

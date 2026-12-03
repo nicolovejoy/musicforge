@@ -1,0 +1,444 @@
+{
+  "_comment": [
+    "Cross-platform behaviour contract for band gig notes (#290).",
+    "",
+    "A gig note is the EXISTING `SetlistItem.notes` field, surfaced. Both",
+    "platforms already round-trip it through Firestore, so unlike the private",
+    "song annotations (#288) there is no document-ID agreement to pin — the",
+    "storage location cannot drift. What CAN drift is the behaviour around it,",
+    "and every case below is one a reader would experience as the two platforms",
+    "disagreeing about the same setlist:",
+    "",
+    "  editPermission  retained for the frozen native tests. Web now requires",
+    "                  setlist ownership for every shared note write, so these",
+    "                  legacy values are intentionally not its authority.",
+    "  editorInput     what an emptied box means. One platform storing \"\" while",
+    "                  the other stores null makes 'does this row have a note'",
+    "                  answer differently on the two devices for the same item.",
+    "  noteResolution  whitespace-only stored text is NOT a note. Legacy items,",
+    "                  interchange imports and book projections can all leave a",
+    "                  blank string behind; a row indicator keyed on presence",
+    "                  rather than on content would light up for nothing.",
+    "  targetKeys      the autosave's write identity. Both platforms debounce a",
+    "                  write and both viewers are reused across a setlist",
+    "                  page-through, so a keystroke's write must be addressed by",
+    "                  the item it was typed under. Same key, same guard.",
+    "  stacking        the shared order plus frozen native labels. Web retains",
+    "                  the order but deliberately labels the band storage tier",
+    "                  Setlist; the native Band label remains for frozen tests."
+  ],
+
+  "_autosaveComment": [
+    "Same debounce as the private note (#288): one editor behaviour across every",
+    "note surface was Nico's explicit call. Kept as its own key rather than a",
+    "cross-reference so a change to one has to be a deliberate change to both."
+  ],
+  "autosaveDebounceMs": 1000,
+
+  "_maxLengthComment": [
+    "Shorter than the 4000 of a private annotation, and for a structural reason",
+    "rather than a stylistic one: setlist items live in ONE array on ONE",
+    "Firestore document with a hard 1MB ceiling, shared with every item's",
+    "rendition. A 125-song book setlist at 4000 characters a note would be half",
+    "the budget in notes alone. 1000 is far past 'skip the second chorus, Eric",
+    "takes the bridge solo' and leaves the document comfortable."
+  ],
+  "maxGigNoteLength": 1000,
+
+  "targetKeys": [
+    {
+      "name": "a gig note is addressed by setlist and item together",
+      "setlistId": "EYbNQKIf9jHFDluHuAGP",
+      "itemId": "6f1c9a0e-2b4d-4d0a-9a3e-2c7c9a1b0d55",
+      "expected": "EYbNQKIf9jHFDluHuAGP/6f1c9a0e-2b4d-4d0a-9a3e-2c7c9a1b0d55"
+    },
+    {
+      "name": "the same song in two setlists is two different notes",
+      "setlistId": "XBqcpP5yIHfLRyMtVLJC",
+      "itemId": "6f1c9a0e-2b4d-4d0a-9a3e-2c7c9a1b0d55",
+      "expected": "XBqcpP5yIHfLRyMtVLJC/6f1c9a0e-2b4d-4d0a-9a3e-2c7c9a1b0d55"
+    },
+    {
+      "name": "no setlist context is no target at all",
+      "setlistId": "",
+      "itemId": "6f1c9a0e-2b4d-4d0a-9a3e-2c7c9a1b0d55",
+      "expected": null
+    },
+    {
+      "name": "a setlist with no item resolved is no target either",
+      "setlistId": "EYbNQKIf9jHFDluHuAGP",
+      "itemId": "",
+      "expected": null
+    }
+  ],
+
+  "editPermission": [
+    {
+      "name": "an ordinary band setlist is editable by any member",
+      "isBookBound": false,
+      "canEdit": true
+    },
+    {
+      "name": "a book-bound setlist is editable too (#329) — re-projection carries notes by songID",
+      "isBookBound": true,
+      "canEdit": true
+    }
+  ],
+
+  "noteResolution": [
+    {
+      "name": "a stored note reads back as itself",
+      "stored": "skip the second chorus",
+      "expectedText": "skip the second chorus",
+      "expectedHasNote": true
+    },
+    {
+      "name": "surrounding whitespace is not content",
+      "stored": "  Eric takes the bridge solo\n",
+      "expectedText": "Eric takes the bridge solo",
+      "expectedHasNote": true
+    },
+    {
+      "name": "an absent note is empty, not a crash",
+      "stored": null,
+      "expectedText": "",
+      "expectedHasNote": false
+    },
+    {
+      "name": "an empty string is no note",
+      "stored": "",
+      "expectedText": "",
+      "expectedHasNote": false
+    },
+    {
+      "name": "a whitespace-only string is no note either",
+      "stored": "   \n  ",
+      "expectedText": "",
+      "expectedHasNote": false
+    },
+    {
+      "name": "interior newlines survive — a gig note is multi-line by design",
+      "stored": "intro: 4 bars\nout on the vamp",
+      "expectedText": "intro: 4 bars\nout on the vamp",
+      "expectedHasNote": true
+    }
+  ],
+
+  "editorInput": [
+    {
+      "name": "typed text over nothing is a set",
+      "raw": "watch the tag",
+      "current": null,
+      "expected": { "kind": "set", "value": "watch the tag" }
+    },
+    {
+      "name": "trimmed text equal to what is stored is not an edit",
+      "raw": "  watch the tag  ",
+      "current": "watch the tag",
+      "expected": { "kind": "unchanged" }
+    },
+    {
+      "name": "emptying the box clears the note",
+      "raw": "",
+      "current": "watch the tag",
+      "expected": { "kind": "clear" }
+    },
+    {
+      "name": "whitespace-only also clears — it is not content",
+      "raw": "   \n ",
+      "current": "watch the tag",
+      "expected": { "kind": "clear" }
+    },
+    {
+      "name": "an empty box over no stored note writes nothing at all",
+      "raw": "  ",
+      "current": null,
+      "expected": { "kind": "unchanged" }
+    },
+    {
+      "name": "an empty box over a whitespace-only stored value writes nothing",
+      "raw": "",
+      "current": "  ",
+      "expected": { "kind": "unchanged" }
+    },
+    {
+      "_comment": [
+        "An over-long STORED value is reachable — legacy rows, the interchange",
+        "importer, a book projection, a future cap change — and both platforms",
+        "must clamp BOTH sides of the comparison, not just the draft. Clamping",
+        "only the draft calls an untouched note 'changed', which shows an Undo",
+        "that does nothing and writes on open. Expressed by repeat count so the",
+        "fixture stays readable; both suites build the string themselves."
+      ],
+      "name": "an over-long stored value compares clamped, so an untouched editor is unchanged",
+      "rawRepeat": { "char": "x", "count": 1200 },
+      "currentRepeat": { "char": "x", "count": 1200 },
+      "expected": { "kind": "unchanged" }
+    },
+    {
+      "name": "editing an over-long note stores the clamped text",
+      "rawRepeat": { "char": "y", "count": 1200 },
+      "currentRepeat": { "char": "x", "count": 1200 },
+      "expected": { "kind": "set", "valueRepeat": { "char": "y", "count": 1000 } }
+    }
+  ],
+
+  "_hazardsComment": [
+    "The three classes that got #288 sent back twice, stated as sequences",
+    "rather than vocabulary. The section above pins what words MEAN; this one",
+    "pins what the editor DOES when time and identity interact, which is where",
+    "every confirmed defect in this feature has lived.",
+    "",
+    "Each case is a script: text is typed under `typedOn`, the write settles as",
+    "`settle`, and the viewer pages to `pagedTo` at the point named by `pageAt`",
+    "('beforeSettle' = while the write is in flight, 'beforeFlush' = while the",
+    "debounce is still counting down). Every expectation is a statement both",
+    "platforms can make: web drives the real component, iOS drives the autosave",
+    "queue, and the two are asserting the same sentences.",
+    "",
+    "  expectedWrites            which target each write landed on, in order.",
+    "  expectedHeldText          text the reader would get back on returning to",
+    "                            a target — held failures, or a pending write.",
+    "                            Null means nothing is held for that target.",
+    "  expectedRetryOnReturn     whether paging back shows the retry affordance.",
+    "  expectedDraftOnPagedTo    what the editor shows for the item paged TO.",
+    "                            Never the previous item's text — that is the",
+    "                            wrong-item write in its visible form."
+  ],
+  "_supersessionComment": [
+    "A band note is SHARED, so 'the world moved on while your write sat",
+    "refused' is an ordinary case rather than an exotic one. A held failure",
+    "with no expiry masks the bandmate's newer note for the whole session and",
+    "Retry writes the refused text straight over it. Each hold therefore",
+    "records the stored value it was written AGAINST; a stored value that no",
+    "longer matches voids it."
+  ],
+  "failureSupersession": [
+    {
+      "name": "a hold survives while the stored note is unchanged",
+      "baseline": "",
+      "refusedText": "Eric takes the bridge",
+      "storedNow": "",
+      "expectedHeldText": "Eric takes the bridge"
+    },
+    {
+      "name": "a bandmate writing since voids the hold",
+      "baseline": "",
+      "refusedText": "Eric takes the bridge",
+      "storedNow": "actually Claudia takes it",
+      "expectedHeldText": null
+    },
+    {
+      "name": "a hold against an existing note survives an unrelated re-read",
+      "baseline": "two choruses",
+      "refusedText": "three choruses",
+      "storedNow": "two choruses",
+      "expectedHeldText": "three choruses"
+    },
+    {
+      "name": "and is voided once that note changes",
+      "baseline": "two choruses",
+      "refusedText": "three choruses",
+      "storedNow": "four choruses",
+      "expectedHeldText": null
+    }
+  ],
+
+  "hazards": [
+    {
+      "_comment": [
+        "`writeCausedBy: swap` is the whole point of this row: the write must",
+        "have happened because the ITEM CHANGED, not because a debounce came",
+        "due. A suite that advances timers before asserting cannot tell the two",
+        "apart — delete the flush-on-swap effect entirely and it still passes.",
+        "So the web harness asserts the write BEFORE advancing any clock, and",
+        "the iOS harness runs a 600s debounce that provably never fires."
+      ],
+      "name": "a target change flushes the pending write to the PREVIOUS item",
+      "typedOn": { "setlistId": "sl-1", "itemId": "item-1" },
+      "text": "typed on item 1",
+      "pageAt": "beforeFlush",
+      "writeCausedBy": "swap",
+      "pagedTo": { "setlistId": "sl-1", "itemId": "item-2" },
+      "settle": "ok",
+      "expectedWrites": [{ "target": "sl-1/item-1", "text": "typed on item 1" }],
+      "expectedHeldText": { "sl-1/item-1": null, "sl-1/item-2": null },
+      "expectedRetryOnReturn": false,
+      "expectedDraftOnPagedTo": ""
+    },
+    {
+      "name": "a rejection settling after the reader paged away is held, not surfaced",
+      "typedOn": { "setlistId": "sl-1", "itemId": "item-1" },
+      "text": "refused on item 1",
+      "pageAt": "beforeSettle",
+      "writeCausedBy": "debounce",
+      "pagedTo": { "setlistId": "sl-1", "itemId": "item-2" },
+      "settle": "reject",
+      "expectedWrites": [{ "target": "sl-1/item-1", "text": "refused on item 1" }],
+      "expectedHeldText": { "sl-1/item-1": "refused on item 1", "sl-1/item-2": null },
+      "expectedRetryOnReturn": true,
+      "expectedDraftOnPagedTo": ""
+    },
+    {
+      "name": "the editor resets to the new item's note when the item changes underneath it",
+      "typedOn": { "setlistId": "sl-1", "itemId": "item-1" },
+      "text": "typed on item 1",
+      "pageAt": "beforeFlush",
+      "writeCausedBy": "swap",
+      "pagedTo": { "setlistId": "sl-1", "itemId": "item-2" },
+      "pagedToStoredNote": "item 2's own note",
+      "settle": "ok",
+      "expectedWrites": [{ "target": "sl-1/item-1", "text": "typed on item 1" }],
+      "expectedHeldText": { "sl-1/item-1": null, "sl-1/item-2": null },
+      "expectedRetryOnReturn": false,
+      "expectedDraftOnPagedTo": "item 2's own note"
+    }
+  ],
+
+  "stacking": {
+    "_comment": [
+      "Band above Mine, everywhere both appear. The band's note is an",
+      "instruction for the performance about to happen; the private note is a",
+      "standing personal reminder. The urgent one reads first, and the order is",
+      "fixed so a player glancing down at the stand never has to work out which",
+      "block is which.",
+      "",
+      "These labels are retained for frozen native tests; Web uses Setlist for",
+      "the band storage tier. Labels are always rendered when their block is shown, including when",
+      "only one block exists: an unlabelled note is the ambiguity this whole",
+      "three-tier model exists to remove."
+    ],
+    "order": ["band", "mine"],
+    "labels": { "band": "Band", "mine": "Mine" }
+  },
+
+  "_badgeComment": [
+    "The floating note badge (#288 v3, extended to both tiers by #290).",
+    "",
+    "The badge opens showing the note, then collapses to a plain icon on its",
+    "own after this delay — but ONLY from the untouched opening state. Once the",
+    "reader has tapped anything on the badge, its size is their choice and an",
+    "elapsed tick means nothing. That rule lives in each platform's reducer",
+    "(iOS SongNoteBadgeState.reduce, web reduceBadge); what is pinned HERE is",
+    "the timing, because it is the part a reader FEELS and would have to",
+    "relearn moving between the iPad at the stand and the laptop.",
+    "",
+    "Milliseconds, to match `autosaveDebounceMs` above. iOS stores it as a",
+    "TimeInterval in seconds (SongNoteBadgeState.autoCollapseDelay = 3) and its",
+    "contract test divides; web stores milliseconds directly.",
+    "",
+    "Three seconds: one glance at the note, then it follows the toolbar (2s",
+    "auto-hide) out of the way. Shortened from eight after the first web smoke",
+    "(2026-08-24, Nico) — the badge outliving the chrome by six seconds read as",
+    "lingering. Deliberately NOT a user setting — a preference row for this",
+    "would cost more attention than the badge does."
+  ],
+  "badgeAutoCollapseMs": 3000,
+
+  "_heldFailureWarningComment": [
+    "Decision N3. A rejected write's text is HELD (see failureSupersession",
+    "above), and under autosave the editor holding it is usually CLOSED — there",
+    "is no Save to press, so a reader types, glances away and moves on. Once it",
+    "is closed the badge and the toolbar note icon go on showing the STORED",
+    "note, which is the one value that is definitely not what was typed. So",
+    "every note affordance that outlives the editor carries a warning mark for",
+    "as long as a hold is live.",
+    "",
+    "The three rules pinned here are the ones a platform could get wrong",
+    "quietly:",
+    "",
+    "  union         one affordance stands for BOTH tiers, so either alone warns.",
+    "  supersession  a hold whose baseline no longer matches what is stored is",
+    "                void and must NOT warn — the world moved on, and there is",
+    "                nothing unsaved to say.",
+    "  keying        a hold for another song, or the same song in another",
+    "                setlist, never warns here.",
+    "",
+    "Each row installs `holds` into the failure registry (web noteFailures.ts,",
+    "iOS NoteFailureLedger) and asks `queries` for one boolean. Keys carry their",
+    "tier prefix because both tiers share one key space. A `stored` of null means",
+    "the surface cannot say what is stored yet — nothing has answered — which",
+    "reads as never superseded: the alternative voids a real hold at exactly the",
+    "moment a remounting surface needs to find it."
+  ],
+  "heldFailureWarning": [
+    {
+      "name": "nothing held, nothing to warn about",
+      "holds": [],
+      "queries": [
+        { "key": "mine:song-1", "stored": "" },
+        { "key": "band:sl-1/item-1", "stored": "" }
+      ],
+      "expectedWarns": false
+    },
+    {
+      "name": "a held private failure warns",
+      "holds": [{ "key": "mine:song-1", "text": "capo 3", "baseline": "" }],
+      "queries": [
+        { "key": "mine:song-1", "stored": "" },
+        { "key": "band:sl-1/item-1", "stored": "" }
+      ],
+      "expectedWarns": true
+    },
+    {
+      "name": "a held band failure warns on its own",
+      "holds": [{ "key": "band:sl-1/item-1", "text": "Eric takes the bridge", "baseline": "" }],
+      "queries": [
+        { "key": "mine:song-1", "stored": "" },
+        { "key": "band:sl-1/item-1", "stored": "" }
+      ],
+      "expectedWarns": true
+    },
+    {
+      "name": "both tiers held is still one warning",
+      "holds": [
+        { "key": "mine:song-1", "text": "capo 3", "baseline": "" },
+        { "key": "band:sl-1/item-1", "text": "Eric takes the bridge", "baseline": "" }
+      ],
+      "queries": [
+        { "key": "mine:song-1", "stored": "" },
+        { "key": "band:sl-1/item-1", "stored": "" }
+      ],
+      "expectedWarns": true
+    },
+    {
+      "name": "a hold on another song does not warn here",
+      "holds": [{ "key": "mine:song-2", "text": "capo 3", "baseline": "" }],
+      "queries": [
+        { "key": "mine:song-1", "stored": "" },
+        { "key": "band:sl-1/item-1", "stored": "" }
+      ],
+      "expectedWarns": false
+    },
+    {
+      "name": "a hold on the same song in another setlist does not warn here",
+      "holds": [{ "key": "band:sl-2/item-1", "text": "saturday", "baseline": "" }],
+      "queries": [{ "key": "band:sl-1/item-1", "stored": "" }],
+      "expectedWarns": false
+    },
+    {
+      "name": "a superseded private hold stops warning",
+      "holds": [{ "key": "mine:song-1", "text": "capo 3", "baseline": "capo 2" }],
+      "queries": [{ "key": "mine:song-1", "stored": "capo 4, typed on the other device" }],
+      "expectedWarns": false
+    },
+    {
+      "name": "a superseded band hold stops warning",
+      "holds": [{ "key": "band:sl-1/item-1", "text": "three choruses", "baseline": "two choruses" }],
+      "queries": [{ "key": "band:sl-1/item-1", "stored": "four choruses" }],
+      "expectedWarns": false
+    },
+    {
+      "name": "a hold still warns while the stored value matches its baseline",
+      "holds": [{ "key": "band:sl-1/item-1", "text": "three choruses", "baseline": "two choruses" }],
+      "queries": [{ "key": "band:sl-1/item-1", "stored": "two choruses" }],
+      "expectedWarns": true
+    },
+    {
+      "name": "a surface that cannot say what is stored still warns",
+      "holds": [{ "key": "mine:song-1", "text": "capo 3", "baseline": "capo 2" }],
+      "queries": [{ "key": "mine:song-1", "stored": null }],
+      "expectedWarns": true
+    }
+  ]
+}

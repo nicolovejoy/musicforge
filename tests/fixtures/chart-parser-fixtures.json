@@ -1,0 +1,84 @@
+[
+  {
+    "name": "single chord per bar",
+    "input": "| C | Am | F | G |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "C"}] },
+      { "slots": [{"chord": "Am"}] },
+      { "slots": [{"chord": "F"}] },
+      { "slots": [{"chord": "G"}] }
+    ]
+  },
+  {
+    "name": "multi-chord bar",
+    "input": "| F7 Eb7 | Bb7 |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "F7"}, {"chord": "Eb7"}] },
+      { "slots": [{"chord": "Bb7"}] }
+    ]
+  },
+  {
+    "name": "slash beats within a bar",
+    "input": "| Cm7 / / F7 |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "Cm7"}, {"chord": "/"}, {"chord": "/"}, {"chord": "F7"}] }
+    ]
+  },
+  {
+    "name": "repeat and sustain markers",
+    "input": "| C | % | - | G |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "C"}] },
+      { "slots": [{"chord": "%"}] },
+      { "slots": [{"chord": "-"}] },
+      { "slots": [{"chord": "G"}] }
+    ]
+  },
+  {
+    "name": "stop annotation",
+    "input": "| ^Cm7 F7 | Bb7 |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "Cm7", "annotation": "stop"}, {"chord": "F7"}] },
+      { "slots": [{"chord": "Bb7"}] }
+    ]
+  },
+  {
+    "name": "push annotation",
+    "input": "| >F7 | G7 |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "F7", "annotation": "push"}] },
+      { "slots": [{"chord": "G7"}] }
+    ]
+  },
+  {
+    "name": "hold annotation (diamond)",
+    "input": "| \u25c7Bbmaj7 |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "Bbmaj7", "annotation": "hold"}] }
+    ]
+  },
+  {
+    "name": "mixed annotations",
+    "input": "| ^Cm7 >F7 | \u25c7Bb |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "Cm7", "annotation": "stop"}, {"chord": "F7", "annotation": "push"}] },
+      { "slots": [{"chord": "Bb", "annotation": "hold"}] }
+    ]
+  },
+  {
+    "name": "complex jazz bar",
+    "input": "| Dm7b5 G7b9 | Cm9 |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "Dm7b5"}, {"chord": "G7b9"}] },
+      { "slots": [{"chord": "Cm9"}] }
+    ]
+  },
+  {
+    "name": "slash chord (bass note)",
+    "input": "| Cmaj7/E | Dm7/F |",
+    "expectedMeasures": [
+      { "slots": [{"chord": "Cmaj7/E"}] },
+      { "slots": [{"chord": "Dm7/F"}] }
+    ]
+  }
+]

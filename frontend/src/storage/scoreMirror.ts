@@ -1,0 +1,326 @@
+import {
+  MIRROR_PDF_MAX_ENTRIES, filledScore, orderByPristineThenKey, pdfsToEvict,
+  type MirrorHead, type MirroredInclude, type MirroredPdf, type MirroredScore,
+} from './scoreMirrorLogic';
+import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
+
+export { MIRROR_PDF_MAX_ENTRIES } from './scoreMirrorLogic';
+export type { MirrorHead, MirroredInclude, MirroredPdf, MirroredScore } from './scoreMirrorLogic';
+export { planMirrorSync, mirrorKeyOf, PENDING_TTL_MS, RELEASE_KEY_PREFIX, releaseKeyOf, isReleaseKey } from './scoreMirrorLogic';
+
+export interface ScoreFieldMerge {
+  key: string;
+  version: string;
+  fields: Pick<MirroredScore, 'baseOctave' | 'release' | 'includeVersion'>;
+}
+
+const mergedScore = (u: ScoreFieldMerge, stored: MirroredScore | undefined): MirroredScore | null =>
+  stored && stored.version === u.version ? { ...stored, ...u.fields } : null;
+
+/** A write that lands only while the key is still as the caller saw it. */
+export interface GuardedScoreWrite {
+  score: MirroredScore;
+  /** What the caller saw under `score.key`: null when it was absent. */
+  prior: { version: string; updatedAt: string } | null;
+}
+
+const sameAs = (stored: MirroredScore, v: { version: string; updatedAt: string }) =>
+  stored.version === v.version && stored.updatedAt === v.updatedAt;
+
+/**
+ * Still as the caller saw it, or holding the write's own version and updatedAt
+ * (identical bytes a sync stored in the gap: the write still lands, so its
+ * bundle fields do).
+ */
+const stillAsSeen = (w: GuardedScoreWrite, stored: MirroredScore | undefined): boolean =>
+  !stored ? w.prior === null : (w.prior !== null && sameAs(stored, w.prior)) || sameAs(stored, w.score);
+
+export interface ScoreMirror {
+  getScore(key: string): Promise<MirroredScore | undefined>;
+  /** Every mirrored copy of a chart id: pristine copies (non-empty version) first, then by key. */
+  findByChartId(chartId: string): Promise<readonly MirroredScore[]>;
+  putScores(scores: readonly MirroredScore[]): Promise<void>;
+  /**
+   * Put each score in one transaction, only if its key is still as `prior`
+   * says (absent, or the same version and updatedAt) or already holds the
+   * score's own version and updatedAt: a score a sync rewrote to other bytes
+   * or dropped meanwhile is left alone. Resolves with the keys left alone.
+   */
+  putScoresIfUnchanged(writes: readonly GuardedScoreWrite[]): Promise<readonly string[]>;
+  /**
+   * The Drive fill's write (filledScore over the copy held): read and written
+   * in one step, so a bundle import's write of the same file is never lost
+   * between the two.
+   */
+  fillScore(score: MirroredScore): Promise<void>;
+  /**
+   * Merge bundle fields into scores in one transaction, each only if its stored
+   * `version` still equals `version` (the one the caller read): a score a sync
+   * rewrote meanwhile, or deleted, is left untouched. Resolves with how many
+   * merges were applied (0 when the transaction fails or there is no IndexedDB).
+   */
+  mergeScoreFields(updates: readonly ScoreFieldMerge[]): Promise<number>;
+  deleteScores(keys: readonly string[]): Promise<void>;
+  listHeads(): Promise<readonly MirrorHead[]>;
+  getInclude(includeVersion: string): Promise<MirroredInclude | undefined>;
+  putInclude(set: MirroredInclude): Promise<void>;
+  getPdf(fileId: string): Promise<MirroredPdf | undefined>;
+  putPdf(pdf: MirroredPdf): Promise<void>;
+  /** Drop a kept PDF (its Drive file is gone); resolves when none is held. */
+  deletePdf(fileId: string): Promise<void>;
+  /** A Core's form file, keyed by `coreSha256`. Read back through parseCoreForm: a stored record that is not a form reads as undefined. */
+  getForm(coreSha256: string): Promise<CoreForm | undefined>;
+  putForms(forms: readonly CoreForm[]): Promise<void>;
+  /** Every held form's `coreSha256`. */
+  listFormKeys(): Promise<readonly string[]>;
+  deleteForms(coreSha256s: readonly string[]): Promise<void>;
+  /**
+   * The same reads and merge, except that a storage failure rejects where the
+   * plain method resolves with its empty answer. For a caller that must tell
+   * "nothing there" from "could not read" (the stamp pass, #916). A score the
+   * merge leaves alone for its version is still no failure. Absent on a mirror
+   * whose plain methods already reject (InMemoryScoreMirror).
+   */
+  readonly strict?: Pick<ScoreMirror, 'listHeads' | 'getScore' | 'mergeScoreFields'>;
+}
+
+const headOf = (s: MirroredScore): MirrorHead => ({
+  key: s.key, fileId: s.fileId, version: s.version, updatedAt: s.updatedAt,
+  ...(s.pendingSince ? { pendingSince: s.pendingSince } : {}),
+  ...(s.includeVersion ? { includeVersion: s.includeVersion } : {}),
+});
+
+export class InMemoryScoreMirror implements ScoreMirror {
+  private scores = new Map<string, MirroredScore>();
+  private includes = new Map<string, MirroredInclude>();
+  private pdfs = new Map<string, MirroredPdf>();
+  private forms = new Map<string, CoreForm>();
+  async getScore(key: string) { return this.scores.get(key); }
+  async findByChartId(chartId: string) {
+    return orderByPristineThenKey([...this.scores.values()].filter(s => s.chartId === chartId));
+  }
+  async putScores(scores: readonly MirroredScore[]) { for (const s of scores) this.scores.set(s.key, s); }
+  async putScoresIfUnchanged(writes: readonly GuardedScoreWrite[]) {
+    const skipped: string[] = [];
+    for (const w of writes) {
+      if (stillAsSeen(w, this.scores.get(w.score.key))) this.scores.set(w.score.key, w.score);
+      else skipped.push(w.score.key);
+    }
+    return skipped;
+  }
+  async fillScore(score: MirroredScore) { this.scores.set(score.key, filledScore(score, this.scores.get(score.key))); }
+  async mergeScoreFields(updates: readonly ScoreFieldMerge[]) {
+    let applied = 0;
+    for (const u of updates) {
+      const next = mergedScore(u, this.scores.get(u.key));
+      if (next) { this.scores.set(u.key, next); applied++; }
+    }
+    return applied;
+  }
+  async deleteScores(keys: readonly string[]) { for (const k of keys) this.scores.delete(k); }
+  async listHeads() { return [...this.scores.values()].map(headOf); }
+  async getInclude(v: string) { return this.includes.get(v); }
+  async putInclude(set: MirroredInclude) { this.includes.set(set.includeVersion, set); }
+  async getPdf(fileId: string) { return this.pdfs.get(fileId); }
+  async putPdf(pdf: MirroredPdf) {
+    this.pdfs.set(pdf.fileId, pdf);
+    for (const id of pdfsToEvict([...this.pdfs.values()], MIRROR_PDF_MAX_ENTRIES)) this.pdfs.delete(id);
+  }
+  async deletePdf(fileId: string) { this.pdfs.delete(fileId); }
+  async getForm(coreSha256: string) { return parseCoreForm(this.forms.get(coreSha256)) ?? undefined; }
+  async putForms(forms: readonly CoreForm[]) { for (const f of forms) this.forms.set(f.coreSha256, f); }
+  async listFormKeys() { return [...this.forms.keys()]; }
+  async deleteForms(coreSha256s: readonly string[]) { for (const k of coreSha256s) this.forms.delete(k); }
+}
+
+const STORES = [['scores', 'key'], ['includes', 'includeVersion'], ['pdfs', 'fileId']] as const;
+
+function openDb(name: string): Promise<IDBDatabase | undefined> {
+  return new Promise(resolve => {
+    try {
+      if (typeof indexedDB === 'undefined') return resolve(undefined);
+      const req = indexedDB.open(name, 1);
+      req.onupgradeneeded = () => {
+        for (const [store, keyPath] of STORES) {
+          if (!req.result.objectStoreNames.contains(store)) req.result.createObjectStore(store, { keyPath });
+        }
+        // Version 1 is live for nobody yet, so the index joins version 1.
+        const scores = req.transaction?.objectStore('scores');
+        if (scores && !scores.indexNames.contains('chartId')) scores.createIndex('chartId', 'chartId');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(undefined);
+      req.onblocked = () => resolve(undefined);
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+
+/**
+ * The forms database: a second database, not a version bump of the mirror's,
+ * because a tab on the old build holds the mirror open at version 1 and would
+ * block the upgrade.
+ */
+function openFormsDb(name: string): Promise<IDBDatabase | undefined> {
+  return new Promise(resolve => {
+    try {
+      if (typeof indexedDB === 'undefined') return resolve(undefined);
+      const req = indexedDB.open(name, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('forms')) req.result.createObjectStore('forms', { keyPath: 'coreSha256' });
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+      req.onerror = () => resolve(undefined);
+      req.onblocked = () => resolve(undefined);
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+
+function wrap<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function done(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** Opens lazily; never throws at call time. With no IndexedDB every method is a no-op. */
+export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
+  const dbPromise = openDb(dbName);
+  // Opened on the first call of a forms method, not when the mirror is created.
+  let formsDbPromise: Promise<IDBDatabase | undefined> | undefined;
+  const withFormsDb = async <T>(op: string, fallback: T, run: (db: IDBDatabase) => Promise<T>): Promise<T> => {
+    const db = await (formsDbPromise ??= openFormsDb(`${dbName}-forms`));
+    if (!db) return fallback;
+    try {
+      return await run(db);
+    } catch (err) {
+      console.warn(`Score mirror ${op} failed:`, err);
+      return fallback;
+    }
+  };
+  const withDb = async <T>(op: string, fallback: T, run: (db: IDBDatabase) => Promise<T>): Promise<T> => {
+    const db = await dbPromise;
+    if (!db) return fallback;
+    try {
+      return await run(db);
+    } catch (err) {
+      console.warn(`Score mirror ${op} failed:`, err);
+      return fallback;
+    }
+  };
+  // With no IndexedDB the fallback, as withDb; a failure rejects.
+  const strictly = async <T>(fallback: T, run: (db: IDBDatabase) => Promise<T>): Promise<T> => {
+    const db = await dbPromise;
+    return db ? run(db) : fallback;
+  };
+  const getScore = (key: string) => (db: IDBDatabase) =>
+    wrap<MirroredScore | undefined>(db.transaction('scores').objectStore('scores').get(key));
+  const listHeads = async (db: IDBDatabase): Promise<readonly MirrorHead[]> =>
+    (await wrap<MirroredScore[]>(db.transaction('scores').objectStore('scores').getAll())).map(headOf);
+  const mergeScoreFields = (updates: readonly ScoreFieldMerge[]) => async (db: IDBDatabase) => {
+    // One readwrite transaction: compare and write cannot interleave with a sync's fill.
+    const tx = db.transaction('scores', 'readwrite');
+    const store = tx.objectStore('scores');
+    let applied = 0;
+    for (const u of updates) {
+      const next = mergedScore(u, await wrap<MirroredScore | undefined>(store.get(u.key)));
+      if (next) { store.put(next); applied++; }
+    }
+    await done(tx);
+    return applied;
+  };
+  return {
+    strict: {
+      getScore: key => strictly(undefined, getScore(key)),
+      listHeads: () => strictly<readonly MirrorHead[]>([], listHeads),
+      mergeScoreFields: updates => strictly(0, mergeScoreFields(updates)),
+    },
+    getScore: key => withDb('getScore', undefined, getScore(key)),
+    putScores: scores => withDb('putScores', undefined, async db => {
+      const tx = db.transaction('scores', 'readwrite');
+      for (const s of scores) tx.objectStore('scores').put(s);
+      await done(tx);
+    }),
+    putScoresIfUnchanged: writes => withDb<readonly string[]>('putScoresIfUnchanged', [], async db => {
+      // One readwrite transaction: compare and write cannot interleave with a sync's fill or drop.
+      const tx = db.transaction('scores', 'readwrite');
+      const store = tx.objectStore('scores');
+      const skipped: string[] = [];
+      for (const w of writes) {
+        if (stillAsSeen(w, await wrap<MirroredScore | undefined>(store.get(w.score.key)))) store.put(w.score);
+        else skipped.push(w.score.key);
+      }
+      await done(tx);
+      return skipped;
+    }),
+    fillScore: score => withDb('fillScore', undefined, async db => {
+      // One readwrite transaction: IndexedDB runs no other write to the store in between.
+      const tx = db.transaction('scores', 'readwrite');
+      const store = tx.objectStore('scores');
+      const prior = await wrap<MirroredScore | undefined>(store.get(score.key));
+      store.put(filledScore(score, prior));
+      await done(tx);
+    }),
+    mergeScoreFields: updates => withDb('mergeScoreFields', 0, mergeScoreFields(updates)),
+    deleteScores: keys => withDb('deleteScores', undefined, async db => {
+      const tx = db.transaction('scores', 'readwrite');
+      for (const k of keys) tx.objectStore('scores').delete(k);
+      await done(tx);
+    }),
+    findByChartId: chartId => withDb<readonly MirroredScore[]>('findByChartId', [], async db =>
+      orderByPristineThenKey(await wrap<MirroredScore[]>(
+        db.transaction('scores').objectStore('scores').index('chartId').getAll(chartId)))),
+    listHeads: () => withDb<readonly MirrorHead[]>('listHeads', [], listHeads),
+    getInclude: v => withDb('getInclude', undefined, db =>
+      wrap<MirroredInclude | undefined>(db.transaction('includes').objectStore('includes').get(v))),
+    putInclude: set => withDb('putInclude', undefined, async db => {
+      const tx = db.transaction('includes', 'readwrite');
+      tx.objectStore('includes').put(set);
+      await done(tx);
+    }),
+    getPdf: fileId => withDb('getPdf', undefined, db =>
+      wrap<MirroredPdf | undefined>(db.transaction('pdfs').objectStore('pdfs').get(fileId))),
+    putPdf: pdf => withDb('putPdf', undefined, async db => {
+      const tx = db.transaction('pdfs', 'readwrite');
+      const store = tx.objectStore('pdfs');
+      store.put(pdf);
+      const all = await wrap<MirroredPdf[]>(store.getAll());
+      for (const id of pdfsToEvict(all, MIRROR_PDF_MAX_ENTRIES)) store.delete(id);
+      await done(tx);
+    }),
+    deletePdf: fileId => withDb('deletePdf', undefined, async db => {
+      const tx = db.transaction('pdfs', 'readwrite');
+      tx.objectStore('pdfs').delete(fileId);
+      await done(tx);
+    }),
+    getForm: coreSha256 => withFormsDb('getForm', undefined, async db =>
+      parseCoreForm(await wrap<unknown>(db.transaction('forms').objectStore('forms').get(coreSha256))) ?? undefined),
+    putForms: forms => withFormsDb('putForms', undefined, async db => {
+      const tx = db.transaction('forms', 'readwrite');
+      for (const f of forms) tx.objectStore('forms').put(f);
+      await done(tx);
+    }),
+    listFormKeys: () => withFormsDb<readonly string[]>('listFormKeys', [], async db =>
+      (await wrap<IDBValidKey[]>(db.transaction('forms').objectStore('forms').getAllKeys())).map(String)),
+    deleteForms: coreSha256s => withFormsDb('deleteForms', undefined, async db => {
+      const tx = db.transaction('forms', 'readwrite');
+      for (const k of coreSha256s) tx.objectStore('forms').delete(k);
+      await done(tx);
+    }),
+  };
+}

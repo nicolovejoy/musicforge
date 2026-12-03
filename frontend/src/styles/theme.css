@@ -1,0 +1,347 @@
+/**
+ * MusicForge design tokens — one layer, two grounds.
+ *
+ * Values come from docs/mocks/2026-09-17-ux-overhaul/AKit.dc.html and UX
+ * overhaul rulings 5–11. Paper is the default shell on bare `:root` and on
+ * explicit light appearance. Studio is the pinned near-black used by a dark
+ * appearance and by viewer subtrees carrying `data-ground="studio"`.
+ *
+ * Token names are frozen: phase 1 changes their values and adds only
+ * `--mf-ground`. Tailwind exposes them as semantic utilities; prefer those to
+ * raw custom-property references.
+ *
+ * CONTRAST (#287, history). Muted tiers once shipped below WCAG AA and made
+ * timestamps unreadable. `themeContrast.test.ts` now measures this file on
+ * every body surface. Darken a failing tone; never lower the floor.
+ */
+
+:root {
+  /* Paper is the default appearance, so the native scrollbars and form
+     controls are told about it here rather than only in a [data-theme]
+     block. */
+  color-scheme: light;
+
+  /* Radii — the kit's two: 4px on every control, 6px on a sheet. Only the
+     key chip is a pill, and it asks for `rounded-full` at its call site. */
+  --radius-subtle: 0.25rem; /* 4px */
+  --radius-minimal: 0.375rem; /* 6px */
+
+  /* The page ground. Flat: bg-a and bg-b are equal, so index.css's
+     a -> b -> a gradient paints one even sheet of paper. */
+  --mf-ground: #F7F4EE;
+  --mf-bg-a: #F7F4EE;
+  --mf-bg-b: #F7F4EE;
+
+  /* Surfaces: paper mixed toward ink, never a separate grey ramp. */
+  --mf-surface: #F1EDE5;        /* ruled-row hover wash */
+  --mf-surface-hover: #E8E3D9;  /* ruled-row selected wash */
+  --mf-surface-solid: #F7F4EE;  /* opaque popover — paper on paper, ruled apart */
+  --mf-surface-raised: #EFEBE3; /* inset: resting input / segmented fill */
+  --mf-surface-active: #E8E3D9;
+
+  --mf-panel: #F7F4EE;
+  --mf-panel-raised: #EFEBE3;
+  /* Text on an opaque panel, whatever scope the panel opens in (#719). The
+     floating viewer inks re-point every text tier at the chart beneath but
+     never this one, so a tooltip inside the PDF toolbar still reads. Keep it
+     equal to --mf-text-strong. */
+  --mf-panel-ink: #1B1815;
+  /* The full-bleed viewer / fatal-error backdrop is the STUDIO ground in
+     every appearance: a chart on a stand is read in a dim room. */
+  --mf-deep: #14110E;
+
+  /* Hairlines. `border` is the drawn edge of a control, `rule` the
+     separator between rows; `hover` is full ink. */
+  --mf-border: #C7C4BE;
+  --mf-border-strong: #898682;
+  --mf-border-hover: #1B1815;
+
+  /* Text ladder. Ratios against paper / inset / row wash / selected wash:
+     16.10 14.87 15.14 13.82 | 14.25 13.16 13.40 12.23 |
+     11.63 10.74 10.93 9.98 |  7.66  7.07  7.20  6.57 |
+      6.25  5.77  5.88  5.37 |  5.44  5.03  5.12  4.67
+     The kit's FAINT #6A6763 measured 4.40:1 on the selected wash — under
+     the floor — so it is darkened four points here. Darken the tone,
+     never lower the floor. */
+  --mf-text-strong: #1B1815; /* the kit's INK */
+  --mf-text: #26231F;
+  --mf-text-hover: #363229;
+  --mf-text-muted: #504D49; /* the kit's MUTED */
+  --mf-text-dim: #5D5A55;
+  --mf-text-faint: #66635F;
+
+  /* A label sitting ON a saturated fill. NO LONGER theme-invariant: the
+     studio ember #EE9468 is light, and white on it is 1.88:1. This is the
+     page ground in each appearance — 5.22:1 here on #A84A20. */
+  --mf-on-accent: #F7F4EE;
+
+  /* Ember: the one mark. Filled ember means an ACTION; a selected option
+     is an ember OUTLINE with ink text (ruling 11). 5.22:1 on paper. */
+  --mf-accent: #A84A20;
+  --mf-accent-strong: #A84A20;
+  --mf-accent-press: #8A3D1E; /* 6.91:1 — hover/pressed, and the note badge on white paper */
+  --mf-accent-tint: rgba(168, 74, 32, 0.08);
+  --mf-accent-line: rgba(168, 74, 32, 0.55);
+  --mf-accent-glow: rgba(168, 74, 32, 0.16);
+  /* The ember as small TEXT on a tint or under a route's 12% photo wash
+     (readability sweep, 2026-10-29): a badge, a key chip, a stored value.
+     The kit's #A84A20 measured 3.86-4.40:1 there; this is the press tone,
+     6.91:1 on white, 6.20:1 on the accent tint over paper (5.84:1 over a
+     card), 4.99:1 on a card under the worst-case wash. Studio keeps the
+     ember itself (8.13:1 on the ground, 5.81:1 on a card under the wash). */
+  --mf-accent-ink: #8A3D1E;
+
+  /* Focus ring (#421): ink, not yellow. The kit's focus state is a 2px
+     ink outline at 2px offset, and ink is never a fill sitting under the
+     ring, which was the bug yellow was chosen to dodge. 16.10:1. */
+  --mf-focus: #1B1815;
+
+  /* Danger: one red (ruling 11). 6.86:1 on paper, 5.88:1 on the selected
+     wash; #F7F4EE on the fill is 6.86:1. */
+  --mf-danger: #9B2C2C;
+  --mf-danger-strong: #9B2C2C;
+  --mf-danger-press: #7E2323;
+  --mf-danger-tint: rgba(155, 44, 44, 0.08);
+  --mf-danger-line: rgba(155, 44, 44, 0.3);
+
+  /* Live (Groove Sync) is not its own hue any more: ruling 10 collapses
+     the color-coded states to ink, and the kit paints the LIVE label in
+     the ember. Reserved to Groove Sync, never decorative. */
+  --mf-live: #A84A20;
+  --mf-live-tint: rgba(168, 74, 32, 0.1);
+  --mf-live-line: rgba(168, 74, 32, 0.32);
+
+  /* A stored preference reads as ink with a mono caption beside it, not
+     as a warm hue (ruling 10). */
+  --mf-pref: #1B1815;
+
+  --mf-chrome: rgba(247, 244, 238, 0.95);
+
+  /* Chart ink (#698): the BarStock chart itself — lyrics, chords, section
+     names, measure numbers — as drawn by ChartPreview. On paper it is the
+     text ladder; on studio it keeps the exact greys the viewer has always
+     used, so the viewer does not change. Utilities: text-chart-lyric,
+     text-chart-lead, text-chart-chord, text-chart-slash,
+     text-chart-section. */
+  --mf-chart-lyric: #26231F;
+  --mf-chart-lead: #26231F;
+  --mf-chart-chord: #1B1815;
+  --mf-chart-slash: #504D49;
+  --mf-chart-section: #8A3D1E;
+  --mf-chart-measure-num: #5D5A55;
+  /* The paged BarStock sheet's own small print: the "Forged on MusicForge"
+     footer and the header's "·" separators (printLayouts.css). The sheet is
+     near-white (#FFFDF9) in every appearance and in print, so this one is
+     the same in every block. 5.76:1 on the sheet, 4.65:1 under the viewer
+     toolbar's black/25 wash. Was #8A8375 (3.70:1) and #B8AC8E (2.22:1). */
+  --mf-chart-meta: #6B6457;
+
+  /* No shadows. Hairline rules are the only separator. */
+  --mf-shadow: 0 0 #0000;
+}
+
+/* Studio — the pinned near-black a chart is read on. Reached two ways:
+   as the chosen appearance for the whole shell (data-theme="dark", which
+   #19/#20 will wire in phase 2), and as a SUBTREE ground stamped on one
+   element (data-ground="studio"), which is how the chart viewer and the
+   Groove Sync follower stay dark while the shell stays paper. The two
+   selectors share one block, so they cannot drift.
+
+   The text ladder clears 7:1 on the ground — raconte's field-tested
+   floor for a music stand in a dim room — and 4.5:1 on every raised
+   surface. Ratios, ground / card / rule:
+     strong 17.59 16.21 13.33 | text 15.40 14.18 11.67
+     hover  12.63 11.64  9.57 | muted 10.31  9.50  7.81
+     dim     8.08  7.44  6.12 | faint  7.28  6.70  5.51 */
+:root[data-theme='dark'],
+[data-ground='studio'] {
+  color-scheme: dark;
+
+  --mf-ground: #14110E;
+  --mf-bg-a: #14110E;
+  --mf-bg-b: #14110E;
+  --mf-surface: #1D1A16;
+  --mf-surface-hover: #241F1A;
+  --mf-surface-solid: #1D1A16;
+  --mf-surface-raised: #1D1A16;
+  --mf-surface-active: #2E2A24;
+  --mf-panel: #1D1A16;
+  --mf-panel-raised: #2E2A24;
+  --mf-panel-ink: #FAF7F1; /* #719: text on the panel, untouched by floating inks */
+  --mf-deep: #14110E;
+  --mf-border: #2E2A24;
+  --mf-border-strong: #736D62;
+  --mf-border-hover: #B0A99E;
+  --mf-text-strong: #FAF7F1;
+  --mf-text: #ECE8E0;
+  --mf-text-hover: #D9D3C8;
+  --mf-text-muted: #C6BFB3;
+  --mf-text-dim: #B0A99E;
+  --mf-text-faint: #A8A094;
+  /* The ground, not white: white on #EE9468 is 1.88:1. This is 8.13:1. */
+  --mf-on-accent: #14110E;
+  --mf-accent: #EE9468;      /* 8.13:1 on the ground */
+  --mf-accent-strong: #EE9468;
+  --mf-accent-press: #D97A4C;
+  --mf-accent-tint: rgba(238, 148, 104, 0.12);
+  --mf-accent-line: rgba(238, 148, 104, 0.55);
+  --mf-accent-glow: rgba(238, 148, 104, 0.18);
+  --mf-accent-ink: #EE9468;
+  --mf-focus: #ECE8E0;       /* 15.40:1 on the ground */
+  /* The ruled red #9B2C2C measures 2.50:1 here and is unreadable, so
+     danger is a tuned pair on the same hue, exactly like the ember.
+     Lifted from #E8796B (readability sweep, 2026-10-29): Sign Out, on its
+     danger tint under the settings photo wash, measured 4.44:1; this is
+     5.06:1 there and 7.67:1 on the ground (#E8796B: 6.61:1). */
+  --mf-danger: #EE8A7D;
+  --mf-danger-strong: #EE8A7D;
+  --mf-danger-press: #D2604F;
+  --mf-danger-tint: rgba(232, 121, 107, 0.12);
+  --mf-danger-line: rgba(232, 121, 107, 0.32);
+  --mf-live: #EE9468;
+  --mf-live-tint: rgba(238, 148, 104, 0.12);
+  --mf-live-line: rgba(238, 148, 104, 0.32);
+  --mf-pref: #FAF7F1;
+  --mf-chrome: rgba(20, 17, 14, 0.95);
+  /* The viewer's historical chart greys (tailwind gray-200/300/500/600 and
+     forge-400), kept byte-identical. */
+  --mf-chart-lyric: #E5E7EB;
+  --mf-chart-lead: #D1D5DB;
+  --mf-chart-chord: #6B7280;
+  --mf-chart-slash: #4B5563;
+  --mf-chart-section: #D4714A;
+  --mf-chart-measure-num: #4B5563;
+  --mf-chart-meta: #6B6457;
+  --mf-shadow: 0 0 #0000;
+}
+
+/* Explicit paper — byte-identical token declarations to the bare default. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --mf-ground: #F7F4EE;
+  --mf-bg-a: #F7F4EE;
+  --mf-bg-b: #F7F4EE;
+  --mf-surface: #F1EDE5;
+  --mf-surface-hover: #E8E3D9;
+  --mf-surface-solid: #F7F4EE;
+  --mf-surface-raised: #EFEBE3;
+  --mf-surface-active: #E8E3D9;
+  --mf-panel: #F7F4EE;
+  --mf-panel-raised: #EFEBE3;
+  --mf-panel-ink: #1B1815; /* #719 */
+  --mf-deep: #14110E;
+  --mf-border: #C7C4BE;
+  --mf-border-strong: #898682;
+  --mf-border-hover: #1B1815;
+  --mf-text-strong: #1B1815;
+  --mf-text: #26231F;
+  --mf-text-hover: #363229;
+  --mf-text-muted: #504D49;
+  --mf-text-dim: #5D5A55;
+  --mf-text-faint: #66635F;
+  --mf-on-accent: #F7F4EE;
+  --mf-accent: #A84A20;
+  --mf-accent-strong: #A84A20;
+  --mf-accent-press: #8A3D1E;
+  --mf-accent-tint: rgba(168, 74, 32, 0.08);
+  --mf-accent-line: rgba(168, 74, 32, 0.55);
+  --mf-accent-glow: rgba(168, 74, 32, 0.16);
+  --mf-accent-ink: #8A3D1E;
+  --mf-focus: #1B1815;
+  --mf-danger: #9B2C2C;
+  --mf-danger-strong: #9B2C2C;
+  --mf-danger-press: #7E2323;
+  --mf-danger-tint: rgba(155, 44, 44, 0.08);
+  --mf-danger-line: rgba(155, 44, 44, 0.3);
+  --mf-live: #A84A20;
+  --mf-live-tint: rgba(168, 74, 32, 0.1);
+  --mf-live-line: rgba(168, 74, 32, 0.32);
+  --mf-pref: #1B1815;
+  --mf-chrome: rgba(247, 244, 238, 0.95);
+  --mf-chart-lyric: #26231F;
+  --mf-chart-lead: #26231F;
+  --mf-chart-chord: #1B1815;
+  --mf-chart-slash: #504D49;
+  --mf-chart-section: #8A3D1E;
+  --mf-chart-measure-num: #5D5A55;
+  --mf-chart-meta: #6B6457;
+  --mf-shadow: 0 0 #0000;
+}
+
+/* Floating chrome over a PDF chart: the see-through black/25 wash
+   (VIEWER_CHROME_BACKDROP in viewerToolbarLogic.ts) over white sheet music
+   composites to about #BFBFBF, where the studio's light ink measured
+   1.5-1.8:1. Ruled 2026-09-25 (Nico, "darker ink"): keep the wash, darken
+   the ink — the translucent-chrome rule fixes contrast in the foreground,
+   never by deepening the backdrop (docs/decisions.md 2026-09-18).
+   Ratios on #BFBFBF: strong 10.27, text 9.46, hover 8.23, muted/dim/faint
+   7.18 (4.63 even under a row's hover:bg-black/20), danger 5.45,
+   accent/live 5.54, border-strong 4.02, focus 9.61.
+   Only for chrome whose chart beneath is known-white: the PDF sheet, and
+   the paged Barstock sheet (#FFFDF9) under its toolbar, page pill and
+   ⋯ / share panels. Dark ink over the Barstock viewer's studio ground
+   (#14110E) is ~1:1, so chrome that sits in that letterbox takes
+   .viewer-floating-ink-light below.
+   #626 round 3: muted/dim/faint stay collapsed to one tone; hierarchy on
+   this floating chrome comes from weight and size, not colour.
+   The surface tokens are re-pointed at black tints so studio's opaque dark
+   fills (#1D1A16/#2E2A24) cannot land dark-on-dark under this ink — the
+   pill's hover/active state and the setlist-note textarea use them. */
+.viewer-floating-ink {
+  --mf-floating-halo: #FFFFFF; /* the light ink's strong tier: see .viewer-floating-halo */
+  --mf-accent: #5C3A00;
+  --mf-accent-ink: #5C3A00;
+  --mf-live: #5C3A00;
+  --mf-danger: #7F1D1D;
+  --mf-text-strong: #111111;
+  --mf-text: #1A1A1A;
+  --mf-text-hover: #262626;
+  --mf-text-muted: #303030;
+  --mf-text-dim: #303030;
+  --mf-text-faint: #303030;
+  --mf-border-strong: #5A554C;
+  --mf-focus: #1B1815;
+  --mf-surface-raised: rgba(0, 0, 0, 0.12);
+  --mf-surface-active: rgba(0, 0, 0, 0.2);
+}
+
+/* Light ink for floating chrome whose ground is dark: the paged Barstock
+   viewer's toolbar and page pill when they sit in the dark letterbox above
+   or below a portrait page shorter than the body (black/25 wash over the
+   studio ground #14110E, where every tier clears 13:1; the viewer picks the
+   ink from the letterbox, `pagedChromeGround` in barstockPagedLogic.ts,
+   because no single ink reads on both that ground and the sheet), the
+   metronome's floating control on that same ground, and its viewer panel, which floats
+   over either chart on its own black/60 wash (#666666 over white paper:
+   muted/dim/faint #E4E4E4 4.52, danger 4.53, accent 4.51, border-strong
+   3.86). #626 round 3: muted/dim/faint are one flat #E4E4E4 on purpose —
+   the AA floor at black/60 over white leaves no room for three steps. */
+.viewer-floating-ink-light {
+  --mf-floating-halo: #111111; /* the dark ink's strong tier: see .viewer-floating-halo */
+  --mf-accent: #FFE0AC;
+  --mf-accent-ink: #FFE0AC;
+  --mf-live: #FFE0AC;
+  --mf-danger: #FFDDD6;
+  --mf-text-strong: #FFFFFF;
+  --mf-text: #FFFFFF;
+  --mf-text-hover: #F4F4F4;
+  --mf-text-muted: #E4E4E4;
+  --mf-text-dim: #E4E4E4;
+  --mf-text-faint: #E4E4E4;
+  --mf-border-strong: #D9D3C8;
+}
+
+/* A foreground halo for floating labels whose text can straddle two grounds
+   (readability sweep, 2026-10-29, fix round 1): the paged BarStock toolbar's
+   labels and its page pill. Their ink follows the letterbox under the text's
+   midline (pagedChromeGround), but at an in-between letterbox (about 25-55px
+   for the toolbar, 14-30px for the pill; iPad Safari portrait leaves ~20px)
+   part of each glyph sits on the other ground. A 1px shadow in the OPPOSITE
+   floating ink (--mf-floating-halo, set by each ink scope above) keeps that
+   part legible. Foreground only: the translucent backdrop is untouched
+   (docs/decisions.md 2026-09-18). The readability sampler does not model
+   text-shadow; viewerFloatingHalo.test.ts pins the halo instead. */
+.viewer-floating-halo {
+  text-shadow: 0 0 1px var(--mf-floating-halo), 0 0 1px var(--mf-floating-halo);
+}

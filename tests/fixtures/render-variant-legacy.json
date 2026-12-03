@@ -1,0 +1,253 @@
+{
+  "_description": "RenderVariant legacy-shape fixtures. Every entry pairs a legacy carrier shape with the canonical RenderVariant it should decode to. Both web vitest (frontend/src/types/renderVariant.test.ts) and iOS XCTest (MusicForgeTests/RenderVariantTests.swift) parse this file and assert the same canonical output. Keep in sync with the type defs in renderVariant.ts and RenderVariant.swift.",
+
+  "fixtures": {
+    "webSetlistItem_minimal": {
+      "carrier": "setlist-item-web",
+      "legacy": {
+        "id": "abc",
+        "songTitle": "Blue Bossa",
+        "position": 0,
+        "octaveOffset": 0,
+        "notes": null,
+        "concertKey": "c"
+      },
+      "canonical": {
+        "title": "Blue Bossa",
+        "concertKey": "c",
+        "octaveOffset": 0
+      }
+    },
+
+    "webSetlistItem_paramsOverrideEverything": {
+      "carrier": "setlist-item-web",
+      "legacy": {
+        "id": "abc",
+        "songTitle": "Autumn Leaves",
+        "position": 1,
+        "octaveOffset": -1,
+        "notes": null,
+        "concertKey": "g",
+        "params": {
+          "whatKey": "ef",
+          "tempoBpm": "120",
+          "timeSignature": "4/4",
+          "lyricsLanguage": "french",
+          "useAlternateChords": true,
+          "whatClef": "alto"
+        }
+      },
+      "canonical": {
+        "title": "Autumn Leaves",
+        "concertKey": "ef",
+        "octaveOffset": -1,
+        "tempoBpm": 120,
+        "timeSignature": "4/4",
+        "lyricsLanguage": "french",
+        "options": { "useAlternateChords": true }
+      }
+    },
+
+    "webSetlistItem_legacyFlatLyricsLanguage": {
+      "carrier": "setlist-item-web",
+      "legacy": {
+        "id": "abc",
+        "songTitle": "Agua de Beber",
+        "position": 2,
+        "octaveOffset": 0,
+        "notes": null,
+        "concertKey": "a",
+        "lyricsLanguage": "portuguese"
+      },
+      "canonical": {
+        "title": "Agua de Beber",
+        "concertKey": "a",
+        "octaveOffset": 0,
+        "lyricsLanguage": "portuguese"
+      }
+    },
+
+    "iosSetlistItem_dictParamsBoolean": {
+      "carrier": "setlist-item-ios",
+      "legacy": {
+        "id": "xyz",
+        "songTitle": "Lullaby of Birdland",
+        "concertKey": "ef",
+        "position": 0,
+        "isSetBreak": false,
+        "octaveOffset": 1,
+        "params": { "useSimpleChords": true }
+      },
+      "canonical": {
+        "title": "Lullaby of Birdland",
+        "concertKey": "ef",
+        "octaveOffset": 1,
+        "options": { "useSimpleChords": true }
+      }
+    },
+
+    "webHistoryEntry_minimal": {
+      "carrier": "history-entry-web",
+      "legacy": {
+        "songTitle": "Blue Bossa",
+        "concertKey": "c",
+        "instrumentId": "piano",
+        "octaveOffset": 0,
+        "timestamp": 1700000000000
+      },
+      "canonical": {
+        "title": "Blue Bossa",
+        "concertKey": "c",
+        "octaveOffset": 0
+      }
+    },
+
+    "webHistoryEntry_withTempoAndLanguage": {
+      "carrier": "history-entry-web",
+      "legacy": {
+        "songTitle": "Autumn Leaves",
+        "concertKey": "g",
+        "instrumentId": "piano",
+        "octaveOffset": -1,
+        "timestamp": 1700000000000,
+        "tempoBpm": 132,
+        "timeSignature": "4/4",
+        "lyricsLanguage": "french"
+      },
+      "canonical": {
+        "title": "Autumn Leaves",
+        "concertKey": "g",
+        "octaveOffset": -1,
+        "tempoBpm": 132,
+        "timeSignature": "4/4",
+        "lyricsLanguage": "french"
+      }
+    },
+
+    "iosHistoryEntry_metronomeBpmAndArrayParams": {
+      "carrier": "history-entry-ios",
+      "legacy": {
+        "songTitle": "Stella by Starlight",
+        "concertKey": "bf",
+        "octaveOffset": 0,
+        "metronomeBpm": 96,
+        "params": ["useSimpleChords", "useNicoChords"],
+        "lyricsLanguage": "english"
+      },
+      "canonical": {
+        "title": "Stella by Starlight",
+        "concertKey": "bf",
+        "octaveOffset": 0,
+        "tempoBpm": 96,
+        "lyricsLanguage": "english",
+        "options": { "useSimpleChords": true, "useNicoChords": true }
+      }
+    },
+
+    "iosHistoryEntry_emptyParamsArray": {
+      "carrier": "history-entry-ios",
+      "legacy": {
+        "songTitle": "Peaceful Day",
+        "concertKey": "f",
+        "octaveOffset": 0,
+        "params": []
+      },
+      "canonical": {
+        "title": "Peaceful Day",
+        "concertKey": "f",
+        "octaveOffset": 0
+      }
+    },
+
+    "grooveSync_sharedSong_minimal": {
+      "carrier": "shared-song",
+      "legacy": {
+        "title": "Blue Bossa",
+        "concertKey": "c",
+        "source": "standard"
+      },
+      "canonical": {
+        "title": "Blue Bossa",
+        "concertKey": "c",
+        "octaveOffset": 0
+      }
+    },
+
+    "grooveSync_sharedSong_full": {
+      "carrier": "shared-song",
+      "legacy": {
+        "title": "Autumn Leaves",
+        "concertKey": "g",
+        "source": "standard",
+        "octaveOffset": -1,
+        "lyricsLanguage": "french",
+        "params": {
+          "useAlternateChords": true,
+          "tempoBpm": "132",
+          "timeSignature": "4/4"
+        }
+      },
+      "canonical": {
+        "title": "Autumn Leaves",
+        "concertKey": "g",
+        "octaveOffset": -1,
+        "tempoBpm": 132,
+        "timeSignature": "4/4",
+        "lyricsLanguage": "french",
+        "options": { "useAlternateChords": true }
+      }
+    },
+
+    "grooveSync_sharedSong_paramsOverrideKey": {
+      "carrier": "shared-song",
+      "legacy": {
+        "title": "Lullaby of Birdland",
+        "concertKey": "ef",
+        "source": "standard",
+        "octaveOffset": 1,
+        "params": { "whatKey": "f", "useSimpleChords": true }
+      },
+      "canonical": {
+        "title": "Lullaby of Birdland",
+        "concertKey": "f",
+        "octaveOffset": 1,
+        "options": { "useSimpleChords": true }
+      }
+    },
+
+    "phase2DualWriteSetlistItem": {
+      "_description": "Phase 2 dual-write SetlistItem — both legacy fields and a top-level variant present. The carrier is read via the SetlistItem decode path; the legacy fields drive the canonical result so a writer that emits both stays consistent with a writer that emits only legacy.",
+      "carrier": "setlist-item-web",
+      "legacy": {
+        "id": "p2",
+        "songTitle": "Autumn Leaves",
+        "position": 0,
+        "octaveOffset": 1,
+        "notes": null,
+        "concertKey": "gm",
+        "params": {
+          "whatKey": "gm",
+          "tempoBpm": "160",
+          "timeSignature": "4/4",
+          "useAlternateChords": true
+        },
+        "variant": {
+          "title": "Autumn Leaves",
+          "concertKey": "gm",
+          "octaveOffset": 1,
+          "tempoBpm": 160,
+          "timeSignature": "4/4",
+          "options": { "useAlternateChords": true }
+        }
+      },
+      "canonical": {
+        "title": "Autumn Leaves",
+        "concertKey": "gm",
+        "octaveOffset": 1,
+        "tempoBpm": 160,
+        "timeSignature": "4/4",
+        "options": { "useAlternateChords": true }
+      }
+    }
+  }
+}

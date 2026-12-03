@@ -1,0 +1,288 @@
+1	key	0/1		#<Pitch bes >
+1	tempo	0/1		144	Medium [Ella Fitzgerald 1959]
+1	text-mark	0/1		1	A1
+1	repeat-start	0/1		2
+1	repeat-start	0/1		2
+1	bar	0/1		1	0/1	1/1	#t
+1	chord-text	0/1	StdChords	Baccidentals.flat6
+1	chord	0/1	StdChords	1/2	0.6.-1/2 1.1.0 1.3.0 1.4.0	- - - -	0 0 0 0
+1	lyric	1/4		1	I
+1	extender	1/4		1
+1	chord-text	1/2	StdChords	GMI7
+1	chord	1/2	StdChords	1/2	0.4.0 0.6.-1/2 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	5/8		1	got
+1	lyric	1/1		1	rhy
+1	hyphen	1/1		1
+1	bar	1/1		2	0/1	1/1	#t
+1	chord-text	1/1	StdChords	CMI7
+1	chord	1/1	StdChords	1/2	0.0.0 0.2.-1/2 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	11/8		1	thm,
+1	extender	11/8		1
+1	chord-text	3/2	StdChords	F7
+1	chord	3/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	bar	2/1		3	0/1	1/1	#t
+1	chord-text	2/1	StdChords	DMI7
+1	chord	2/1	StdChords	1/2	0.1.0 0.3.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	9/4		1	I
+1	extender	9/4		1
+1	chord-text	5/2	StdChords	GMI7
+1	chord	5/2	StdChords	1/2	0.4.0 0.6.-1/2 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	21/8		1	got
+1	lyric	3/1		1	mu
+1	hyphen	3/1		1
+1	bar	3/1		4	0/1	1/1	#t
+1	chord-text	3/1	StdChords	CMI7
+1	chord	3/1	StdChords	1/2	0.0.0 0.2.-1/2 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	27/8		1	sic,
+1	extender	27/8		1
+1	chord-text	7/2	StdChords	F7
+1	chord	7/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	bar	4/1		5	0/1	1/1	#t
+1	chord-text	4/1	StdChords	Baccidentals.flat7
+1	chord	4/1	StdChords	1/2	0.6.-1/2 1.1.0 1.3.0 1.5.-1/2	- - - -	0 0 0 0
+1	lyric	17/4		1	I
+1	extender	17/4		1
+1	chord-text	9/2	StdChords	Baccidentals.flat7/D
+1	chord	9/2	StdChords	1/2	0.1.0 0.3.0 0.5.-1/2 0.6.-1/2	i- - - -	-1 -1 -1 0
+1	lyric	37/8		1	got
+1	lyric	5/1		1	my
+1	bar	5/1		6	0/1	1/1	#t
+1	chord-text	5/1	StdChords	Eaccidentals.flat7
+1	chord	5/1	StdChords	1/2	0.2.-1/2 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	43/8		1	man.
+1	extender	43/8		1
+1	chord-text	11/2	StdChords	Eo7
+1	chord	11/2	StdChords	1/2	0.2.0 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	45/8		1	Who
+1	lyric	47/8		1	could
+1	lyric	6/1		1	ask
+1	bar	6/1		7	0/1	1/1	#t
+1	chord-text	6/1	StdChords	Baccidentals.flat6/F
+1	chord	6/1	StdChords	1/2	0.3.0 0.4.0 0.6.-1/2 1.1.0	i- - - -	-1 -1 0 0
+1	lyric	25/4		1	for
+1	lyric	13/2		1	any
+1	hyphen	13/2		1
+1	chord-text	13/2	StdChords	F7
+1	chord	13/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	lyric	53/8		1	y
+1	hyphen	53/8		1
+1	lyric	27/4		1	thing
+1	lyric	7/1		1	more?
+1	bar	7/1		8	0/1	1/1	#t
+1	chord-text	7/1	StdChords	Baccidentals.flat6
+1	chord	7/1	StdChords	1/2	0.6.-1/2 1.1.0 1.3.0 1.4.0	- - - -	0 0 0 0
+1	chord-text	15/2	StdChords	F7
+1	chord	15/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	text-mark	8/1		1	A2
+1	bar	8/1		9	0/1	1/1	#t
+1	chord-text	8/1	StdChords	Baccidentals.flat6
+1	chord	8/1	StdChords	1/2	0.6.-1/2 1.1.0 1.3.0 1.4.0	- - - -	0 0 0 0
+1	lyric	33/4		1	I
+1	extender	33/4		1
+1	chord-text	17/2	StdChords	GMI7
+1	chord	17/2	StdChords	1/2	0.4.0 0.6.-1/2 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	69/8		1	got
+1	lyric	9/1		1	dais
+1	hyphen	9/1		1
+1	bar	9/1		10	0/1	1/1	#t
+1	chord-text	9/1	StdChords	CMI7
+1	chord	9/1	StdChords	1/2	0.0.0 0.2.-1/2 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	75/8		1	ies
+1	extender	75/8		1
+1	chord-text	19/2	StdChords	F7
+1	chord	19/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	bar	10/1		11	0/1	1/1	#t
+1	chord-text	10/1	StdChords	DMI7
+1	chord	10/1	StdChords	1/2	0.1.0 0.3.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	41/4		1	in
+1	extender	41/4		1
+1	chord-text	21/2	StdChords	GMI7
+1	chord	21/2	StdChords	1/2	0.4.0 0.6.-1/2 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	85/8		1	greeen
+1	lyric	11/1		1	pas
+1	hyphen	11/1		1
+1	bar	11/1		12	0/1	1/1	#t
+1	chord-text	11/1	StdChords	CMI7
+1	chord	11/1	StdChords	1/2	0.0.0 0.2.-1/2 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	91/8		1	tures.
+1	extender	91/8		1
+1	chord-text	23/2	StdChords	F7
+1	chord	23/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	bar	12/1		13	0/1	1/1	#t
+1	chord-text	12/1	StdChords	Baccidentals.flat7
+1	chord	12/1	StdChords	1/2	0.6.-1/2 1.1.0 1.3.0 1.5.-1/2	- - - -	0 0 0 0
+1	lyric	49/4		1	I
+1	extender	49/4		1
+1	chord-text	25/2	StdChords	Baccidentals.flat7/D
+1	chord	25/2	StdChords	1/2	0.1.0 0.3.0 0.5.-1/2 0.6.-1/2	i- - - -	-1 -1 -1 0
+1	lyric	101/8		1	got
+1	lyric	13/1		1	my
+1	bar	13/1		14	0/1	1/1	#t
+1	chord-text	13/1	StdChords	Eaccidentals.flat7
+1	chord	13/1	StdChords	1/2	0.2.-1/2 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	107/8		1	man.
+1	extender	107/8		1
+1	chord-text	27/2	StdChords	Eo7
+1	chord	27/2	StdChords	1/2	0.2.0 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	109/8		1	Who
+1	lyric	111/8		1	could
+1	lyric	14/1		1	ask
+1	bar	14/1		15	0/1	1/1	#t
+1	chord-text	14/1	StdChords	Baccidentals.flat6/F
+1	chord	14/1	StdChords	1/2	0.3.0 0.4.0 0.6.-1/2 1.1.0	i- - - -	-1 -1 0 0
+1	lyric	57/4		1	for
+1	lyric	29/2		1	any
+1	hyphen	29/2		1
+1	chord-text	29/2	StdChords	F7
+1	chord	29/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	lyric	117/8		1	y
+1	hyphen	117/8		1
+1	lyric	59/4		1	thing
+1	lyric	15/1		1	more?
+1	bar	15/1		16	0/1	1/1	#t
+1	chord-text	15/1	StdChords	Baccidentals.flat6
+1	chord	15/1	StdChords	1/1	0.6.-1/2 1.1.0 1.3.0 1.4.0	- - - -	0 0 0 0
+1	text-mark	16/1		1	B
+1	bar	16/1		17	0/1	1/1	#t
+1	chord-text	16/1	StdChords	D7
+1	chord	16/1	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	65/4		1	Old
+1	extender	65/4		1
+1	lyric	133/8		1	Man
+1	lyric	17/1		1	Troub
+1	hyphen	17/1		1
+1	bar	17/1		18	0/1	1/1	#t
+1	chord-text	17/1	StdChords	D7
+1	chord	17/1	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	139/8		1	le,
+1	extender	139/8		1
+1	bar	18/1		19	0/1	1/1	#t
+1	chord-text	18/1	StdChords	G7
+1	chord	18/1	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	73/4		1	I
+1	extender	73/4		1
+1	lyric	149/8		1	don't
+1	lyric	19/1		1	mind
+1	bar	19/1		20	0/1	1/1	#t
+1	chord-text	19/1	StdChords	G7
+1	chord	19/1	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	155/8		1	him.
+1	extender	155/8		1
+1	bar	20/1		21	0/1	1/1	#t
+1	chord-text	20/1	StdChords	C7
+1	chord	20/1	StdChords	1/1	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	81/4		1	You
+1	extender	81/4		1
+1	lyric	165/8		1	won't
+1	lyric	21/1		1	find
+1	bar	21/1		22	0/1	1/1	#t
+1	chord-text	21/1	StdChords	C7
+1	chord	21/1	StdChords	1/1	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	171/8		1	him
+1	extender	171/8		1
+1	bar	22/1		23	0/1	1/1	#t
+1	chord-text	22/1	StdChords	F7
+1	chord	22/1	StdChords	1/1	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	lyric	89/4		1	'round
+1	extender	89/4		1
+1	lyric	181/8		1	my
+1	lyric	23/1		1	door.
+1	bar	23/1		24	0/1	1/1	#t
+1	chord-text	23/1	StdChords	F7
+1	chord	23/1	StdChords	1/1	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	text-mark	24/1		1	A3
+1	bar	24/1		25	0/1	1/1	#t
+1	chord-text	24/1	StdChords	Baccidentals.flat6
+1	chord	24/1	StdChords	1/2	0.6.-1/2 1.1.0 1.3.0 1.4.0	- - - -	0 0 0 0
+1	lyric	97/4		1	I
+1	chord-text	49/2	StdChords	GMI7
+1	chord	49/2	StdChords	1/2	0.4.0 0.6.-1/2 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	197/8		1	got
+1	lyric	25/1		1	star
+1	hyphen	25/1		1
+1	bar	25/1		26	0/1	1/1	#t
+1	chord-text	25/1	StdChords	CMI7
+1	chord	25/1	StdChords	1/2	0.0.0 0.2.-1/2 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	203/8		1	light,
+1	extender	203/8		1
+1	chord-text	51/2	StdChords	F7
+1	chord	51/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	bar	26/1		27	0/1	1/1	#t
+1	chord-text	26/1	StdChords	DMI7
+1	chord	26/1	StdChords	1/2	0.1.0 0.3.0 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	105/4		1	I
+1	chord-text	53/2	StdChords	GMI7
+1	chord	53/2	StdChords	1/2	0.4.0 0.6.-1/2 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	213/8		1	  got
+1	lyric	27/1		1	sweet
+1	bar	27/1		28	0/1	1/1	#t
+1	chord-text	27/1	StdChords	CMI7
+1	chord	27/1	StdChords	1/2	0.0.0 0.2.-1/2 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	219/8		1	dreams,
+1	extender	219/8		1
+1	chord-text	55/2	StdChords	F7
+1	chord	55/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	bar	28/1		29	0/1	1/1	#t
+1	chord-text	28/1	StdChords	Baccidentals.flat7
+1	chord	28/1	StdChords	1/2	0.6.-1/2 1.1.0 1.3.0 1.5.-1/2	- - - -	0 0 0 0
+1	lyric	113/4		1	I
+1	extender	113/4		1
+1	chord-text	57/2	StdChords	Baccidentals.flat7/D
+1	chord	57/2	StdChords	1/2	0.1.0 0.3.0 0.5.-1/2 0.6.-1/2	i- - - -	-1 -1 -1 0
+1	lyric	229/8		1	got
+1	lyric	29/1		1	my
+1	bar	29/1		30	0/1	1/1	#t
+1	chord-text	29/1	StdChords	Eaccidentals.flat7
+1	chord	29/1	StdChords	1/2	0.2.-1/2 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	235/8		1	man.
+1	extender	235/8		1
+1	chord-text	59/2	StdChords	Eo7
+1	chord	59/2	StdChords	1/2	0.2.0 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	237/8		1	Who
+1	lyric	239/8		1	could
+1	lyric	30/1		1	ask
+1	bar	30/1		31	0/1	1/1	#t
+1	chord-text	30/1	StdChords	Baccidentals.flat6/F
+1	chord	30/1	StdChords	1/2	0.3.0 0.4.0 0.6.-1/2 1.1.0	i- - - -	-1 -1 0 0
+1	lyric	121/4		1	for
+1	lyric	61/2		1	an
+1	hyphen	61/2		1
+1	chord-text	61/2	StdChords	F7
+1	chord	61/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	lyric	245/8		1	y
+1	hyphen	245/8		1
+1	lyric	123/4		1	thing
+1	text-mark	31/1		-1	To Coda Last Time  scripts.coda
+1	lyric	31/1		1	more?
+1	bar	31/1		32	0/1	1/1	#t
+1	chord-text	31/1	StdChords	Baccidentals.flat6
+1	chord	31/1	StdChords	1/1	0.6.-1/2 1.1.0 1.3.0 1.4.0	- - - -	0 0 0 0
+1	repeat-end	32/1		?	1	2
+1	repeat-end	32/1		?	1	2
+1	text-mark	32/1		1	scripts.codaCoda
+1	lyric	32/1		1	more?
+1	bar	32/1		33	0/1	1/1	#t
+1	chord-text	32/1	StdChords	Eaccidentals.flat7
+1	chord	32/1	StdChords	1/2	0.2.-1/2 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	chord-text	65/2	StdChords	Eo7
+1	chord	65/2	StdChords	1/2	0.2.0 0.4.0 0.6.-1/2 1.1.-1/2	- - - -	0 0 0 0
+1	lyric	261/8		1	Who
+1	lyric	263/8		1	could
+1	lyric	33/1		1	ask
+1	bar	33/1		34	0/1	1/1	#t
+1	chord-text	33/1	StdChords	Baccidentals.flat6/F
+1	chord	33/1	StdChords	1/2	0.3.0 0.4.0 0.6.-1/2 1.1.0	i- - - -	-1 -1 0 0
+1	lyric	133/4		1	for
+1	lyric	67/2		1	an
+1	hyphen	67/2		1
+1	chord-text	67/2	StdChords	F7
+1	chord	67/2	StdChords	1/2	0.3.0 0.5.0 1.0.0 1.2.-1/2	- - - -	0 0 0 0
+1	lyric	269/8		1	y
+1	hyphen	269/8		1
+1	lyric	135/4		1	thing
+1	lyric	34/1		1	more?
+1	bar	34/1		35	0/1	1/1	#t
+1	chord-text	34/1	StdChords	Baccidentals.flat6
+1	chord	34/1	StdChords	1/1	0.6.-1/2 1.1.0 1.3.0 1.4.0	- - - -	0 0 0 0
+1	bar	35/1		36	0/1	1/1	#t
+1	end	35/1		

@@ -1,0 +1,13 @@
+Title: Morning Coffee Blues
+Key: Bb
+Tempo: 120
+Time: 4/4
+
+[Verse]
+| Bb7 | Eb7 | Bb7 | %  |
+Woke up this morning with a
+| Eb7 | %   | Bb7 | %  |
+cup of something strong
+
+[Chorus]
+| F7  | Eb7 | Bb7 | F7 |

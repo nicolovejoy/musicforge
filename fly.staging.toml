@@ -1,0 +1,41 @@
+# Staging backend (Phase 2 of docs/archive.md).
+# Clone of fly.toml with: staging app name, scale-to-zero, staging Firebase
+# project, and the separate staging custom bucket. The MAIN bucket is shared
+# with prod (catalog.db is download-only at runtime; generated PDFs are
+# content-addressed) so the catalog stays fresh with zero seeding.
+# Secrets are NOT here — set via `fly secrets set` (GOOGLE_CREDENTIALS_JSON,
+# AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY).
+
+app = "musicforge-staging-api"
+primary_region = "iad"  # US East (Northern Virginia) - close to S3 us-east-1
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "5001"
+  USE_S3 = "true"
+  S3_REGION = "us-east-1"
+  S3_BUCKET_NAME = "musicforge-pdfs"                       # SHARED with prod (read-only catalog + content-addressed PDFs)
+  S3_CUSTOM_BUCKET_NAME = "musicforge-staging-custom-pdfs" # SEPARATE (isolates title-keyed SongForge-publish writes)
+  FIREBASE_PROJECT_ID = "musicforge-staging"
+
+[http_service]
+  internal_port = 5001
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0  # scale-to-zero — ~free when idle, wakes on request
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "10s"
+    grace_period = "30s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 1024  # LilyPond headroom

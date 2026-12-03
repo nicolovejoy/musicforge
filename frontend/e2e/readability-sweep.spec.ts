@@ -1,0 +1,419 @@
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as contrast from '../src/utils/contrast';
+import { floor2, judgeSample, sampleReadability } from './readability.js';
+import { showViewerToolbar } from './viewerChrome.js';
+import {
+  ALL_OF_ME_CHANGES,
+  EVERY_MORNING_SONG,
+  WAYFARING_STRANGER,
+  WAYFARING_STRANGER_TITLE,
+} from './fixtures/barstockSongs';
+
+/**
+ * Readability sweep, 2026-10-29: every visible text on every signed-in route
+ * and viewer surface clears WCAG AA (4.5:1, or 3:1 for large text) against what
+ * is really painted under it, under Paper and Studio. The sampler is
+ * `e2e/readability.js`, shared with `signup-contrast.spec.ts` and the prod
+ * smoke `tools/smoke/readability-sweep.mjs`.
+ *
+ * Signed in through the e2e seam (src/e2e/seam.ts); the catalog, the PDF and
+ * the chart-options registry are mocked, History is seeded in localStorage,
+ * SongForge drafts through the in-memory Drive seam, and the setlist is the
+ * hermetic `e2e-setlist-note` fixture behind the real `/setlist/:id` route.
+ *
+ * Any text under its floor fails the test: there is no list of known
+ * failures (the last one was fixed 2026-10-29, readability sweep task 3).
+ * Fix a new failure at its source with a token; never lower a floor.
+ */
+
+type Appearance = 'light' | 'dark';
+
+const MOCK_PDF = fileURLToPath(new URL('./fixtures/mock.pdf', import.meta.url));
+
+/** The LilyPond song the PDF viewer opens. */
+const LUSH_LIFE = {
+  title: 'Lush Life',
+  default_key: 'af',
+  format: 'standard',
+  available_params: [],
+  available_options: { toggles: [], choices: {} },
+  has_lyrics: false,
+  composer: 'Billy Strayhorn',
+};
+
+const CATALOG = [LUSH_LIFE, WAYFARING_STRANGER, EVERY_MORNING_SONG, ALL_OF_ME_CHANGES];
+
+/** iPad Pro 11" portrait, the size the prod smoke's Edge window opens at. */
+const VIEWPORT = { width: 834, height: 1194 };
+
+async function installMocks(page: Page, appearance: Appearance) {
+  await page.route('**/api/v2/catalog**', (route) => route.fulfill({ json: { songs: CATALOG, total: CATALOG.length } }));
+  await page.route('**/api/v2/songs?**', (route) =>
+    route.fulfill({ json: { songs: CATALOG, total: CATALOG.length, limit: 50, offset: 0 } }));
+  await page.route('**/api/v2/chart-options-registry', (route) => route.fulfill({ json: { options: [], choices: [] } }));
+  await page.route('**/api/v2/generate', (route) =>
+    route.fulfill({ json: { url: '/readability-mock.pdf', cached: true, generation_time_ms: 1 } }));
+  await page.route('**/readability-mock.pdf', (route) => route.fulfill({ path: MOCK_PDF, contentType: 'application/pdf' }));
+  const now = Date.now();
+  const entry = (id: string, title: string, key: string, hoursAgo: number, tempoBpm?: number) => ({
+    id, songTitle: title, concertKey: key, instrumentId: 'trumpet', octaveOffset: 0, timestamp: now - hoursAgo * 3_600_000,
+    chartRendition: { title, concertKey: key, octaveOffset: 0, ...(tempoBpm ? { tempoBpm } : {}) },
+  });
+  const history = [
+    entry('h1', LUSH_LIFE.title, 'af', 2, 78),
+    entry('h2', WAYFARING_STRANGER_TITLE, 'am', 3, 130),
+    entry('h3', 'A Song No Longer In The Catalog', 'c', 4),
+  ];
+  await page.addInitScript(({ value, historyJson }) => {
+    localStorage.setItem('mf.appearance', value);
+    localStorage.setItem('musicforge_history_v2_e2e-test-user', historyJson);
+  }, { value: appearance, historyJson: JSON.stringify(history) });
+}
+
+/** SongForge drafts live in the user's Drive: seed the in-memory Drive seam. */
+async function seedDrafts(page: Page) {
+  const at = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const draft = (id: string, title: string, key: string, catalogStatus: 'draft' | 'saved') => ({
+    id, title, catalogStatus, createdAt: at, updatedAt: at,
+    content: `Title: ${title}\nKey: ${key}\nTempo: 96\nTime: 4/4\n\n[A]\n| ${key} | G7 | C | C |\nWords for the line\n`,
+  });
+  const drafts = [draft('d1', 'Minor Draft', 'Fm', 'draft'), draft('d2', 'Major Draft', 'C', 'draft'), draft('d3', 'Published Song', 'C', 'saved')];
+  await page.addInitScript((json) => localStorage.setItem('e2e-drive-seed', json), JSON.stringify({ charts: [], drafts }));
+}
+
+/** Bring an auto-hidden viewer toolbar up, freshly armed, with a click on the
+ *  chart (#853: mouse movement no longer reveals it). */
+async function wakeToolbar(page: Page) {
+  await showViewerToolbar(page);
+  await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/\bopacity-100\b/);
+}
+
+async function openPdfViewer(page: Page) {
+  await page.goto('/song/lush-life');
+  await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('pdf-toolbar-pill')).toBeVisible();
+}
+
+async function openBarstockViewer(page: Page) {
+  await page.goto('/song/wayfaring-stranger');
+  await expect(page.locator('.sbv-page').first()).toBeVisible({ timeout: 30_000 });
+}
+
+/** Wait out entrance fades and slides (a capsule, a modal), so the sampled
+ *  opacity is the resting one. Infinite animations (spinners) are ignored. */
+async function settle(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().every((a) =>
+    a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+}
+
+interface Surface {
+  name: string;
+  open: (page: Page) => Promise<void>;
+  scope: (page: Page) => Locator;
+  /** Texts the sweep must have sampled, so an empty page cannot pass. */
+  expects: string[];
+  drafts?: boolean;
+  viewport?: { width: number; height: number };
+}
+
+const main = (page: Page) => page.locator('main');
+
+const viewerSurfaces = (kind: 'PDF' | 'BarStock', openViewer: (page: Page) => Promise<void>, expects: string[]): Surface[] => [
+  {
+    name: `${kind} viewer`,
+    open: async (page) => {
+      await openViewer(page);
+      await wakeToolbar(page);
+    },
+    scope: (page) => page.locator('body'),
+    expects,
+  },
+  {
+    name: `${kind} viewer: Chart Options`,
+    open: async (page) => {
+      await openViewer(page);
+      await wakeToolbar(page);
+      await page.getByRole('button', { name: /^Chart Options/ }).click();
+      await expect(page.locator('[data-chart-options-frame]')).toBeVisible();
+    },
+    scope: (page) => page.locator('[data-chart-options-frame]'),
+    expects: ['Key'],
+  },
+  {
+    name: `${kind} viewer: Add to Setlist`,
+    open: async (page) => {
+      await openViewer(page);
+      await wakeToolbar(page);
+      await page.getByRole('button', { name: 'Add to Setlist', exact: true }).first().click();
+      await expect(page.getByRole('dialog', { name: 'Add to Setlist' })).toBeVisible();
+    },
+    scope: (page) => page.getByRole('dialog', { name: 'Add to Setlist' }),
+    expects: ['Add to Setlist'],
+  },
+  {
+    name: `${kind} viewer: overflow menu`,
+    // ⋯ is always present (Listen / Send feedback at minimum).
+    ...(kind === 'BarStock' ? { viewport: { width: 390, height: 844 } } : {}),
+    open: async (page) => {
+      await openViewer(page);
+      await wakeToolbar(page);
+      await page.getByRole('button', { name: 'More options', exact: true }).click();
+      await expect(page.locator('[data-overflow-menu] > div').last()).toBeVisible();
+    },
+    scope: (page) => page.locator('[data-overflow-menu]'),
+    expects: ['Listen'],
+  },
+];
+
+const SURFACES: Surface[] = [
+  {
+    name: '/',
+    open: async (page) => {
+      await page.goto('/');
+      await expect(page.getByLabel('Search the catalog')).toBeVisible();
+      await expect(page.getByText(LUSH_LIFE.title).first()).toBeVisible();
+    },
+    scope: (page) => page.locator('body'),
+    expects: ['Lush Life', 'Forge Songs'],
+  },
+  {
+    name: '/browse',
+    open: async (page) => {
+      await page.goto('/browse');
+      await expect(page.getByRole('heading', { name: LUSH_LIFE.title })).toBeVisible();
+    },
+    scope: main,
+    expects: ['Lush Life', WAYFARING_STRANGER_TITLE],
+  },
+  {
+    name: '/setlists',
+    open: async (page) => {
+      await page.goto('/setlists');
+      await expect(main(page).getByText(/setlist/i).first()).toBeVisible();
+    },
+    scope: main,
+    // The empty state: the e2e seam gates the setlist list's Firestore read
+    // off, so rows (and Home's Shared/Book badges) are out of reach here.
+    expects: ['New', 'Import', 'No setlists yet'],
+  },
+  {
+    name: '/setlist/:id',
+    open: async (page) => {
+      await page.goto('/setlist/e2e-setlist-note');
+      await expect(page.getByRole('heading', { name: 'Note Smoke' })).toBeVisible();
+      await expect(main(page).getByText('Every Morning').first()).toBeVisible();
+    },
+    scope: main,
+    expects: ['Note Smoke', 'Every Morning', 'All of Me Changes'],
+  },
+  {
+    name: '/history',
+    open: async (page) => {
+      await page.goto('/history');
+      await expect(page.getByText('78 bpm')).toBeVisible();
+    },
+    scope: main,
+    expects: ['History', 'Lush Life', '78 bpm', '130 bpm', '(1 hidden)'],
+  },
+  {
+    name: '/songforge',
+    drafts: true,
+    open: async (page) => {
+      await page.goto('/songforge');
+      await expect(page.getByText('Minor Draft')).toBeVisible();
+    },
+    scope: main,
+    // No key or tempo chips: only a Firestore draft carries those fields, and
+    // the e2e seam gates Firestore off (Drive drafts are seeded instead).
+    expects: ['Song Forge', '(1)', 'Minor Draft', 'Published Song', 'Drive', 'In Catalog'],
+  },
+  {
+    name: '/settings',
+    open: async (page) => {
+      await page.goto('/settings');
+      await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    },
+    scope: main,
+    expects: ['Settings', 'Instrument', 'About'],
+  },
+  {
+    // The Library and storage sheet, with every section on: the Drive seam
+    // (drafts: true seeds it, which also connects Drive), the render switch
+    // forced on for Library updates (which needs both the switch and Drive),
+    // and Offline charts, which always shows. Nothing asks GitHub on load;
+    // the route below only keeps a spec off the real API.
+    name: '/settings: Library and storage',
+    drafts: true,
+    open: async (page) => {
+      await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 404, json: {} }));
+      await page.addInitScript(() => localStorage.setItem('e2e-force-render-switch', 'on'));
+      await page.goto('/settings');
+      await page.getByRole('button', { name: 'Library and storage' }).click();
+      await expect(page.getByRole('dialog', { name: 'Library and storage' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Library updates' })).toBeVisible();
+    },
+    scope: (page) => page.getByRole('dialog', { name: 'Library and storage' }),
+    expects: ['Library and storage', 'Google Drive connected', 'Library updates', 'Check now', 'Offline charts'],
+  },
+  {
+    name: '/about',
+    open: async (page) => {
+      await page.goto('/about');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+    scope: (page) => page.locator('body'),
+    expects: ['Lead sheets by Eric, an app by Nico', 'Who makes it', 'Copyright and fair use'],
+  },
+  {
+    name: '/how-it-works',
+    open: async (page) => {
+      await page.goto('/how-it-works');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+    scope: (page) => page.locator('body'),
+    expects: ['How MusicForge works', 'What you can do', 'Chart Options'],
+  },
+  {
+    name: '/privacy',
+    open: async (page) => {
+      await page.goto('/privacy');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+    scope: (page) => page.locator('body'),
+    expects: ['Terms and privacy', 'What we keep', 'Google Drive'],
+  },
+  {
+    name: '/terms',
+    open: async (page) => {
+      await page.goto('/terms');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+    scope: (page) => page.locator('body'),
+    expects: ['Terms and privacy', 'Your data is your data'],
+  },
+  {
+    name: 'bad song URL',
+    open: async (page) => {
+      await page.goto('/song/not-a-real-song-at-all');
+      await expect(page.getByTestId('song-not-found')).toBeVisible({ timeout: 20_000 });
+    },
+    scope: (page) => page.getByTestId('song-not-found'),
+    expects: ['Song not found', 'Go to the catalog'],
+  },
+  ...viewerSurfaces('PDF', openPdfViewer, ['(1 page)']),
+  ...viewerSurfaces('BarStock', openBarstockViewer, [WAYFARING_STRANGER_TITLE, '(1 page)']),
+  {
+    // The other ground. At 834×1194 the portrait page leaves a 57px letterbox
+    // above and below it, so the toolbar's text and the page pill sit on the
+    // dark studio ground; at 826×1110 (the prod smoke's window) the letterbox
+    // is 20px and both sit over the sheet. The ink follows the ground
+    // (pagedChromeGround, barstockPagedLogic.ts), so both sizes are swept.
+    name: 'BarStock viewer, sheet under the chrome',
+    viewport: { width: 826, height: 1110 },
+    open: async (page) => {
+      await openBarstockViewer(page);
+      await wakeToolbar(page);
+    },
+    scope: (page) => page.locator('body'),
+    expects: [WAYFARING_STRANGER_TITLE, '(1 page)', 'Forged on MusicForge'],
+  },
+  {
+    // An in-between letterbox: at 834×1150 it is about 35px, so the sheet's
+    // top edge cuts through the toolbar's text line (32-48px). The ink follows
+    // the midline (the sheet here); the glyphs' tops sit on the dark band,
+    // which the 1px halo (theme.css .viewer-floating-halo) covers. The sampler
+    // does not model text-shadow, so this case asserts the labels are sampled
+    // and read at their midline; viewerFloatingHalo.test.ts pins the halo.
+    name: 'BarStock viewer, letterbox through the toolbar text',
+    viewport: { width: 834, height: 1150 },
+    open: async (page) => {
+      await openBarstockViewer(page);
+      await wakeToolbar(page);
+    },
+    scope: (page) => page.locator('body'),
+    expects: [WAYFARING_STRANGER_TITLE, '2/4', 'A', 'm', '(1 page)'],
+  },
+];
+
+/**
+ * The sampler's compositing, pinned on fixture pages (no app): the numbers each
+ * case expects are worked out by hand with the same contrast.ts helpers.
+ */
+test.describe('sampler maths', () => {
+  const { composite, contrastRatio } = contrast;
+  const rgb = (r: number, g: number, b: number, a = 1) => ({ r, g, b, a });
+  const WHITE = rgb(255, 255, 255);
+  const BLACK = rgb(0, 0, 0);
+  const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+
+  async function judgeFixture(page: Page, body: string) {
+    await page.setContent(`<body style="margin:0;background:#fff;font:16px sans-serif">${body}</body>`);
+    const { samples, error } = await page.evaluate(sampleReadability, 'body');
+    if (error) throw new Error(error);
+    return Object.fromEntries(samples.map((s) => [s.text, judgeSample(s, contrast).ratio]));
+  }
+
+  test('a shared opacity group is applied once, and nested groups compose', async ({ page }) => {
+    const ratios = await judgeFixture(page, `
+      <div style="opacity:0.5"><span style="background:#808080;color:#000;padding:4px">Group text</span></div>
+      <div style="opacity:0.5"><span style="background:#808080;padding:4px"><span style="opacity:0.5;color:#000">Nested text</span></span></div>
+      <span aria-hidden="true" style="color:#777">Hidden from AT</span>`);
+    const chip = rgb(128, 128, 128);
+    // CSS: ink and chip paint inside the group, then the group mixes 50/50 with the white page.
+    const group = (inside: { r: number; g: number; b: number; a: number }) => composite({ ...inside, a: 0.5 }, WHITE);
+    expect(ratios['Group text']).toBeCloseTo(contrastRatio(group(BLACK), group(chip)), 3);
+    const nestedInk = composite({ ...BLACK, a: 0.5 }, chip);
+    expect(ratios['Nested text']).toBeCloseTo(contrastRatio(group(nestedInk), group(chip)), 3);
+    // Painted aria-hidden text is still ink on a page.
+    expect(ratios['Hidden from AT']).toBeCloseTo(contrastRatio(rgb(119, 119, 119), WHITE), 3);
+  });
+
+  test('a url() photo is pure white or pure black, under any gradient on the same image', async ({ page }) => {
+    const ratios = await judgeFixture(page, `
+      <div style="background-image:url(${GIF});padding:8px"><span style="color:#777">Bare photo</span></div>
+      <div style="background-image:linear-gradient(rgba(31, 41, 55, 0.8), rgba(31, 41, 55, 0.8)), url(${GIF});padding:8px">
+        <span style="color:#fff">Overlaid photo</span></div>`);
+    const washed = await judgeFixture(page, `
+      <div style="opacity:0.12;background-image:url(${GIF});position:fixed;inset:0"></div>
+      <span style="color:#555;position:relative">Under a wash</span>`);
+    const either = (ink: { r: number; g: number; b: number; a: number }, grounds: Array<{ r: number; g: number; b: number; a: number }>) =>
+      Math.min(...grounds.map((ground) => contrastRatio(ink, ground)));
+    expect(ratios['Bare photo']).toBeCloseTo(either(rgb(119, 119, 119), [WHITE, BLACK]), 3);
+    // The SignIn case: the overlay over a white photo is the worst ground for light ink.
+    const overlay = rgb(31, 41, 55, 0.8);
+    expect(ratios['Overlaid photo']).toBeCloseTo(either(WHITE, [composite(overlay, WHITE), composite(overlay, BLACK)]), 3);
+    // A 12% photo wash (App.tsx's route backgrounds): white or black at 12% over the page.
+    const wash = [WHITE, BLACK].map((photo) => composite({ ...photo, a: 0.12 }, WHITE));
+    expect(washed['Under a wash']).toBeCloseTo(either(rgb(85, 85, 85), wash), 3);
+  });
+});
+
+for (const appearance of ['light', 'dark'] as const) {
+  const mode = appearance === 'light' ? 'Paper' : 'Studio';
+  for (const surface of SURFACES) {
+    test(`${surface.name} reads at AA under ${mode}`, async ({ page }, info) => {
+      await page.setViewportSize(surface.viewport ?? VIEWPORT);
+      await installMocks(page, appearance);
+      if (surface.drafts) await seedDrafts(page);
+      await surface.open(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', appearance);
+      await settle(page);
+
+      const { samples, error } = await surface.scope(page).evaluate(sampleReadability);
+      if (error) throw new Error(error);
+      const results = samples.map((sample) => judgeSample(sample, contrast));
+      // What was measured, for the report and for whoever fixes a failure.
+      writeFileSync(info.outputPath('samples.json'), JSON.stringify(results.map((r, i) =>
+        ({ ...r, layers: samples[i].layers, overlays: samples[i].overlays })), null, 1));
+      await page.screenshot({ path: info.outputPath('surface.png') });
+      expect(results.map((r) => r.text)).toEqual(expect.arrayContaining(surface.expects));
+      expect(results.length).toBeGreaterThanOrEqual(3);
+
+      const failures = results.filter((r) => r.ratio < r.floor).map((r) =>
+        `${JSON.stringify(r.text)} ${floor2(r.ratio).toFixed(2)}:1 (needs ${r.floor}): ink ${r.ink} on ${r.under}, text in ${r.where}`);
+      expect([...new Set(failures)], `texts under AA on ${surface.name} (${mode})`).toEqual([]);
+    });
+  }
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="build" content="__BUILD__">
+<title>LilyPond wasm spike</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 16px; }
+  button, select { font: inherit; padding: 10px 14px; margin: 4px 4px 4px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { border-bottom: 1px solid #ccc; padding: 4px 6px; text-align: left; }
+  .ok { color: #0a6b2d; } .bad { color: #b00020; font-weight: 600; }
+  textarea { width: 100%; height: 120px; font: 12px ui-monospace, monospace; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>LilyPond wasm spike</h1>
+<p>Build <code id="build"></code>. <span id="mode"></span> <span id="offline"></span></p>
+<p><label>Engine mode (fixed once loaded; reopen the page to change it): <select id="engine"></select></label></p>
+<p>
+  <button id="load">Load engine (about 31 MB)</button>
+  <button id="run" disabled>Run 25</button>
+  <button id="soak" disabled>Soak: 4 × 25</button>
+  <button id="copy">Copy results</button>
+  <button id="clear">Clear results</button>
+</p>
+<p id="status">Not loaded.</p>
+<p id="summary"></p>
+<div class="scroll"><table>
+  <thead><tr><th>Round</th><th>Chart</th><th>Passes</th><th>Final</th><th>Pages</th><th>Total ms</th><th>Per pass ms</th><th>Matches native</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<h2>Results JSON</h2>
+<textarea id="results" readonly></textarea>
+<p>Engine: <a href="https://github.com/sightread/lilypond-wasm/tree/v0.1.2">@sightread/lilypond-wasm 0.1.2</a>,
+GPL-3.0-or-later; source at that link, license: <a href="https://github.com/sightread/lilypond-wasm/blob/v0.1.2/LICENSE">GPL-3.0-or-later text</a> (license files also ship in this site under vendor/lilypond-wasm/).
+Chart sources belong to their authors and are here for a private test.</p>
+<script type="module" src="spike.mjs"></script>
+</body>
+</html>

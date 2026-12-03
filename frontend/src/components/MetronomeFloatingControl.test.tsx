@@ -1,0 +1,248 @@
+// @vitest-environment happy-dom
+//
+// #710: the metronome's floating control — 40px round buttons with accessible
+// names, a 19px tabular readout that sets the tempo by a horizontal drag or
+// by arrow keys, and a wash and ink chosen by the ground it floats over.
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { MetronomeFloatingControl, type MetronomeState } from './Metronome';
+import { METRONOME_CONTROL_COPY } from './metronomeControlLogic';
+import { MAX_BPM, MIN_BPM } from './metronomeReducer';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+vi.mock('@/contexts/UserProfileContext', () => ({
+  useUserProfile: () => ({ metronomeAutoStart: false }),
+}));
+
+function baseMetronome(overrides: Partial<MetronomeState> = {}): MetronomeState {
+  return {
+    isPlaying: false,
+    currentBeat: 0,
+    totalBeatsPlayed: 0,
+    songBeatsPlayed: 0,
+    songMeasure: 0,
+    isCountingIn: false,
+    countInBeatsRemaining: 0,
+    currentCountInBeat: -1,
+    countInBars: 0,
+    bpm: 120,
+    timeSignature: '4/4',
+    beatsPerMeasure: 4,
+    soundType: 'woodBlock',
+    subdivisionFeel: 'straight',
+    volume: 0.8,
+    visualIntensity: 'moderate',
+    beatLevels: ['accent', 'normal', 'normal', 'normal'],
+    tempoStyle: null,
+    catalogBpm: 120,
+    catalogTimeSig: '4/4',
+    hasUserOverride: false,
+    tempoLoaded: true,
+    sessionActive: true,
+    setBpm: vi.fn(),
+    adjustBpm: vi.fn(),
+    setTimeSignature: vi.fn(),
+    setSoundType: vi.fn(),
+    setSubdivisionFeel: vi.fn(),
+    setVolume: vi.fn(),
+    setVisualIntensity: vi.fn(),
+    setCountInBars: vi.fn(),
+    cycleBeatLevel: vi.fn(),
+    toggle: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+    tap: vi.fn(),
+    endSession: vi.fn(),
+    resetToDefaults: vi.fn(),
+    loadSongTempo: vi.fn(),
+    songChanged: vi.fn(),
+    syncFromRendition: vi.fn(),
+    visualActive: false,
+    startPreview: vi.fn(),
+    ...overrides,
+  };
+}
+
+function mount(overrides: Partial<MetronomeState> = {}, ground: 'sheet' | 'ground' | 'editor' | 'dock' = 'sheet') {
+  const state = baseMetronome(overrides);
+  const onExpand = vi.fn();
+  const utils = render(<MetronomeFloatingControl state={state} onExpand={onExpand} ground={ground} />);
+  return { ...utils, state, onExpand };
+}
+
+const readout = () => screen.getByRole('slider', { name: /^Tempo \d+ BPM/ });
+const control = () => document.querySelector<HTMLElement>('[data-metronome-floating-control]')!;
+
+describe('MetronomeFloatingControl (#710)', () => {
+  it('renders nothing without a live session', () => {
+    mount({ sessionActive: false });
+    expect(control()).toBeNull();
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  it('ruling 4: every button has its name; End shows only while stopped', () => {
+    const { state, onExpand, rerender } = mount();
+    fireEvent.click(screen.getByRole('button', { name: METRONOME_CONTROL_COPY.play }));
+    expect(state.toggle).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: METRONOME_CONTROL_COPY.options }));
+    expect(onExpand).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: METRONOME_CONTROL_COPY.end }));
+    expect(state.endSession).toHaveBeenCalledTimes(1);
+
+    rerender(<MetronomeFloatingControl state={{ ...state, isPlaying: true }} onExpand={onExpand} ground="sheet" />);
+    expect(screen.getByRole('button', { name: METRONOME_CONTROL_COPY.pause })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: METRONOME_CONTROL_COPY.play })).toBeNull();
+    expect(screen.queryByRole('button', { name: METRONOME_CONTROL_COPY.end })).toBeNull();
+  });
+
+  it('ruling 1: the buttons are 40px rounds and the readout is 19px tabular type', () => {
+    mount();
+    for (const name of [METRONOME_CONTROL_COPY.play, METRONOME_CONTROL_COPY.options, METRONOME_CONTROL_COPY.end]) {
+      const classes = screen.getByRole('button', { name }).className.split(/\s+/);
+      expect(classes, name).toContain('h-10');
+      expect(classes, name).toContain('w-10');
+      expect(classes, name).toContain('rounded-full');
+    }
+    const r = readout();
+    expect(r.textContent).toBe('120');
+    const classes = r.className.split(/\s+/);
+    expect(classes).toContain('text-[19px]');
+    expect(classes).toContain('tabular-nums');
+    expect(classes).toContain('h-10');
+    expect(classes).toContain('text-ink-strong');
+  });
+
+  it('ruling 3: the readout is a focusable slider named from the copy', () => {
+    mount({ bpm: 96 });
+    const r = screen.getByRole('slider', { name: METRONOME_CONTROL_COPY.readout(96) });
+    expect(r.tabIndex).toBe(0);
+    expect(r.getAttribute('aria-valuenow')).toBe('96');
+    expect(r.getAttribute('aria-valuemin')).toBe(String(MIN_BPM));
+    expect(r.getAttribute('aria-valuemax')).toBe(String(MAX_BPM));
+  });
+
+  it('ruling 3: a horizontal drag sets the tempo at 1 BPM per 4px, vertical travel ignored', () => {
+    const { state } = mount();
+    const r = readout();
+    const capture = vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    const release = vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+
+    fireEvent.pointerDown(r, { pointerId: 7, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    expect(capture).toHaveBeenCalledWith(7);
+    fireEvent.pointerMove(r, { pointerId: 7, clientX: 140, clientY: 50 });
+    expect(state.setBpm).toHaveBeenLastCalledWith(130);
+    // Straight down: no new tempo, and nothing re-sent for the same value.
+    fireEvent.pointerMove(r, { pointerId: 7, clientX: 140, clientY: 400 });
+    expect(state.setBpm).toHaveBeenCalledTimes(1);
+    // Back past the start: slower than where it began.
+    fireEvent.pointerMove(r, { pointerId: 7, clientX: 60, clientY: 400 });
+    expect(state.setBpm).toHaveBeenLastCalledWith(110);
+    fireEvent.pointerUp(r, { pointerId: 7, clientX: 60, clientY: 400 });
+    expect(release).toHaveBeenCalledWith(7);
+    // After release, movement is nobody's.
+    fireEvent.pointerMove(r, { pointerId: 7, clientX: 200, clientY: 400 });
+    expect(state.setBpm).toHaveBeenCalledTimes(2);
+  });
+
+  it('ruling 3: under 4px of travel is a tap, not a drag, and changes nothing', () => {
+    const { state } = mount();
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    fireEvent.pointerDown(r, { pointerId: 1, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 102, clientY: 50 });
+    fireEvent.pointerUp(r, { pointerId: 1, clientX: 102, clientY: 50 });
+    expect(state.setBpm).not.toHaveBeenCalled();
+  });
+
+  it('ruling 3: a cancelled pointer ends the drag', () => {
+    const { state } = mount();
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    const release = vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    fireEvent.pointerDown(r, { pointerId: 2, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerCancel(r, { pointerId: 2 });
+    expect(release).toHaveBeenCalledWith(2);
+    fireEvent.pointerMove(r, { pointerId: 2, clientX: 180, clientY: 50 });
+    expect(state.setBpm).not.toHaveBeenCalled();
+  });
+
+  it('ruling 3: arrow keys on the focused readout step the tempo, Shift by ten, and the viewer never sees them', () => {
+    const { state } = mount();
+    const r = readout();
+    const windowSaw = vi.fn();
+    window.addEventListener('keydown', windowSaw);
+    r.focus();
+    expect(fireEvent.keyDown(r, { key: 'ArrowRight' })).toBe(false); // default prevented
+    expect(state.adjustBpm).toHaveBeenLastCalledWith(1);
+    fireEvent.keyDown(r, { key: 'ArrowLeft' });
+    expect(state.adjustBpm).toHaveBeenLastCalledWith(-1);
+    fireEvent.keyDown(r, { key: 'ArrowRight', shiftKey: true });
+    expect(state.adjustBpm).toHaveBeenLastCalledWith(10);
+    fireEvent.keyDown(r, { key: 'ArrowLeft', shiftKey: true });
+    expect(state.adjustBpm).toHaveBeenLastCalledWith(-10);
+    expect(windowSaw).not.toHaveBeenCalled();
+    // Any other key is the viewer's (Space toggles the metronome there).
+    expect(fireEvent.keyDown(r, { key: ' ' })).toBe(true);
+    expect(windowSaw).toHaveBeenCalledTimes(1);
+    expect(state.adjustBpm).toHaveBeenCalledTimes(4);
+    window.removeEventListener('keydown', windowSaw);
+  });
+
+  it('review: a pointer interaction leaves the readout unfocused, so the next arrow key is the viewer\'s page turn', () => {
+    const { state } = mount();
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    const windowSaw = vi.fn();
+    window.addEventListener('keydown', windowSaw);
+    // A browser focuses a tabIndex element on pointerdown; fireEvent does not.
+    r.focus();
+    expect(document.activeElement).toBe(r);
+    fireEvent.pointerDown(r, { pointerId: 3, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerMove(r, { pointerId: 3, clientX: 140, clientY: 50 });
+    fireEvent.pointerUp(r, { pointerId: 3, clientX: 140, clientY: 50 });
+    expect(state.setBpm).toHaveBeenLastCalledWith(130);
+    expect(document.activeElement).not.toBe(r);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'ArrowRight' });
+    expect(state.adjustBpm).not.toHaveBeenCalled();
+    expect(windowSaw).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', windowSaw);
+  });
+
+  it('review: a second pointer during a drag is ignored; the first finger keeps the drag', () => {
+    const { state } = mount();
+    const r = readout();
+    const capture = vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    fireEvent.pointerDown(r, { pointerId: 1, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerDown(r, { pointerId: 2, clientX: 300, clientY: 50, button: 0, isPrimary: false });
+    expect(capture).toHaveBeenCalledTimes(1);
+    fireEvent.pointerMove(r, { pointerId: 2, clientX: 340, clientY: 50 });
+    expect(state.setBpm).not.toHaveBeenCalled();
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 140, clientY: 50 });
+    expect(state.setBpm).toHaveBeenLastCalledWith(130);
+    fireEvent.pointerUp(r, { pointerId: 2, clientX: 340, clientY: 50 });
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 180, clientY: 50 });
+    expect(state.setBpm).toHaveBeenLastCalledWith(140);
+  });
+
+  it('ruling 2: over a sheet the pill carries the chrome wash and the dark floating ink', () => {
+    mount({}, 'sheet');
+    const classes = control().className.split(/\s+/);
+    expect(classes).toContain('viewer-floating-ink');
+    expect(classes).toContain('bg-black/25');
+    expect(classes).toContain('backdrop-blur-sm');
+  });
+
+  it('ruling 2: in the phone dock the pill has no wash and no ink of its own', () => {
+    mount({}, 'dock');
+    const classes = control().className.split(/\s+/);
+    expect(classes).not.toContain('viewer-floating-ink');
+    expect(classes).not.toContain('bg-black/25');
+  });
+});

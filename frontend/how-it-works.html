@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Third app shell, served ONLY at /how-it-works (vercel.json rewrite →
+         /how-it-works.html). Same reason camp.html exists: scrapers (iMessage,
+         Mail, Slack) read static HTML and never run the SPA, so a page whose
+         link gets pasted into a thread needs its own shell to get its own
+         card. This one's link went out in the camp cabin email, which is why
+         it stopped being a "nice to have". Keep everything except the
+         link-preview metadata in lockstep with index.html —
+         linkPreviewShells.test.ts pins that. -->
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- iOS Standalone Mode - Full Screen -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MusicForge" />
+
+    <!-- #563: stamp the appearance this device chose in Settings before anything
+         paints, so a Studio reload shows no Paper frame. Mirrors utils/theme.ts
+         (APPEARANCE_STORAGE_KEY, resolveTheme); theme.test.ts runs this script
+         to keep the two in step. main.tsx repaints the same value. -->
+    <script data-appearance-boot>(function(){var t='light';try{var p=localStorage.getItem('mf.appearance');if(p==='dark')t='dark';else if(p==='system'){t='dark';try{if(matchMedia('(prefers-color-scheme: light)').matches)t='light'}catch(e){}}}catch(e){}document.documentElement.setAttribute('data-theme',t)})()</script>
+
+    <!-- Theme Color -->
+    <meta name="theme-color" content="#F7F4EE" />
+
+    <!-- SEO / link-preview metadata for the value-story page. Card source:
+         og-how-it-works.html (removed 2026-09-22, see docs/archive.md; git show fcd22360:docs/mockups/og-how-it-works/og-how-it-works.html) → public/og-how-it-works.png -->
+    <meta name="description" content="The leader picks a song and every stand shows that chart, transposed for its own player. A songbook, a band, and Groove Sync." />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.musicforge.org/how-it-works" />
+    <meta property="og:title" content="How MusicForge works — the right chart, in your key" />
+    <meta property="og:description" content="The leader picks a song and every stand shows that chart, transposed for its own player. A songbook, a band, and Groove Sync." />
+    <meta property="og:image" content="https://www.musicforge.org/og-how-it-works.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="How MusicForge works — the right chart, in your key" />
+    <meta name="twitter:description" content="The leader picks a song and every stand shows that chart, transposed for its own player. A songbook, a band, and Groove Sync." />
+    <meta name="twitter:image" content="https://www.musicforge.org/og-how-it-works.png" />
+
+    <title>MusicForge</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- First-party anonymous page-view beacon (prompt-labs.org ecosystem dashboard).
+         Anonymous by construction (daily-rotating visitor hash, no cookies); fails
+         silently offline. See prompt-lab issue #9 / docs/measurement-policy.md there. -->
+    <script defer crossorigin="anonymous" src="https://prompt-labs.org/beacon.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LilyPond engine: source and licenses</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  code { font-size: 0.9em; overflow-wrap: anywhere; }
+  li { margin: 0.25rem 0; }
+</style>
+</head>
+<body>
+<h1>LilyPond engine: source and licenses</h1>
+
+<p>This directory serves engine build <code>{{BUILD}}</code>: GNU LilyPond {{LILYPOND}} compiled to WebAssembly,
+which MusicForge can run in your browser to engrave charts on your device. It is a separate program from the
+MusicForge app. The app starts it as a Web Worker and sends it LilyPond source text; it sends back PDF bytes.</p>
+
+<h2>Licenses</h2>
+<ul>
+  <li>The engine (LilyPond, Guile and the libraries listed in the notices) and the WebAssembly port by
+    {{UPSTREAM_PACKAGE}} are distributed under the GNU General Public License, version 3 or later:
+    <a href="LICENSE">LICENSE</a>.</li>
+  <li>Third-party components, their own licenses, and the fonts' licenses:
+    <a href="licenses/THIRD-PARTY-NOTICES.txt">licenses/THIRD-PARTY-NOTICES.txt</a> and the other files in
+    <code>licenses/</code>. The fonts carry exceptions that leave documents typeset with them unrestricted.</li>
+  <li>The worker that drives the engine, <a href="worker.mjs">worker.mjs</a> and
+    <a href="worker-logic.mjs">worker-logic.mjs</a>, is written by MusicForge and licensed under the GNU General
+    Public License, version 3 or later (<a href="COPYING">COPYING</a>). Both files are served here unminified and
+    are their own source.</li>
+</ul>
+
+<h2>Corresponding source</h2>
+<p>The files in <code>src/</code> and <code>dist/</code> are {{UPSTREAM_PACKAGE}} {{UPSTREAM_VERSION}}, unmodified{{OPTIMIZE_EXCEPT}}.
+Their complete source, including the build scripts and the patches applied to dependencies, is:</p>
+<ul>
+  <li>The port's repository at tag <code>{{UPSTREAM_TAG}}</code>, commit <code>{{UPSTREAM_COMMIT}}</code>:
+    <a href="{{UPSTREAM_REPO}}/tree/{{UPSTREAM_COMMIT}}">{{UPSTREAM_REPO}}/tree/{{UPSTREAM_COMMIT}}</a></li>
+  <li>The published package, which contains the build scripts, patches and source list: {{TARBALL_LINKS}} (<code>{{UPSTREAM_INTEGRITY}}</code>)</li>
+  <li>The source archives the build compiles, each pinned by SHA-256 in
+    <a href="build/sources.json">build/sources.json</a>:
+    <ul>
+{{SOURCE_ARCHIVES}}
+    </ul>
+  </li>
+{{SUBPROJECT_ARCHIVES}}
+</ul>
+{{MIRROR_NOTE}}
+{{OPTIMIZE_NOTE}}
+<p>The build instructions are in the port's <code>DEVELOPMENT.md</code>: fetch and verify the archives above, then
+run <code>build/build.sh</code> with Emscripten. Every file served here is listed with its SHA-256 in
+<a href="manifest.json">manifest.json</a>.</p>
+</body>
+</html>

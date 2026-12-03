@@ -1,0 +1,328 @@
+{
+  "format": "musicforge-setlist",
+  "version": 1,
+  "name": "Manine Book",
+  "group": "Manine",
+  "exportedAt": "2026-07-04T22:15:23.126Z",
+  "songs": [
+    {
+      "title": "Agua de Beber",
+      "songID": "2026-06-01T22:16:24.048466Z",
+      "tempoBPM": 132
+    },
+    {
+      "title": "All of Me",
+      "songID": "2026-06-01T22:16:24.370417Z",
+      "tempoBPM": 110
+    },
+    {
+      "title": "Almost Blue",
+      "songID": "2026-06-01T22:16:24.4982Z",
+      "tempoBPM": 62
+    },
+    {
+      "title": "Alright Okay You Win",
+      "songID": "2026-06-01T22:16:24.690751Z",
+      "tempoBPM": 140
+    },
+    {
+      "title": "Angel Eyes",
+      "songID": "2026-06-01T22:16:24.87613Z",
+      "tempoBPM": 75
+    },
+    {
+      "title": "Are You Lonesome Tonight",
+      "songID": "2026-06-01T22:16:25.181413Z",
+      "tempoBPM": 77
+    },
+    {
+      "title": "Autumn Leaves",
+      "songID": "2026-06-01T22:16:25.540026Z",
+      "tempoBPM": 104
+    },
+    {
+      "title": "Black Coffee",
+      "songID": "2026-06-01T22:16:26.884976Z",
+      "tempoBPM": 70
+    },
+    {
+      "title": "Black Orpheus",
+      "songID": "2026-06-01T22:16:26.931469Z",
+      "tempoBPM": 110
+    },
+    {
+      "title": "Blue and Sentimental",
+      "songID": "2026-06-01T22:16:27.369006Z",
+      "key": "Bb",
+      "tempoBPM": 72
+    },
+    {
+      "title": "Blue Moon",
+      "songID": "2026-06-01T22:16:27.236044Z",
+      "tempoBPM": 125
+    },
+    {
+      "title": "Bye Bye Blues",
+      "songID": "2026-06-01T22:16:28.366007Z",
+      "key": "Bb",
+      "octave": -1,
+      "tempoBPM": 128
+    },
+    {
+      "title": "C'est Si Bon",
+      "songID": "2026-06-01T22:16:28.47165Z",
+      "tempoBPM": 140
+    },
+    {
+      "title": "Corcovado",
+      "songID": "2026-06-01T22:16:30.123694Z",
+      "tempoBPM": 130
+    },
+    {
+      "title": "Do You Know What It Means to Miss New Orleans",
+      "songID": "2026-06-01T22:16:31.641812Z",
+      "key": "F",
+      "tempoBPM": 94
+    },
+    {
+      "title": "Dream a Little Dream of Me",
+      "songID": "2026-06-01T22:16:32.215347Z",
+      "key": "C",
+      "octave": 1,
+      "tempoBPM": 88
+    },
+    {
+      "title": "Fever",
+      "songID": "2026-06-01T22:16:33.208646Z",
+      "tempoBPM": 135
+    },
+    {
+      "title": "Gee Baby Ain't I Good to You",
+      "songID": "2026-06-01T22:16:33.867933Z",
+      "tempoBPM": 75
+    },
+    {
+      "title": "The Gentle Rain",
+      "songID": "2026-06-01T22:16:54.419335Z",
+      "tempoBPM": 100
+    },
+    {
+      "title": "Gone With the Wind",
+      "songID": "2026-06-01T22:16:34.210828Z",
+      "tempoBPM": 140
+    },
+    {
+      "title": "Good Morning Heartache",
+      "songID": "2026-06-01T22:16:34.296719Z",
+      "key": "C",
+      "octave": 1,
+      "tempoBPM": 75
+    },
+    {
+      "title": "Hit That Jive Jack",
+      "songID": "2026-06-01T22:16:35.159539Z",
+      "tempoBPM": 184
+    },
+    {
+      "title": "How High the Moon",
+      "songID": "2026-06-01T22:16:35.372775Z",
+      "tempoBPM": 152
+    },
+    {
+      "title": "I Can't Give You Anything but Love",
+      "songID": "2026-06-01T22:16:35.724457Z",
+      "tempoBPM": 115
+    },
+    {
+      "title": "I Fall In Love Too Easily",
+      "songID": "2026-06-01T22:16:36.131795Z",
+      "key": "Bb",
+      "tempoBPM": 70
+    },
+    {
+      "title": "I Should Care",
+      "songID": "2026-06-01T22:16:36.911387Z",
+      "tempoBPM": 144
+    },
+    {
+      "title": "It's All Right With Me",
+      "songID": "2026-06-01T22:16:39.953298Z",
+      "tempoBPM": 179
+    },
+    {
+      "title": "I've Got My Love to Keep Me Warm",
+      "songID": "2026-06-01T22:16:38.292981Z",
+      "tempoBPM": 135
+    },
+    {
+      "title": "Lazy Afternoon",
+      "songID": "2026-06-01T22:16:41.84494Z",
+      "key": "F",
+      "octave": 1,
+      "tempoBPM": 80
+    },
+    {
+      "title": "Lullaby of Birdland",
+      "songID": "2026-06-01T22:16:43.515612Z",
+      "tempoBPM": 116
+    },
+    {
+      "title": "Lush Life",
+      "songID": "2026-06-01T22:16:43.651944Z",
+      "key": "Bb",
+      "tempoBPM": 68
+    },
+    {
+      "title": "Miss Otis Regrets",
+      "songID": "2026-06-01T22:16:44.603883Z",
+      "tempoBPM": 78
+    },
+    {
+      "title": "Moonglow",
+      "songID": "2026-06-01T22:16:44.978307Z",
+      "tempoBPM": 108
+    },
+    {
+      "title": "My Funny Valentine",
+      "songID": "2026-06-01T22:16:45.586018Z",
+      "key": "G",
+      "tempoBPM": 66
+    },
+    {
+      "title": "Peel Me a Grape",
+      "songID": "2026-06-01T22:16:47.753058Z",
+      "key": "A",
+      "tempoBPM": 108
+    },
+    {
+      "title": "Route 66",
+      "songID": "2026-06-01T22:16:49.046257Z",
+      "tempoBPM": 146
+    },
+    {
+      "title": "Scotch and Soda",
+      "songID": "2026-06-01T22:16:49.48918Z",
+      "key": "Bb",
+      "tempoBPM": 110
+    },
+    {
+      "title": "(Je Suis) Seul Ce Soir",
+      "songID": "2026-06-01T22:16:49.801156Z",
+      "tempoBPM": 104
+    },
+    {
+      "title": "Since I Fell for You",
+      "songID": "2026-06-01T22:16:50.162184Z",
+      "tempoBPM": 62
+    },
+    {
+      "title": "Spring Can Really Hang You Up the Most",
+      "songID": "2026-06-01T22:16:51.54406Z",
+      "key": "Bb",
+      "tempoBPM": 70
+    },
+    {
+      "title": "Straighten Up and Fly Right",
+      "songID": "2026-06-01T22:16:52.547374Z",
+      "tempoBPM": 152
+    },
+    {
+      "title": "Too Darn Hot",
+      "songID": "2026-06-01T22:16:56.860785Z",
+      "tempoBPM": 162
+    },
+    {
+      "title": "The Very Thought of You",
+      "songID": "2026-06-01T22:16:55.556251Z",
+      "tempoBPM": 61
+    },
+    {
+      "title": "Young at Heart",
+      "songID": "2026-06-01T22:17:00.552222Z",
+      "tempoBPM": 84
+    },
+    {
+      "title": "You Stepped Out of a Dream",
+      "songID": "2026-06-01T22:17:00.195657Z",
+      "tempoBPM": 116
+    },
+    {
+      "title": "Petite Fleur",
+      "songID": "2026-06-01T22:16:47.990945Z",
+      "tempoBPM": 92
+    },
+    {
+      "title": "Small Day Tomorrow",
+      "songID": "2026-06-01T22:16:50.425611Z",
+      "key": "E",
+      "tempoBPM": 65
+    },
+    {
+      "title": "Is You Is, or Is You Ain't (Ma' Baby)",
+      "songID": "2026-06-01T22:16:39.542212Z",
+      "key": "A",
+      "tempoBPM": 117
+    },
+    {
+      "title": "East of the Sun (and West of the Moon)",
+      "songID": "2026-06-01T22:16:32.357871Z",
+      "octave": 1,
+      "tempoBPM": 140
+    },
+    {
+      "title": "The Thrill Is Gone (not B.B. King)",
+      "songID": "2026-06-01T22:16:55.465785Z",
+      "key": "G",
+      "tempoBPM": 108
+    },
+    {
+      "title": "Detour Ahead",
+      "songID": "2026-06-01T22:16:31.295648Z",
+      "key": "G",
+      "tempoBPM": 75
+    },
+    {
+      "title": "Old Devil Moon",
+      "songID": "2026-06-01T22:16:46.886004Z",
+      "key": "Bb",
+      "tempoBPM": 160
+    },
+    {
+      "title": "Everything I've Got (Belongs to You)",
+      "songID": "2026-06-01T22:16:32.931638Z",
+      "key": "Ab",
+      "tempoBPM": 175
+    },
+    {
+      "title": "They Say It's Spring",
+      "songID": "2026-06-01T22:16:56.136753Z",
+      "key": "Ab",
+      "octave": 1,
+      "tempoBPM": 110
+    },
+    {
+      "title": "Let's Get Lost",
+      "songID": "2026-06-01T22:16:42.284638Z",
+      "key": "F",
+      "tempoBPM": 122
+    },
+    {
+      "title": "Russian Lullaby (Swing)",
+      "songID": "2026-06-01T22:16:49.135566Z",
+      "key": "E",
+      "params": {
+        "alternateChords": "dfb"
+      },
+      "tempoBPM": 95
+    },
+    {
+      "title": "Summertime",
+      "songID": "2026-06-01T22:16:52.964831Z",
+      "key": "A",
+      "params": {
+        "alternateChords": "gilevans"
+      },
+      "tempoBPM": 120
+    }
+  ]
+}

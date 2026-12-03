@@ -1,0 +1,163 @@
+import { describe, it, expect } from 'vitest';
+import { MAX_BPM, MIN_BPM } from './metronomeReducer';
+import { VIEWER_CHROME_BACKDROP } from '@/utils/viewerToolbarLogic';
+import { letterboxBelowPage, viewerGeometry } from '@/lib/songbookGeometry';
+import {
+  BPM_DRAG_PX_PER_STEP,
+  FLOATING_CONTROL_BOTTOM_PX,
+  FLOATING_CONTROL_HEIGHT_PX,
+  FLOATING_CONTROL_RIGHT_PX,
+  METRONOME_CONTROL_COPY,
+  bpmFromDrag,
+  bpmStepForKey,
+  floatingControlInset,
+  floatingControlSurface,
+  pagedControlGround,
+} from './metronomeControlLogic';
+
+describe('bpmFromDrag (#710 ruling 3)', () => {
+  it('one BPM per step of horizontal travel, to the right', () => {
+    expect(BPM_DRAG_PX_PER_STEP).toBe(4);
+    expect(bpmFromDrag(120, 40)).toBe(130);
+    expect(bpmFromDrag(120, 80)).toBe(140);
+  });
+
+  it('and to the left', () => {
+    expect(bpmFromDrag(120, -40)).toBe(110);
+    expect(bpmFromDrag(120, -4)).toBe(119);
+  });
+
+  it('under one step of travel is not a drag: the tempo is unchanged', () => {
+    expect(bpmFromDrag(120, 0)).toBe(120);
+    expect(bpmFromDrag(120, 2)).toBe(120);
+    expect(bpmFromDrag(120, -3)).toBe(120);
+    expect(bpmFromDrag(120, 3.9)).toBe(120);
+  });
+
+  it('a partial step past a whole one does not count', () => {
+    expect(bpmFromDrag(120, 7)).toBe(121);
+    expect(bpmFromDrag(120, -7)).toBe(119);
+  });
+
+  it('clamps to the metronome range', () => {
+    expect(bpmFromDrag(410, 400)).toBe(MAX_BPM);
+    expect(bpmFromDrag(30, -400)).toBe(MIN_BPM);
+    expect(bpmFromDrag(MAX_BPM, 4)).toBe(MAX_BPM);
+    expect(bpmFromDrag(MIN_BPM, -4)).toBe(MIN_BPM);
+  });
+});
+
+describe('bpmStepForKey (#710 ruling 3, arrow keys on the readout)', () => {
+  it('ArrowRight is +1, ArrowLeft is -1, Shift makes it ten', () => {
+    expect(bpmStepForKey('ArrowRight', false)).toBe(1);
+    expect(bpmStepForKey('ArrowLeft', false)).toBe(-1);
+    expect(bpmStepForKey('ArrowRight', true)).toBe(10);
+    expect(bpmStepForKey('ArrowLeft', true)).toBe(-10);
+  });
+
+  it('every other key is not the readout\'s', () => {
+    expect(bpmStepForKey('ArrowUp', false)).toBeNull();
+    expect(bpmStepForKey(' ', false)).toBeNull();
+    expect(bpmStepForKey('Escape', true)).toBeNull();
+  });
+});
+
+describe('METRONOME_CONTROL_COPY (#710 ruling 4)', () => {
+  it('names every control', () => {
+    expect(METRONOME_CONTROL_COPY.play).toBe('Play');
+    expect(METRONOME_CONTROL_COPY.pause).toBe('Pause');
+    expect(METRONOME_CONTROL_COPY.options).toBe('Metronome options');
+    expect(METRONOME_CONTROL_COPY.end).toBe('End metronome');
+  });
+
+  it('the readout\'s name carries the tempo and says how to change it', () => {
+    expect(METRONOME_CONTROL_COPY.readout(120)).toBe('Tempo 120 BPM, drag or use arrow keys to change');
+  });
+});
+
+describe('floatingControlSurface (#710 rulings 1 and 2)', () => {
+  it('over a sheet: the standard chrome wash and the dark floating ink', () => {
+    const s = floatingControlSurface('sheet');
+    expect(s).toContain(VIEWER_CHROME_BACKDROP);
+    expect(s.split(/\s+/)).toContain('viewer-floating-ink');
+    expect(s).not.toContain('viewer-floating-ink-light');
+  });
+
+  it('over the editor page: the wash, and the ink follows the appearance', () => {
+    const s = floatingControlSurface('editor');
+    expect(s).toContain(VIEWER_CHROME_BACKDROP);
+    expect(s).not.toContain('viewer-floating-ink');
+  });
+
+  it('over the dark ground under a letterboxed page: the wash and the light floating ink', () => {
+    const s = floatingControlSurface('ground');
+    expect(s).toContain(VIEWER_CHROME_BACKDROP);
+    expect(s.split(/\s+/)).toContain('viewer-floating-ink-light');
+  });
+
+  it('in the phone dock: no wash and no ink of its own', () => {
+    const s = floatingControlSurface('dock');
+    expect(s).not.toContain('bg-black');
+    expect(s).not.toContain('backdrop-blur');
+    expect(s).not.toContain('viewer-floating-ink');
+  });
+
+  it('every surface is one round pill with no vertical padding (40px tall from its buttons)', () => {
+    for (const ground of ['sheet', 'ground', 'editor', 'dock'] as const) {
+      const classes = floatingControlSurface(ground).split(/\s+/);
+      expect(classes).toContain('rounded-full');
+      expect(classes.some(c => /^py-/.test(c) && c !== 'py-0')).toBe(false);
+    }
+  });
+});
+
+describe('pagedControlGround (#710 review): the paged viewer reads the ground from the letterbox', () => {
+  // The control spans bottom-4 (16px) to 56px from the bottom of the viewer
+  // body; the page is centred, so the letterbox under it is what the control
+  // floats over when the gap is deep enough.
+  it('the control\'s band is 16px up, 40px tall', () => {
+    expect(FLOATING_CONTROL_BOTTOM_PX).toBe(16);
+    expect(FLOATING_CONTROL_HEIGHT_PX).toBe(40);
+  });
+
+  it('no letterbox, or less than the control\'s midline: the sheet', () => {
+    expect(pagedControlGround(0)).toBe('sheet');
+    expect(pagedControlGround(15)).toBe('sheet');
+    expect(pagedControlGround(35)).toBe('sheet');
+  });
+
+  it('a letterbox past the control\'s midline: the dark ground', () => {
+    expect(pagedControlGround(36)).toBe('ground');
+    expect(pagedControlGround(57)).toBe('ground');
+    expect(pagedControlGround(85)).toBe('ground');
+  });
+
+  it('real viewports: a landscape Mac window and a 768×1024 iPad keep the sheet; current portrait iPads in the installed app are over the ground', () => {
+    const ground = (w: number, h: number) => pagedControlGround(letterboxBelowPage(viewerGeometry(w, h), h));
+    expect(ground(1192, 774)).toBe('sheet');   // landscape: the page fills the body
+    expect(ground(768, 1024)).toBe('sheet');   // iPad 9.7: 15px letterbox
+    expect(ground(834, 1194)).toBe('ground');  // iPad Pro 11, standalone: 57px
+    expect(ground(820, 1180)).toBe('ground');  // iPad Air: 59px
+    expect(ground(744, 1133)).toBe('ground');  // iPad mini: 85px
+  });
+});
+
+describe('floatingControlInset (#823): the control clears the right edge on a portrait iPad', () => {
+  it('keeps the 16px inset in landscape, so the control stays inside the page\'s bottom margin (#817)', () => {
+    expect(FLOATING_CONTROL_RIGHT_PX).toBe(16);
+    expect(floatingControlInset(1192, 774)).toBe(16);
+    expect(floatingControlInset(1366, 1024)).toBe(16);
+  });
+
+  it('keeps 16px on a phone-size viewport (the dock, or a PDF on a phone)', () => {
+    expect(floatingControlInset(390, 844)).toBe(16);
+    expect(floatingControlInset(844, 390)).toBe(16);
+    expect(floatingControlInset(507, 1024)).toBe(16); // iPad Split View: phone layout
+  });
+
+  it('moves in to 64px (about half an inch more) on a portrait viewport with a 600px+ short side', () => {
+    expect(floatingControlInset(834, 1194)).toBe(64); // iPad Pro 11, standalone
+    expect(floatingControlInset(768, 1024)).toBe(64);
+    expect(floatingControlInset(600, 900)).toBe(64);  // the phone threshold's edge
+  });
+});

@@ -1,0 +1,10 @@
+\version "2.26.0"
+\paper { two-sided = ##t }
+\include "/Users/nico/src/musicforge/lilypond-data/Wrappers/It Might as Well Be Spring - Ly - G Standard.ly"
+\include "/Users/nico/src/musicforge/lilypond-data/Wrappers/Some Other Spring - Ly - C Standard.ly"
+\include "/Users/nico/src/musicforge/lilypond-data/Wrappers/Spring Can Really Hang You Up the Most - Ly - C Standard.ly"
+\include "/Users/nico/src/musicforge/lilypond-data/Wrappers/Spring Is Here - Ly - Ab Standard.ly"
+\include "/Users/nico/src/musicforge/lilypond-data/Wrappers/Spring Is Here Bill Evans - Ly - Ab Standard.ly"
+\include "/Users/nico/src/musicforge/lilypond-data/Wrappers/Spring Will Be a Little Late This Year - Ly - Eb Standard.ly"
+\include "/Users/nico/src/musicforge/lilypond-data/Wrappers/They Say It's Spring - Ly - Ab Standard.ly"
+\include "/Users/nico/src/musicforge/lilypond-data/Wrappers/Up Jumped Spring - Ly - Bb Standard.ly"

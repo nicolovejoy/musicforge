@@ -1,0 +1,41 @@
+# fly.toml app configuration file
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+
+app = "musicforge"
+primary_region = "iad"  # US East (Northern Virginia) - close to S3 us-east-1
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "5001"
+  USE_S3 = "true"
+  S3_REGION = "us-east-1"
+  S3_BUCKET_NAME = "musicforge-pdfs"
+  BARSTOCK_CORPUS_BUCKET = "musicforge-pdfs"  # song-corpus-barstock.json (#965); prod only, never in fly.staging.toml
+
+[http_service]
+  internal_port = 5001
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 1  # Keep warm to avoid cold start issues
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "10s"
+    grace_period = "60s"
+    method = "GET"
+    # Shallow liveness (2026-09-24): Fly's own check only asks "is a gunicorn
+    # worker answering", so Fly's routing never depends on the catalog DB. The
+    # external uptime monitor keeps the deep check, /api/health?db=1 (#289),
+    # which reads catalog.db and 503s if it is unreadable or empty.
+    # grace_period covers per-worker startup (S3 sources + catalog.db download,
+    # Firestore catalog sync) that runs before a worker serves its first request.
+    path = "/api/health"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 1024  # Bumped from 512 for LilyPond headroom

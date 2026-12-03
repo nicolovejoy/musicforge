@@ -1,0 +1,148 @@
+{
+  "_comment": "Cross-platform wire contract for the PerSongPrefs store (Phase 1, #223/#240). Consumed by frontend/src/services/perSongPrefsLogic.test.ts (web) and MusicForgeTests/PerSongPrefsContractTests.swift (iOS). Keys are songID-first with a title fallback ('keying'/'resolution' below); songID-less songs (custom charts, songwriter drafts, pre-#88 rows) stay title-keyed forever. 'addressing' cases assert one flat map entry per key — dotted titles must stay a single field-path segment. 'tolerantDecode' maps contain legacy fragments (nested map where a flat entry belongs, produced by pre-Phase-0 web string-interpolated field paths) and corrupt values; decode must skip exactly those entries. 'roundTrip' entries must survive write-encode then decode unchanged.",
+
+  "_keyingComment": "Phase 1 keying policy, dual-write transition. storageKey = the canonical key a write lands on: songID when non-empty, else title. compatKey = the title, but ONLY when it differs from storageKey — written alongside so clients on Build 63 and earlier (title-only readers) keep resolving the pref. writeKeys = every key a set() touches, and every key a clear() must delete; a clear that misses the compat key leaves a stale entry the title fallback would resurrect. Phase 1b drops compatKey once title-only builds are gone.",
+  "keying": [
+    {
+      "case": "songID present: canonical key is the songID, title written as compat",
+      "songID": "2024-01-01T00:00:00.000000Z",
+      "title": "St. Thomas",
+      "storageKey": "2024-01-01T00:00:00.000000Z",
+      "compatKey": "St. Thomas",
+      "writeKeys": ["2024-01-01T00:00:00.000000Z", "St. Thomas"]
+    },
+    {
+      "case": "no songID (custom chart / songwriter draft): title is canonical, no compat key",
+      "songID": null,
+      "title": "My Tune",
+      "storageKey": "My Tune",
+      "compatKey": null,
+      "writeKeys": ["My Tune"]
+    },
+    {
+      "case": "empty-string songID is treated as absent, never keyed on",
+      "songID": "",
+      "title": "E.S.P.",
+      "storageKey": "E.S.P.",
+      "compatKey": null,
+      "writeKeys": ["E.S.P."]
+    },
+    {
+      "case": "dotted title as compat key stays one flat segment",
+      "songID": "2024-03-04T05:06:07.000000Z",
+      "title": "Mr. P.C.",
+      "storageKey": "2024-03-04T05:06:07.000000Z",
+      "compatKey": "Mr. P.C.",
+      "writeKeys": ["2024-03-04T05:06:07.000000Z", "Mr. P.C."]
+    }
+  ],
+
+  "_resolutionComment": "Read resolution: songID entry wins when present, else fall back to the title entry. The songID-wins case is what makes a rename survive; the title-fallback case is what keeps pre-Phase-1 data and songID-less songs readable.",
+  "resolution": [
+    {
+      "case": "songID entry wins over a stale title entry (survives a rename)",
+      "map": { "2024-01-01T00:00:00.000000Z": "ef", "St. Thomas": "c" },
+      "songID": "2024-01-01T00:00:00.000000Z",
+      "title": "St. Thomas",
+      "expected": "ef"
+    },
+    {
+      "case": "falls back to the title entry when no songID entry exists (pre-Phase-1 data)",
+      "map": { "St. Thomas": "c" },
+      "songID": "2024-01-01T00:00:00.000000Z",
+      "title": "St. Thomas",
+      "expected": "c"
+    },
+    {
+      "case": "songID-less song reads its title entry",
+      "map": { "My Tune": "g" },
+      "songID": null,
+      "title": "My Tune",
+      "expected": "g"
+    },
+    {
+      "case": "renamed song with only a stale title entry under the OLD title misses (by design)",
+      "map": { "Agua de Beber": "c" },
+      "songID": "2024-01-01T00:00:00.000000Z",
+      "title": "Água de Beber (Water to Drink)",
+      "expected": null
+    },
+    {
+      "case": "no entry either way",
+      "map": {},
+      "songID": "2024-01-01T00:00:00.000000Z",
+      "title": "St. Thomas",
+      "expected": null
+    }
+  ],
+
+  "addressing": [
+    { "aspect": "preferredKey", "field": "preferredKeys", "title": "St. Thomas" },
+    { "aspect": "preferredKey", "field": "preferredKeys", "title": "Mr. P.C." },
+    { "aspect": "preferredKey", "field": "preferredKeys", "title": "E.S.P." },
+    { "aspect": "preferredKey", "field": "preferredKeys", "title": "Água de Beber (Water to Drink)" },
+    { "aspect": "lyricsLanguage", "field": "preferredLyricsLanguages", "title": "Água de Beber (Water to Drink)" },
+    { "aspect": "metronome", "field": "metronomeSettings", "title": "St. Thomas" },
+    { "aspect": "barstockChart", "field": "barstockSongPrefs", "title": "E.S.P." }
+  ],
+  "tolerantDecode": {
+    "preferredKeys": {
+      "map": {
+        "St. Thomas": "ef",
+        "Mr. P.C.": "g",
+        "Água de Beber (Water to Drink)": "c",
+        "St": { " Thomas": "bf" },
+        "Broken Number": 42
+      },
+      "kept": ["St. Thomas", "Mr. P.C.", "Água de Beber (Water to Drink)"],
+      "skipped": ["St", "Broken Number"]
+    },
+    "preferredLyricsLanguages": {
+      "map": {
+        "Água de Beber (Water to Drink)": "portuguese",
+        "St": { " Thomas": "english" }
+      },
+      "kept": ["Água de Beber (Water to Drink)"],
+      "skipped": ["St"]
+    },
+    "metronomeSettings": {
+      "map": {
+        "St. Thomas": { "bpm": 132, "timeSignature": "4/4" },
+        "St": { " Thomas": { "bpm": 100 } },
+        "Broken String": "fast"
+      },
+      "kept": ["St. Thomas"],
+      "skipped": ["St", "Broken String"]
+    },
+    "barstockSongPrefs": {
+      "map": {
+        "E.S.P.": { "textScale": 0.8, "spacing": 55, "showBarlines": false },
+        "St": { " Thomas": { "textScale": 0.7 } },
+        "Broken Number": 7
+      },
+      "kept": ["E.S.P."],
+      "skipped": ["St", "Broken Number"]
+    }
+  },
+  "roundTrip": {
+    "preferredKeys": {
+      "St. Thomas": "ef",
+      "E.S.P.": "d",
+      "Água de Beber (Water to Drink)": "bf"
+    },
+    "preferredLyricsLanguages": {
+      "Água de Beber (Water to Drink)": "portuguese"
+    },
+    "metronomeSettings": {
+      "Mr. P.C.": {
+        "bpm": 208,
+        "timeSignature": "4/4",
+        "subdivisionFeel": "swing8",
+        "beatLevels": ["accent", "normal", "normal", "mute"]
+      }
+    },
+    "barstockSongPrefs": {
+      "E.S.P.": { "textScale": 0.8, "spacing": 60, "vSpacing": 45, "showBarlines": true }
+    }
+  }
+}

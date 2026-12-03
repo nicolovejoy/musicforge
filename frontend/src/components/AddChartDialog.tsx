@@ -1,0 +1,197 @@
+// Task 9 (Drive storage slice 1): the "Upload a PDF" dialog on Browse.
+// Renamed from "Add a chart" (#592): the old label read as "add the chart I am
+// looking at", so testers opened it expecting the catalog chart on screen.
+// Chrome comes from the shared Modal (#465), which wires useDialogChrome.
+// Chart import Phase 2: the file input takes several files, and two or more go
+// to the import list (App opens it). One file is read on the device and each
+// field the person has not changed takes what was read, marked with where it
+// came from (mergeGuess, shared with the import list). Add does not wait for
+// the read.
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import copy from '@/content/pdfDetails.json';
+import { useStorage } from '@/contexts/StorageContext';
+import { usePublisher } from '@/hooks/usePublisher';
+import { readAndGuess } from '@/services/importGuess';
+import { readPdfFacts } from '@/services/pdfFacts';
+import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
+import type { Instrument, SongSummary } from '@/types/catalog';
+import { guessFromFileName } from '@/utils/importGuessLogic';
+import {
+  catalogTitleIndex,
+  fileSizeLabel,
+  mergeGuess,
+  pageKeyForWrittenFor,
+  pagesLabel,
+  type DraftField,
+  type MarkedDraft,
+} from '@/utils/importReviewLogic';
+import { detailsFromDraft, writtenForDefault, type PdfDetailsDraft } from '@/utils/pdfDetailsLogic';
+import { Modal } from './Modal';
+import { PdfDetailsFields } from './PdfDetailsFields';
+import { validatePdfFile } from './addChartLogic';
+
+const DRAFT_FIELDS: readonly DraftField[] = ['title', 'composer', 'writtenFor', 'pageKey'];
+
+/** A new file's starting fields: what the person changed stays; every other field is cleared of the last file's
+ *  guesses, and the title takes the file name's, marked, unless the person typed one. A title typed and then emptied
+ *  counts as not typed, so the read's title can land. */
+function draftForFile(current: MarkedDraft, file: File, instrument: Instrument | null): MarkedDraft {
+  const titleTyped = current.edited.includes('title') && current.draft.title !== '';
+  const edited = titleTyped ? current.edited : current.edited.filter((field) => field !== 'title');
+  const kept = (field: DraftField) => edited.includes(field);
+  const nameTitle = titleTyped ? '' : guessFromFileName(file.name).title;
+  const draft: PdfDetailsDraft = {
+    title: titleTyped ? current.draft.title : nameTitle,
+    composer: kept('composer') ? current.draft.composer : '',
+    writtenFor: kept('writtenFor') ? current.draft.writtenFor : writtenForDefault(instrument),
+    pageKey: kept('pageKey') ? current.draft.pageKey : '',
+  };
+  const marks: MarkedDraft['marks'] = nameTitle !== '' ? { title: { source: 'fileName' } } : {};
+  return { draft, marks, edited };
+}
+
+/** A file dropped on the page, checked as a pick is: a file that is not a PDF, or is too large, is not taken. */
+function checkInitialFile(initialFile: File | undefined): { file: File | null; error: string | null } {
+  if (!initialFile) return { file: null, error: null };
+  const v = validatePdfFile(initialFile, PDF_UPLOAD_MAX_BYTES);
+  return v.ok ? { file: initialFile, error: null } : { file: null, error: v.reason };
+}
+
+export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, hostedRows, initialFile, onPickedMany }: {
+  onClose: () => void;
+  onAdded: () => void;
+  instrument: Instrument | null;
+  takenChartIds: ReadonlySet<string>;
+  /** The catalog's rows: a read title that matches one takes its composer. */
+  hostedRows: readonly SongSummary[];
+  /** A file dropped on the page: the dialog starts with it, as if picked. */
+  initialFile?: File;
+  /** Two or more files picked: App closes this dialog and opens the import list with them. */
+  onPickedMany: (files: File[]) => void;
+}) {
+  const { mutate } = useStorage();
+  const { publisher, loading: publisherLoading } = usePublisher();
+  const fileId = useId(); const headingId = useId();
+  const [file, setFile] = useState<File | null>(() => checkInitialFile(initialFile).file);
+  const [marked, setMarked] = useState<MarkedDraft>(() => {
+    const blank: MarkedDraft = {
+      draft: { title: '', composer: '', writtenFor: writtenForDefault(instrument), pageKey: '' },
+      marks: {},
+      edited: [],
+    };
+    const start = checkInitialFile(initialFile).file;
+    return start ? draftForFile(blank, start, instrument) : blank;
+  });
+  const [read, setRead] = useState<{ file: File; pages: number | null } | null>(null);
+  const [error, setError] = useState<string | null>(() => checkInitialFile(initialFile).error);
+  const [busy, setBusy] = useState(false);
+  const draft = marked.draft;
+
+  // The catalog index of the moment the file is read: a catalog reload does not read the file again.
+  const catalog = useMemo(() => catalogTitleIndex(hostedRows), [hostedRows]);
+  const catalogRef = useRef(catalog);
+  useEffect(() => {
+    catalogRef.current = catalog;
+  }, [catalog]);
+
+  // Read the dialog's file; a read that lands after another file was picked is dropped.
+  useEffect(() => {
+    if (!file) return;
+    let current = true;
+    readAndGuess(file, { catalog: catalogRef.current }).then(
+      (result) => {
+        if (!current) return;
+        setMarked((m) => ({ ...m, ...mergeGuess(m, result.guess) }));
+        setRead({ file, pages: result.pages });
+      },
+      // An unreadable file keeps what its name gave; nothing is reported (no file names leave the device).
+      () => {},
+    );
+    return () => { current = false; };
+  }, [file]);
+
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length >= 2) { onPickedMany(files); return; }
+    const f = files[0] ?? null;
+    setError(null);
+    if (!f) { setFile(null); return; }
+    const v = validatePdfFile(f, PDF_UPLOAD_MAX_BYTES);
+    if (!v.ok) { setFile(null); setError(v.reason); return; }
+    setFile(f);
+    setMarked((m) => draftForFile(m, f, instrument));
+  };
+
+  /** A change to a field drops its mark and keeps it from later guesses. A key derived from a concert key follows a
+   *  changed Written for, keeping its mark (pageKeyForWrittenFor). */
+  const onDraftChange = (next: PdfDetailsDraft) => {
+    setMarked((m) => {
+      const changed = DRAFT_FIELDS.filter((field) => next[field] !== m.draft[field]);
+      if (changed.length === 0) return { ...m, draft: next };
+      const draft = changed.includes('writtenFor') && !changed.includes('pageKey')
+        ? { ...next, pageKey: pageKeyForWrittenFor(m, next.writtenFor) }
+        : next;
+      const marks = { ...m.marks };
+      for (const field of changed) delete marks[field];
+      const edited = [...m.edited, ...changed.filter((field) => !m.edited.includes(field))];
+      return { draft, marks, edited };
+    });
+  };
+
+  const facts = file && read?.file === file
+    ? [pagesLabel(read.pages), fileSizeLabel(file.size)].filter((part) => part !== '').join(', ')
+    : null;
+
+  const canAdd = !!file && draft.title.trim().length > 0 && !busy;
+
+  const add = async () => {
+    if (!file) return;
+    setBusy(true); setError(null);
+    try {
+      const details = detailsFromDraft(draft);
+      const { sha256, pages } = await readPdfFacts(file);
+      const input = {
+        ...(details.composer ? { composer: details.composer } : {}),
+        ...(details.key ? { key: details.key } : {}),
+        writtenFor: details.writtenFor,
+        ...(sha256 !== null ? { sha256 } : {}),
+        ...(pages !== null ? { pages } : {}),
+        ...(publisher && !publisherLoading ? { publisherSlug: publisher.slug } : {}),
+        takenChartIds,
+      };
+      await mutate((s) => s.uploadPdf(details.title, file, input));
+      onAdded(); onClose();
+    } catch (e) {
+      // A title clash is always the same labels (findPdfClash), so a DuplicateTitleError always names them.
+      const err = e as { name?: string; title?: string; message?: string };
+      const named = err.title ?? draft.title.trim();
+      setError(err.name !== 'DuplicateTitleError'
+        ? 'Upload failed. Check your connection and try again.'
+        : copy.import.duplicateSameLabels.replace('{title}', named));
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal onClose={onClose} titleId={headingId}
+      panelClassName="bg-panel border-2 border-line rounded-none w-full max-w-md shadow-2xl">
+      <div className="p-4 border-b border-line"><h3 id={headingId} className="text-lg font-bold text-ink-strong">Upload a PDF</h3></div>
+      <div className="p-4 space-y-3">
+        <p className="text-sm text-ink-muted">Adds a PDF from this device to your own charts. To put a chart you are viewing into a setlist, use Add to Setlist instead.</p>
+        <label htmlFor={fileId} className="block text-sm text-ink-muted">PDF file</label>
+        <input id={fileId} type="file" accept="application/pdf" multiple onChange={onFile} className="block w-full text-ink-strong" />
+        {file && facts !== null && (
+          <p className="text-xs text-ink-muted break-words">
+            {copy.import.fileFacts.replace('{file}', file.name).replace('{facts}', facts)}
+          </p>
+        )}
+        <p className="text-xs text-ink-muted">{copy.import.pickHint}</p>
+        <PdfDetailsFields value={draft} onChange={onDraftChange} disabled={busy} marks={marked.marks} />
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      </div>
+      <div className="p-4 border-t border-line flex gap-2">
+        <button onClick={onClose} className="flex-1 py-2 bg-surface-raised hover:bg-surface-active text-ink-strong rounded-none font-medium">Cancel</button>
+        <button onClick={add} disabled={!canAdd} className="flex-1 py-2 bg-accent-tint text-ink-strong border-2 border-line rounded-none font-medium disabled:opacity-50">{busy ? 'Adding…' : 'Add'}</button>
+      </div>
+    </Modal>
+  );
+}

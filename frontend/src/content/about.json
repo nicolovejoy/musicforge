@@ -1,0 +1,43 @@
+{
+  "_readme": "Copy for https://www.musicforge.org/about (WhoMakesItPage). Edit freely; WhoMakesItPage.test.tsx checks the headings, the bio order and the links.",
+  "eyebrow": "About",
+  "title": "Lead sheets by Eric, an app by Nico",
+  "lede": "Public domain jazz lead sheets, and you can add your own.",
+  "people": {
+    "heading": "Who makes it",
+    "photoAlt": "Nico and Eric at SAM Camp",
+    "photoCaption": "Nico (left) and Eric (right) at SAM Camp.",
+    "bios": [
+      {
+        "name": "Nico Lovejoy",
+        "role": "The app",
+        "text": "Nico is a retired technical program manager who has spent the past few years deep in coding with AI. A pianist since childhood, with a long break, he has played jazz with Eric and others since 2023.",
+        "links": [
+          { "label": "pianohouseproject.org", "href": "https://www.pianohouseproject.org/" },
+          { "label": "nico@musicforge.org", "href": "mailto:nico@musicforge.org" }
+        ]
+      },
+      {
+        "name": "Eric Benson",
+        "role": "The charts",
+        "text": "Eric is a retired software engineer who picked up the bass 15 years ago. He enjoys crafting beautiful charts with LilyPond, and every chart in the catalog is his.",
+        "links": []
+      }
+    ]
+  },
+  "project": {
+    "heading": "The project",
+    "paragraph1": "What started out as a fun idea has become a useful tool for sharing music with others in real time. The intention is to allow people to upload charts in any number of formats, include them in setlists they share with others, and render them in different formats for different purposes.",
+    "paragraph2Before": "Today a chart can have alternate chords, even several sets of them: check out ",
+    "chartLinkLabel": "Oh, Lady Be Good",
+    "chartLinkTitle": "Oh, Lady Be Good",
+    "paragraph2After": " for a good example. You can transpose any chart into any concert key, and you can set your instrument to B-flat, E-flat and so on, and shared charts transpose automagically into the right key."
+  },
+  "copyright": {
+    "heading": "Copyright and fair use",
+    "fairUse": "Section 107 of US Copyright Law of 1976 provides for the fair use of copyrighted material. This material is provided for educational purposes only, for scholarship and research. It is distributed freely, without profit, and redistribution for profit is prohibited.",
+    "takedownBefore": "If you hold the rights to a song here and want it removed, write to ",
+    "takedownEmail": "nico@musicforge.org",
+    "takedownAfter": "."
+  }
+}

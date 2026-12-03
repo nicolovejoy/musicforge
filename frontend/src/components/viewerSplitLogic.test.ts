@@ -1,0 +1,83 @@
+import { describe, it, expect } from 'vitest';
+import {
+  SPLIT_MIN_VIEWPORT_WIDTH,
+  SPLIT_PANEL_WIDTH,
+  broadcastPagesPerView,
+  chartTapAction,
+  pdfPagesPerView,
+  splitLayout,
+  splitViewportFits,
+} from './viewerSplitLogic';
+
+describe('splitViewportFits (#660 ruling 1)', () => {
+  it('splits an 11-inch iPad in landscape', () => {
+    expect(splitViewportFits(1180, 820)).toBe(true);
+  });
+
+  it('splits a 1024px iPad in landscape, exactly at the floor', () => {
+    expect(splitViewportFits(1024, 768)).toBe(true);
+    expect(splitViewportFits(SPLIT_MIN_VIEWPORT_WIDTH, 700)).toBe(true);
+  });
+
+  it('never splits portrait, however wide', () => {
+    expect(splitViewportFits(820, 1180)).toBe(false);
+    expect(splitViewportFits(1200, 1200)).toBe(false);
+    expect(splitViewportFits(1400, 1600)).toBe(false);
+  });
+
+  it('never splits a landscape viewport under 1000px', () => {
+    expect(splitViewportFits(999, 600)).toBe(false);
+    expect(splitViewportFits(844, 390)).toBe(false);
+  });
+
+  it('refuses non-finite sizes', () => {
+    expect(splitViewportFits(NaN, 800)).toBe(false);
+    expect(splitViewportFits(1200, Infinity)).toBe(false);
+  });
+});
+
+describe('splitLayout', () => {
+  it('reserves the 420px metronome column when a dockable surface is open on a fitting viewport', () => {
+    expect(SPLIT_PANEL_WIDTH).toBe(420);
+    expect(splitLayout(1180, 820, 'metronome')).toEqual({ split: true, panelWidth: 420, chartWidth: 760 });
+    expect(splitLayout(1180, 820, 'chart-options')).toEqual({ split: true, panelWidth: 420, chartWidth: 760 });
+  });
+
+  it('gives the chart the whole viewport when nothing dockable is open', () => {
+    expect(splitLayout(1180, 820, null)).toEqual({ split: false, panelWidth: 0, chartWidth: 1180 });
+  });
+
+  it('gives the chart the whole viewport when the viewport does not fit (the panel floats as today)', () => {
+    expect(splitLayout(820, 1180, 'metronome')).toEqual({ split: false, panelWidth: 0, chartWidth: 820 });
+    expect(splitLayout(960, 600, 'chart-options')).toEqual({ split: false, panelWidth: 0, chartWidth: 960 });
+  });
+});
+
+describe('pdfPagesPerView (ruling 3) and broadcastPagesPerView (ruling 4)', () => {
+  it('shows one page while docked, two in landscape otherwise, one in portrait', () => {
+    expect(pdfPagesPerView(true, true)).toBe(1);
+    expect(pdfPagesPerView(true, false)).toBe(2);
+    expect(pdfPagesPerView(false, false)).toBe(1);
+    expect(pdfPagesPerView(false, true)).toBe(1);
+  });
+
+  it('the leader broadcast ignores the panel: two in landscape, one in portrait', () => {
+    expect(broadcastPagesPerView(true)).toBe(2);
+    expect(broadcastPagesPerView(false)).toBe(1);
+  });
+});
+
+describe('chartTapAction (#752)', () => {
+  it('closes docked Chart Options', () => {
+    expect(chartTapAction({ docked: true, chartOptionsOpen: true })).toBe('close-chart-options');
+  });
+
+  it('leaves the docked metronome open', () => {
+    expect(chartTapAction({ docked: true, chartOptionsOpen: false })).toBe('chart-tap');
+  });
+
+  it('is a plain chart tap when not docked', () => {
+    expect(chartTapAction({ docked: false, chartOptionsOpen: true })).toBe('chart-tap');
+    expect(chartTapAction({ docked: false, chartOptionsOpen: false })).toBe('chart-tap');
+  });
+});

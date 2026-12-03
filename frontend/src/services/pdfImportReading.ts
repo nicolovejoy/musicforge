@@ -1,0 +1,130 @@
+// Reads one PDF on the device for import: its page count, Title and Author, and page 1's text runs.
+// Nothing here leaves the device. pdfjs is loaded on first use, so code that never reads a file never loads it.
+import { sha256HexOfBlob } from '@/utils/bundleHash';
+import type { PdfInfo } from '@/utils/importGuessLogic';
+import type { FirstPageText, PageTextItem } from '@/utils/pageTextGuessLogic';
+
+export interface PdfReading {
+  pages: number | null;
+  info: PdfInfo;
+  firstPage: FirstPageText | null;
+  /** Hex SHA-256 of the file's bytes; null when it cannot be computed. */
+  sha256: string | null;
+}
+
+export interface ImportPdfPage {
+  view: number[];
+  getTextContent(): Promise<{ items: unknown[] }>;
+}
+export interface ImportPdfDoc {
+  numPages: number;
+  getMetadata(): Promise<{ info: unknown }>;
+  getPage(n: number): Promise<ImportPdfPage>;
+}
+export type ImportGetDocument = (src: { data: Uint8Array }) => {
+  promise: Promise<ImportPdfDoc>;
+  destroy(): Promise<void>;
+};
+
+const DEFAULT_TIMEOUT_MS = 15000;
+
+async function defaultGetDocument(): Promise<ImportGetDocument> {
+  const pdfjs = await import('pdfjs-dist');
+  // measureCrop.ts's worker guard: set the worker only when unset.
+  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+  }
+  return pdfjs.getDocument as unknown as ImportGetDocument;
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+function infoOf(raw: unknown): PdfInfo {
+  const record = (raw ?? {}) as Record<string, unknown>;
+  const info: PdfInfo = {};
+  const title = nonEmptyString(record.Title);
+  const author = nonEmptyString(record.Author);
+  if (title !== undefined) info.title = title;
+  if (author !== undefined) info.author = author;
+  return info;
+}
+
+function textItemsOf(rawItems: readonly unknown[], view: readonly number[]): PageTextItem[] {
+  const items: PageTextItem[] = [];
+  for (const raw of rawItems) {
+    const item = raw as { str?: unknown; transform?: number[]; width?: number; height?: number; fontName?: string };
+    if (typeof item.str !== 'string') continue;
+    const t = item.transform ?? [0, 0, 0, 0, 0, 0];
+    items.push({
+      str: item.str,
+      x: t[4] - view[0],
+      top: view[3] - t[5],
+      size: Math.hypot(t[2], t[3]) || item.height || 0,
+      width: item.width ?? 0,
+      font: item.fontName ?? '',
+    });
+  }
+  return items;
+}
+
+async function readPage(doc: ImportPdfDoc): Promise<FirstPageText | null> {
+  try {
+    const page = await doc.getPage(1);
+    const view = page.view;
+    const content = await page.getTextContent();
+    return { width: view[2] - view[0], height: view[3] - view[1], items: textItemsOf(content.items, view) };
+  } catch {
+    return null;
+  }
+}
+
+/** Page count, Title and Author, and page 1's text runs. Never rejects: what cannot be read is null or empty. The
+ *  whole read, loading pdfjs included, has `timeoutMs`; past it the file counts as unreadable, keeping its page count
+ *  when that was read, and its hash when that is ready. The document is destroyed, never waited on. */
+export async function readPdfForImport(
+  file: Blob,
+  deps: { getDocument?: ImportGetDocument; loadGetDocument?: () => Promise<ImportGetDocument>; timeoutMs?: number } = {},
+): Promise<PdfReading> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<'timedOut'>((resolve) => {
+    timer = setTimeout(() => resolve('timedOut'), deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  });
+  // The hash as far as it got: undefined while it runs.
+  let hashed: string | null | undefined;
+  const sha256 = sha256HexOfBlob(file).then(
+    (hex) => (hashed = hex),
+    () => (hashed = null),
+  );
+  let pages: number | null = null;
+  let task: ReturnType<ImportGetDocument> | null = null;
+  let over = false;
+
+  const body = async (): Promise<PdfReading> => {
+    try {
+      const getDocument = deps.getDocument ?? (await (deps.loadGetDocument ?? defaultGetDocument)());
+      const data = new Uint8Array(await file.arrayBuffer());
+      if (over) throw new Error('timed out'); // never open a document no one will destroy
+      task = getDocument({ data });
+      const doc = await task.promise;
+      pages = doc.numPages;
+      const info = await doc.getMetadata().then(
+        (meta) => infoOf(meta.info),
+        () => ({}) as PdfInfo,
+      );
+      const firstPage = await readPage(doc);
+      return { pages, info, firstPage, sha256: await sha256 };
+    } catch {
+      return { pages: null, info: {}, firstPage: null, sha256: await sha256 };
+    }
+  };
+
+  const result = await Promise.race([body(), timedOut]);
+  over = true;
+  if (timer !== undefined) clearTimeout(timer);
+  const opened = task as ReturnType<ImportGetDocument> | null;
+  if (opened) void opened.destroy().catch(() => undefined);
+  if (result !== 'timedOut') return result;
+  return { pages, info: {}, firstPage: null, sha256: hashed ?? null };
+}

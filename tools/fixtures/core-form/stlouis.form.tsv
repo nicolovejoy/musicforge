@@ -1,0 +1,189 @@
+1	key	0/1		#<Pitch g >
+1	tempo	0/1		176	Medium-Up [Artie Shaw 1939]
+1	lyric	0/1		1	 
+1	bar	0/1		1	-3/8	1/1	#t
+1	lyric	1/8		1	 
+1	lyric	1/4		1	 
+1	text-mark	3/8		1	A1, A2
+1	repeat-start	3/8		2
+1	repeat-start	3/8		2
+1	lyric	3/8		1	 
+1	bar	3/8		1	0/1	1/1	#t
+1	chord-text	3/8	StdChords	GMI
+1	chord	3/8	StdChords	1/1	0.4.0 0.6.-1/2 1.1.0	- - -	0 0 0
+1	lyric	1/2		1	 
+1	bar	11/8		2	0/1	1/1	#t
+1	chord-text	11/8	StdChords	GMI
+1	chord	11/8	StdChords	1/1	0.4.0 0.6.-1/2 1.1.0	- - -	0 0 0
+1	lyric	3/2		1	 
+1	lyric	13/8		1	 
+1	lyric	7/4		1	 
+1	lyric	15/8		1	 
+1	lyric	2/1		1	 
+1	lyric	19/8		1	 
+1	bar	19/8		3	0/1	1/1	#t
+1	chord-text	19/8	StdChords	D7
+1	chord	19/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	bar	27/8		4	0/1	1/1	#t
+1	chord-text	27/8	StdChords	D7
+1	chord	27/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	4/1		1	 
+1	lyric	33/8		1	 
+1	lyric	17/4		1	 
+1	lyric	35/8		1	 
+1	bar	35/8		5	0/1	1/1	#t
+1	chord-text	35/8	StdChords	D7
+1	chord	35/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	9/2		1	 
+1	bar	43/8		6	0/1	1/1	#t
+1	chord-text	43/8	StdChords	D7
+1	chord	43/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	11/2		1	 
+1	lyric	45/8		1	 
+1	lyric	23/4		1	 
+1	lyric	47/8		1	 
+1	lyric	6/1		1	 
+1	alternative	51/8		-1	?	(1)
+1	alternative	51/8		-1	?	(1)
+1	lyric	51/8		1	 
+1	bar	51/8		7	0/1	1/1	#t
+1	chord-text	51/8	StdChords	GMI
+1	chord	51/8	StdChords	1/1	0.4.0 0.6.-1/2 1.1.0	- - -	0 0 0
+1	bar	59/8		8	0/1	1/1	#t
+1	chord-text	59/8	StdChords	GMI
+1	chord	59/8	StdChords	1/1	0.4.0 0.6.-1/2 1.1.0	- - -	0 0 0
+1	lyric	8/1		1	 
+1	lyric	65/8		1	 
+1	lyric	33/4		1	 
+1	repeat-end	67/8		1	1	?
+1	repeat-end	67/8		1	1	?
+1	alternative	67/8		0	?	(2)
+1	alternative	67/8		0	?	(2)
+1	lyric	67/8		1	 
+1	bar	67/8		9	0/1	1/1	#t
+1	chord-text	67/8	StdChords	GMI
+1	chord	67/8	StdChords	1/2	0.4.0 0.6.-1/2 1.1.0	- - -	0 0 0
+1	lyric	71/8		1	 
+1	chord-text	71/8	StdChords	A7
+1	chord	71/8	StdChords	1/2	0.5.0 1.0.1/2 1.2.0 1.4.0	- - - -	0 0 0 0
+1	lyric	75/8		1	 
+1	bar	75/8		10	0/1	1/1	#t
+1	chord-text	75/8	StdChords	D7
+1	chord	75/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	39/4		1	 
+1	alternative	83/8		1	?	?
+1	alternative	83/8		1	?	?
+1	text-mark	83/8		1	B
+1	key	83/8		#<Pitch g >
+1	lyric	83/8		1	I
+1	bar	83/8		11	0/1	1/1	#t
+1	chord-text	83/8	StdChords	G7
+1	chord	83/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	21/2		1	hate
+1	lyric	85/8		1	to
+1	lyric	43/4		1	see
+1	extender	43/4		1
+1	bar	91/8		12	0/1	1/1	#t
+1	chord-text	91/8	StdChords	C7
+1	chord	91/8	StdChords	1/1	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	23/2		1	the
+1	lyric	93/8		1	eve
+1	hyphen	93/8		1
+1	lyric	47/4		1	nin'
+1	lyric	95/8		1	sun
+1	lyric	97/8		1	go
+1	lyric	49/4		1	down.
+1	extender	49/4		1
+1	bar	99/8		13	0/1	1/1	#t
+1	chord-text	99/8	StdChords	G7
+1	chord	99/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	107/8		14	0/1	1/1	#t
+1	chord-text	107/8	StdChords	G7
+1	chord	107/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	115/8		15	0/1	1/1	#t
+1	chord-text	115/8	StdChords	C7
+1	chord	115/8	StdChords	1/1	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	29/2		1	Hate
+1	lyric	117/8		1	to
+1	lyric	59/4		1	see
+1	extender	59/4		1
+1	bar	123/8		16	0/1	1/1	#t
+1	chord-text	123/8	StdChords	C7
+1	chord	123/8	StdChords	1/1	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	31/2		1	the
+1	lyric	125/8		1	eve
+1	hyphen	125/8		1
+1	lyric	63/4		1	nin'
+1	lyric	127/8		1	sun
+1	lyric	129/8		1	go
+1	lyric	65/4		1	down.
+1	extender	65/4		1
+1	bar	131/8		17	0/1	1/1	#t
+1	chord-text	131/8	StdChords	G7
+1	chord	131/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	139/8		18	0/1	1/1	#t
+1	chord-text	139/8	StdChords	G7
+1	chord	139/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	lyric	147/8		1	'Cause
+1	bar	147/8		19	0/1	1/1	#t
+1	chord-text	147/8	StdChords	D7
+1	chord	147/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	lyric	37/2		1	my
+1	lyric	149/8		1	ba
+1	hyphen	149/8		1
+1	lyric	75/4		1	by
+1	extender	75/4		1
+1	bar	155/8		20	0/1	1/1	#t
+1	chord-text	155/8	StdChords	C7
+1	chord	155/8	StdChords	1/1	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	lyric	39/2		1	he
+1	lyric	79/4		1	done
+1	lyric	159/8		1	left
+1	lyric	161/8		1	this
+1	lyric	81/4		1	town.
+1	extender	81/4		1
+1	bar	163/8		21	0/1	1/1	#t
+1	chord-text	163/8	StdChords	G7
+1	chord	163/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	171/8		22	0/1	1/1	#t
+1	chord-text	171/8	StdChords	D7
+1	chord	171/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	text-mark	179/8		1	C
+1	bar	179/8		23	0/1	1/1	#t
+1	chord-text	179/8	StdChords	G7
+1	chord	179/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	187/8		24	0/1	1/1	#t
+1	chord-text	187/8	StdChords	G7
+1	chord	187/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	195/8		25	0/1	1/1	#t
+1	chord-text	195/8	StdChords	G7
+1	chord	195/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	203/8		26	0/1	1/1	#t
+1	chord-text	203/8	StdChords	G7
+1	chord	203/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	211/8		27	0/1	1/1	#t
+1	chord-text	211/8	StdChords	C7
+1	chord	211/8	StdChords	1/1	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	bar	219/8		28	0/1	1/1	#t
+1	chord-text	219/8	StdChords	C7
+1	chord	219/8	StdChords	1/1	0.0.0 0.2.0 0.4.0 0.6.-1/2	- - - -	0 0 0 0
+1	bar	227/8		29	0/1	1/1	#t
+1	chord-text	227/8	StdChords	G7
+1	chord	227/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	235/8		30	0/1	1/1	#t
+1	chord-text	235/8	StdChords	G7
+1	chord	235/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	243/8		31	0/1	1/1	#t
+1	chord-text	243/8	StdChords	D7
+1	chord	243/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	bar	251/8		32	0/1	1/1	#t
+1	chord-text	251/8	StdChords	D7
+1	chord	251/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	bar	259/8		33	0/1	1/1	#t
+1	chord-text	259/8	StdChords	G7
+1	chord	259/8	StdChords	1/1	0.4.0 0.6.0 1.1.0 1.3.0	- - - -	0 0 0 0
+1	bar	267/8		34	0/1	1/1	#t
+1	chord-text	267/8	StdChords	(D7)
+1	chord	267/8	StdChords	1/1	0.1.0 0.3.1/2 0.5.0 1.0.0	- - - -	0 0 0 0
+1	bar	275/8		35	0/1	1/1	#t
+1	end	275/8		

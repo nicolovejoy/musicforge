@@ -1,0 +1,356 @@
+name: CI
+
+# Pushes to main and PRs skip the frontend, rules and backend jobs whose inputs
+# the change did not touch (the `changes` job). The weekly schedule and
+# workflow_dispatch run everything, so a manual dispatch is the full-suite fallback.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  pull_request:
+    branches: [main, 'codex/**']
+    # ready_for_review is not in the default type set; without it a draft
+    # that flips to ready never gets the run the draft skip below withheld.
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  # Weekly (Mondays) full run against main — the per-push e2e on main is gone
+  # (see the e2e job), so this is what catches a merge that drifted from its PR
+  # run. Nightly cost ~26 billed min a run (Nov 2026 tally); weekly is enough.
+  schedule:
+    - cron: '0 11 * * 1'
+  # Manual re-run for dropped push events (GitHub occasionally loses one;
+  # missed pushes are never retro-run, so this is the only recovery lever).
+  workflow_dispatch:
+
+# Private repo: superseded runs bill real Actions minutes — cancel them.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    # PRs and pushes to main: which parts of the tree the change touches, so a
+    # job whose inputs did not change skips (billed minutes, Oct 2026 tally:
+    # ~5,900 min, half the account's). Schedule and dispatch skip this job, and
+    # the gated jobs read anything but a successful result here as "run".
+    if: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      rules: ${{ steps.filter.outputs.rules }}
+    steps:
+      # A push needs history to diff against the pre-push sha.
+      - uses: actions/checkout@v6
+        if: ${{ github.event_name == 'push' }}
+        with:
+          fetch-depth: 0
+
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          FILES_URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            files="$(gh api --paginate "$FILES_URL" --jq '.[] | .filename, (.previous_filename // empty)')"
+          elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ] || ! files="$(git diff --name-only --no-renames "$BEFORE" "$AFTER")"; then
+            # New branch, or a before sha the clone cannot see (force push):
+            # no diff to read, so treat everything as changed.
+            files="frontend/.all-changed
+          rules-tests/.all-changed
+          .all-changed"
+          fi
+          printf '%s\n' "$files"
+          any() { printf '%s\n' "$files" | grep -E "$1" > /dev/null && echo true || echo false; }
+          # backend: anything outside the frontend and the rules suite.
+          others() { printf '%s\n' "$files" | grep -vE "$1" > /dev/null && echo true || echo false; }
+          {
+            echo "frontend=$(any '^(frontend/|tests/fixtures/|barstock-core$|lilypond/page-start-clef-key\.ily$|\.github/workflows/ci\.yml$)')"
+            echo "backend=$(others '^(frontend/|rules-tests/|firestore\.rules$)')"
+            echo "rules=$(any '^(firestore\.rules$|firestore\.indexes\.json$|rules-tests/|tools/|\.github/workflows/ci\.yml$)')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  barstock-core-vendor-guard:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    # Catches "pin bumped, forgot to re-vendor" (#273): frontend/src/wasm/
+    # barstock-core/ is a hand-vendored wasm-pack build with no build step of
+    # its own, so a submodule pin bump does nothing to it automatically. This
+    # job needs no Rust toolchain — it only compares the submodule's checked-
+    # out commit against the stamp tools/update_barstock_wasm.sh writes.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Verify vendored WASM matches the pinned barstock-core commit
+        run: |
+          PINNED_SHA="$(git -C barstock-core rev-parse HEAD)"
+          VENDORED_SHA="$(cat frontend/src/wasm/barstock-core/VENDORED_FROM 2>/dev/null || echo MISSING)"
+          if [ "$PINNED_SHA" != "$VENDORED_SHA" ]; then
+            echo "::error::Vendored WASM is stale: barstock-core is pinned at $PINNED_SHA but frontend/src/wasm/barstock-core/VENDORED_FROM records $VENDORED_SHA. Run tools/update_barstock_wasm.sh and commit the result."
+            exit 1
+          fi
+          echo "Vendored WASM matches barstock-core @ $PINNED_SHA"
+
+  frontend:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      # The LilyPond engine tarball (about 20 MB from npm), restored after npm ci,
+      # which empties node_modules. Keyed on the pin: a new engine build refetches.
+      - uses: actions/cache@v4
+        with:
+          path: frontend/node_modules/.cache/lilypond-engine
+          key: lilypond-engine-${{ hashFiles('frontend/engine/lilypond/engine-pin.json') }}
+      - run: npm run lint
+      - run: npm run test:backend-readiness
+      - run: npm test
+      # Assembles public/engine/ (with the page-start include and its manifest), which
+      # the build copies into dist/ and test:sw-rule checks, as the Vercel build does.
+      - run: node scripts/lilypond-engine/fetch-engine.mjs
+      - run: npm run build
+      - run: npm run test:sw-rule
+
+  rules:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (needs.changes.result != 'success' || needs.changes.outputs.rules == 'true') }}
+    # firestore.rules enforces every access-control decision in the app and had
+    # no automated coverage until 2026-09-06. These run against the Firestore
+    # emulator, which needs a JVM — hence the separate job.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rules-tests
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: rules-tests/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # fence.rules.test.ts generates its ruleset by shelling out to
+      # tools/build_fence_rules.py, so this Node job needs a Python too. The
+      # runner image happens to ship one, but an implicit dependency on the
+      # image fails confusingly the day it changes.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - run: npm ci
+      - run: npm test
+
+  emulator:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    # Exercise real client services against the checked-in Firestore rules.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - run: npm ci
+      # Covers both the SDK deps main's band-batch check needs and the pytest
+      # 2b's `npm run test:emulator` shells out to.
+      - run: python -m pip install firebase-admin pytest
+      # 2b: vitest emulator suite + tests/test_band_unshare_emulator.py
+      - run: npm run test:emulator
+
+      # main (#602): create_band's merging batch against the real Python SDK
+      - name: Verify band batches against the real Python SDK and emulator
+        run: >-
+          ./node_modules/.bin/firebase --config ../firebase.emulator.json
+          --project demo-musicforge emulators:exec --only firestore
+          "PYTHONPATH=.. python ../tests/test_band_ops_emulator.py"
+
+      # Retire Fly, lane 1: the catalog sync's changed-only writes and the
+      # catalogMeta doc against the real Python SDK (the fake cannot prove a
+      # round trip compares equal).
+      - name: Verify the catalog sync against the real Python SDK and emulator
+        run: >-
+          ./node_modules/.bin/firebase --config ../firebase.emulator.json
+          --project demo-musicforge emulators:exec --only firestore
+          "PYTHONPATH=.. python ../tests/test_catalog_sync_emulator.py"
+
+  e2e:
+    # The PR run already covered this tree; repeating the five-minute e2e on
+    # the merge push was ~15% of the repo's billed minutes (Sept 2026 tally).
+    # Nightly + manual only.
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'push' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
+    # Back on ubuntu-latest (26.04): @playwright/test 1.65.0 installs browsers there, 1.60 could not.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Hermetic smoke test: app runs under `vite --mode e2e` (mock auth/profile),
+      # all /api/* traffic is mocked in-test. No backend or Firestore needed.
+      - run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+  backend:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt pytest
+
+      - name: Run catalog smoke tests
+        run: python test_catalog.py
+
+      - name: Run wrapper preset ingestion tests
+        run: PYTHONPATH=. python tests/test_wrapper_presets.py
+
+      # app.py's import-time validate_startup() needs a catalog.db; with
+      # USE_S3=false there is no S3 download path, so build it from the
+      # submodule sources. --chart-ids reads the committed seed (never written
+      # here) so CI builds the chart_id column the way update-catalog.yml does.
+      - name: Build catalog database
+        run: python build_catalog.py --ranges-file lilypond-data/Wrappers/range-data.txt --custom-dir custom-charts --chart-ids catalog/chart_ids.json
+
+      # Pure-logic suites (no LilyPond, no live Firestore/S3).
+      # USE_S3=false: importing app.py runs validate_startup(), which would
+      # otherwise hit S3 and die on NoCredentialsError in CI.
+      # Deselected: 4 known measure-number failures — issue #45.
+      - name: Run backend unit tests
+        env:
+          USE_S3: 'false'
+        run: >-
+          python -m pytest -q
+          tests/test_transpose_chart.py tests/test_chord_converter.py
+          tests/test_concert_to_written.py tests/test_param_aliases.py
+          tests/test_personal_params.py tests/test_polarity_normalizer.py
+          tests/test_sort_key_title.py tests/test_title_aliases.py
+          tests/test_backfill_setlist_song_ids.py tests/test_chart_options_dispatch.py tests/test_chart_subtitle.py
+          tests/test_engraving_date.py
+          tests/test_event_logging.py tests/test_generate_endpoint.py
+          tests/test_chart_parser.py tests/test_book_to_setlist.py
+          tests/test_api_health.py tests/test_key_form_contracts.py
+          tests/test_catalog_db_download.py
+          tests/test_tricky_titles.py tests/test_chart_param_contracts.py
+          tests/test_ly_to_barstock.py tests/test_book_projection.py
+          tests/test_optimal_octave.py tests/test_prewarm_pdfs.py
+          tests/test_songwriter_save.py tests/test_ly_source_gates.py tests/test_repair_preferred_keys.py
+          tests/test_chord_ref_resolver.py tests/test_client_errors.py
+          tests/test_pdf_filename.py tests/test_strip_book_item_overrides.py
+          tests/test_repair_ingest_provenance.py tests/test_repair_setlist_item_titles.py
+          tests/test_strip_barstock_octave_offsets.py tests/test_telemetry.py
+          tests/test_repair_key_forms.py
+          tests/test_sync_resend_contacts.py tests/test_stamp_resend_opt_out_markers.py
+          tests/test_publish_book_to_drive.py tests/test_drive_oauth.py tests/test_require_firebase_auth.py
+          tests/test_band_ops.py tests/test_band_endpoints.py tests/test_restore_deleted_setlists.py
+          tests/test_admin_render_switch.py tools/test_set_render_switch.py
+          tests/test_admin_unpublish.py tests/test_songwriter_unpublish.py tools/test_admin_unpublish_cli.py
+          tools/test_migrate_setlist_shares.py tools/test_inspect_setlists.py
+          tools/test_backfill_band_owner.py tools/test_build_fence_rules.py
+          tools/test_seed_staging_barstock.py tools/test_build_eric_bundle.py
+          tools/test_seed_publishers.py tools/test_sync_catalog.py tools/test_count_dropped_title_refs.py
+          tools/test_backfill_first_published.py tools/test_ingest_chord_docx.py
+          tests/test_catalog_chart_id_served.py tests/test_build_catalog_chart_ids.py tests/test_chart_ids.py tools/test_seed_chart_ids.py
+          tests/test_render_lilypond.py
+          tests/test_lilypond_sources.py tests/test_registry_toggle_params.py
+          test_catalog.py tests/test_wrapper_presets.py
+          tests/test_page_start_passes.py tests/test_page_start_compile.py
+          tests/test_outbound_timeouts.py tests/test_gunicorn_conf.py
+          tests/test_public_domain_flag.py tools/test_select_public_domain_songs.py
+          tests/test_first_published_at.py tests/test_library_release_route.py tests/test_catalog_sync.py
+          tests/test_catalog_row_contract.py
+          tools/test_parity_compare.py
+          tools/test_aws_bundles_bucket.py
+          tools/test_publish_bundle_workflow.py
+          tools/test_update_catalog_workflow.py
+          tools/test_core_form_chords.py
+          tools/test_core_form_builder.py
+          tools/test_build_core_forms.py
+          tests/test_stage_device_library.py
+          tests/test_barstock_corpus.py tests/test_backfill_barstock_song_ids.py tests/test_export_lyric_corpus.py
+          --deselect tests/test_chart_parser.py::TestRenderSectionLines::test_bar_count_tracks_chords
+          --deselect tests/test_chart_parser.py::TestMeasureNumbers::test_bars_line_includes_measure_num
+          --deselect tests/test_chart_parser.py::TestMeasureNumbers::test_measure_nums_in_full_html
+          --deselect tests/test_chart_parser.py::TestMeasureNumbers::test_measure_nums_continuous_across_sections

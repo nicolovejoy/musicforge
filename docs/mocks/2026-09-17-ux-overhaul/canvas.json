@@ -1,0 +1,398 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "title": "A · Paper and Studio · Browse",
+      "x": 0,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "AViewer.dc.html",
+      "title": "A · Paper and Studio · Viewer",
+      "x": 1280,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "AKit.dc.html",
+      "title": "A · Paper and Studio · Kit",
+      "x": 2560,
+      "y": 0,
+      "w": 700,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "BBrowse.dc.html",
+      "title": "B · Studio throughout · Browse",
+      "x": 0,
+      "y": 1000,
+      "w": 1180,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "BViewer.dc.html",
+      "title": "B · Studio throughout · Viewer",
+      "x": 1280,
+      "y": 1000,
+      "w": 1180,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "BKit.dc.html",
+      "title": "B · Studio throughout · Kit",
+      "x": 2560,
+      "y": 1000,
+      "w": 700,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "CBrowse.dc.html",
+      "title": "C · Stage · Browse",
+      "x": 0,
+      "y": 2000,
+      "w": 1180,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "CViewer.dc.html",
+      "title": "C · Stage · Viewer",
+      "x": 1280,
+      "y": 2000,
+      "w": 1180,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "CKit.dc.html",
+      "title": "C · Stage · Kit",
+      "x": 2560,
+      "y": 2000,
+      "w": 700,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "DBrowse.dc.html",
+      "title": "D · Engraver · Browse",
+      "x": 0,
+      "y": 3000,
+      "w": 1180,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "DViewer.dc.html",
+      "title": "D · Engraver · Viewer",
+      "x": 1280,
+      "y": 3000,
+      "w": 1180,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "DKit.dc.html",
+      "title": "D · Engraver · Kit",
+      "x": 2560,
+      "y": 3000,
+      "w": 700,
+      "h": 820,
+      "page": "round-1"
+    },
+    {
+      "file": "A1TopNav.dc.html",
+      "title": "A1 · Top nav, Browse separate",
+      "x": 0,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "a-nav"
+    },
+    {
+      "file": "A2BottomBar.dc.html",
+      "title": "A2 · Bottom bar, Home in one column",
+      "x": 1280,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "a-nav"
+    },
+    {
+      "file": "A3TwoPane.dc.html",
+      "title": "A3 · Bottom bar with Spin, Home in two panes",
+      "x": 2560,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "a-nav"
+    },
+    {
+      "file": "A2BottomBarRef.dc.html",
+      "title": "A · Home (A2)",
+      "x": 0,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "ASetlists.dc.html",
+      "title": "A · Setlists",
+      "x": 1280,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "ASetlistDetail.dc.html",
+      "title": "A · Setlist detail",
+      "x": 2560,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "AHistory.dc.html",
+      "title": "A · History",
+      "x": 0,
+      "y": 1000,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "AForgeSongs.dc.html",
+      "title": "A · Forge Songs",
+      "x": 1280,
+      "y": 1000,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "ASettings.dc.html",
+      "title": "A · Settings · Chart Viewing Options",
+      "x": 2560,
+      "y": 1000,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "ASignIn.dc.html",
+      "title": "A · Sign in",
+      "x": 0,
+      "y": 2000,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "AFirstRun.dc.html",
+      "title": "A · First run",
+      "x": 1280,
+      "y": 2000,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "ABarstock.dc.html",
+      "title": "A · BarStock chart (later phase)",
+      "x": 2560,
+      "y": 2000,
+      "w": 1180,
+      "h": 820,
+      "page": "a-pages"
+    },
+    {
+      "file": "PhoneHomeJakarta.dc.html",
+      "title": "Phone · Home · Plus Jakarta Sans",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "page": "phone-type"
+    },
+    {
+      "file": "PhoneHomeInstrument.dc.html",
+      "title": "Phone · Home · Instrument Sans",
+      "x": 510,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "page": "phone-type"
+    },
+    {
+      "file": "PhoneSetlistJakarta.dc.html",
+      "title": "Phone · Setlist detail · Plus Jakarta Sans",
+      "x": 1020,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "page": "phone-type"
+    },
+    {
+      "file": "PhoneSetlistInstrument.dc.html",
+      "title": "Phone · Setlist detail · Instrument Sans",
+      "x": 1530,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "page": "phone-type"
+    },
+    {
+      "file": "ASelectionStates.dc.html",
+      "title": "Decide · Selected option, three treatments",
+      "x": 0,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "a-decide"
+    },
+    {
+      "file": "ARowStates.dc.html",
+      "title": "Decide · Row states in ink",
+      "x": 1280,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "page": "a-decide"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "dir-a",
+      "x": -380,
+      "y": 0,
+      "w": 320,
+      "text": "A · Paper and Studio\nWarm paper shell, pinned dark studio viewer. Serif titles, ink hairlines, no shadows, one ember accent, outlined primary action. The prntd and raconte synthesis.\nTradeoff: biggest leap from today. The light shell needs the unswept light tokens finished and every raw black or white overlay swept first.",
+      "page": "round-1"
+    },
+    {
+      "id": "dir-b",
+      "x": -380,
+      "y": 1000,
+      "w": 320,
+      "text": "B · Studio throughout\nDark everywhere, one warm near-black family in place of slate plus gray. Geist and Geist Mono, keys and tempo in mono.\nTradeoff: safest and cheapest to ship, closest to what testers know. Least new. May not read as the overhaul you asked for.",
+      "page": "round-1"
+    },
+    {
+      "id": "dir-c",
+      "x": -380,
+      "y": 2000,
+      "w": 320,
+      "text": "C · Stage\nGig poster. Condensed display capitals, flat ember blocks, square edges, big rows for fingers.\nTradeoff: most memorable, most personality. Uppercase display titles cost legibility on long song names, and the drama can tire in daily use.",
+      "page": "round-1"
+    },
+    {
+      "id": "dir-d",
+      "x": -380,
+      "y": 3000,
+      "w": 320,
+      "text": "D · Engraver\nLight throughout, serif forward, staff-paper rules, one oxblood mark. The app looks printed by the same shop as the charts.\nTradeoff: a light viewer in a dim rehearsal room. Fine serifs at small sizes are hard on a stand at arm's length.",
+      "page": "round-1"
+    },
+    {
+      "id": "how-to-read",
+      "x": 0,
+      "y": -220,
+      "w": 760,
+      "text": "Round 1: four directions, identical content. Browse, Viewer chrome, and the primitives Kit. The chart page is Eric's engraving and stays black on white in every direction. Pick by eye; mixing is allowed, for example A's shell with C's Follow badge. Round 2 draws the remaining screens in the chosen direction only.",
+      "page": "round-1"
+    },
+    {
+      "id": "nav-a1",
+      "page": "a-nav",
+      "x": 0,
+      "y": -260,
+      "w": 420,
+      "text": "A1 · Top nav, Browse separate\nThe round 1 screen, unchanged, as the baseline. Six top tabs, Browse is its own page, Spin has one source.\nTradeoff: nothing to relearn, but the top edge is the hardest reach on a held iPad, and Home and Browse keep competing as the place to find a song."
+    },
+    {
+      "id": "nav-a2",
+      "page": "a-nav",
+      "x": 1280,
+      "y": -260,
+      "w": 420,
+      "text": "A2 · Bottom bar, Home in one column\nFive bottom tabs. Home is one scroll: search, Spin with two sources, Add chart, live row, recents and setlists, then the full A to Z list.\nTradeoff: simplest model and it collapses cleanly to a phone. The launcher band pushes the catalog down, so fewer rows show before scrolling."
+    },
+    {
+      "id": "nav-a3",
+      "page": "a-nav",
+      "x": 2560,
+      "y": -260,
+      "w": 420,
+      "text": "A3 · Bottom bar with Spin, Home in two panes\nLeft pane is tonight: who is leading, the last setlist and its songs. Right pane is the whole catalog. Spin is the bar's center action with both sources; Settings moves to the top right.\nTradeoff: best use of a landscape iPad and Spin is always one tap away. It needs a separate one-column layout for portrait and phone, and the left pane leans on setlists, which the bands rethink may reshape."
+    },
+    {
+      "id": "pages-how",
+      "page": "a-pages",
+      "x": 0,
+      "y": -220,
+      "w": 820,
+      "text": "Round 2b: the remaining pages in direction A with A2 navigation. These are reskins. Each page keeps the structure, functions and labels it has today; restructuring waits for the walkthrough findings and the bands rethink. The engraved-chart viewer is on the Round 1 page (A · Viewer); navigation does not change it."
+    },
+    {
+      "id": "font-note",
+      "page": "a-pages",
+      "x": 2560,
+      "y": -220,
+      "w": 820,
+      "text": "Type ruling 9, 2026-09-17: Instrument Sans, one sans everywhere. Every direction A screen is reworked: no serif, no italics, wordmark 600 at -0.025em, headings 600, song titles, nav and buttons 500, body 400. IBM Plex Mono stays for micro-labels. The engraved chart page in the Viewer keeps its own serif because that is Eric's engraving, not the interface. Settings is now a 640px left-aligned form (ruling 10); the list pages stay full width."
+    },
+    {
+      "id": "phone-type-note",
+      "page": "phone-type",
+      "x": 0,
+      "y": -240,
+      "w": 720,
+      "text": "Phone type comparison: Plus Jakarta Sans vs Instrument Sans\nEach pair is identical except for the face. Same markup, sizes, weights and spacing; only the font family changes. Both use the one-family treatment from the ChatGPT recommendation: wordmark 600 at -0.025em, headings 600, nav and buttons 500, body 400, no serif. Instrument Sans is the face direction A originally used.\nRuled 2026-09-17: Instrument Sans."
+    },
+    {
+      "id": "decide-note",
+      "page": "a-decide",
+      "x": 0,
+      "y": -240,
+      "w": 820,
+      "text": "For your eyes, 2026-09-17\nLeft: pick how a selected option looks. Filled ember is reserved for actions (Follow), so the key grid and instrument picker need another treatment: ember fill as drawn today, ember outline, or ink fill.\nRight: the color-coded states collapsed to ink. Check that saved offline still reads at a glance without green, and that the one danger color is enough."
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "a-decide"
+  },
+  "pages": [
+    {
+      "id": "round-1",
+      "name": "Round 1 directions"
+    },
+    {
+      "id": "a-nav",
+      "name": "A navigation"
+    },
+    {
+      "id": "a-pages",
+      "name": "A pages"
+    },
+    {
+      "id": "phone-type",
+      "name": "Phone type comparison"
+    },
+    {
+      "id": "a-decide",
+      "name": "Decide by eye"
+    }
+  ]
+}

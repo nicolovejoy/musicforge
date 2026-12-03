@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  Melody spike page (#1105): compiles a public-domain chart to MIDI through the on-device LilyPond
+  engine and plays the chords and melody with Web Audio, to learn whether hearing the tune is
+  useful and what it costs. A Vite entry (vite.config.ts build.rollupOptions.input), served at
+  /engine/melody-spike.html for the same reasons as soak.html. Nothing in the app links to it.
+  Every string it shows is in src/engine/lilypond/melodySpikeCopy.ts; the shell is
+  melodySpikePage.ts. A spike: delete it once the question is answered.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title></title>
+<style>
+  :root { color-scheme: light dark; --fail: #b3261e; --rule: color-mix(in srgb, currentColor 20%, transparent); }
+  @media (prefers-color-scheme: dark) { :root { --fail: #ff8a80; } }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 1.5rem auto; padding: 0 1rem; background: Canvas; color: CanvasText; }
+  body[data-melody="failed"] #spike-status { color: var(--fail); }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; margin: 1rem 0; }
+  .field { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .controls select, .controls button { font: inherit; padding: 0.4rem 0.6rem; }
+  .controls button { padding: 0.4rem 1rem; }
+  .hint { margin: 0; font-size: 0.875rem; opacity: 0.75; }
+  textarea { width: 100%; min-height: 10rem; font: 12px/1.4 ui-monospace, monospace; }
+</style>
+</head>
+<body data-melody="idle">
+<h1 id="spike-title"></h1>
+<p id="spike-intro"></p>
+<div class="controls">
+  <div class="field">
+    <label id="spike-song-label" for="spike-song"></label>
+    <select id="spike-song"></select>
+  </div>
+  <div class="field">
+    <label id="spike-key-label" for="spike-key"></label>
+    <select id="spike-key"></select>
+  </div>
+  <button id="spike-prepare" type="button"></button>
+</div>
+<div class="controls">
+  <button id="spike-play" type="button" disabled></button>
+  <button id="spike-stop" type="button" disabled></button>
+  <div class="field">
+    <input id="spike-chords" type="checkbox" checked>
+    <label id="spike-chords-label" for="spike-chords"></label>
+  </div>
+  <div class="field">
+    <input id="spike-melody" type="checkbox" checked>
+    <label id="spike-melody-label" for="spike-melody"></label>
+  </div>
+  <div class="field">
+    <label id="spike-tempo-label" for="spike-tempo"></label>
+    <input id="spike-tempo" type="range" min="50" max="150" step="5" value="100">
+    <output id="spike-tempo-value" for="spike-tempo"></output>
+  </div>
+</div>
+<p id="spike-tempo-hint" class="hint"></p>
+<p id="spike-status" role="status" aria-live="polite"></p>
+<p id="spike-results"></p>
+<div class="controls">
+  <button id="spike-copy" type="button" disabled></button>
+</div>
+<textarea id="spike-fallback" readonly hidden></textarea>
+<script type="module" src="/src/engine/lilypond/melodySpikePage.ts"></script>
+</body>
+</html>

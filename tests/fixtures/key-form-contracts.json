@@ -1,0 +1,788 @@
+{
+  "note": "Key-form contract (#240 phase 1). A musical key has two spellings in stored fields: API form (ef, efm) and chart form (Eb, Ebm); barstock data also holds word forms (F min). Canonical storage form is API form. Every reader must accept all three and resolve to the canonical value. Display stays chart form and is not covered here. Driven by frontend/src/utils/keyFormContract.test.ts, MusicForgeTests/KeyFormContractTests.swift and test_key_form_contracts.py.",
+  "canonicalForm": "api",
+  "normalizer": {
+    "web": "normalizeKeyToApi (frontend/src/utils/keyConvert.ts)",
+    "ios": "KeyConvert.normalizeToAPI (MusicForge/Utils/KeyConvert.swift)",
+    "backend": "normalize_lily_key (transpose_chart.py)"
+  },
+  "cases": [
+    {
+      "canonical": "c",
+      "chart": "C",
+      "mode": "major",
+      "inputs": [
+        "c",
+        "C",
+        "C major",
+        "C maj",
+        "  C  "
+      ]
+    },
+    {
+      "canonical": "cm",
+      "chart": "Cm",
+      "mode": "minor",
+      "inputs": [
+        "cm",
+        "Cm",
+        "C minor",
+        "C min",
+        "  Cm  "
+      ]
+    },
+    {
+      "canonical": "cs",
+      "chart": "C#",
+      "mode": "major",
+      "inputs": [
+        "cs",
+        "C#",
+        "c#",
+        "C# major",
+        "C# maj",
+        "  C#  ",
+        "C♯"
+      ]
+    },
+    {
+      "canonical": "csm",
+      "chart": "C#m",
+      "mode": "minor",
+      "inputs": [
+        "csm",
+        "C#m",
+        "c#m",
+        "C# minor",
+        "C# min",
+        "  C#m  ",
+        "C♯m"
+      ]
+    },
+    {
+      "canonical": "df",
+      "chart": "Db",
+      "mode": "major",
+      "inputs": [
+        "df",
+        "Db",
+        "db",
+        "Db major",
+        "Db maj",
+        "  Db  ",
+        "D♭"
+      ]
+    },
+    {
+      "canonical": "dfm",
+      "chart": "Dbm",
+      "mode": "minor",
+      "inputs": [
+        "dfm",
+        "Dbm",
+        "dbm",
+        "Db minor",
+        "Db min",
+        "  Dbm  ",
+        "D♭m"
+      ]
+    },
+    {
+      "canonical": "d",
+      "chart": "D",
+      "mode": "major",
+      "inputs": [
+        "d",
+        "D",
+        "D major",
+        "D maj",
+        "  D  "
+      ]
+    },
+    {
+      "canonical": "dm",
+      "chart": "Dm",
+      "mode": "minor",
+      "inputs": [
+        "dm",
+        "Dm",
+        "D minor",
+        "D min",
+        "  Dm  "
+      ]
+    },
+    {
+      "canonical": "ds",
+      "chart": "D#",
+      "mode": "major",
+      "inputs": [
+        "ds",
+        "D#",
+        "d#",
+        "D# major",
+        "D# maj",
+        "  D#  ",
+        "D♯"
+      ]
+    },
+    {
+      "canonical": "dsm",
+      "chart": "D#m",
+      "mode": "minor",
+      "inputs": [
+        "dsm",
+        "D#m",
+        "d#m",
+        "D# minor",
+        "D# min",
+        "  D#m  ",
+        "D♯m"
+      ]
+    },
+    {
+      "canonical": "ef",
+      "chart": "Eb",
+      "mode": "major",
+      "inputs": [
+        "ef",
+        "Eb",
+        "eb",
+        "Eb major",
+        "Eb maj",
+        "  Eb  ",
+        "E♭"
+      ]
+    },
+    {
+      "canonical": "efm",
+      "chart": "Ebm",
+      "mode": "minor",
+      "inputs": [
+        "efm",
+        "Ebm",
+        "ebm",
+        "Eb minor",
+        "Eb min",
+        "  Ebm  ",
+        "E♭m"
+      ]
+    },
+    {
+      "canonical": "e",
+      "chart": "E",
+      "mode": "major",
+      "inputs": [
+        "e",
+        "E",
+        "E major",
+        "E maj",
+        "  E  "
+      ]
+    },
+    {
+      "canonical": "em",
+      "chart": "Em",
+      "mode": "minor",
+      "inputs": [
+        "em",
+        "Em",
+        "E minor",
+        "E min",
+        "  Em  "
+      ]
+    },
+    {
+      "canonical": "f",
+      "chart": "F",
+      "mode": "major",
+      "inputs": [
+        "f",
+        "F",
+        "F major",
+        "F maj",
+        "  F  "
+      ]
+    },
+    {
+      "canonical": "fm",
+      "chart": "Fm",
+      "mode": "minor",
+      "inputs": [
+        "fm",
+        "Fm",
+        "F minor",
+        "F min",
+        "  Fm  "
+      ]
+    },
+    {
+      "canonical": "fs",
+      "chart": "F#",
+      "mode": "major",
+      "inputs": [
+        "fs",
+        "F#",
+        "f#",
+        "F# major",
+        "F# maj",
+        "  F#  ",
+        "F♯"
+      ]
+    },
+    {
+      "canonical": "fsm",
+      "chart": "F#m",
+      "mode": "minor",
+      "inputs": [
+        "fsm",
+        "F#m",
+        "f#m",
+        "F# minor",
+        "F# min",
+        "  F#m  ",
+        "F♯m"
+      ]
+    },
+    {
+      "canonical": "gf",
+      "chart": "Gb",
+      "mode": "major",
+      "inputs": [
+        "gf",
+        "Gb",
+        "gb",
+        "Gb major",
+        "Gb maj",
+        "  Gb  ",
+        "G♭"
+      ]
+    },
+    {
+      "canonical": "gfm",
+      "chart": "Gbm",
+      "mode": "minor",
+      "inputs": [
+        "gfm",
+        "Gbm",
+        "gbm",
+        "Gb minor",
+        "Gb min",
+        "  Gbm  ",
+        "G♭m"
+      ]
+    },
+    {
+      "canonical": "g",
+      "chart": "G",
+      "mode": "major",
+      "inputs": [
+        "g",
+        "G",
+        "G major",
+        "G maj",
+        "  G  "
+      ]
+    },
+    {
+      "canonical": "gm",
+      "chart": "Gm",
+      "mode": "minor",
+      "inputs": [
+        "gm",
+        "Gm",
+        "G minor",
+        "G min",
+        "  Gm  "
+      ]
+    },
+    {
+      "canonical": "gs",
+      "chart": "G#",
+      "mode": "major",
+      "inputs": [
+        "gs",
+        "G#",
+        "g#",
+        "G# major",
+        "G# maj",
+        "  G#  ",
+        "G♯"
+      ]
+    },
+    {
+      "canonical": "gsm",
+      "chart": "G#m",
+      "mode": "minor",
+      "inputs": [
+        "gsm",
+        "G#m",
+        "g#m",
+        "G# minor",
+        "G# min",
+        "  G#m  ",
+        "G♯m"
+      ]
+    },
+    {
+      "canonical": "af",
+      "chart": "Ab",
+      "mode": "major",
+      "inputs": [
+        "af",
+        "Ab",
+        "ab",
+        "Ab major",
+        "Ab maj",
+        "  Ab  ",
+        "A♭"
+      ]
+    },
+    {
+      "canonical": "afm",
+      "chart": "Abm",
+      "mode": "minor",
+      "inputs": [
+        "afm",
+        "Abm",
+        "abm",
+        "Ab minor",
+        "Ab min",
+        "  Abm  ",
+        "A♭m"
+      ]
+    },
+    {
+      "canonical": "a",
+      "chart": "A",
+      "mode": "major",
+      "inputs": [
+        "a",
+        "A",
+        "A major",
+        "A maj",
+        "  A  "
+      ]
+    },
+    {
+      "canonical": "am",
+      "chart": "Am",
+      "mode": "minor",
+      "inputs": [
+        "am",
+        "Am",
+        "A minor",
+        "A min",
+        "  Am  "
+      ]
+    },
+    {
+      "canonical": "as",
+      "chart": "A#",
+      "mode": "major",
+      "inputs": [
+        "as",
+        "A#",
+        "a#",
+        "A# major",
+        "A# maj",
+        "  A#  ",
+        "A♯"
+      ]
+    },
+    {
+      "canonical": "asm",
+      "chart": "A#m",
+      "mode": "minor",
+      "inputs": [
+        "asm",
+        "A#m",
+        "a#m",
+        "A# minor",
+        "A# min",
+        "  A#m  ",
+        "A♯m"
+      ]
+    },
+    {
+      "canonical": "bf",
+      "chart": "Bb",
+      "mode": "major",
+      "inputs": [
+        "bf",
+        "Bb",
+        "bb",
+        "Bb major",
+        "Bb maj",
+        "  Bb  ",
+        "B♭"
+      ]
+    },
+    {
+      "canonical": "bfm",
+      "chart": "Bbm",
+      "mode": "minor",
+      "inputs": [
+        "bfm",
+        "Bbm",
+        "bbm",
+        "Bb minor",
+        "Bb min",
+        "  Bbm  ",
+        "B♭m"
+      ]
+    },
+    {
+      "canonical": "b",
+      "chart": "B",
+      "mode": "major",
+      "inputs": [
+        "b",
+        "B",
+        "B major",
+        "B maj",
+        "  B  "
+      ]
+    },
+    {
+      "canonical": "bm",
+      "chart": "Bm",
+      "mode": "minor",
+      "inputs": [
+        "bm",
+        "Bm",
+        "B minor",
+        "B min",
+        "  Bm  "
+      ]
+    }
+  ],
+  "passthrough": [
+    {
+      "note": "Unknown roots keep their mode and lowercase, never become garbage.",
+      "input": "H",
+      "canonical": "h"
+    },
+    {
+      "note": "Unknown minor root keeps the mode marker.",
+      "input": "Hm",
+      "canonical": "hm"
+    },
+    {
+      "input": "",
+      "canonical": ""
+    },
+    {
+      "input": "   ",
+      "canonical": ""
+    }
+  ],
+  "idempotent": {
+    "note": "Normalizing an already-canonical value is a no-op, so a read boundary may normalize twice.",
+    "inputs": [
+      "c",
+      "cm",
+      "cs",
+      "csm",
+      "df",
+      "dfm",
+      "d",
+      "dm",
+      "ds",
+      "dsm",
+      "ef",
+      "efm",
+      "e",
+      "em",
+      "f",
+      "fm",
+      "fs",
+      "fsm",
+      "gf",
+      "gfm",
+      "g",
+      "gm",
+      "gs",
+      "gsm",
+      "af",
+      "afm",
+      "a",
+      "am",
+      "as",
+      "asm",
+      "bf",
+      "bfm",
+      "b",
+      "bm"
+    ]
+  },
+  "writtenNote": "Written-key spelling rule (#397). Concert key x instrument transposition -> the key the player reads, in API form. The rule is app.py concert_to_written: keep the concert key's accidental side when the result lands on cs/fs, otherwise the fixed chromatic table. Ported verbatim to frontend/src/utils/writtenKey.ts and MusicForge/Utils/WrittenKey.swift. The backend drops the mode by design, so it reads `written` only; `writtenMinor` is client-only and the pytest reader skips it explicitly.",
+  "written": [
+    { "concert": "c",  "transposition": "C",  "written": "c" },
+    { "concert": "c",  "transposition": "Bb", "written": "d" },
+    { "concert": "c",  "transposition": "Eb", "written": "a" },
+    { "concert": "cs", "transposition": "C",  "written": "cs" },
+    { "concert": "cs", "transposition": "Bb", "written": "ef" },
+    { "concert": "cs", "transposition": "Eb", "written": "bf" },
+    { "concert": "df", "transposition": "C",  "written": "df" },
+    { "concert": "df", "transposition": "Bb", "written": "ef" },
+    { "concert": "df", "transposition": "Eb", "written": "bf" },
+    { "concert": "d",  "transposition": "C",  "written": "d" },
+    { "concert": "d",  "transposition": "Bb", "written": "e" },
+    { "concert": "d",  "transposition": "Eb", "written": "b" },
+    { "concert": "ds", "transposition": "C",  "written": "ef" },
+    { "concert": "ds", "transposition": "Bb", "written": "f" },
+    { "concert": "ds", "transposition": "Eb", "written": "c" },
+    { "concert": "ef", "transposition": "C",  "written": "ef" },
+    { "concert": "ef", "transposition": "Bb", "written": "f" },
+    { "concert": "ef", "transposition": "Eb", "written": "c" },
+    { "concert": "e",  "transposition": "C",  "written": "e" },
+    { "concert": "e",  "transposition": "Bb", "written": "fs" },
+    { "concert": "e",  "transposition": "Eb", "written": "cs" },
+    { "concert": "f",  "transposition": "C",  "written": "f" },
+    { "concert": "f",  "transposition": "Bb", "written": "g" },
+    { "concert": "f",  "transposition": "Eb", "written": "d" },
+    { "concert": "fs", "transposition": "C",  "written": "fs" },
+    { "concert": "fs", "transposition": "Bb", "written": "af" },
+    { "concert": "fs", "transposition": "Eb", "written": "ef" },
+    { "concert": "gf", "transposition": "C",  "written": "gf" },
+    { "concert": "gf", "transposition": "Bb", "written": "af" },
+    { "concert": "gf", "transposition": "Eb", "written": "ef" },
+    { "concert": "g",  "transposition": "C",  "written": "g" },
+    { "concert": "g",  "transposition": "Bb", "written": "a" },
+    { "concert": "g",  "transposition": "Eb", "written": "e" },
+    { "concert": "gs", "transposition": "C",  "written": "af" },
+    { "concert": "gs", "transposition": "Bb", "written": "bf" },
+    { "concert": "gs", "transposition": "Eb", "written": "f" },
+    { "concert": "af", "transposition": "C",  "written": "af" },
+    { "concert": "af", "transposition": "Bb", "written": "bf" },
+    { "concert": "af", "transposition": "Eb", "written": "f" },
+    { "concert": "a",  "transposition": "C",  "written": "a" },
+    { "concert": "a",  "transposition": "Bb", "written": "b" },
+    { "concert": "a",  "transposition": "Eb", "written": "fs" },
+    { "concert": "as", "transposition": "C",  "written": "bf" },
+    { "concert": "as", "transposition": "Bb", "written": "c" },
+    { "concert": "as", "transposition": "Eb", "written": "g" },
+    { "concert": "bf", "transposition": "C",  "written": "bf" },
+    { "concert": "bf", "transposition": "Bb", "written": "c" },
+    { "concert": "bf", "transposition": "Eb", "written": "g" },
+    { "concert": "b",  "transposition": "C",  "written": "b" },
+    { "concert": "b",  "transposition": "Bb", "written": "cs" },
+    { "concert": "b",  "transposition": "Eb", "written": "af" }
+  ],
+  "writtenMinor": [
+    { "concert": "efm", "transposition": "C",  "written": "efm" },
+    { "concert": "efm", "transposition": "Bb", "written": "fm" },
+    { "concert": "efm", "transposition": "Eb", "written": "cm" },
+    { "concert": "am",  "transposition": "C",  "written": "am" },
+    { "concert": "am",  "transposition": "Bb", "written": "bm" },
+    { "concert": "am",  "transposition": "Eb", "written": "fsm" },
+    { "concert": "csm", "transposition": "C",  "written": "csm" },
+    { "concert": "csm", "transposition": "Bb", "written": "efm" },
+    { "concert": "csm", "transposition": "Eb", "written": "bfm" }
+  ],
+  "readSites": [
+    {
+      "surface": "web",
+      "site": "perSongPrefs preferredKeys entry decode",
+      "symbol": "ASPECTS.preferredKey.decodeEntry"
+    },
+    {
+      "surface": "web",
+      "site": "setlist item key resolution",
+      "symbol": "resolveItemKey"
+    },
+    {
+      "surface": "web",
+      "site": "ChartRendition decode",
+      "symbol": "decodeFromSetlistItem/decodeFromSharedSong/decodeFromHistoryEntry*"
+    },
+    {
+      "surface": "web",
+      "site": "Groove Sync session decode",
+      "symbol": "toSession"
+    },
+    {
+      "surface": "web",
+      "site": "song route ?key= hydration",
+      "symbol": "resolveRouteParams"
+    },
+    {
+      "surface": "ios",
+      "site": "per-song preferred key resolution",
+      "symbol": "UserProfileStore.getPreferredKey"
+    },
+    {
+      "surface": "ios",
+      "site": "setlist item key resolution",
+      "symbol": "SetlistItem.resolveKey"
+    },
+    {
+      "surface": "ios",
+      "site": "ChartRendition decode",
+      "symbol": "ChartRendition.from*Dict"
+    },
+    {
+      "surface": "ios",
+      "site": "Groove Sync session decode",
+      "symbol": "SharedSong.init(from:)"
+    },
+    {
+      "surface": "backend",
+      "site": "catalog defaultKey",
+      "symbol": "get_catalog/search_firestore_songs"
+    },
+    {
+      "surface": "backend",
+      "site": "generate concert_key",
+      "symbol": "_validate_generate_request"
+    },
+    {
+      "surface": "backend",
+      "site": "barstock transposed PDF",
+      "symbol": "_handle_barstock_generate"
+    }
+  ],
+  "modeCarrying": {
+    "note": "#275 (phase 2 of #240). A key picker offers one button per pitch; the mode belongs to the song, not the button. The picker emits its pick in the song's mode keeping its own spelling, and the preferred-key write stores the canonical API form in that mode. Both sides of the sparse-clear normalize before comparing, so picking a song's standard key clears the stored entry whatever spelling either side holds. Mode is not a user choice, so the write site adopts the song's mode rather than trusting its caller. Client-only: the backend has no picker and no preference writes.",
+    "helper": {
+      "web": "withModeOf / canonicalKeyForSong (frontend/src/utils/keyMode.ts)",
+      "ios": "KeyMode.withMode(of:) / KeyMode.canonicalKey (MusicForge/Utils/KeyMode.swift)"
+    },
+    "pickerEmit": [
+      {
+        "note": "Sunny: picking the standard key on a minor song must emit the minor form, or the write can never match the default and clear.",
+        "songDefaultKey": "am",
+        "picked": "a",
+        "emit": "am"
+      },
+      {
+        "songDefaultKey": "am",
+        "picked": "c",
+        "emit": "cm"
+      },
+      {
+        "note": "Web barstock picker values are chart form; the mode marker goes on that spelling.",
+        "songDefaultKey": "am",
+        "picked": "Eb",
+        "emit": "Ebm"
+      },
+      {
+        "note": "iOS picker values are API form.",
+        "songDefaultKey": "am",
+        "picked": "ef",
+        "emit": "efm"
+      },
+      {
+        "note": "A chart-form song default still carries the mode.",
+        "songDefaultKey": "Am",
+        "picked": "F#",
+        "emit": "F#m"
+      },
+      {
+        "note": "So does a word-form one.",
+        "songDefaultKey": "A minor",
+        "picked": "gf",
+        "emit": "gfm"
+      },
+      {
+        "songDefaultKey": "c",
+        "picked": "a",
+        "emit": "a"
+      },
+      {
+        "note": "A mode-carrying pick on a major song loses the marker.",
+        "songDefaultKey": "c",
+        "picked": "Am",
+        "emit": "A"
+      },
+      {
+        "songDefaultKey": "ef",
+        "picked": "Bb",
+        "emit": "Bb"
+      },
+      {
+        "songDefaultKey": "efm",
+        "picked": "bf",
+        "emit": "bfm"
+      },
+      {
+        "note": "Idempotent: a pick already in the song's mode is untouched.",
+        "songDefaultKey": "am",
+        "picked": "am",
+        "emit": "am"
+      },
+      {
+        "note": "No usable song default: leave the pick alone rather than guess.",
+        "songDefaultKey": "",
+        "picked": "Eb",
+        "emit": "Eb"
+      }
+    ],
+    "preferredKeyWrite": [
+      {
+        "note": "The web barstock defect: chart form vs the catalog's API form meant the clear never fired for ANY barstock song.",
+        "songDefaultKey": "am",
+        "written": "Am",
+        "stored": null
+      },
+      {
+        "songDefaultKey": "am",
+        "written": "am",
+        "stored": null
+      },
+      {
+        "songDefaultKey": "am",
+        "written": "A minor",
+        "stored": null
+      },
+      {
+        "note": "The iOS defect: a mode-less pick on a minor song is still the song's standard key, so it clears.",
+        "songDefaultKey": "am",
+        "written": "a",
+        "stored": null
+      },
+      {
+        "songDefaultKey": "am",
+        "written": "Cm",
+        "stored": "cm"
+      },
+      {
+        "note": "A stored preference for a minor song is stored minor, whatever the caller handed over.",
+        "songDefaultKey": "am",
+        "written": "c",
+        "stored": "cm"
+      },
+      {
+        "songDefaultKey": "c",
+        "written": "C",
+        "stored": null
+      },
+      {
+        "songDefaultKey": "ef",
+        "written": "Eb",
+        "stored": null
+      },
+      {
+        "songDefaultKey": "ef",
+        "written": "F#",
+        "stored": "fs"
+      },
+      {
+        "songDefaultKey": "efm",
+        "written": "bf",
+        "stored": "bfm"
+      },
+      {
+        "songDefaultKey": "fsm",
+        "written": "F#m",
+        "stored": null
+      },
+      {
+        "note": "No song default to compare against: store the canonical form, change no mode.",
+        "songDefaultKey": "",
+        "written": "Eb",
+        "stored": "ef"
+      }
+    ]
+  }
+}

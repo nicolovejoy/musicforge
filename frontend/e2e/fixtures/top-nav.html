@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TopNav browser fixture</title>
+  </head>
+  <body class="bg-ground">
+    <div id="root"></div>
+    <script type="module">
+      import { createElement } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { TopNavHarness } from '/src/e2e/TopNavHarness.tsx';
+      import '@fontsource-variable/instrument-sans';
+      import '@fontsource/ibm-plex-mono/latin-500.css';
+      import '/src/index.css';
+      createRoot(document.getElementById('root')).render(createElement(TopNavHarness));
+    </script>
+  </body>
+</html>

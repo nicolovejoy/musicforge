@@ -1,0 +1,388 @@
+{
+  "_comment": [
+    "Chart-option parameter contract, shared by all three surfaces.",
+    "",
+    "The failure this prevents: a client sends a param the backend will not accept and the",
+    "song simply fails to open with 'Invalid params for this song' (HTTP 400). That is how",
+    "'Agua de Beber (Water to Drink)' broke on iOS in Aug 2026 - the client sent",
+    "alternateChords, which that song does not declare.",
+    "",
+    "Read by:",
+    "  test_chart_param_contracts.py                                 (backend vocabulary + types)",
+    "  frontend/src/services/chartOptionsRegistry.contract.test.ts   (web fallback registry)",
+    "  MusicForge/MusicForgeTests/ChartParamContractTests.swift      (iOS fallback registry)",
+    "",
+    "params: every parameter the backend will accept at all (app.py ALL_KNOWN_PARAMS).",
+    "  Since #616 the backend derives its toggle names from Eric's Wrappers/options.json at",
+    "  startup, so the two sides can be out of step in BOTH directions and still be correct:",
+    "  ALL_KNOWN_PARAMS runs ahead of this file when Eric adds a toggle nobody has recorded",
+    "  here yet (add it, so the clients learn the name), and this file runs ahead of a CHECKOUT",
+    "  whose lilypond-data pin predates that push — CI tests the pin, production builds against",
+    "  Eric's head. Entries carrying \"source\": \"registry\" are the ones that may be missing",
+    "  from a given checkout's vocabulary; everything else must be in ALL_KNOWN_PARAMS always.",
+    "  type          - 'bool' or 'string'; sending the wrong JSON type is a 400.",
+    "  scope         - universal: allowed on every song",
+    "                  personal: per-user preference, allowed on every song",
+    "                  layout: how the chart is laid out (#987), allowed on every song, never a modal toggle",
+    "                  singer-preset: engrave-only label, allowed on any song with presets",
+    "                  per-song: ONLY allowed when the song's available_params declares it",
+    "                  legacy: older wrapper flags, still accepted, not offered in the UI",
+    "  alwaysAllowed - mirrors app.py ALWAYS_ALLOWED_PARAMS. When false, the client MUST",
+    "                  check the song's available_params before sending.",
+    "",
+    "registryFallback: the bundled option list both clients use when the registry endpoint",
+    "is unreachable. Web (chartOptionsRegistry.ts) and iOS (AvailableOptions.swift) must",
+    "carry byte-identical copies, and every option here must appear in params above with a",
+    "matching type (toggle -> bool, choice -> string)."
+  ],
+  "params": {
+    "alternateChords": {
+      "type": "string",
+      "scope": "per-song",
+      "alwaysAllowed": false
+    },
+    "femaleSinger": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "hideLyrics": {
+      "type": "bool",
+      "scope": "universal",
+      "alwaysAllowed": true
+    },
+    "isMinor": {
+      "type": "bool",
+      "scope": "per-song",
+      "alwaysAllowed": false,
+      "source": "registry"
+    },
+    "lyricsLanguage": {
+      "type": "string",
+      "scope": "per-song",
+      "alwaysAllowed": false
+    },
+    "maleSinger": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "noIntro": {
+      "type": "bool",
+      "scope": "per-song",
+      "alwaysAllowed": false
+    },
+    "noManualBreaks": {
+      "type": "bool",
+      "scope": "layout",
+      "alwaysAllowed": true
+    },
+    "noManualPageBreaks": {
+      "type": "bool",
+      "scope": "layout",
+      "alwaysAllowed": true
+    },
+    "noSectionBreaks": {
+      "type": "bool",
+      "scope": "layout",
+      "alwaysAllowed": true
+    },
+    "objectGenderFemale": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "objectGenderMale": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "multiMeasureChords": {
+      "type": "bool",
+      "scope": "personal",
+      "alwaysAllowed": true
+    },
+    "petulaLyrics": {
+      "type": "bool",
+      "scope": "per-song",
+      "alwaysAllowed": false
+    },
+    "printNoteNames": {
+      "type": "bool",
+      "scope": "personal",
+      "alwaysAllowed": true
+    },
+    "showLyrics": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "singerGender": {
+      "type": "string",
+      "scope": "per-song",
+      "alwaysAllowed": false
+    },
+    "singerPreset": {
+      "type": "string",
+      "scope": "singer-preset",
+      "alwaysAllowed": true
+    },
+    "useAlternateChords": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "useBillEvansChords": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "useDFBChords": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "useDFBVersion": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "useFirehouseChords": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "useNOJamChords": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "useNicoChords": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "useSimpleChords": {
+      "type": "bool",
+      "scope": "legacy",
+      "alwaysAllowed": false
+    },
+    "whatClef": {
+      "type": "string",
+      "scope": "universal",
+      "alwaysAllowed": true
+    },
+    "withPianoAndBass": {
+      "type": "bool",
+      "scope": "per-song",
+      "alwaysAllowed": false
+    }
+  },
+  "alwaysAllowed": [
+    "hideLyrics",
+    "multiMeasureChords",
+    "noManualBreaks",
+    "noManualPageBreaks",
+    "noSectionBreaks",
+    "printNoteNames",
+    "singerPreset",
+    "whatClef"
+  ],
+  "registryFallback": {
+    "options": [
+      {
+        "name": "hideLyrics",
+        "category": "language",
+        "type": "toggle",
+        "description": "Hide lyrics",
+        "label": "Hide lyrics"
+      },
+      {
+        "name": "noIntro",
+        "category": "structure",
+        "type": "toggle",
+        "description": "Skip the intro",
+        "label": "Skip intro"
+      },
+      {
+        "name": "withPianoAndBass",
+        "category": "structure",
+        "type": "toggle",
+        "description": "Include piano and bass",
+        "label": "Piano + bass parts"
+      },
+      {
+        "name": "petulaLyrics",
+        "category": "language",
+        "type": "toggle",
+        "description": "Petula Clark lyrics",
+        "label": "Petula Clark lyrics"
+      },
+      {
+        "name": "singerGender",
+        "category": "gender",
+        "type": "choice",
+        "description": "Singer voice",
+        "label": "Singer"
+      },
+      {
+        "name": "lyricsLanguage",
+        "category": "language",
+        "type": "choice",
+        "description": "Lyrics language",
+        "label": "Lyrics language"
+      },
+      {
+        "name": "alternateChords",
+        "category": "chords",
+        "type": "choice",
+        "description": "Chord voicings",
+        "label": "Chords"
+      }
+    ],
+    "choices": [
+      {
+        "option": "singerGender",
+        "name": "male",
+        "description": "Male",
+        "label": "Male"
+      },
+      {
+        "option": "singerGender",
+        "name": "female",
+        "description": "Female",
+        "label": "Female"
+      },
+      {
+        "option": "lyricsLanguage",
+        "name": "english",
+        "description": "English"
+      },
+      {
+        "option": "lyricsLanguage",
+        "name": "french",
+        "description": "French"
+      },
+      {
+        "option": "lyricsLanguage",
+        "name": "portuguese",
+        "description": "Portuguese"
+      },
+      {
+        "option": "lyricsLanguage",
+        "name": "spanish",
+        "description": "Spanish"
+      },
+      {
+        "option": "alternateChords",
+        "name": "simple",
+        "description": "Simple Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "dfb",
+        "description": "Django Fakebook Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "hlrb",
+        "description": "Hal Leonard Real Book Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "ireal",
+        "description": "iReal Pro Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "nolan",
+        "description": "Robin Nolan Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "oldreal",
+        "description": "Old (illegal) Real Book Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "newreal",
+        "description": "New (Sher Music) Real Book Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "newrealalt",
+        "description": "New (Sher Music) Real Book Alternate Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "firehouse",
+        "description": "Firehouse Jazz Band Fake Book Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "djam",
+        "description": "Djypsy Djazz Djam Book Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "557",
+        "description": "557 Jazz Standards Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "billevans",
+        "description": "Bill Evans Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "gilevans",
+        "description": "Gil Evans Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "nico",
+        "description": "Nico Lovejoy Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "realdixieland",
+        "description": "Real Dixieland Book Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "vanilla",
+        "description": "Vanilla Book Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "colorado",
+        "description": "Colorado Cookbook Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "nojam",
+        "description": "New Orleans Jam Book Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "mjq",
+        "description": "Modern Jazz Quartet Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "cowboy",
+        "description": "Cowboy Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "jazz",
+        "description": "Jazz Chords"
+      },
+      {
+        "option": "alternateChords",
+        "name": "original",
+        "description": "Original Sheet Music Chords"
+      }
+    ]
+  }
+}

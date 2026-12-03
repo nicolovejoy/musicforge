@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+    
+    <!-- iOS Standalone Mode - Full Screen -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MusicForge" />
+    
+    <!-- #563: stamp the appearance this device chose in Settings before anything
+         paints, so a Studio reload shows no Paper frame. Mirrors utils/theme.ts
+         (APPEARANCE_STORAGE_KEY, resolveTheme); theme.test.ts runs this script
+         to keep the two in step. main.tsx repaints the same value. -->
+    <script data-appearance-boot>(function(){var t='light';try{var p=localStorage.getItem('mf.appearance');if(p==='dark')t='dark';else if(p==='system'){t='dark';try{if(matchMedia('(prefers-color-scheme: light)').matches)t='light'}catch(e){}}}catch(e){}document.documentElement.setAttribute('data-theme',t)})()</script>
+
+    <!-- Theme Color -->
+    <meta name="theme-color" content="#F7F4EE" />
+
+    <!-- SEO / link-preview metadata. Lives in the static shell because the app is a
+         client-rendered SPA — scrapers read this HTML, not the JS-rendered DOM. -->
+    <meta name="description" content="Browse and play lead sheets, build setlists, write chord charts, and sync charts live with your band." />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.musicforge.org" />
+    <meta property="og:title" content="MusicForge — Lead sheets, setlists & chord charts" />
+    <meta property="og:description" content="Browse and play lead sheets, build setlists, write chord charts, and sync charts live with your band." />
+    <meta property="og:image" content="https://www.musicforge.org/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MusicForge — Lead sheets, setlists & chord charts" />
+    <meta name="twitter:description" content="Browse and play lead sheets, build setlists, write chord charts, and sync charts live with your band." />
+    <meta name="twitter:image" content="https://www.musicforge.org/og.png" />
+
+    <title>MusicForge</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- First-party anonymous page-view beacon (prompt-labs.org ecosystem dashboard).
+         Anonymous by construction (daily-rotating visitor hash, no cookies); fails
+         silently offline. See prompt-lab issue #9 / docs/measurement-policy.md there. -->
+    <script defer crossorigin="anonymous" src="https://prompt-labs.org/beacon.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
