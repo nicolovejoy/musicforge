@@ -10,7 +10,8 @@
  * fewer columns. When both fit one page at a legible size, B wins unless the
  * half gives a scale more than CHORDS_FIT_HALF_ROW_GAIN times B's: four bars
  * to a row is the look, so it wins a near tie, and clearly larger type wins
- * otherwise (a portrait page with lyrics, 2026-11-29). When only one fits,
+ * otherwise (a portrait page with lyrics, 2026-11-29); `preferFullRows` (the
+ * phone page) keeps B whenever it fits. When only one fits,
  * it is taken; when neither does, the fallback at the end pages the chart.
  */
 import { paginateBlocks } from './printPagination';
@@ -45,6 +46,11 @@ export interface ChordsFitInput {
   columnBudget: number;
   /** geometry.columns. */
   maxColumns: number;
+  /** The phone page (Nico, 2026-12-03): the widest row's bar count is kept
+   *  whenever it fits one page at a legible size, however much larger the
+   *  half row's type would be. A row's words run under it, so a bar needs
+   *  only its chords' width, and the bars do not move when Lyrics is switched. */
+  preferFullRows?: boolean;
 }
 export interface ChordsFit { columns: number; barsPerRow: number; scale: number; onePage: boolean }
 
@@ -124,7 +130,7 @@ export function chooseChordsFit(raw: ChordsFitInput): ChordsFit {
   const halved = barCandidates.length > 1 ? bestAt(half) : null;
   // Four bars to a row win a near tie; clearly larger type wins otherwise.
   const chosen = full && halved
-    ? (halved.raw > full.raw * CHORDS_FIT_HALF_ROW_GAIN ? halved : full)
+    ? (!raw.preferFullRows && halved.raw > full.raw * CHORDS_FIT_HALF_ROW_GAIN ? halved : full)
     : (full ?? halved);
   if (chosen) {
     return { columns: chosen.columns, barsPerRow: chosen.barsPerRow, scale: floor3(chosen.raw * CHORDS_FIT_SAFETY), onePage: true };
