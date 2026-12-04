@@ -21,6 +21,12 @@ describe('filterSetlistEntries', () => {
     expect(filterSetlistEntries(entries, '   ')).toEqual(entries);
   });
 
+  it('matches with the title\'s punctuation left untyped', () => {
+    const entries = [entry('St. Louis Blues', 0), entry("Well You Needn't", 1), entry('Stella by Starlight', 2)];
+    expect(filterSetlistEntries(entries, 'st louis').map((e) => e.index)).toEqual([0]);
+    expect(filterSetlistEntries(entries, 'neednt').map((e) => e.index)).toEqual([1]);
+  });
+
   it('matches on a title substring', () => {
     const entries = [entry('Autumn Leaves', 0), entry('Just One of Those Things', 1)];
     const out = filterSetlistEntries(entries, 'autumn');

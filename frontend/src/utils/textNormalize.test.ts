@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stripDiacritics, foldQuotes, normalizeForSearch, sortLetter, stripLeadingArticle, stripLeadingParenthetical } from './textNormalize';
+import { stripDiacritics, foldQuotes, foldForMatch, normalizeForSearch, sortLetter, stripLeadingArticle, stripLeadingParenthetical } from './textNormalize';
 
 describe('stripDiacritics', () => {
   it('removes accents from vowels', () => {
@@ -156,5 +156,49 @@ describe('sortLetter', () => {
 
   it('returns null for empty string', () => {
     expect(sortLetter('')).toBeNull();
+  });
+});
+
+describe('foldForMatch', () => {
+  const finds = (query: string, title: string) => foldForMatch(title).includes(foldForMatch(query));
+
+  it('lets a full stop go untyped', () => {
+    expect(finds('st louis', 'St. Louis Blues')).toBe(true);
+    expect(finds('st. louis', 'St. Louis Blues')).toBe(true);
+  });
+
+  it('lets an apostrophe go untyped, straight or curly', () => {
+    expect(finds('cant help lovin', "Can't Help Lovin' Dat Man")).toBe(true);
+    expect(finds('well you neednt', "Well You Needn't")).toBe(true);
+    expect(finds('can’t help', "Can't Help Lovin' Dat Man")).toBe(true);
+    expect(finds('deed i do', "'Deed I Do")).toBe(true);
+  });
+
+  it('reads a hyphen and other marks as a space', () => {
+    expect(finds('a tisket a tasket', 'A-Tisket, A-Tasket')).toBe(true);
+    expect(finds('a-tisket', 'A-Tisket, A-Tasket')).toBe(true);
+    expect(finds('je suis seul', '(Je Suis) Seul ce Soir')).toBe(true);
+  });
+
+  it('reads an ampersand as "and", both ways', () => {
+    expect(finds('black and blue', 'Black & Blue')).toBe(true);
+    expect(finds('black & blue', 'Black and Blue')).toBe(true);
+  });
+
+  it('still strips accents', () => {
+    expect(finds('moulin a cafe', 'Moulin à Café')).toBe(true);
+  });
+
+  it('keeps digits', () => {
+    expect(foldForMatch('500 Miles High')).toBe('500 miles high');
+  });
+
+  it('does not fold a query of punctuation alone to the empty string', () => {
+    expect(foldForMatch("'")).toBe("'");
+    expect(finds('...', 'Autumn Leaves')).toBe(false);
+  });
+
+  it('still misses what is not there', () => {
+    expect(finds('st louis', 'Stella by Starlight')).toBe(false);
   });
 });

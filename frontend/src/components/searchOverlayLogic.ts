@@ -1,6 +1,6 @@
 import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
 import copy from '@/content/pdfDetails.json';
-import { normalizeForSearch } from '@/utils/textNormalize';
+import { foldForMatch, normalizeForSearch } from '@/utils/textNormalize';
 import { CATALOG_ADDRESS } from '@/utils/catalogAddress';
 import { driveFileIdOf, type RowPointer } from '@/types/chartRef';
 
@@ -167,11 +167,12 @@ export function getActions(
 }
 
 /** The catalog search's one matcher: title or composer substring against a
- *  query already passed through `normalizeForSearch`. Shared with the
- *  setlist filter's catalog results (#884). */
-export function songMatchesSearch(song: SongSummary, normalizedQuery: string): boolean {
-  return normalizeForSearch(song.title).includes(normalizedQuery) ||
-    (!!song.composer && normalizeForSearch(song.composer).includes(normalizedQuery));
+ *  query already passed through `foldForMatch`, so punctuation need not be
+ *  typed ("st louis" finds St. Louis Blues). Shared with the setlist
+ *  filter's catalog results (#884). */
+export function songMatchesSearch(song: SongSummary, foldedQuery: string): boolean {
+  return foldForMatch(song.title).includes(foldedQuery) ||
+    (!!song.composer && foldForMatch(song.composer).includes(foldedQuery));
 }
 
 /** How many catalog matches a search shows. */
@@ -181,7 +182,7 @@ export const CATALOG_SEARCH_LIMIT = 20;
  *  Diacritic-insensitive: "agua" matches "Água de Beber". */
 export function filterSongs(catalog: SongSummary[], query: string): SearchResult[] {
   if (!query) return [];
-  const q = normalizeForSearch(query);
+  const q = foldForMatch(query);
   return catalog
     .map((song, index) => ({ song, catalogIndex: index }))
     .filter(({ song }) => songMatchesSearch(song, q))

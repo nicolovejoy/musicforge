@@ -1,7 +1,7 @@
 import type { OrderedSetlistEntry } from '@/utils/setlistOrdering';
 import type { SongSummary } from '@/types/catalog';
 import type { SetlistItem } from '@/types/setlist';
-import { normalizeForSearch } from '@/utils/textNormalize';
+import { foldForMatch, normalizeForSearch } from '@/utils/textNormalize';
 import { CATALOG_SEARCH_LIMIT, songMatchesSearch } from '@/components/searchOverlayLogic';
 
 /** Rows below this count don't get the filter bar — small setlists don't
@@ -11,8 +11,8 @@ export const SETLIST_FILTER_MIN_SONGS = 10;
 /**
  * Narrow the setlist's display rows to those matching `query` on title,
  * diacritic- and quote-fold-insensitive ("agua" matches "Água de Beber",
- * curly/straight apostrophes fold — reuses the same `normalizeForSearch`
- * the catalog search uses, #251).
+ * curly/straight apostrophes fold, punctuation need not be typed — the same
+ * `foldForMatch` the catalog search uses, #251).
  *
  * A blank query is a no-op: every entry passes through unchanged, including
  * set-break dividers. A non-blank query drops set breaks entirely — a
@@ -28,10 +28,10 @@ export function filterSetlistEntries(
   const trimmed = query.trim();
   if (trimmed === '') return entries;
 
-  const needle = normalizeForSearch(trimmed);
+  const needle = foldForMatch(trimmed);
   return entries.filter((entry) => {
     if (entry.item.isSetBreak) return false;
-    return normalizeForSearch(entry.item.songTitle ?? '').includes(needle);
+    return foldForMatch(entry.item.songTitle ?? '').includes(needle);
   });
 }
 
@@ -56,7 +56,7 @@ export function catalogMatchesOutsideSetlist(
 ): SongSummary[] {
   const trimmed = query.trim();
   if (trimmed === '') return [];
-  const needle = normalizeForSearch(trimmed);
+  const needle = foldForMatch(trimmed);
   const heldIds = new Set(inSetlist.map((item) => item.songID).filter((id): id is string => !!id));
   const heldTitles = new Set(inSetlist.map((item) => normalizeForSearch(item.songTitle ?? '')));
   const out: SongSummary[] = [];

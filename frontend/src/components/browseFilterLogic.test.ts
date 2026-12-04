@@ -62,3 +62,14 @@ describe('filterCatalogRows', () => {
     expect(titles('   ')).toEqual(['Água de Beber', 'Lush Life']);
   });
 });
+
+describe('filterCatalogRows, punctuation', () => {
+  it('finds a title with its punctuation left untyped', () => {
+    const rows: SongSummary[] = [
+      { title: 'St. Louis Blues', default_key: 'g' },
+      { title: 'Stella by Starlight', default_key: 'bf' },
+    ];
+    const out = filterCatalogRows(rows, { query: 'st louis', publicDomainOnly: false, sortMode: 'title' });
+    expect(out.map((s) => s.title)).toEqual(['St. Louis Blues']);
+  });
+});
