@@ -29,6 +29,29 @@ export function normalizeForSearch(s: string): string {
 }
 
 /**
+ * Fold a string for a search MATCH, so a title's punctuation need not be
+ * typed: "st louis" finds "St. Louis Blues", "cant help lovin" finds "Can't
+ * Help Lovin' Dat Man". On top of `normalizeForSearch`: "&" reads as "and",
+ * apostrophes and full stops vanish inside their word, every other mark
+ * becomes a space, and runs of spaces collapse. Fold BOTH sides with it.
+ *
+ * For matching only. Identity and sort comparisons keep `normalizeForSearch`,
+ * where "Don't" and "Dont" must stay two titles.
+ *
+ * A string that is nothing but punctuation would fold to '' and match every
+ * row, so it keeps its `normalizeForSearch` form instead.
+ */
+export function foldForMatch(s: string): string {
+  const base = normalizeForSearch(s);
+  const folded = base
+    .replace(/&/g, ' and ')
+    .replace(/['.]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+  return folded || base.trim();
+}
+
+/**
  * Strip a leading article ("The ", "An ", "A ") from a title for sort/group purposes.
  * Case-insensitive; full-word match only (so "Anna" is left alone).
  * Mirrors the iOS implementation in `SortKeyUtils.swift`.

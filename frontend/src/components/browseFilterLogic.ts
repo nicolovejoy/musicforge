@@ -4,7 +4,7 @@
  *  filter is on. */
 
 import type { SongSummary } from '@/types/catalog';
-import { normalizeForSearch } from '@/utils/textNormalize';
+import { foldForMatch } from '@/utils/textNormalize';
 import { sortCatalogRows, type BrowseSortMode } from './browseSortLogic';
 
 type Flagged = Pick<SongSummary, 'public'>;
@@ -24,7 +24,7 @@ export function applyPublicDomainFilter<T extends Flagged>(songs: T[], publicOnl
 }
 
 /** Browse's list (#1019: also wide Home's pane): the public-domain filter, the sort,
- *  then the query on title or composer, folded by normalizeForSearch and trimmed
+ *  then the query on title or composer, folded by foldForMatch and trimmed
  *  (nothing but spaces filters nothing). */
 export function filterCatalogRows(
   catalog: SongSummary[],
@@ -33,10 +33,10 @@ export function filterCatalogRows(
   const pool = sortCatalogRows(applyPublicDomainFilter(catalog, opts.publicDomainOnly), opts.sortMode);
   const trimmed = opts.query.trim();
   if (!trimmed) return pool;
-  const q = normalizeForSearch(trimmed);
+  const q = foldForMatch(trimmed);
   return pool.filter(
     (s) =>
-      normalizeForSearch(s.title).includes(q) ||
-      (s.composer && normalizeForSearch(s.composer).includes(q)),
+      foldForMatch(s.title).includes(q) ||
+      (s.composer && foldForMatch(s.composer).includes(q)),
   );
 }

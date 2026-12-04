@@ -446,6 +446,13 @@ describe('filterSongs', () => {
     expect(filterSongs(catalog, '')).toEqual([]);
   });
 
+  it('finds a title with its punctuation left untyped, and a composer too', () => {
+    const marked = [song('St. Louis Blues', 'W.C. Handy'), song("Can't Help Lovin' Dat Man", 'Jerome Kern')];
+    expect(filterSongs(marked, 'st louis').map((r) => r.song.title)).toEqual(['St. Louis Blues']);
+    expect(filterSongs(marked, 'cant help lovin').map((r) => r.song.title)).toEqual(["Can't Help Lovin' Dat Man"]);
+    expect(filterSongs(marked, 'wc handy').map((r) => r.song.title)).toEqual(['St. Louis Blues']);
+  });
+
   it('filters by title substring, case-insensitive', () => {
     const results = filterSongs(catalog, 'autumn');
     expect(results).toHaveLength(1);
