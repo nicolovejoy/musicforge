@@ -1,6 +1,7 @@
 # MusicXML import: a Sibelius export becomes a chord chart that changes key
 
-Status: DRAFT for Nico's review, 2026-12-04. Platform: **Web**. No Backend work.
+Status: approved by Nico 2026-12-04. Build plan:
+`docs/superpowers/plans/2026-12-04-musicxml-import.md`. Platform: **Web**. No Backend work.
 This is Phase 6 of `2026-11-30-chart-import-design.md`, moved up (Nico, 11-30:
 the tester wants to export from Sibelius, "not just pdfs").
 
@@ -37,7 +38,9 @@ Drive, edits in SongForge and reads in any key.
 
 Defaults taken with those:
 
-- A chord placed off the beat snaps to the nearest beat.
+- A chord placed off the beat is written as a push onto the next beat
+  (`>G7`), as the chords view writes it. (First drafted as "snaps to the
+  nearest beat"; the projection already does better.)
 - A chord BarStock does not name is written as the nearest name it has
   (augmented with an added seventh is `7#5`). One with no near name keeps its
   root and plain quality, and the row carries a note.
@@ -190,8 +193,5 @@ Reader-facing text goes in the copy file the import dialogs already use.
 - **Unfolded length.** A tune with repeats is twice as long on the page. It
   is correct and readable; if testers object, repeat syntax in BarStock is
   the answer and it is a larger piece.
-- **Snapped chords.** A push on the "and" of two becomes beat two or three.
-  The chart stays right at the bar; the feel is lost. BarStock's push
-  annotation may fit and is left for a follow-up.
 - **The form reading of a bad file** may be wrong. The note names the bar and
   SongForge is the repair.

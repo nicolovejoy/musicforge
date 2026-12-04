@@ -1,0 +1,346 @@
+// Reads a MusicXML `score-partwise` document into the plain facts an import
+// needs: bars with their chords, words, barlines and marks. Pure: it takes a
+// parsed Document and does no I/O. Melody is not read.
+
+/** An exact fraction of a whole note, as the form file writes it: "0", "1/2", "3/8". */
+export function wholeNoteFraction(divisions: number, perQuarter: number): string {
+  // divisions of a quarter note -> a fraction of a whole note.
+  let n = Math.round(divisions);
+  let d = Math.round(perQuarter * 4);
+  if (d <= 0 || n <= 0) return '0';
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  const g = gcd(n, d);
+  n /= g;
+  d /= g;
+  return d === 1 ? String(n) : `${n}/${d}`;
+}
+
+export interface ReadDegree { value: number; alter: number }
+
+export interface ReadHarmony {
+  /** Offset from the bar's start, as a fraction of a whole note. */
+  at: string;
+  /** Root letter, or null for "no chord". */
+  step: string | null;
+  alter: number;
+  kind: string;
+  degrees: ReadDegree[];
+  bass: { step: string; alter: number } | null;
+}
+
+export interface ReadSyllable {
+  at: string;
+  text: string;
+  syllabic: 'single' | 'begin' | 'middle' | 'end';
+}
+
+export interface ReadMeasure {
+  /** 1, 2, 3 in file order; 0 for a pickup. */
+  n: number;
+  /** The bar's sounding length when it is not the time signature's (a pickup, a short bar). */
+  len: string | null;
+  harmonies: ReadHarmony[];
+  /** Syllables by verse name, as the file names its verses. */
+  lyrics: Record<string, ReadSyllable[]>;
+  repeatForward: boolean;
+  /** A backward repeat: how many times the passage is played (2 when unsaid). */
+  repeatBackward: number | null;
+  /** Each ending that starts on this bar: the pass numbers it is played on. */
+  endingStarts: number[][];
+  /** An ending stops (or is discontinued) on this bar. */
+  endingStop: boolean;
+  section: string | null;
+  texts: string[];
+  /** A time signature that starts on this bar. */
+  time: string | null;
+  /** A jump mark on this bar (D.C., D.S., Coda, Fine). */
+  jump: boolean;
+}
+
+export interface ReadScore {
+  ok: true;
+  title: string | null;
+  composer: string | null;
+  /** The first key signature, as written for the part. */
+  fifths: number;
+  mode: 'major' | 'minor';
+  /** The part's transposition: written pitch plus this is concert. Null for a concert part. */
+  transpose: { chromatic: number; diatonic: number | null } | null;
+  time: string | null;
+  tempoBpm: number | null;
+  measures: ReadMeasure[];
+  /** Verse names in the order first met. */
+  verses: string[];
+}
+
+export type ReadFailure = { ok: false; reason: 'notMusicXml' | 'timewise' | 'noChords' };
+export type ReadResult = ReadScore | ReadFailure;
+
+// --- Small DOM helpers (XML documents: no reliance on CSS selectors) ---
+
+function kids(el: Element, name?: string): Element[] {
+  const out: Element[] = [];
+  for (let i = 0; i < el.childNodes.length; i += 1) {
+    const node = el.childNodes[i];
+    if (node.nodeType === 1 && (!name || (node as Element).tagName === name)) out.push(node as Element);
+  }
+  return out;
+}
+
+const kid = (el: Element | null | undefined, name: string): Element | null => (el ? kids(el, name)[0] ?? null : null);
+const text = (el: Element | null | undefined): string => (el?.textContent ?? '').trim();
+const num = (el: Element | null | undefined): number | null => {
+  const t = text(el);
+  if (!t) return null;
+  const v = Number(t);
+  return Number.isFinite(v) ? v : null;
+};
+
+function firstLine(value: string): string | null {
+  for (const line of value.split(/\r?\n/)) {
+    const t = line.replace(/\s+/g, ' ').trim();
+    if (t) return t;
+  }
+  return null;
+}
+
+function creditOfType(root: Element, type: string): string | null {
+  for (const credit of kids(root, 'credit')) {
+    if (kids(credit, 'credit-type').some((t) => text(t).toLowerCase() === type)) {
+      const words = firstLine(kids(credit, 'credit-words').map((w) => w.textContent ?? '').join('\n'));
+      if (words) return words;
+    }
+  }
+  return null;
+}
+
+function readTitle(root: Element): string | null {
+  return (
+    firstLine(kid(kid(root, 'work'), 'work-title')?.textContent ?? '') ??
+    firstLine(kid(root, 'movement-title')?.textContent ?? '') ??
+    creditOfType(root, 'title')
+  );
+}
+
+function readComposer(root: Element): string | null {
+  const creators = kids(kid(root, 'identification') ?? root, 'creator');
+  const composer = creators.find((c) => (c.getAttribute('type') ?? '').toLowerCase() === 'composer');
+  return firstLine(composer?.textContent ?? '') ?? creditOfType(root, 'composer');
+}
+
+const SYLLABIC = new Set(['single', 'begin', 'middle', 'end']);
+const JUMP_ATTRS = ['dacapo', 'dalsegno', 'segno', 'coda', 'tocoda', 'fine'];
+/** Enclosures that make a short direction a section letter. */
+const BOXES = new Set(['rectangle', 'square', 'oval', 'circle', 'bracket', 'triangle', 'diamond']);
+
+function endingNumbers(value: string | null): number[] {
+  const out = (value ?? '')
+    .split(/[\s,]+/)
+    .map((t) => Number(t))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  return out.length > 0 ? out : [1];
+}
+
+function readHarmony(el: Element, at: string): ReadHarmony {
+  const root = kid(el, 'root');
+  const kindEl = kid(el, 'kind');
+  const kind = text(kindEl) || 'major';
+  const bass = kid(el, 'bass');
+  const step = root ? text(kid(root, 'root-step')).toUpperCase() : '';
+  const bassStep = bass ? text(kid(bass, 'bass-step')).toUpperCase() : '';
+  return {
+    at,
+    step: kind === 'none' || !/^[A-G]$/.test(step) ? null : step,
+    alter: Math.round(num(kid(root, 'root-alter')) ?? 0),
+    kind,
+    degrees: kids(el, 'degree').flatMap((d) => {
+      const value = num(kid(d, 'degree-value'));
+      return value === null ? [] : [{ value, alter: Math.round(num(kid(d, 'degree-alter')) ?? 0) }];
+    }),
+    bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: Math.round(num(kid(bass, 'bass-alter')) ?? 0) } : null,
+  };
+}
+
+export function readMusicXml(doc: Document): ReadResult {
+  const root = doc.documentElement;
+  if (!root) return { ok: false, reason: 'notMusicXml' };
+  if (root.tagName === 'score-timewise') return { ok: false, reason: 'timewise' };
+  if (root.tagName !== 'score-partwise') return { ok: false, reason: 'notMusicXml' };
+
+  const part = kids(root, 'part').find((p) => p.getElementsByTagName('harmony').length > 0);
+  if (!part) return { ok: false, reason: 'noChords' };
+
+  const score: ReadScore = {
+    ok: true,
+    title: readTitle(root),
+    composer: readComposer(root),
+    fifths: 0,
+    mode: 'major',
+    transpose: null,
+    time: null,
+    tempoBpm: null,
+    measures: [],
+    verses: [],
+  };
+
+  let perQuarter = 1;
+  let barLength: { n: number; d: number } | null = null;
+  let keySeen = false;
+  const measureEls = kids(part, 'measure');
+  const hasPickup = measureEls[0]?.getAttribute('implicit') === 'yes';
+
+  measureEls.forEach((el, index) => {
+    const m: ReadMeasure = {
+      n: hasPickup ? index : index + 1,
+      len: null,
+      harmonies: [],
+      lyrics: {},
+      repeatForward: false,
+      repeatBackward: null,
+      endingStarts: [],
+      endingStop: false,
+      section: null,
+      texts: [],
+      time: null,
+      jump: false,
+    };
+    // The cursor and the furthest point reached, in divisions; `quarters` is the
+    // same furthest point in quarter notes, exact across a change of divisions.
+    let cursor = 0;
+    let reached = 0;
+    let lastNoteStart = 0;
+    const at = (divisions: number) => wholeNoteFraction(Math.max(0, divisions), perQuarter);
+
+    for (const child of kids(el)) {
+      switch (child.tagName) {
+        case 'attributes': {
+          const divisions = num(kid(child, 'divisions'));
+          if (divisions && divisions > 0) {
+            // Rescale what this bar has already counted to the new unit.
+            const scale = divisions / perQuarter;
+            cursor *= scale;
+            reached *= scale;
+            lastNoteStart *= scale;
+            perQuarter = divisions;
+          }
+          const key = kid(child, 'key');
+          if (key && !keySeen) {
+            keySeen = true;
+            score.fifths = Math.round(num(kid(key, 'fifths')) ?? 0);
+            score.mode = text(kid(key, 'mode')).toLowerCase() === 'minor' ? 'minor' : 'major';
+          }
+          const time = kid(child, 'time');
+          const beats = num(kid(time, 'beats'));
+          const beatType = num(kid(time, 'beat-type'));
+          if (beats && beatType) {
+            m.time = `${beats}/${beatType}`;
+            barLength = { n: beats, d: beatType };
+            if (score.time === null) score.time = m.time;
+          }
+          const transpose = kid(child, 'transpose');
+          if (transpose && score.transpose === null) {
+            const chromatic = Math.round(num(kid(transpose, 'chromatic')) ?? 0);
+            const octaves = Math.round(num(kid(transpose, 'octave-change')) ?? 0);
+            const diatonic = num(kid(transpose, 'diatonic'));
+            if (chromatic !== 0 || octaves !== 0) {
+              score.transpose = { chromatic: chromatic + 12 * octaves, diatonic: diatonic === null ? null : Math.round(diatonic) + 7 * octaves };
+            }
+          }
+          break;
+        }
+        case 'note': {
+          if (kid(child, 'grace')) break;
+          const duration = num(kid(child, 'duration')) ?? 0;
+          const inChord = kid(child, 'chord') !== null;
+          const start = inChord ? lastNoteStart : cursor;
+          for (const lyric of kids(child, 'lyric')) {
+            const words = kids(lyric, 'text').map((t) => t.textContent ?? '').join(' ').trim();
+            if (!words) continue;
+            const verse = lyric.getAttribute('number') ?? lyric.getAttribute('name') ?? '1';
+            const syllabic = text(kid(lyric, 'syllabic')).toLowerCase();
+            (m.lyrics[verse] ??= []).push({
+              at: at(start),
+              text: words,
+              syllabic: (SYLLABIC.has(syllabic) ? syllabic : 'single') as ReadSyllable['syllabic'],
+            });
+            if (!score.verses.includes(verse)) score.verses.push(verse);
+          }
+          if (!inChord) {
+            lastNoteStart = cursor;
+            cursor += duration;
+            reached = Math.max(reached, cursor);
+          }
+          break;
+        }
+        case 'backup':
+          cursor = Math.max(0, cursor - (num(kid(child, 'duration')) ?? 0));
+          break;
+        case 'forward':
+          cursor += num(kid(child, 'duration')) ?? 0;
+          reached = Math.max(reached, cursor);
+          break;
+        case 'harmony':
+          m.harmonies.push(readHarmony(child, at(cursor + (num(kid(child, 'offset')) ?? 0))));
+          break;
+        case 'direction': {
+          for (const type of kids(child, 'direction-type')) {
+            for (const mark of kids(type)) {
+              if (mark.tagName === 'rehearsal') {
+                const name = firstLine(mark.textContent ?? '');
+                if (name && m.section === null) m.section = name;
+              } else if (mark.tagName === 'words') {
+                const words = firstLine(mark.textContent ?? '');
+                if (!words) continue;
+                const boxed = BOXES.has((mark.getAttribute('enclosure') ?? '').toLowerCase());
+                if (boxed && words.length <= 3 && m.section === null) m.section = words;
+                else m.texts.push(words);
+              } else if (mark.tagName === 'metronome' && score.tempoBpm === null) {
+                const perMinute = Number.parseFloat(text(kid(mark, 'per-minute')));
+                if (Number.isFinite(perMinute) && perMinute > 0) score.tempoBpm = Math.round(perMinute);
+              } else if (mark.tagName === 'segno' || mark.tagName === 'coda') {
+                m.jump = true;
+              }
+            }
+          }
+          const sound = kid(child, 'sound');
+          if (sound) readSound(sound, m, score);
+          break;
+        }
+        case 'sound':
+          readSound(child, m, score);
+          break;
+        case 'barline': {
+          const repeat = kid(child, 'repeat');
+          const direction = repeat?.getAttribute('direction');
+          if (direction === 'forward') m.repeatForward = true;
+          if (direction === 'backward') {
+            const times = Number(repeat?.getAttribute('times'));
+            m.repeatBackward = Number.isInteger(times) && times > 1 ? times : 2;
+          }
+          const ending = kid(child, 'ending');
+          const type = ending?.getAttribute('type');
+          if (type === 'start') m.endingStarts.push(endingNumbers(ending!.getAttribute('number')));
+          if (type === 'stop' || type === 'discontinue') m.endingStop = true;
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    // A bar whose notes do not fill the time signature (a pickup, a split bar) says its length.
+    if (reached > 0 && barLength) {
+      const full = (barLength.n * 4 * perQuarter) / barLength.d;
+      if (Math.abs(reached - full) > 1e-6 && reached < full) m.len = at(reached);
+    }
+    score.measures.push(m);
+  });
+
+  return score;
+}
+
+function readSound(sound: Element, m: ReadMeasure, score: ReadScore): void {
+  if (JUMP_ATTRS.some((a) => sound.hasAttribute(a))) m.jump = true;
+  const tempo = Number.parseFloat(sound.getAttribute('tempo') ?? '');
+  if (score.tempoBpm === null && Number.isFinite(tempo) && tempo > 0) score.tempoBpm = Math.round(tempo);
+}
