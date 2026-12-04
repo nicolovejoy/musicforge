@@ -1,5 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { CHORDS_FIT_HALF_ROW_GAIN, barsPerRowAt, chooseChordsFit, squareDrawAt, type ChordsFitBlock } from './chordsViewFit';
+import {
+  CHORDS_FIT_HALF_ROW_GAIN,
+  CHORDS_FIT_MIN_SQUEEZE,
+  CHORDS_FIT_SAFETY,
+  barSqueezes,
+  barsPerRowAt,
+  chooseChordsFit,
+  fitMeasureWidth,
+  squareDrawAt,
+  type ChordsFitBlock,
+} from './chordsViewFit';
 import { paginateBlocks } from './printPagination';
 
 // The real packing, except where a test replaces it.
@@ -309,5 +319,95 @@ describe('squareDrawAt', () => {
 
   it('passes sizes it cannot judge through', () => {
     expect(squareDrawAt({ ...base, measureWidth: NaN, scale: 2 })).toEqual({ barsPerRow: 4, scale: 2 });
+  });
+});
+
+describe('fitMeasureWidth', () => {
+  const bars = (n: number, width: number) => Array.from({ length: n }, () => width);
+
+  it('no bars, or none with a width, is 0', () => {
+    expect(fitMeasureWidth([])).toBe(0);
+    expect(fitMeasureWidth([0, NaN, -5, Infinity])).toBe(0);
+  });
+
+  it('one bar, or bars all alike, is that width', () => {
+    expect(fitMeasureWidth([88])).toBe(88);
+    expect(fitMeasureWidth(bars(12, 100))).toBe(100);
+  });
+
+  it('a few crowded bars do not set the size: the bar at 85% of the chart does', () => {
+    expect(fitMeasureWidth([...bars(17, 100), ...bars(3, 120)])).toBe(100);
+    expect(fitMeasureWidth([10, 20, 30, 40, 50, 60, 70, 80, 90, 100])).toBe(90);
+  });
+
+  it('more than 15% of the bars crowded: the crowded width is the size', () => {
+    expect(fitMeasureWidth([...bars(16, 100), ...bars(4, 120)])).toBe(120);
+  });
+
+  it('never under the floor of the widest bar, so no bar condenses further', () => {
+    expect(fitMeasureWidth([...bars(19, 100), 200])).toBe(200 * CHORDS_FIT_MIN_SQUEEZE);
+  });
+
+  it('does not depend on the order of the bars, and skips unmeasured ones', () => {
+    expect(fitMeasureWidth([200, 0, ...bars(19, 100), NaN])).toBe(140);
+  });
+});
+
+describe('barSqueezes', () => {
+  it('a block whose bars all fit their track has no factors', () => {
+    expect(barSqueezes([[80, 100], [100]], 100, 1)).toEqual([undefined, undefined]);
+  });
+
+  it('a block with no bars (a label, a note) has none either', () => {
+    expect(barSqueezes([[], [150]], 100, 1)).toEqual([undefined, [0.646]]);
+  });
+
+  it('a crowded bar condenses to its track with the safety; its neighbours stay at 1', () => {
+    expect(barSqueezes([[100, 150, 60]], 100, 1)).toEqual([[1, 0.646, 1]]);
+    expect(0.646).toBeLessThanOrEqual((100 / 150) * CHORDS_FIT_SAFETY);
+  });
+
+  it('is judged at the drawn scale', () => {
+    // 60 * 1.5 = 90 fits a 100 track; 90 * 1.5 = 135 does not.
+    expect(barSqueezes([[60, 90]], 100, 1.5)).toEqual([[1, 0.718]]);
+    expect(barSqueezes([[60, 90]], 100, 1)).toEqual([undefined]);
+  });
+
+  it('the barline room does not condense, so the words and chords give up more', () => {
+    const [factors] = barSqueezes([[150]], 100, 1, 20);
+    expect(factors).toEqual([0.596]);
+    // The fixed part at full size plus the rest condensed is inside the track.
+    expect(20 + (150 - 20) * factors![0]).toBeLessThanOrEqual(100);
+  });
+
+  it('the fixed part scales with the type', () => {
+    const [factors] = barSqueezes([[90]], 100, 1.5, 20);
+    expect(20 * 1.5 + (90 - 20) * 1.5 * factors![0]).toBeLessThanOrEqual(100);
+    expect(factors![0]).toBeLessThan(1);
+  });
+
+  it('a bar exactly as wide as its track is left alone', () => {
+    expect(barSqueezes([[100]], 100, 1)).toEqual([undefined]);
+  });
+
+  it('an unmeasured bar is left at 1', () => {
+    expect(barSqueezes([[0, NaN, 150]], 100, 1)).toEqual([[1, 1, 0.646]]);
+  });
+
+  it('no track or no scale: nothing condenses', () => {
+    expect(barSqueezes([[150], [200]], 0, 1)).toEqual([undefined, undefined]);
+    expect(barSqueezes([[150]], 100, NaN)).toEqual([undefined]);
+  });
+
+  it('a track the barline room fills is left alone rather than given a nonsense factor', () => {
+    expect(barSqueezes([[150]], 20, 1, 20)).toEqual([undefined]);
+  });
+
+  it('sized by fitMeasureWidth, the widest bar condenses to about the floor and no further', () => {
+    const widths = [...Array.from({ length: 19 }, () => 100), 200];
+    const track = fitMeasureWidth(widths);
+    const [factors] = barSqueezes([widths], track, 1);
+    expect(factors![19]).toBeCloseTo(CHORDS_FIT_MIN_SQUEEZE * CHORDS_FIT_SAFETY, 3);
+    expect(factors!.slice(0, 19).every((f) => f === 1)).toBe(true);
   });
 });

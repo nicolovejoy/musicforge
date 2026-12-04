@@ -207,3 +207,41 @@ export function squareDrawAt(input: SquareDrawAtInput): { barsPerRow: number; sc
   const fits = contentWidth / (cols * measureWidth + COLUMN_GAP_BASE * (cols - 1));
   return { barsPerRow, scale: fits * CHORDS_FIT_SAFETY };
 }
+
+/** The share of a chart's bars the type is sized to hold at full size; the rest may condense. */
+export const CHORDS_FIT_FULL_SIZE_SHARE = 0.85;
+/** A crowded bar condenses to no less than this. */
+export const CHORDS_FIT_MIN_SQUEEZE = 0.7;
+
+/**
+ * The bar width the type is sized to (Nico, 2026-12-03: one crowded bar set
+ * the size of a whole chart). The bar at CHORDS_FIT_FULL_SIZE_SHARE of the
+ * chart's bars by width, so at least that share draw at full size, and never
+ * less than CHORDS_FIT_MIN_SQUEEZE of the widest, so no bar condenses further.
+ */
+export function fitMeasureWidth(widths: number[]): number {
+  const sorted = widths.filter(usable).sort((a, b) => a - b);
+  if (sorted.length === 0) return 0;
+  const typical = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * CHORDS_FIT_FULL_SIZE_SHARE) - 1)];
+  return Math.max(typical, sorted[sorted.length - 1] * CHORDS_FIT_MIN_SQUEEZE);
+}
+
+/**
+ * Each bar's type factor at the drawn scale: 1 when the bar fits its track,
+ * else what brings it inside, with the fit's safety. `fixed` is the part of
+ * a bar's width that does not condense (the barline's room), at scale 1.
+ * By block, as `barWidths`.
+ */
+export function barSqueezes(barWidths: number[][], track: number, scale: number, fixed = 0): (number[] | undefined)[] {
+  if (!usable(track) || !usable(scale)) return barWidths.map(() => undefined);
+  const room = track - fixed * scale;
+  return barWidths.map((bars) => {
+    if (bars.length === 0) return undefined;
+    const factors = bars.map((w) => {
+      if (!usable(w) || w * scale <= track) return 1;
+      const content = (w - fixed) * scale;
+      return content > 0 && room > 0 ? floor3((room / content) * CHORDS_FIT_SAFETY) : 1;
+    });
+    return factors.some((f) => f < 1) ? factors : undefined;
+  });
+}
