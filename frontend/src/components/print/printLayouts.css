@@ -256,6 +256,34 @@
 }
 .sb-acc {
   font-size: 0.92em;
+  /* Futura has no flat or sharp: the fallback's glyph comes with wide side
+     bearings and stood apart from its letter ("E ♭"). */
+  margin-left: -0.17em;
+  margin-right: -0.07em;
+}
+/* A slash chord on the diagonal (Nico, 2026-12-03): the chord a little above
+   its line, the bass note smaller and below it, a slash at about 45 degrees
+   between. All three are shifted, not resized in the flow, so the chord line
+   is as tall as it was. */
+.sb-slash-upper {
+  position: relative;
+  top: -0.16em;
+}
+.sb-slash-mark {
+  display: inline-block;
+  font-weight: 400;
+  margin: 0 -0.04em;
+  transform: translateY(0.06em) rotate(24deg);
+}
+/* A held beat ("/" alone in a slot): a light stroke, plainly not a chord. */
+.sb-beat-slash {
+  font-weight: 400;
+  color: rgba(23, 19, 15, 0.4);
+}
+.sb-slash-bass {
+  position: relative;
+  top: 0.24em;
+  font-size: 0.86em;
 }
 .sb-lyric {
   font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Athelas, Georgia, 'Times New Roman', serif;
@@ -512,4 +540,17 @@
    chart fits one phone page anyway. */
 .sbv-phone .sb-stage {
   justify-content: flex-start;
+}
+
+/* A crowded bar condensed to its track (SongbookLine `squeeze`): its chords
+   and words draw at --sb-squeeze of their size. The barline keeps its own. */
+.sb-square .sb-square-measure {
+  font-size: calc(1em * var(--sb-squeeze, 1));
+}
+.sb-square .sb-square-measure > .sb-bar,
+.sb-square .sb-square-measure > .sb-square-lead {
+  font-size: calc(1em / var(--sb-squeeze, 1));
+}
+.sb-square .sb-square-measure .sb-chord-static {
+  font-size: calc(1.8 * var(--sb-unit, 1cqw) * var(--sb-scale, 1) * var(--sb-squeeze, 1));
 }

@@ -64,7 +64,7 @@ import {
 } from '@/lib/songbookGeometry';
 import { barlinesShown, type BarlineStyle } from '@/lib/songbookBarlines';
 import { textStepFactor } from '@/lib/songbookTextStep';
-import { chooseChordsFit, squareDrawAt, type ChordsFit } from '@/lib/chordsViewFit';
+import { CHORDS_FIT_MIN_SCALE, CHORDS_FIT_SAFETY, barSqueezes, chooseChordsFit, fitMeasureWidth, squareDrawAt, type ChordsFit } from '@/lib/chordsViewFit';
 import { splitNumeralRoot } from '@/lib/chordNumerals';
 import { PAGE_WIDTH_PX } from './printPageConstants';
 
@@ -96,6 +96,9 @@ export interface SongbookLayout {
   columns?: number;
   /** Square rows only (#1087): the bars in each grid row. */
   barsPerRow?: number;
+  /** Square rows only: by block index, each bar's type factor (1, or under 1
+   *  for a crowded bar condensed to its track). Absent for a block with none. */
+  squeezes?: (number[] | undefined)[];
 }
 
 export interface SongbookLayoutOptions {
@@ -129,6 +132,8 @@ interface SquareChoice {
   fit: ChordsFit;
   measureWidth: number;
   columnBudget: number;
+  /** By block index: each bar's width at scale 1, barline and margins included. */
+  barWidths: number[][];
 }
 
 type SbFlatBlock =
@@ -154,30 +159,41 @@ function splitAccidental(root: string): [string, string] {
   return m ? [m[1], m[2] ?? ''] : [root, ''];
 }
 
+/** A slash chord is set on the diagonal, as a hand-written lead sheet sets it
+ *  (Nico, 2026-12-03): the chord raised a little, a slash at about 45 degrees,
+ *  the bass note smaller and dropped below the baseline (`.sb-slash-*`,
+ *  printLayouts.css). The text is unchanged ("E♭/B♭"). */
+function sbSlashChord(upper: ReactNode, bass: string): ReactNode {
+  const [letter, acc] = splitAccidental(bass);
+  return (
+    <>
+      <span className="sb-slash-upper">{upper}</span>
+      <span className="sb-slash-mark">/</span>
+      <span className="sb-slash-bass">
+        {letter}
+        {acc && <span className="sb-acc">{acc}</span>}
+      </span>
+    </>
+  );
+}
+
 function sbChordNode(chord: PrintChordDisplay): ReactNode {
+  // A bare "/" is a beat the chord before it is held for, not a chord: drawn
+  // light so it is not read as a slash chord missing its notes (Nico, 2026-12-03).
+  if (chord.root === '/' && !chord.quality && !chord.bass) return <span className="sb-beat-slash">/</span>;
   // #1074: a numeral root carries its accidental in front ("♭VII"), drawn at
   // the same reduced size as a letter root's.
   const numeral = splitNumeralRoot(chord.root);
-  if (numeral) {
-    const [acc, degree] = numeral;
-    return (
-      <>
-        {acc && <span className="sb-acc">{acc}</span>}
-        {degree}
-        {chord.quality && <sup>{chord.quality}</sup>}
-        {chord.bass && <>/{chord.bass}</>}
-      </>
-    );
-  }
-  const [letter, acc] = splitAccidental(chord.root);
-  return (
+  const [letter, acc] = numeral ? [numeral[1], numeral[0]] : splitAccidental(chord.root);
+  const upper = (
     <>
+      {numeral && acc && <span className="sb-acc">{acc}</span>}
       {letter}
-      {acc && <span className="sb-acc">{acc}</span>}
+      {!numeral && acc && <span className="sb-acc">{acc}</span>}
       {chord.quality && <sup>{chord.quality}</sup>}
-      {chord.bass && <>/{chord.bass}</>}
     </>
   );
+  return chord.bass ? sbSlashChord(upper, chord.bass) : upper;
 }
 
 /** Whether `next` continues the previous cell's word: no space before it and
@@ -205,7 +221,7 @@ interface RowInteraction {
   onRowTap?: (measureStart: number) => void;
 }
 
-function SongbookLine({ row, showBarlines, interaction, square }: {
+function SongbookLine({ row, showBarlines, interaction, square, squeeze }: {
   row: Extract<PrintRow, { kind: 'line' }>;
   showBarlines?: boolean;
   interaction?: RowInteraction;
@@ -213,6 +229,8 @@ function SongbookLine({ row, showBarlines, interaction, square }: {
    *  a grid cell of the row (`.sb-square`, printLayouts.css). Off, the row's
    *  markup is exactly what it was before square rows existed. */
   square?: boolean;
+  /** Square rows only: each bar's type factor; under 1 condenses a crowded bar. */
+  squeeze?: number[];
 }) {
   const mark = interaction?.markedRow && interaction.markedRow.measureStart === row.measureStart ? interaction.markedRow.kind : null;
   const tap = interaction?.onRowTap;
@@ -286,7 +304,12 @@ function SongbookLine({ row, showBarlines, interaction, square }: {
         const start = offset;
         offset += bar.length;
         return (
-          <span key={`m${b}`} className="sb-square-measure" data-measure="">
+          <span
+            key={`m${b}`}
+            className="sb-square-measure"
+            data-measure=""
+            style={squeeze && squeeze[b] < 1 ? { ['--sb-squeeze' as string]: squeeze[b] } : undefined}
+          >
             {/* A bar with no barline of its own (a row's first) keeps the
                 barline's room, unseen, so its chords start where every other
                 bar's do: the bars of one track line up when a row wraps. */}
@@ -320,7 +343,7 @@ function SongbookLine({ row, showBarlines, interaction, square }: {
   );
 }
 
-function renderSongbookBlock(block: SbFlatBlock, key: number, showBarlines?: boolean, interaction?: RowInteraction, square?: boolean): ReactNode {
+function renderSongbookBlock(block: SbFlatBlock, key: number, showBarlines?: boolean, interaction?: RowInteraction, square?: boolean, squeeze?: number[]): ReactNode {
   switch (block.kind) {
     case 'label':
       return <div key={key} className="sb-slug" data-block>{block.text}</div>;
@@ -330,7 +353,7 @@ function renderSongbookBlock(block: SbFlatBlock, key: number, showBarlines?: boo
       if (block.row.kind === 'note') {
         return <div key={key} className="sb-note" data-block>{block.row.text}</div>;
       }
-      return <SongbookLine key={key} row={block.row} showBarlines={showBarlines} interaction={interaction} square={square} />;
+      return <SongbookLine key={key} row={block.row} showBarlines={showBarlines} interaction={interaction} square={square} squeeze={squeeze} />;
   }
 }
 
@@ -368,6 +391,7 @@ function renderKeptBlocks(
   showBarlines?: boolean,
   interaction?: RowInteraction,
   square?: boolean,
+  squeezes?: (number[] | undefined)[],
 ): ReactNode[] {
   const out: ReactNode[] = [];
   for (let k = 0; k < idxs.length; k++) {
@@ -380,12 +404,12 @@ function renderKeptBlocks(
       while (last + 1 < idxs.length && idxs[last + 1] === idxs[last] + 1 && idxs[last + 1] < end) last++;
       out.push(
         <div key={`keep-${i}`} className="sb-keep">
-          {idxs.slice(k, last + 1).map(j => renderSongbookBlock(blocks[j], j, showBarlines, interaction, square))}
+          {idxs.slice(k, last + 1).map(j => renderSongbookBlock(blocks[j], j, showBarlines, interaction, square, squeezes?.[j]))}
         </div>,
       );
       k = last;
     } else {
-      out.push(renderSongbookBlock(blocks[i], i, showBarlines, interaction, square));
+      out.push(renderSongbookBlock(blocks[i], i, showBarlines, interaction, square, squeezes?.[i]));
     }
   }
   return out;
@@ -496,6 +520,9 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
   const naturalRef = useRef<HTMLDivElement>(null);
   const fittedRef = useRef<HTMLDivElement>(null);
   const [squareChoice, setSquareChoice] = useState<SquareChoice | null>(null);
+  // A smaller scale found from the drawn heights, when the fit's own spilled
+  // onto a second page that a legible size avoids. Tried once per choice.
+  const [squareRefine, setSquareRefine] = useState<{ choice: SquareChoice; scale: number } | null>(null);
   // The most bars in any row: the natural pass lays every row out on one line.
   const widestRow = useMemo(
     () => Math.max(1, ...blocks.map(b => (b.kind === 'row' && b.row.kind === 'line' ? splitRowIntoMeasures(b.row.cells).length : 0))),
@@ -512,12 +539,24 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
         barsPerRow: choice.fit.barsPerRow,
         measureWidth: choice.measureWidth,
         contentWidth: contentWidth(geometry),
-        scale: choice.fit.scale * factor,
+        scale: (squareRefine && squareRefine.choice === choice ? squareRefine.scale : choice.fit.scale) * factor,
       })
     : null;
   const squareScale = drawn?.scale ?? null;
   const squareColumns = choice?.fit.columns ?? null;
   const squareBars = drawn?.barsPerRow ?? null;
+  const squeezes = useMemo(
+    () => (choice && squareScale !== null && squareColumns !== null && squareBars !== null
+      ? barSqueezes(
+          choice.barWidths,
+          columnWidth({ ...geometry, columns: squareColumns }, squareScale) / squareBars,
+          squareScale,
+          // The barline's room (`.sb-bar`: 0.7em of margins and a 1px rule at the row's 2 units), drawn or unseen.
+          showBarlines ? 0.7 * 2 * SONGBOOK_UNIT_PX + 1 : 0,
+        )
+      : undefined),
+    [choice, squareScale, squareColumns, squareBars, geometry, showBarlines],
+  );
 
   useLayoutEffect(() => {
     if (!square) return;
@@ -531,10 +570,13 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
       keepWithNext: b.kind === 'label',
     }));
     // Each bar at its max-content width (`.sb-square-natural`), barline and margins included.
-    const measureWidth = Math.max(0, ...Array.from(natural.querySelectorAll<HTMLElement>('[data-measure]')).map(m => m.getBoundingClientRect().width));
+    const barWidths = blocks.map((_, i) =>
+      els[i] ? Array.from(els[i].querySelectorAll<HTMLElement>(':scope > [data-measure]')).map(m => m.getBoundingClientRect().width) : []);
+    // The width the type is sized to: a few crowded bars condense to it.
+    const measureWidth = fitMeasureWidth(barWidths.flat());
     const fit = chooseChordsFit({ blocks: fitBlocks, measureWidth, contentWidth: contentWidth(geometry), columnBudget, maxColumns: geometry.columns });
     // Measured from the DOM after layout, so this cannot be derived during render.
-    setSquareChoice({ blocks, geometry, showBarlines, fit, measureWidth, columnBudget });
+    setSquareChoice({ blocks, geometry, showBarlines, fit, measureWidth, columnBudget, barWidths });
   }, [square, blocks, geometry, showBarlines]);
 
   useLayoutEffect(() => {
@@ -552,6 +594,27 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
     const packOpts = { columns: squareColumns, preferredBreakTolerance: SONGBOOK_SECTION_BREAK_TOLERANCE };
     const wholeSections = keepSectionsWhole(paginationBlocks, choice.columnBudget, packOpts);
     const pages = paginateBlocks(paginationBlocks, [choice.columnBudget], { ...packOpts, wholeSections });
+    // The fit's arithmetic said this chart pages, or fits, at this scale; the
+    // drawn heights are the truth. Two pages where a smaller legible size
+    // gives one: draw again at the largest such size, judged from these
+    // heights (type only shrinks from here, so heights only shrink with it).
+    if (pages.length > 1 && factor === 1 && !(squareRefine && squareRefine.choice === choice)) {
+      const onePageAt = (t: number) =>
+        paginateBlocks(paginationBlocks.map(b => ({ ...b, height: b.height * (t / squareScale) })), [choice.columnBudget], packOpts).length === 1;
+      if (squareScale > CHORDS_FIT_MIN_SCALE && onePageAt(CHORDS_FIT_MIN_SCALE)) {
+        let lo = CHORDS_FIT_MIN_SCALE;
+        let hi = squareScale;
+        for (let i = 0; i < 12; i++) {
+          const mid = (lo + hi) / 2;
+          if (onePageAt(mid)) lo = mid;
+          else hi = mid;
+        }
+        // Found from the DOM's measured heights, so this cannot be derived during render.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSquareRefine({ choice, scale: Math.max(CHORDS_FIT_MIN_SCALE, lo * CHORDS_FIT_SAFETY) });
+        return;
+      }
+    }
     setLayout({
       scale: squareScale,
       pages,
@@ -561,8 +624,9 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
       wholeSections,
       columns: squareColumns,
       barsPerRow: squareBars,
+      squeezes,
     });
-  }, [choice, squareScale, squareColumns, squareBars, blocks]);
+  }, [choice, squareScale, squareColumns, squareBars, blocks, squeezes, factor, squareRefine]);
 
   useLayoutEffect(() => {
     if (square) return;
@@ -735,12 +799,12 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
               ['--sb-bars-per-row' as string]: squareBars,
             }}
           >
-            {blocks.map((b, i) => renderSongbookBlock(b, i, showBarlines, undefined, true))}
+            {blocks.map((b, i) => renderSongbookBlock(b, i, showBarlines, undefined, true, squeezes?.[i]))}
           </div>
         </div>
       )}
     </>
-  ), [blocks, geometry, alt, showBarlines, factor, stepped, chartTitle, metaParts, footerText, steps, ladder, measureClassName, square, widestRow, squareScale, squareColumns, squareBars]);
+  ), [blocks, geometry, alt, showBarlines, factor, stepped, chartTitle, metaParts, footerText, steps, ladder, measureClassName, square, widestRow, squareScale, squareColumns, squareBars, squeezes]);
 
   return { measurers, layout };
 }
@@ -829,7 +893,7 @@ export function SongbookSheet({ chart, layout, pageIndex, geometry, showBarlines
             data-block-heights={pageBlockIdxs.map(i => layout.blockHeights[i] ?? 0).join(',')}
             data-whole-sections={layout.wholeSections ? 'true' : 'false'}
           >
-            {renderKeptBlocks(pageBlockIdxs, blocks, wholeEnds, bars, { markedRow, onRowTap }, !!squareRows)}
+            {renderKeptBlocks(pageBlockIdxs, blocks, wholeEnds, bars, { markedRow, onRowTap }, !!squareRows, squareRows ? layout.squeezes : undefined)}
           </div>
         </div>
         {pageIndex === layout.pages.length - 1 && <SongbookFooter text={songbookFooterText(updatedAt)} />}
