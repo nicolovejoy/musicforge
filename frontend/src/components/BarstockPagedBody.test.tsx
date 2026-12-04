@@ -744,7 +744,7 @@ describe('BarstockPagedBody square rows (#1087)', () => {
     const cols = sheet.querySelector('.sb-columns') as HTMLElement;
     // happy-dom measures every bar at 0 wide, so the fit keeps its guard: four bars a row.
     expect(cols.style.getPropertyValue('--sb-bars-per-row')).toBe('4');
-    expect(sheet.querySelectorAll('.sb-line > [data-measure]')).toHaveLength(4);
+    expect(sheet.querySelector('.sb-interlude-row')!.querySelectorAll(':scope > [data-measure]')).toHaveLength(4);
   });
 
   it('without squareRows the sheet is not square', () => {

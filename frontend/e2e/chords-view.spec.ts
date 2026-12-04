@@ -176,6 +176,11 @@ interface FitReport {
   firstTwoRowsBarWidths: number[];
   barsPerRow: number;
   firstChordFontPx: number;
+  /** The running lines of words under the rows, and any that leave their row. */
+  wordLines: number;
+  wordsOutsideRow: string[];
+  /** Bars that hold a lyric: none, since a row's words read beneath it. */
+  lyricsInBars: number;
 }
 
 /** The square page's geometry, read from the real layout of the visible page. */
@@ -199,6 +204,9 @@ async function readFit(page: Page): Promise<FitReport> {
       firstTwoRowsBarWidths: [] as number[],
       barsPerRow,
       firstChordFontPx: parseFloat(getComputedStyle(sheet.querySelector('.sb-chord')!).fontSize),
+      wordLines: sheet.querySelectorAll('.sb-square-words').length,
+      wordsOutsideRow: [] as string[],
+      lyricsInBars: sheet.querySelectorAll('[data-measure] .sb-lyric').length,
     };
     const offsets = new Map<number, number[]>();
     rows.forEach((row, r) => {
@@ -206,6 +214,10 @@ async function readFit(page: Page): Promise<FitReport> {
       const box = row.getBoundingClientRect();
       if (box.top < stage.top - 1 || box.bottom > stage.bottom + 1 || box.left < stage.left - 1 || box.right > stage.right + 1) {
         report.rowsOutsideStage.push(id);
+      }
+      for (const words of Array.from(row.querySelectorAll<HTMLElement>(':scope > .sb-square-words'))) {
+        const text = words.firstElementChild!.getBoundingClientRect();
+        if (text.left < box.left - 1 || text.right > box.right + 1 || text.bottom > box.bottom + 1) report.wordsOutsideRow.push(`${id}: "${words.textContent}"`);
       }
       const bars = Array.from(row.querySelectorAll<HTMLElement>(':scope > [data-measure]'));
       const byLine = new Map<number, number>();
@@ -262,6 +274,7 @@ function expectSquare(fit: FitReport) {
   expect(fit.rowsOutsideStage).toEqual([]);
   expect(fit.misalignedTracks).toEqual([]);
   expect(fit.offBeatChords).toEqual([]);
+  expect(fit.wordsOutsideRow).toEqual([]);
   // The hidden passes measure in the font the sheet draws with.
   expect(fit.passFont).toBe(fit.sheetFont);
   const widths = fit.firstTwoRowsBarWidths;
@@ -375,7 +388,12 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
       await expect(sheet).toContainText('Fish');
       // A settled page: its size stops changing.
       await settle(page);
-      expectSquare(await readFit(page));
+      const withWords = await readFit(page);
+      expectSquare(withWords);
+      // With words, the bars are the same beat grids and each row's words read beneath it.
+      expect(withWords.beatGrids).toBeGreaterThan(0);
+      expect(withWords.wordLines).toBeGreaterThan(0);
+      expect(withWords.lyricsInBars).toBe(0);
       await page.mouse.move(1, vp.height - 1);
       await fitShot(page, `lyrics-on-${vp.name}.png`);
 
