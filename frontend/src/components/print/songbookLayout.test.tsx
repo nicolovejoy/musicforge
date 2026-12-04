@@ -636,8 +636,10 @@ Oh ^when I ^wake ^up at^tention ^alone^, there
 `;
   const SQUARE = { barsPerRow: 4, columns: 1 };
 
+  /** The row with words (section A's). A square row is a beat grid whether or
+   *  not it has words, so both rows carry the chords-only row's class. */
   function lineRow(container: HTMLElement): HTMLElement {
-    return container.querySelector<HTMLElement>('.sb-sheet .sb-line')!;
+    return container.querySelector<HTMLElement>('.sb-sheet .sb-interlude-row')!;
   }
 
   it('the sheet is marked, sets the bars per row, and lays out squareRows.columns', () => {
@@ -666,23 +668,38 @@ Oh ^when I ^wake ^up at^tention ^alone^, there
     const bars = Array.from(row.querySelectorAll<HTMLElement>(':scope > [data-measure]'));
     expect(bars).toHaveLength(4);
     expect(bars.every(b => b.tagName === 'SPAN' && b.className === 'sb-square-measure')).toBe(true);
-    // Every child of the row is a bar: no cell, barline or space outside one.
-    expect(Array.from(row.childNodes).every(n => n instanceof HTMLElement && n.hasAttribute('data-measure'))).toBe(true);
+    // The row's children are its bars, then its words: no cell, barline or space outside a bar.
+    const kids = Array.from(row.childNodes);
+    expect(kids.every(n => n instanceof HTMLElement)).toBe(true);
+    expect(kids.slice(0, 4).every(n => (n as HTMLElement).hasAttribute('data-measure'))).toBe(true);
+    expect(kids.slice(4).map(n => (n as HTMLElement).className)).toEqual(['sb-square-words']);
     const chordsIn = (b: HTMLElement) => Array.from(b.querySelectorAll('.sb-chord')).map(c => c.textContent);
     expect(bars.map(chordsIn)).toEqual([['C', 'G'], ['F'], ['Am', 'D7'], ['G']]);
-    // The leading lyric rides in the first bar.
-    expect(bars[0].querySelector('.sb-cell')!.textContent).toBe('Oh');
+    // A bar holds chords only, one beat-grid cell each; the leading lyric is in the words.
+    expect(bars.map(b => b.querySelector('.sb-square-beats')!.getAttribute('data-beats'))).toEqual(['2', '1', '2', '1']);
+    expect(row.querySelector('[data-measure] .sb-lyric')).toBeNull();
   });
 
-  it('spaces between words stay inside a bar; the plain row reads the same words', () => {
+  it('a row\'s words read as one running line under its bars; the plain row keeps them under their chords', () => {
     const chart = build(FOUR_BARS);
     const square = render(<Harness chart={chart} squareRows={SQUARE} />);
     const bars = Array.from(lineRow(square.container).querySelectorAll<HTMLElement>(':scope > [data-measure]'));
-    // "at^tention" and "alone^, there" continue across a barline with no space.
-    expect(bars.map(b => b.textContent)).toEqual(['Oh Cwhen I Gwake', 'Fup at', 'Amtention D7alone', 'G, there']);
+    expect(bars.map(b => b.textContent)).toEqual(['CG', 'F', 'AmD7', 'G']);
+    // "at^tention" and "alone^, there" continue with no space.
+    const words = Array.from(lineRow(square.container).querySelectorAll('.sb-square-words'));
+    expect(words.map(w => w.textContent)).toEqual(['Oh when I wake up attention alone, there']);
     square.unmount();
+    // Two bars a row: the words are cut where the grid wraps, each line after its bars.
+    const two = render(<Harness chart={chart} squareRows={{ barsPerRow: 2, columns: 1 }} />);
+    const kids = Array.from(lineRow(two.container).children);
+    expect(kids.map(k => (k.hasAttribute('data-measure') ? 'bar' : k.textContent))).toEqual(['bar', 'bar', 'Oh when I wake up at', 'bar', 'bar', 'tention alone, there']);
+    two.unmount();
+    // A row with no words has no words line.
+    const none = render(<Harness chart={chart} squareRows={SQUARE} />);
+    expect(none.container.querySelectorAll('.sb-sheet .sb-interlude-row')[1].querySelector('.sb-square-words')).toBeNull();
+    none.unmount();
     const plain = render(<Harness chart={chart} />);
-    expect(lineRow(plain.container).textContent).toBe('Oh Cwhen I Gwake Fup atAmtention D7aloneG, there');
+    expect(plain.container.querySelector('.sb-sheet .sb-line')!.textContent).toBe('Oh Cwhen I Gwake Fup atAmtention D7aloneG, there');
   });
 
   it('a barline, when drawn, is the first child of its bar; the first bar has none', () => {
@@ -704,7 +721,7 @@ Oh ^when I ^wake ^up at^tention ^alone^, there
 
   it('an instrumental row is wrapped per bar too', () => {
     const { container } = render(<Harness chart={build(FOUR_BARS)} squareRows={SQUARE} barlineStyle="full" />);
-    const row = container.querySelector<HTMLElement>('.sb-sheet .sb-interlude-row')!;
+    const row = container.querySelectorAll<HTMLElement>('.sb-sheet .sb-interlude-row')[1];
     const bars = Array.from(row.querySelectorAll<HTMLElement>(':scope > [data-measure]'));
     expect(bars.map(b => b.querySelector('.sb-chord')!.textContent)).toEqual(['C', 'F', 'G', 'C']);
     expect(bars.slice(1).every(b => b.firstElementChild!.classList.contains('sb-bar'))).toBe(true);
@@ -804,7 +821,7 @@ describe('the square fit (#1087)', () => {
   /** The hidden passes that hold every line row of `rows`. */
   function fullPasses(container: HTMLElement, rows: number): HTMLElement[] {
     return Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]'))
-      .filter(el => el.querySelectorAll('.sb-line').length === rows);
+      .filter(el => el.querySelectorAll('.sb-line, .sb-interlude-row').length === rows);
   }
 
   it('eight four-bar rows on a letter page: one column, four bars a row, type larger than full size, one page', () => {
@@ -939,7 +956,7 @@ describe('the square fit (#1087)', () => {
       expect(captured.layout).toEqual(expected);
       expect(captured.layout!.pages.flat()).toEqual([0, 1, 2, 3, 4]);
       expect(captured.layout!.scale).toBeGreaterThan(before);
-      expect(container.querySelector('.sb-square-natural')!.querySelectorAll('.sb-line')).toHaveLength(4);
+      expect(container.querySelector('.sb-square-natural')!.querySelectorAll('.sb-interlude-row')).toHaveLength(4);
     });
 
     it('a new geometry is fitted afresh', () => {

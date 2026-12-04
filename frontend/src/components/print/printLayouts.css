@@ -502,6 +502,36 @@
   margin-right: 0.3em;
 }
 
+/* A row's words in the chords view: one running line under each grid row of
+   chords, across every track, in the lyric face at the row's size. They are
+   not under their chords and never condense with a crowded bar (Nico,
+   2026-12-03). `width: 0; min-width: 100%` keeps the line out of the tracks'
+   sizing, so the natural pass still reads each bar at its chords' width. */
+.sb-square .sb-square-words {
+  grid-column: 1 / -1;
+  width: 0;
+  min-width: 100%;
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Athelas, Georgia, 'Times New Roman', serif;
+  font-size: calc(2 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+  line-height: 1.15;
+  margin-top: -0.1em;
+}
+/* Words longer than the row wrap, and the last line then sits at the right
+   (Nico's ask). An inline block is only as wide as one line of words, so a
+   line that fits stays at the left. */
+.sb-square .sb-square-words-text {
+  display: inline-block;
+  max-width: 100%;
+  text-align: left;
+  text-align-last: right;
+}
+/* The natural pass draws a row's bars on one line, wider than any real row:
+   its words stay on one line too, so the row is measured one line of words tall. */
+.sb-square .sb-square-natural .sb-square-words {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
 /* The paged viewer's page: any shape, scaled to the screen by --sbv-scale.
    .sbv-page-wrap reserves the scaled box; .sbv-page is the true-size page. */
 .sbv-page-wrap {

@@ -66,6 +66,7 @@ import { barlinesShown, type BarlineStyle } from '@/lib/songbookBarlines';
 import { textStepFactor } from '@/lib/songbookTextStep';
 import { CHORDS_FIT_MIN_SCALE, CHORDS_FIT_SAFETY, barSqueezes, chooseChordsFit, fitMeasureWidth, squareDrawAt, type ChordsFit } from '@/lib/chordsViewFit';
 import { splitNumeralRoot } from '@/lib/chordNumerals';
+import { gridRows, runningWords } from '@/lib/chordsViewWords';
 import { PAGE_WIDTH_PX } from './printPageConstants';
 
 /** A block's height in the flow: its border box plus its own margins, which
@@ -221,7 +222,7 @@ interface RowInteraction {
   onRowTap?: (measureStart: number) => void;
 }
 
-function SongbookLine({ row, showBarlines, interaction, square, squeeze }: {
+function SongbookLine({ row, showBarlines, interaction, square, squeeze, barsPerRow }: {
   row: Extract<PrintRow, { kind: 'line' }>;
   showBarlines?: boolean;
   interaction?: RowInteraction;
@@ -231,6 +232,9 @@ function SongbookLine({ row, showBarlines, interaction, square, squeeze }: {
   square?: boolean;
   /** Square rows only: each bar's type factor; under 1 condenses a crowded bar. */
   squeeze?: number[];
+  /** Square rows only: the bars in a grid row, so a row's words are cut where
+   *  the grid wraps. Absent (the natural pass), the row's words are one line. */
+  barsPerRow?: number;
 }) {
   const mark = interaction?.markedRow && interaction.markedRow.measureStart === row.measureStart ? interaction.markedRow.kind : null;
   const tap = interaction?.onRowTap;
@@ -297,53 +301,59 @@ function SongbookLine({ row, showBarlines, interaction, square, squeeze }: {
       </span>
     </Fragment>
   );
-  // Cell indexes stay the row's own (keys, and `joinsNext` reads the row's next cell).
-  let offset = 0;
-  const content = square
-    ? splitRowIntoMeasures(row.cells).map((bar, b) => {
-        const start = offset;
-        offset += bar.length;
-        return (
-          <span
-            key={`m${b}`}
-            className="sb-square-measure"
-            data-measure=""
-            style={squeeze && squeeze[b] < 1 ? { ['--sb-squeeze' as string]: squeeze[b] } : undefined}
-          >
-            {/* A bar with no barline of its own (a row's first) keeps the
-                barline's room, unseen, so its chords start where every other
-                bar's do: the bars of one track line up when a row wraps. */}
-            {showBarlines && !bar[0]?.barBefore && <span className="sb-square-lead" aria-hidden="true" />}
-            {instrumental ? (
-              <>
-                {/* A chords-only bar is a beat grid: every chord takes an
-                    equal share of the bar, so a chord on beat 3 stands
-                    under the beat 3 of the bar above (`.sb-square-beats`).
-                    The barline stays outside the grid, as the bar's first
-                    child. */}
-                {showBarlines && bar[0]?.barBefore && <span className="sb-bar" aria-hidden="true" />}
-                <span className="sb-square-beats" data-beats={bar.length}>
-                  {bar.map((cell, j) => (
-                    <span key={start + j} className="sb-cell">
-                      {cell.chord && <span className="sb-chord sb-chord-static">{sbChordNode(cell.chord)}</span>}
-                    </span>
-                  ))}
-                </span>
-              </>
-            ) : bar.map((cell, j) => renderCell(cell, start + j, j === 0))}
+  // Square rows (the chords view): every bar is a beat grid of its chords, at
+  // one size whether or not the row has words, and a row's words read beneath
+  // each grid row as one running line (`.sb-square-words`), never under their
+  // chords and never condensed (Nico, 2026-12-03).
+  const squareBar = (bar: PrintCell[], b: number) => (
+    <span
+      key={`m${b}`}
+      className="sb-square-measure"
+      data-measure=""
+      style={squeeze && squeeze[b] < 1 ? { ['--sb-squeeze' as string]: squeeze[b] } : undefined}
+    >
+      {/* A bar with no barline of its own (a row's first) keeps the
+          barline's room, unseen, so its chords start where every other
+          bar's do: the bars of one track line up when a row wraps. */}
+      {showBarlines && !bar.some(c => c.barBefore) && <span className="sb-square-lead" aria-hidden="true" />}
+      {/* Every chord takes an equal share of the bar, so a chord on beat 3
+          stands under the beat 3 of the bar above (`.sb-square-beats`).
+          The barline stays outside the grid, as the bar's first child. */}
+      {showBarlines && bar.some(c => c.barBefore) && <span className="sb-bar" aria-hidden="true" />}
+      <span className="sb-square-beats" data-beats={bar.filter(c => c.chord).length}>
+        {bar.map((cell, j) => cell.chord && (
+          <span key={j} className="sb-cell">
+            <span className="sb-chord sb-chord-static">{sbChordNode(cell.chord)}</span>
           </span>
-        );
-      })
-    : row.cells.map((cell, i) => renderCell(cell, i, i === 0));
+        ))}
+      </span>
+    </span>
+  );
+  let content: ReactNode;
+  if (square) {
+    const bars = splitRowIntoMeasures(row.cells);
+    let b = 0;
+    content = gridRows(bars, barsPerRow).map((run, r) => {
+      const words = instrumental ? '' : runningWords(run);
+      return (
+        <Fragment key={`r${r}`}>
+          {run.map(bar => squareBar(bar, b++))}
+          {words && <span className="sb-square-words"><span className="sb-square-words-text">{words}</span></span>}
+        </Fragment>
+      );
+    });
+  } else {
+    content = row.cells.map((cell, i) => renderCell(cell, i, i === 0));
+  }
   return (
-    <div className={instrumental ? 'sb-interlude-row' : 'sb-line'} data-block data-measure-start={row.measureStart} {...rowProps}>
+    <div className={instrumental || square ? 'sb-interlude-row' : 'sb-line'} data-block data-measure-start={row.measureStart} {...rowProps}>
       {dot}
       {content}
     </div>
   );
 }
 
-function renderSongbookBlock(block: SbFlatBlock, key: number, showBarlines?: boolean, interaction?: RowInteraction, square?: boolean, squeeze?: number[]): ReactNode {
+function renderSongbookBlock(block: SbFlatBlock, key: number, showBarlines?: boolean, interaction?: RowInteraction, square?: boolean, squeeze?: number[], barsPerRow?: number): ReactNode {
   switch (block.kind) {
     case 'label':
       return <div key={key} className="sb-slug" data-block>{block.text}</div>;
@@ -353,7 +363,7 @@ function renderSongbookBlock(block: SbFlatBlock, key: number, showBarlines?: boo
       if (block.row.kind === 'note') {
         return <div key={key} className="sb-note" data-block>{block.row.text}</div>;
       }
-      return <SongbookLine key={key} row={block.row} showBarlines={showBarlines} interaction={interaction} square={square} squeeze={squeeze} />;
+      return <SongbookLine key={key} row={block.row} showBarlines={showBarlines} interaction={interaction} square={square} squeeze={squeeze} barsPerRow={barsPerRow} />;
   }
 }
 
@@ -392,6 +402,7 @@ function renderKeptBlocks(
   interaction?: RowInteraction,
   square?: boolean,
   squeezes?: (number[] | undefined)[],
+  barsPerRow?: number,
 ): ReactNode[] {
   const out: ReactNode[] = [];
   for (let k = 0; k < idxs.length; k++) {
@@ -404,12 +415,12 @@ function renderKeptBlocks(
       while (last + 1 < idxs.length && idxs[last + 1] === idxs[last] + 1 && idxs[last + 1] < end) last++;
       out.push(
         <div key={`keep-${i}`} className="sb-keep">
-          {idxs.slice(k, last + 1).map(j => renderSongbookBlock(blocks[j], j, showBarlines, interaction, square, squeezes?.[j]))}
+          {idxs.slice(k, last + 1).map(j => renderSongbookBlock(blocks[j], j, showBarlines, interaction, square, squeezes?.[j], barsPerRow))}
         </div>,
       );
       k = last;
     } else {
-      out.push(renderSongbookBlock(blocks[i], i, showBarlines, interaction, square, squeezes?.[i]));
+      out.push(renderSongbookBlock(blocks[i], i, showBarlines, interaction, square, squeezes?.[i], barsPerRow));
     }
   }
   return out;
@@ -799,7 +810,7 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
               ['--sb-bars-per-row' as string]: squareBars,
             }}
           >
-            {blocks.map((b, i) => renderSongbookBlock(b, i, showBarlines, undefined, true, squeezes?.[i]))}
+            {blocks.map((b, i) => renderSongbookBlock(b, i, showBarlines, undefined, true, squeezes?.[i], squareBars))}
           </div>
         </div>
       )}
@@ -893,7 +904,7 @@ export function SongbookSheet({ chart, layout, pageIndex, geometry, showBarlines
             data-block-heights={pageBlockIdxs.map(i => layout.blockHeights[i] ?? 0).join(',')}
             data-whole-sections={layout.wholeSections ? 'true' : 'false'}
           >
-            {renderKeptBlocks(pageBlockIdxs, blocks, wholeEnds, bars, { markedRow, onRowTap }, !!squareRows, squareRows ? layout.squeezes : undefined)}
+            {renderKeptBlocks(pageBlockIdxs, blocks, wholeEnds, bars, { markedRow, onRowTap }, !!squareRows, squareRows ? layout.squeezes : undefined, squareRows?.barsPerRow)}
           </div>
         </div>
         {pageIndex === layout.pages.length - 1 && <SongbookFooter text={songbookFooterText(updatedAt)} />}
