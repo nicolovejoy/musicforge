@@ -525,6 +525,10 @@
   text-align: left;
   text-align-last: right;
 }
+/* A line that wrapped is drawn smaller (songbookLayout.tsx, SquareWords). */
+.sb-square .sb-square-words.sb-square-words-wrapped {
+  font-size: calc(0.82 * 2 * var(--sb-unit, 1cqw) * var(--sb-scale, 1));
+}
 /* The natural pass draws a row's bars on one line, wider than any real row:
    its words stay on one line too, so the row is measured one line of words tall. */
 .sb-square .sb-square-natural .sb-square-words {

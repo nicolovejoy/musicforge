@@ -222,6 +222,27 @@ interface RowInteraction {
   onRowTap?: (measureStart: number) => void;
 }
 
+/** A grid row's words (the chords view). Words that run past the row wrap,
+ *  and a wrapped line is drawn smaller (Nico, 2026-12-04: "the font should go
+ *  down a bit in size for those lines"). Whether a line wraps is known only
+ *  after layout, so each line marks itself, before its parent measures the
+ *  block; the natural pass never wraps and is never marked. */
+function SquareWords({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  // No dependency list: the row's width and type size change without this
+  // component's props changing.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const inner = el?.firstElementChild as HTMLElement | null | undefined;
+    if (!el || !inner) return;
+    el.classList.remove('sb-square-words-wrapped');
+    const line = parseFloat(getComputedStyle(el).lineHeight);
+    // offsetHeight is in layout pixels, so the page's screen scale does not enter.
+    if (line > 0 && inner.offsetHeight > line * 1.5) el.classList.add('sb-square-words-wrapped');
+  });
+  return <span ref={ref} className="sb-square-words"><span className="sb-square-words-text">{text}</span></span>;
+}
+
 function SongbookLine({ row, showBarlines, interaction, square, squeeze, barsPerRow }: {
   row: Extract<PrintRow, { kind: 'line' }>;
   showBarlines?: boolean;
@@ -338,7 +359,7 @@ function SongbookLine({ row, showBarlines, interaction, square, squeeze, barsPer
       return (
         <Fragment key={`r${r}`}>
           {run.map(bar => squareBar(bar, b++))}
-          {words && <span className="sb-square-words"><span className="sb-square-words-text">{words}</span></span>}
+          {words && <SquareWords text={words} />}
         </Fragment>
       );
     });
