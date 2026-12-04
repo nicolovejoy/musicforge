@@ -585,10 +585,11 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
       els[i] ? Array.from(els[i].querySelectorAll<HTMLElement>(':scope > [data-measure]')).map(m => m.getBoundingClientRect().width) : []);
     // The width the type is sized to: a few crowded bars condense to it.
     const measureWidth = fitMeasureWidth(barWidths.flat());
-    const fit = chooseChordsFit({ blocks: fitBlocks, measureWidth, contentWidth: contentWidth(geometry), columnBudget, maxColumns: geometry.columns });
+    // `ladder` off is the phone page: four bars a row whenever they fit.
+    const fit = chooseChordsFit({ blocks: fitBlocks, measureWidth, contentWidth: contentWidth(geometry), columnBudget, maxColumns: geometry.columns, preferFullRows: !ladder });
     // Measured from the DOM after layout, so this cannot be derived during render.
     setSquareChoice({ blocks, geometry, showBarlines, fit, measureWidth, columnBudget, barWidths });
-  }, [square, blocks, geometry, showBarlines]);
+  }, [square, blocks, geometry, showBarlines, ladder]);
 
   useLayoutEffect(() => {
     if (!choice || squareScale === null || squareColumns === null || squareBars === null) return;

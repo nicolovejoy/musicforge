@@ -268,6 +268,28 @@ describe('chooseChordsFit', () => {
   });
 });
 
+describe('chooseChordsFit, preferFullRows (the phone page)', () => {
+  // Eight four-bar rows on a phone: four bars a row are legible, two give type more than 20% larger.
+  const phone = { blocks: rows(8, 4, 40), measureWidth: 100, contentWidth: 350, columnBudget: 1400, maxColumns: 1 };
+
+  it('without it, the half row wins on clearly larger type', () => {
+    const fit = chooseChordsFit(phone);
+    expect(fit.barsPerRow).toBe(2);
+    expect(fit.onePage).toBe(true);
+  });
+
+  it('with it, four bars a row are kept at their own scale', () => {
+    const fit = chooseChordsFit({ ...phone, preferFullRows: true });
+    expect(fit).toEqual({ columns: 1, barsPerRow: 4, scale: Math.floor((350 / 400) * 0.97 * 1000) / 1000, onePage: true });
+  });
+
+  it('with it, a chart whose four-bar rows are not legible still takes the half row', () => {
+    const fit = chooseChordsFit({ ...phone, measureWidth: 130, preferFullRows: true });
+    expect(fit.barsPerRow).toBe(2);
+    expect(fit.onePage).toBe(true);
+  });
+});
+
 describe('barsPerRowAt', () => {
   // A letter column (731 px, one column): four 80px bars fit up to scale 2.28.
   const base = { columns: 1, barsPerRow: 4, measureWidth: 80, contentWidth: 731 };
