@@ -114,6 +114,30 @@ test.describe('Chart Options focus (#760)', () => {
   // the layout the issue's Pass meets there: focus starts in the panel, three
   // Tabs stay in it (no trap, it simply has more than three controls), and
   // Escape (the viewer's router, docked) hands focus back to the chip.
+  // A short phone screen: the panel is taller than the window, so it scrolls.
+  // The header stays put, and the X is in reach from the bottom of the panel.
+  test('BarStock viewer on a short phone: the X stays in reach after scrolling to the last control', async ({ page }) => {
+    const size = { width: 390, height: 520 };
+    await openBarstock(page, size);
+    await chip(page).click();
+    const panel = page.getByRole('dialog', { name: TITLE });
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
+    const scrolled = await panel.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop;
+    });
+    expect(scrolled).toBeGreaterThan(0);
+    const close = panel.getByRole('button', { name: 'Close' });
+    const closeBox = await close.boundingBox();
+    expect(closeBox!.y).toBeGreaterThanOrEqual(box!.y);
+    expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(size.height);
+    await close.click();
+    await expect(frame(page)).toHaveCount(0);
+  });
+
   test('PDF viewer, docked at 1180×820: focus moves into the panel, Tab walks it, Escape returns to the chip', async ({ page }) => {
     await openPdf(page, IPAD_LANDSCAPE);
     await expectDockedTabThenEscapeToChip(page);

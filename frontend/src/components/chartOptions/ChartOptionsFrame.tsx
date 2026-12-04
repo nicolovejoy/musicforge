@@ -54,7 +54,11 @@ export function ChartOptionsFrame({ songTitle, isGenerating, error, onClose, doc
       aria-label={docked ? 'Chart Options panel' : undefined}
       className={docked
         ? 'fixed inset-y-0 right-0 z-50 flex'
-        : 'fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4'}
+        // The padding keeps the panel clear of a phone's status bar, home
+        // indicator and landscape notch (the page is viewport-fit=cover), and
+        // the panel's height is a share of this box, which follows the browser's
+        // toolbars where `vh` does not.
+        : 'fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'}
       onClick={docked ? undefined : () => {
         if (!isGenerating) onClose();
       }}
@@ -66,12 +70,17 @@ export function ChartOptionsFrame({ songTitle, isGenerating, error, onClose, doc
         aria-labelledby={docked ? undefined : titleId}
         className={docked
           ? 'bg-panel border-l-2 border-line-strong p-6 w-[420px] max-w-[95vw] h-full overflow-y-auto'
-          : 'bg-panel rounded-none border-2 border-line-strong p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto'}
+          : 'bg-panel rounded-none border-2 border-line-strong p-6 max-w-xl w-full max-h-full overflow-y-auto'}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header — iOS parity: the song title is the headline (in landscape
-            2-up two songs can be on screen; the sheet must say which one). */}
-        <div className="flex justify-between items-start mb-4">
+            2-up two songs can be on screen; the sheet must say which one).
+            It stays at the top while the controls scroll, so the X is always
+            in reach on a phone. */}
+        <div
+          data-chart-options-header
+          className="sticky top-0 z-10 bg-panel flex justify-between items-start gap-3 -mx-6 -mt-6 px-6 pt-6 pb-3 mb-1"
+        >
           <div>
             <h2 id={titleId} className="text-lg font-semibold text-ink-strong">{songTitle}</h2>
             <p className="text-sm text-ink-muted mt-1">Chart Options</p>
@@ -81,7 +90,7 @@ export function ChartOptionsFrame({ songTitle, isGenerating, error, onClose, doc
             // Docked, the X closes during a re-render too, like a chart tap
             // and a key tap (#302, #752); the modal keeps its guard.
             disabled={!docked && isGenerating}
-            className="text-ink-muted hover:text-ink-strong transition-colors disabled:opacity-50"
+            className="shrink-0 -m-2 p-2 text-ink-muted hover:text-ink-strong transition-colors disabled:opacity-50"
             aria-label="Close"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
