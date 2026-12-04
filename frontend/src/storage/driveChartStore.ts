@@ -1,10 +1,12 @@
 import type { DriveClient } from './driveClient';
-import { MF_FOLDER_NAME, type StoredChart, type StoredDraft } from './driveTypes';
+import { MF_FOLDER_NAME, type StoredChart, type StoredDraft, type StoredSource } from './driveTypes';
 import {
   rootFolderQuery, kindQuery, metaToChart, metaToDraft, chartFileName, draftFileName, chartAppProperties, draftAppProperties,
-  fitAppPropertyValue, pdfUploadAppProperties, pdfDetailsProperties,
+  fitAppPropertyValue, pdfUploadAppProperties, pdfDetailsProperties, sourceQuery, sourceAppProperties, metaToSource, sourceMimeType,
 } from './driveFileLogic';
-import { chartTitleKey, DuplicateTitleError, findDuplicateTitle, findPdfClash, importedDefaultKey, mintUploadChartId, type ChartStore } from './chartStore';
+import {
+  chartTitleKey, DuplicateTitleError, findDuplicateTitle, findPdfClash, importedDefaultKey, liveSources, mintUploadChartId, type ChartStore,
+} from './chartStore';
 import { parseHeaderFields } from '@/lib/chartParser';
 import { addTombstone, filterTombstoned, pruneTombstones, readTombstones, writeTombstones, type Tombstones } from './driveTombstoneLogic';
 import { mergeRoots, pickWriteRoot, readRootIds } from './driveRootLogic';
@@ -114,6 +116,32 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
     return dropTombstoned(metas.map(metaToChart).filter((c): c is StoredChart => c !== null));
   }
 
+  /** A new BarStock chart, under the duplicate-title rule every score save shares (checked against `listed`). */
+  async function createBarstock(listed: readonly StoredChart[], title: string, content: string, chartId?: string): Promise<StoredChart> {
+    if (findDuplicateTitle(listed, title, undefined, { scoresOnly: true })) throw new DuplicateTitleError(title);
+    const meta = await client.createFile(
+      { name: chartFileName(title, 'barstock'), parents: [await folder()], appProperties: chartAppProperties(title, 'barstock', { chartId }) },
+      content, TEXT,
+    );
+    const saved = metaToChart(meta)!;
+    textCache.set(saved.id, { updatedAt: saved.updatedAt, content });
+    return { ...saved, content };
+  }
+
+  /**
+   * Trash the sources of a chart just deleted. Best effort: the chart is gone
+   * whatever happens here, and a source left behind is harmless (`listSources`
+   * skips one whose chart is not listed).
+   */
+  async function trashSourcesOf(chartFileId: string): Promise<void> {
+    try {
+      const metas = dropTombstoned(await client.list(sourceQuery(await readRoots(), chartFileId)));
+      for (const m of metas) await trash(m.id);
+    } catch (e) {
+      console.warn('A deleted chart\'s source could not be trashed:', e);
+    }
+  }
+
   return {
     async listCharts() {
       const charts = await listChartMetas();
@@ -122,29 +150,45 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
 
     async saveBarstockChart(title, content, existingId) {
       const charts = await listChartMetas();
+      if (!existingId) return createBarstock(charts, title, content);
       if (findDuplicateTitle(charts, title, existingId, { scoresOnly: true })) throw new DuplicateTitleError(title);
-      if (existingId) {
-        // An edit keeps the chart's canonical id but its bytes no longer match
-        // the imported hash: clear `mfSha256` (null deletes it in Drive), so a
-        // later bundle import sees the copy as diverged instead of skipping it
-        // or revising over the edit. Drive merges appProperties, so `mfChartId`
-        // survives untouched.
-        const meta = await client.updateFile(
-          existingId,
-          { name: chartFileName(title, 'barstock'), appProperties: { ...chartAppProperties(title, 'barstock'), mfSha256: null } },
-          content, TEXT,
-        );
-        const saved = metaToChart(meta)!;
-        textCache.set(saved.id, { updatedAt: saved.updatedAt, content });
-        return { ...saved, content };
-      }
-      const meta = await client.createFile(
-        { name: chartFileName(title, 'barstock'), parents: [await folder()], appProperties: chartAppProperties(title, 'barstock') },
+      // An edit keeps the chart's canonical id but its bytes no longer match
+      // the imported hash: clear `mfSha256` (null deletes it in Drive), so a
+      // later bundle import sees the copy as diverged instead of skipping it
+      // or revising over the edit. Drive merges appProperties, so `mfChartId`
+      // survives untouched.
+      const meta = await client.updateFile(
+        existingId,
+        { name: chartFileName(title, 'barstock'), appProperties: { ...chartAppProperties(title, 'barstock'), mfSha256: null } },
         content, TEXT,
       );
       const saved = metaToChart(meta)!;
       textCache.set(saved.id, { updatedAt: saved.updatedAt, content });
       return { ...saved, content };
+    },
+
+    async saveScoreWithSource(input, opts) {
+      const listed = opts?.listed ?? await listChartMetas();
+      const chartId = mintUploadChartId(input.title, input, listed);
+      const chart = await createBarstock(listed, input.title, input.barstock, chartId);
+      const { fileName, bytes, sha256 } = input.source;
+      try {
+        // A fresh ArrayBuffer so a view over a larger buffer uploads only its own bytes.
+        await client.createFile(
+          { name: fileName, parents: [await folder()], appProperties: sourceAppProperties(chart.id, sha256) },
+          new Blob([bytes.slice().buffer as ArrayBuffer]), sourceMimeType(fileName),
+        );
+        return { chart, sourceKept: true };
+      } catch (e) {
+        console.warn('A score was saved; its source was not kept:', e);
+        return { chart, sourceKept: false };
+      }
+    },
+
+    async listSources() {
+      const [metas, charts] = await Promise.all([readRoots().then((ids) => client.list(sourceQuery(ids))), listChartMetas()]);
+      const sources = dropTombstoned(metas.map(metaToSource).filter((s): s is StoredSource => s !== null));
+      return liveSources(sources, charts);
     },
 
     async uploadPdf(title, file, input, opts) {
@@ -243,7 +287,7 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
 
     getChartText: (id, opts) => client.getText(id, opts),
     getPdfBlob: (id, opts) => client.getBlob(id, opts),
-    deleteChart: async (id) => { textCache.delete(id); await trash(id); },
+    deleteChart: async (id) => { textCache.delete(id); await trash(id); await trashSourcesOf(id); },
 
     async listDrafts() {
       const metas = await client.list(kindQuery(await readRoots(), 'draft'));

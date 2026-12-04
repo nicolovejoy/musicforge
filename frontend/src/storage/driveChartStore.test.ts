@@ -33,9 +33,10 @@ function fakeClient(files: FakeFile[] = []): FakeClient {
     texts,
     list: vi.fn(async (query: string) => {
       if (query.includes("key='mfRoot'")) return files.filter((f) => f.appProperties?.mfRoot === '1');
-      const kind = /value='(chart|draft)'/.exec(query)?.[1];
+      // Every `appProperties has { key=… and value=… }` clause must match (kind, and a source's chart).
+      const wanted = [...query.matchAll(/appProperties has \{ key='(\w+)' and value='([^']*)' \}/g)].map((m) => [m[1], m[2]]);
       const parents = parentsInQuery(query);
-      return files.filter((f) => f.appProperties?.mfKind === kind && (f.parents ?? []).some((p) => parents.includes(p)));
+      return files.filter((f) => wanted.every(([k, v]) => f.appProperties?.[k] === v) && (f.parents ?? []).some((p) => parents.includes(p)));
     }),
     createFolder: vi.fn(async (name: string, appProperties: Record<string, string>) => {
       const f = { id: `folder-${++folders}`, name, appProperties, createdTime: '2026-09-18T00:00:00Z' }; files.push(f); return f;
@@ -598,6 +599,114 @@ describe('createDriveChartStore', () => {
       await expect(store.updatePdfDetails('b1', { title: 'Blue 2' })).rejects.toThrow('not a PDF');
       await expect(store.updatePdfDetails('nope', { title: 'X' })).rejects.toThrow('not found');
       expect(client.updateMeta).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a score kept with its source (MusicXML import)', () => {
+    const SHA = 'f'.repeat(64);
+    const zip = () => new Uint8Array([80, 75, 3, 4, 20, 0]);
+    const input = (title = 'Blue Moon', extra: Record<string, unknown> = {}) => ({
+      title, barstock: `Title: ${title}\n`, source: { fileName: 'Blue Moon.mxl', bytes: zip(), sha256: SHA }, ...extra,
+    });
+    const withRoot = () => { client.files.push({ id: 'folder-1', name: 'MusicForge', appProperties: { mfRoot: '1' }, createdTime: 't' }); };
+
+    it('saves the score as a BarStock chart, then the source in the same folder, its name and bytes unchanged', async () => {
+      withRoot();
+      const store = makeStore(client);
+      const { chart, sourceKept } = await store.saveScoreWithSource(input());
+      expect(sourceKept).toBe(true);
+      expect(chart).toMatchObject({ title: 'Blue Moon', format: 'barstock', content: 'Title: Blue Moon\n' });
+      const [scoreCall, sourceCall] = vi.mocked(client.createFile).mock.calls;
+      expect(scoreCall).toEqual([
+        { name: 'Blue Moon.chart', parents: ['folder-1'], appProperties: { mfKind: 'chart', mfFormat: 'barstock', mfTitle: 'Blue Moon' } },
+        'Title: Blue Moon\n', 'text/plain; charset=UTF-8',
+      ]);
+      expect(sourceCall[0]).toEqual({ name: 'Blue Moon.mxl', parents: ['folder-1'], appProperties: { mfKind: 'source', mfSourceOf: chart.id, mfSha256: SHA } });
+      expect(new Uint8Array(await (sourceCall[1] as Blob).arrayBuffer())).toEqual(zip());
+      expect(sourceCall[2]).toBe('application/vnd.recordare.musicxml');
+    });
+
+    it('a source is not a chart: listCharts leaves it out and reads none of its bytes', async () => {
+      withRoot();
+      const store = makeStore(client);
+      const { chart } = await store.saveScoreWithSource(input());
+      vi.mocked(client.getText).mockClear();
+      expect((await store.listCharts()).map((c) => c.id)).toEqual([chart.id]);
+      expect(client.getText).not.toHaveBeenCalled();
+    });
+
+    it('gives the score a chart id as an upload gets one', async () => {
+      withRoot();
+      client.files.push({ id: 'old', name: 'Blue Moon.pdf', parents: ['folder-1'], appProperties: { mfKind: 'chart', mfFormat: 'pdf-upload', mfTitle: 'Blue Moon', mfChartId: 'nico/blue-moon' } });
+      const store = makeStore(client);
+      const { chart } = await store.saveScoreWithSource(input('Blue Moon', { publisherSlug: 'nico', takenChartIds: new Set(['nico/blue-moon-2']) }));
+      expect(chart.chartId).toBe('nico/blue-moon-3');
+      expect(vi.mocked(client.createFile).mock.calls[0][0].appProperties).toMatchObject({ mfChartId: 'nico/blue-moon-3' });
+    });
+
+    it('a duplicate title is refused as saveBarstockChart refuses it, and nothing is written', async () => {
+      withRoot();
+      client.files.push({ id: 'b1', name: 'Blue Moon.chart', parents: ['folder-1'], appProperties: { mfKind: 'chart', mfFormat: 'barstock', mfTitle: 'Blue Moon' } });
+      const store = makeStore(client);
+      await expect(store.saveScoreWithSource(input('blue moon'))).rejects.toBeInstanceOf(DuplicateTitleError);
+      expect(client.createFile).not.toHaveBeenCalled();
+    });
+
+    it('when the source cannot be saved the score is kept and the caller is told', async () => {
+      withRoot();
+      const store = makeStore(client);
+      const create = vi.mocked(client.createFile);
+      const real = create.getMockImplementation()!;
+      create.mockImplementationOnce(real).mockRejectedValueOnce(new Error('Drive 500'));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { chart, sourceKept } = await store.saveScoreWithSource(input());
+      expect(sourceKept).toBe(false);
+      expect((await store.listCharts()).map((c) => c.id)).toEqual([chart.id]);
+      expect(client.trash).not.toHaveBeenCalled();
+      expect(warn.mock.calls.flat().join(' ')).not.toContain('Blue Moon');
+      warn.mockRestore();
+    });
+
+    it('listSources reads metadata only and leaves out a source whose chart is gone', async () => {
+      withRoot();
+      client.files.push({ id: 'orphan', name: 'Old.xml', parents: ['folder-1'], createdTime: 't', appProperties: { mfKind: 'source', mfSourceOf: 'gone', mfSha256: 'a'.repeat(64) } });
+      const store = makeStore(client);
+      const { chart } = await store.saveScoreWithSource(input());
+      vi.mocked(client.getText).mockClear();
+      expect(await store.listSources()).toEqual([expect.objectContaining({ fileName: 'Blue Moon.mxl', sourceOf: chart.id, sha256: SHA })]);
+      expect(client.getText).not.toHaveBeenCalled();
+      expect(client.getBlob).not.toHaveBeenCalled();
+    });
+
+    it('deleteChart of the score trashes its source too', async () => {
+      withRoot();
+      const store = makeStore(client, { storage: fakeStorage() });
+      const { chart } = await store.saveScoreWithSource(input());
+      const sourceId = client.files.find((f) => f.appProperties?.mfKind === 'source')!.id;
+      await store.deleteChart(chart.id);
+      expect(client.trash).toHaveBeenCalledWith(chart.id);
+      expect(client.trash).toHaveBeenCalledWith(sourceId);
+      expect(await store.listSources()).toEqual([]);
+    });
+
+    it('a source that cannot be trashed does not fail the chart delete', async () => {
+      withRoot();
+      const store = makeStore(client, { storage: fakeStorage() });
+      const { chart } = await store.saveScoreWithSource(input());
+      vi.mocked(client.trash).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Drive 500'));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await expect(store.deleteChart(chart.id)).resolves.toBeUndefined();
+      expect(await store.listCharts()).toEqual([]);
+      expect(await store.listSources()).toEqual([]); // its chart is gone: harmless
+      warn.mockRestore();
+    });
+
+    it('deleting a chart with no source trashes only the chart', async () => {
+      withRoot();
+      const store = makeStore(client, { storage: fakeStorage() });
+      const c = await store.saveBarstockChart('Solar', 'Title: Solar\n');
+      await store.deleteChart(c.id);
+      expect(client.trash).toHaveBeenCalledTimes(1);
     });
   });
 });

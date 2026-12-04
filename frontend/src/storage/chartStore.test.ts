@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { InMemoryChartStore, DuplicateTitleError, findPdfClash, type TitleClashCandidate } from './chartStore';
+import { InMemoryChartStore, DuplicateTitleError, findPdfClash, liveSources, type TitleClashCandidate } from './chartStore';
 
 describe('InMemoryChartStore', () => {
   it('creates a new barstock chart when no existingId is given', async () => {
@@ -294,5 +294,67 @@ describe('InMemoryChartStore uploadPdf under the relaxed rule', () => {
     const listed = [{ id: 'x', title: 'Solar', format: 'pdf-upload' as const, createdAt: 't', updatedAt: 't' }];
     await expect(s.uploadPdf('Solar', pdf(), {}, { listed })).rejects.toBeInstanceOf(DuplicateTitleError);
     await expect(s.uploadPdf('Solar', pdf(), {})).resolves.toMatchObject({ title: 'Solar' });
+  });
+});
+
+describe('InMemoryChartStore, a score kept with its source (MusicXML import)', () => {
+  const SHA = 'b'.repeat(64);
+  const source = (sha256 = SHA) => ({ fileName: 'Blue Moon.mxl', bytes: new Uint8Array([80, 75, 3, 4]), sha256 });
+  const input = (title = 'Blue Moon', extra: Partial<Parameters<InMemoryChartStore['saveScoreWithSource']>[0]> = {}) => ({
+    title, barstock: `Title: ${title}\n`, source: source(), ...extra,
+  });
+
+  it('saves the score as a BarStock chart and keeps the source beside it', async () => {
+    const s = new InMemoryChartStore();
+    const { chart, sourceKept } = await s.saveScoreWithSource(input());
+    expect(sourceKept).toBe(true);
+    expect(chart).toMatchObject({ title: 'Blue Moon', format: 'barstock', content: 'Title: Blue Moon\n' });
+    expect(await s.listSources()).toEqual([expect.objectContaining({ fileName: 'Blue Moon.mxl', sourceOf: chart.id, sha256: SHA })]);
+  });
+
+  it('a source is not a chart', async () => {
+    const s = new InMemoryChartStore();
+    const { chart } = await s.saveScoreWithSource(input());
+    expect((await s.listCharts()).map((c) => c.id)).toEqual([chart.id]);
+  });
+
+  it('gives the score a chart id as an upload gets one', async () => {
+    const s = new InMemoryChartStore({ charts: [{ id: 'x', title: 'Old', format: 'pdf-upload', chartId: 'nico/blue-moon', createdAt: 't', updatedAt: 't' }] });
+    const { chart } = await s.saveScoreWithSource(input('Blue Moon', { publisherSlug: 'nico', takenChartIds: new Set(['nico/blue-moon-2']) }));
+    expect(chart.chartId).toBe('nico/blue-moon-3');
+    const { chart: noSlug } = await s.saveScoreWithSource(input('Other'));
+    expect(noSlug).not.toHaveProperty('chartId');
+  });
+
+  it('keeps the duplicate-title rule of saveBarstockChart and writes nothing when refused', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Blue Moon', new Blob(['%PDF']));
+    await expect(s.saveScoreWithSource(input())).resolves.toMatchObject({ sourceKept: true }); // beside a PDF: accepted
+    await expect(s.saveScoreWithSource(input(' blue moon ', { source: source('c'.repeat(64)) }))).rejects.toBeInstanceOf(DuplicateTitleError);
+    expect(await s.listCharts()).toHaveLength(2);
+    expect(await s.listSources()).toHaveLength(1);
+  });
+
+  it('checks the title against `listed` when given', async () => {
+    const s = new InMemoryChartStore();
+    const listed = [{ id: 'x', title: 'Blue Moon', format: 'barstock' as const, createdAt: 't', updatedAt: 't' }];
+    await expect(s.saveScoreWithSource(input(), { listed })).rejects.toBeInstanceOf(DuplicateTitleError);
+  });
+
+  it('deleteChart of the score deletes its source; another score keeps its own', async () => {
+    const s = new InMemoryChartStore();
+    const { chart } = await s.saveScoreWithSource(input());
+    const { chart: other } = await s.saveScoreWithSource(input('Solar', { source: source('d'.repeat(64)) }));
+    await s.deleteChart(chart.id);
+    expect((await s.listSources()).map((x) => x.sourceOf)).toEqual([other.id]);
+  });
+
+});
+
+describe('liveSources', () => {
+  it('keeps only the sources whose chart is listed', () => {
+    const src = (id: string, sourceOf: string) => ({ id, fileName: `${id}.xml`, sourceOf, sha256: 'e'.repeat(64), createdAt: 't' });
+    const charts = [{ id: 'c1', title: 'A', format: 'barstock' as const, createdAt: 't', updatedAt: 't' }];
+    expect(liveSources([src('s1', 'c1'), src('s2', 'gone')], charts).map((s) => s.id)).toEqual(['s1']);
   });
 });

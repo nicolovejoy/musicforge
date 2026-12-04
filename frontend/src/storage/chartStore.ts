@@ -1,4 +1,4 @@
-import type { ChartIdentity, PdfDetails, StoredChart, StoredDraft, StoredCatalogStatus, StoredFormat } from './driveTypes';
+import type { ChartIdentity, PdfDetails, StoredChart, StoredDraft, StoredCatalogStatus, StoredFormat, StoredSource } from './driveTypes';
 import { parseHeaderFields } from '@/lib/chartParser';
 import { extractRefrainKey } from '@/utils/lilypondRender';
 import { isCanonicalChartId, mintChartId } from '@/utils/bundleManifest';
@@ -40,9 +40,46 @@ export function mintUploadChartId(title: string, input: PdfUploadInput | undefin
   return mintChartId(slug, title, taken);
 }
 
+/** The picked file a score was imported from (MusicXML import), kept as it came. */
+export interface ScoreSourceInput {
+  fileName: string;   // as picked; the kept file takes it unchanged
+  bytes: Uint8Array;  // as picked (an .mxl stays a zip)
+  sha256: string;     // hex, of `bytes` (utils/bundleHash sha256Hex)
+}
+
+/** A score imported from a file: the BarStock text, its source, and what a chart id is minted from. */
+export interface ScoreWithSourceInput {
+  title: string;
+  barstock: string;
+  source: ScoreSourceInput;
+  publisherSlug?: string;                // a chart id is minted when present and valid, as for an upload
+  takenChartIds?: ReadonlySet<string>;   // ids the shelf shows; the store adds its own listing's
+}
+
+/** `sourceKept` false: the score was saved and the source was not (the score stays; nothing is rolled back). */
+export interface ScoreWithSourceSaved {
+  chart: StoredChart;
+  sourceKept: boolean;
+}
+
+/** The sources whose score is still listed: a source left behind by a gone score is never "held". */
+export function liveSources(sources: readonly StoredSource[], charts: readonly StoredChart[]): StoredSource[] {
+  const ids = new Set(charts.map((c) => c.id));
+  return sources.filter((s) => ids.has(s.sourceOf));
+}
+
 export interface ChartStore {
   listCharts(): Promise<StoredChart[]>;
   saveBarstockChart(title: string, content: string, existingId?: string): Promise<StoredChart>;
+  /**
+   * Save an imported score as a new BarStock chart, under `saveBarstockChart`'s
+   * duplicate-title rule and with a chart id as an upload gets, then keep its
+   * source beside it. A refused title writes nothing. A source that fails to
+   * save leaves the score saved and answers `sourceKept: false`.
+   */
+  saveScoreWithSource(input: ScoreWithSourceInput, opts?: ImportWriteOptions): Promise<ScoreWithSourceSaved>;
+  /** Every kept source whose score is still listed, metadata only (no file bodies are read). */
+  listSources(): Promise<StoredSource[]>;
   uploadPdf(title: string, file: Blob, input?: PdfUploadInput, opts?: ImportWriteOptions): Promise<StoredChart>;
   /**
    * Rename and relabel an uploaded PDF, metadata only: the title (file name and
@@ -79,6 +116,7 @@ export interface ChartStore {
   setChartIdentity(id: string, identity: ChartIdentity & { defaultKey?: string }): Promise<void>;
   /** A text-format chart's source (BarStock or LilyPond). */
   getChartText(id: string, opts?: ChartReadOptions): Promise<string>;
+  /** Deletes the chart, then its source if it has one; a source that fails to go does not fail the delete. */
   deleteChart(id: string): Promise<void>;
   listDrafts(): Promise<StoredDraft[]>;
   createDraft(content: string): Promise<StoredDraft>;
@@ -162,6 +200,7 @@ export class InMemoryChartStore implements ChartStore {
   private drafts: StoredDraft[];
   private blobs = new Map<string, Blob>();
   private bytes = new Map<string, Uint8Array>();
+  private sources: StoredSource[] = []; // metadata only: nothing reads a source's bytes back
   private seq = 0;
   constructor(seed?: { charts?: StoredChart[]; drafts?: StoredDraft[] }) {
     this.charts = [...(seed?.charts ?? [])];
@@ -170,19 +209,35 @@ export class InMemoryChartStore implements ChartStore {
   private nextId() { return `mem-${++this.seq}`; }
   private now() { return new Date().toISOString(); }
   async listCharts() { return [...this.charts]; }
-  async saveBarstockChart(title: string, content: string, existingId?: string) {
-    if (findDuplicateTitle(this.charts, title, existingId, { scoresOnly: true })) throw new DuplicateTitleError(title);
-    if (existingId) {
-      const existing = this.charts.find((c) => c.id === existingId);
-      if (!existing) throw new Error('not found');
-      Object.assign(existing, { title, content, updatedAt: this.now() });
-      this.bytes.delete(existingId); // the edit supersedes the imported bytes
-      delete existing.sha256;        // …and their hash; the canonical chartId stays
-      return { ...existing };
-    }
-    const chart: StoredChart = { id: this.nextId(), title, format: 'barstock', content, createdAt: this.now(), updatedAt: this.now() };
+  /** A new BarStock chart, under the duplicate-title rule every score save shares. */
+  private createBarstock(listed: readonly StoredChart[], title: string, content: string, chartId?: string): StoredChart {
+    if (findDuplicateTitle(listed, title, undefined, { scoresOnly: true })) throw new DuplicateTitleError(title);
+    const chart: StoredChart = {
+      id: this.nextId(), title, format: 'barstock', ...(chartId ? { chartId } : {}), content, createdAt: this.now(), updatedAt: this.now(),
+    };
     this.charts.push(chart);
     return { ...chart };
+  }
+  async saveScoreWithSource(input: ScoreWithSourceInput, opts?: ImportWriteOptions) {
+    const listed = opts?.listed ?? this.charts;
+    const chartId = mintUploadChartId(input.title, input, listed);
+    const chart = this.createBarstock(listed, input.title, input.barstock, chartId);
+    const { fileName, sha256 } = input.source;
+    this.sources.push({ id: this.nextId(), fileName, sourceOf: chart.id, sha256, createdAt: this.now() });
+    return { chart, sourceKept: true };
+  }
+  async listSources() {
+    return liveSources(this.sources, this.charts).map((s) => ({ ...s }));
+  }
+  async saveBarstockChart(title: string, content: string, existingId?: string) {
+    if (!existingId) return this.createBarstock(this.charts, title, content);
+    if (findDuplicateTitle(this.charts, title, existingId, { scoresOnly: true })) throw new DuplicateTitleError(title);
+    const existing = this.charts.find((c) => c.id === existingId);
+    if (!existing) throw new Error('not found');
+    Object.assign(existing, { title, content, updatedAt: this.now() });
+    this.bytes.delete(existingId); // the edit supersedes the imported bytes
+    delete existing.sha256;        // …and their hash; the canonical chartId stays
+    return { ...existing };
   }
   async uploadPdf(title: string, file: Blob, input?: PdfUploadInput, opts?: ImportWriteOptions) {
     const charts = opts?.listed ?? this.charts;
@@ -284,6 +339,7 @@ export class InMemoryChartStore implements ChartStore {
     this.charts = this.charts.filter((c) => c.id !== id);
     this.blobs.delete(id);
     this.bytes.delete(id);
+    this.sources = this.sources.filter((s) => s.sourceOf !== id);
   }
   async listDrafts() { return [...this.drafts]; }
   async createDraft(content: string) {

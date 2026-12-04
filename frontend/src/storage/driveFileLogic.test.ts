@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   rootFolderQuery, kindQuery, metaToChart, metaToDraft, chartFileName, draftFileName,
   buildMultipart, chartAppProperties, draftAppProperties, pdfUploadAppProperties, pdfDetailsProperties,
+  sourceQuery, sourceAppProperties, metaToSource, sourceMimeType,
 } from './driveFileLogic';
 import { isCanonicalChartId } from '@/utils/bundleManifest';
 
@@ -170,5 +171,48 @@ describe('an uploaded PDF\'s details', () => {
       expect(composer.startsWith(c)).toBe(true);
       expect(c.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('a score\'s source (MusicXML import)', () => {
+  const SHA = 'a'.repeat(64);
+  const sourceMeta = {
+    id: 's1', name: 'Blue Moon.mxl', modifiedTime: 't', createdTime: '2026-12-04T10:00:00Z',
+    appProperties: sourceAppProperties('chart-1', SHA),
+  };
+
+  it('tags a source by kind, the chart it belongs to and its hash', () => {
+    expect(sourceAppProperties('chart-1', SHA)).toEqual({ mfKind: 'source', mfSourceOf: 'chart-1', mfSha256: SHA });
+    // Drive caps key + value at 124 bytes; the longest value fits.
+    expect(new TextEncoder().encode(`mfSha256${SHA}`).length).toBeLessThanOrEqual(124);
+  });
+
+  it('a source is not a chart and not a draft', () => {
+    expect(metaToChart(sourceMeta)).toBeNull();
+    expect(metaToDraft(sourceMeta)).toBeNull();
+    expect(metaToChart({ ...sourceMeta, appProperties: { ...sourceMeta.appProperties, mfFormat: 'barstock' } })).toBeNull();
+  });
+
+  it('maps a source to its file name, chart and hash', () => {
+    expect(metaToSource(sourceMeta)).toEqual({ id: 's1', fileName: 'Blue Moon.mxl', sourceOf: 'chart-1', sha256: SHA, createdAt: '2026-12-04T10:00:00Z' });
+    expect(metaToSource({ ...sourceMeta, appProperties: { mfKind: 'chart', mfFormat: 'barstock' } })).toBeNull();
+    expect(metaToSource({ ...sourceMeta, appProperties: { mfKind: 'source', mfSha256: SHA } })).toBeNull();
+    expect(metaToSource({ ...sourceMeta, appProperties: { mfKind: 'source', mfSourceOf: 'chart-1' } })).toBeNull();
+  });
+
+  it('lists every source across the roots, or the sources of one chart', () => {
+    expect(sourceQuery(['F1', 'F2'])).toBe(
+      "('F1' in parents or 'F2' in parents) and appProperties has { key='mfKind' and value='source' } and trashed = false",
+    );
+    expect(sourceQuery(['F1'], "c'1")).toBe(
+      "'F1' in parents and appProperties has { key='mfKind' and value='source' } and appProperties has { key='mfSourceOf' and value='c\\'1' } and trashed = false",
+    );
+  });
+
+  it('names a MusicXML type by the picked file\'s extension', () => {
+    expect(sourceMimeType('A.mxl')).toBe('application/vnd.recordare.musicxml');
+    expect(sourceMimeType('A.MusicXML')).toBe('application/vnd.recordare.musicxml+xml');
+    expect(sourceMimeType('A.xml')).toBe('application/xml');
+    expect(sourceMimeType('A')).toBe('application/octet-stream');
   });
 });
