@@ -586,10 +586,10 @@ describe('GrooveSyncFollower native barstock rendering (#186 A3)', () => {
 
 });
 
-// --- Derived-chart follow (#272) ---
+// --- A leader on a LilyPond chart (#272, #1087) ---
 
-/** The catalog row for a LilyPond song whose leader is on its DERIVED chart:
- *  format `standard`, no chart content, same title the leader broadcasts. */
+/** The catalog row for a LilyPond song: format `standard`, no chart content,
+ *  same title the leader broadcasts. */
 const lilypondCatalogSong: SongSummary = {
   title: 'Blue Bossa',
   default_key: 'c',
@@ -615,18 +615,17 @@ describe('GrooveSyncFollower and a leader on a LilyPond chart shown as chords (#
     vi.clearAllMocks();
   });
 
-  // #1087: the leader's barstock broadcast for a LilyPond song now comes from its
-  // chords view. Until the follower reads the same form file (Phase 3) it opens
-  // the PDF, even when an older derivedCharts doc exists: that doc is another chart.
-  it('opens the PDF and never reads derivedCharts, even when a derived chart exists', async () => {
+  // #1087: a leader's barstock broadcast for a LilyPond song comes from its chords
+  // view. Sent by title with no `view` (an older build), the local row has no
+  // chart text, so the follower opens the song's PDF.
+  it('opens the PDF for a barstock broadcast of a LilyPond row', async () => {
     setSession(makeBarstockSession());
-    const { container } = render(<GrooveSyncFollower catalog={[lilypondCatalogSong]} />);
+    render(<GrooveSyncFollower catalog={[lilypondCatalogSong]} />);
 
     await waitFor(() => expect(mockedGeneratePDF).toHaveBeenCalledTimes(1));
-    expect(container.textContent).not.toContain('Converted lyrics');
   });
 
-  it('never looks up a derived chart while the leader is on the engraved sheet', async () => {
+  it('opens the PDF while the leader is on the engraved sheet of a LilyPond row', async () => {
     setSession(makeSession()); // source: 'standard'
     render(<GrooveSyncFollower catalog={[lilypondCatalogSong]} />);
 
