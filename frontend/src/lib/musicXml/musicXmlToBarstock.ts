@@ -6,7 +6,7 @@
 import type { CoreForm, FormHarmony, FormMeasure } from '@/lib/coreForm';
 import { formToBarstock } from '@/lib/formProjectionLogic';
 import { chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
-import { readForm } from './musicXmlForm';
+import { readForm, type FormRepeat } from './musicXmlForm';
 import type { ReadHarmony, ReadScore } from './musicXmlRead';
 
 export type ImportNote =
@@ -19,7 +19,11 @@ export type ImportNote =
   /** The time signature changes here; the chart keeps the first. */
   | { kind: 'timeChange'; bar: number }
   /** A jump mark (D.C., D.S., Coda, Fine) that was not followed. */
-  | { kind: 'jumpNotRead'; bar: number };
+  | { kind: 'jumpNotRead'; bar: number }
+  /** The pickup held chords: they are named in a comment line, not drawn. */
+  | { kind: 'pickupChord'; bar: number }
+  /** A verse with no pass to be sung on: its words from `bar` are not written. */
+  | { kind: 'versesNotPlaced'; bar: number };
 
 export interface ImportedScore {
   title: string | null;
@@ -37,11 +41,40 @@ export interface ImportedScore {
 /** A header value on one line, with nothing a chart would read as markup. */
 const headerValue = (value: string) => value.replace(/\s+/g, ' ').trim();
 
+/**
+ * Each bar of the played order with its pass, counted the way formToBarstock
+ * counts it (lib/formProjectionLogic.ts): how often the first bar of the
+ * innermost repeat holding it has been met, 1 outside every repeat. A pickup
+ * takes the pass of the bar after it.
+ */
+function playedPasses(order: number[], repeats: FormRepeat[]): { n: number; pass: number }[] {
+  const met = new Map<number, number>();
+  const out: { n: number; pass: number }[] = [];
+  let pickup = false;
+  for (const n of order) {
+    met.set(n, (met.get(n) ?? 0) + 1);
+    if (n === 0) {
+      pickup = true;
+      continue;
+    }
+    let inner: FormRepeat | null = null;
+    for (const r of repeats) {
+      if (r.from <= n && n <= r.to && (!inner || r.to - r.from < inner.to - inner.from)) inner = r;
+    }
+    const pass = inner ? Math.max(1, met.get(inner.from) ?? 0) : 1;
+    if (pickup) out.push({ n: 0, pass });
+    pickup = false;
+    out.push({ n, pass });
+  }
+  return out;
+}
+
 export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): ImportedScore {
   const notes: ImportNote[] = [];
   const chromatic = score.transpose?.chromatic ?? 0;
   const diatonic = score.transpose?.diatonic ?? null;
-  const fifths = concertFifths(score.fifths, chromatic);
+  // A concert part keeps its written signature (F# stays F#); a transposed one is folded.
+  const fifths = score.transpose ? concertFifths(score.fifths, chromatic) : score.fifths;
   const key = keyName(fifths, score.mode);
   const flats = fifths <= 0;
   const part = score.transpose ? transposePitch('C', 0, chromatic, diatonic, true) : null;
@@ -64,10 +97,23 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
   // Verses are named by the file ("part1verse2"); the form numbers them 1, 2, 3 as met.
   const verseNumber = new Map(score.verses.map((name, i) => [name, i + 1]));
 
+  // The projection draws no pickup bar: its chords are named in a comment line instead.
+  const pickupChords: string[] = [];
   const measures: FormMeasure[] = score.measures.map((m) => {
     const lyrics: FormMeasure['lyrics'] = {};
     for (const [name, syllables] of Object.entries(m.lyrics)) {
       lyrics[String(verseNumber.get(name) ?? 1)] = syllables;
+    }
+    if (m.n === 0) {
+      for (const h of m.harmonies) {
+        if (h.step === null) continue;
+        const f = harmony(h, 1);
+        pickupChords.push(`${f.root ?? ''}${f.text ?? ''}${f.bass ? `/${f.bass}` : ''}`);
+      }
+      if (pickupChords.length > 0) notes.push({ kind: 'pickupChord', bar: 1 });
+      const out: FormMeasure = { n: 0, harmony: [], lyrics };
+      if (m.len !== null) out.len = m.len;
+      return out;
     }
     const out: FormMeasure = { n: m.n, harmony: m.harmonies.map((h) => harmony(h, m.n)), lyrics };
     if (m.len !== null) out.len = m.len;
@@ -82,6 +128,34 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
 
   const form = readForm(score.measures);
   notes.push(...form.notes);
+  // A repeat count or ending number clamped at read: the endings are not as written.
+  for (const m of score.measures) {
+    if (m.formClamped && !notes.some((x) => x.kind === 'endingsUnclear' && x.bar === m.n)) {
+      notes.push({ kind: 'endingsUnclear', bar: m.n });
+    }
+  }
+
+  // Verse v is sung on pass v. A verse whose words fall on no bar played on its pass is
+  // never written: one note, at the first bar holding a syllable of the first such verse.
+  const played = playedPasses(form.order, form.repeats);
+  const byNumber = new Map(measures.map((x) => [x.n, x]));
+  const hasWords = (n: number, verse: number) => (byNumber.get(n)?.lyrics[String(verse)]?.length ?? 0) > 0;
+  for (let verse = 1; verse <= score.verses.length; verse += 1) {
+    const first = measures.find((x) => hasWords(x.n, verse));
+    if (!first) continue;
+    if (!played.some((p) => p.pass === verse && hasWords(p.n, verse))) {
+      notes.push({ kind: 'versesNotPlaced', bar: Math.max(1, first.n) });
+      break;
+    }
+  }
+
+  // A section mark on the pickup is drawn at bar 1, unless bar 1 has its own.
+  const sectionOf = (n: number) => score.measures.find((m) => m.n === n)?.section ?? null;
+  const sections = score.measures.flatMap((m) => {
+    if (m.section === null) return [];
+    if (m.n === 0) return sectionOf(1) === null ? [{ measure: 1, names: [m.section] }] : [];
+    return [{ measure: m.n, names: [m.section] }];
+  });
 
   const title = headerValue(score.title ?? fallbackTitle);
   const pickup = score.measures.find((m) => m.n === 0);
@@ -99,7 +173,7 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     scores: 1,
     measures,
     verses: score.verses.map((_, i) => ({ number: i + 1, passes: [i + 1] })),
-    sections: score.measures.flatMap((m) => (m.section !== null ? [{ measure: m.n, names: [m.section] }] : [])),
+    sections,
     form: form.repeats,
     texts: [],
     afterText: [],
@@ -121,6 +195,7 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     .flatMap((m) => m.texts)
     .filter((t) => (seen.has(t) ? false : (seen.add(t), true)))
     .map((t) => `# ${headerValue(t)}`);
+  if (pickupChords.length > 0) comments.unshift(`# Pickup: ${pickupChords.join(' ')}`);
 
   return {
     title: title || null,

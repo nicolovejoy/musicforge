@@ -119,6 +119,95 @@ describe('readMusicXml', () => {
     expect(bars[0].jump).toBe(false);
   });
 
+  it('clamps a backward repeat played a huge number of times to 8, and marks the bar', () => {
+    const bars = read({ bars: [{ chords: [{ root: 'C' }] }, { backward: 1000000 }] }).measures;
+    expect(bars[1].repeatBackward).toBe(8);
+    expect(bars[1].formClamped).toBe(true);
+    expect(bars[0].formClamped).toBe(false);
+  });
+
+  it('clamps an ending number past 8 to 8, and marks the bar', () => {
+    const bars = read({
+      bars: [{ chords: [{ root: 'C' }] }, { endingStart: ['1'], endingStop: '1', backward: true }, { endingStart: ['2, 1000000000'], endingStop: '2' }],
+    }).measures;
+    expect(bars[2].endingStarts).toEqual([[2, 8]]);
+    expect(bars[2].formClamped).toBe(true);
+    expect(bars[1].formClamped).toBe(false);
+  });
+
+  it('clamps the key signature to seven, and reads a non-integer one as no accidentals', () => {
+    expect(read({ fifths: 1e15, bars: [{ chords: [{ root: 'C' }] }] }).fifths).toBe(7);
+    expect(read({ fifths: -1e15, bars: [{ chords: [{ root: 'C' }] }] }).fifths).toBe(-7);
+    expect(read({ fifths: 2.5, bars: [{ chords: [{ root: 'C' }] }] }).fifths).toBe(0);
+  });
+
+  it('clamps a root or bass alteration to two, and reads a non-integer one as natural', () => {
+    const xml = musicXmlFixture({ bars: [{ chords: [{ root: 'F#', bass: 'Bb' }, { root: 'C#', beat: 2 }] }] })
+      .replace('<root-alter>1</root-alter>', '<root-alter>1000000</root-alter>')
+      .replace('<bass-alter>-1</bass-alter>', '<bass-alter>-50</bass-alter>')
+      .replace('<root-alter>1</root-alter>', '<root-alter>1.5</root-alter>');
+    const result = parse(xml);
+    if (!result.ok) throw new Error('not read');
+    const [first, second] = result.measures[0].harmonies;
+    expect(first.alter).toBe(2);
+    expect(first.bass).toEqual({ step: 'B', alter: -2 });
+    expect(second.alter).toBe(0);
+  });
+
+  it('clamps a transposition: chromatic to 24, diatonic to 14', () => {
+    expect(read({ transpose: { chromatic: -2, diatonic: -1000 }, bars: [{ chords: [{ root: 'C' }] }] }).transpose).toEqual({ chromatic: -2, diatonic: -14 });
+    // Clamped to two octaves down, which is concert.
+    expect(read({ transpose: { chromatic: -1e15 }, bars: [{ chords: [{ root: 'C' }] }] }).transpose).toBeNull();
+  });
+
+  it('reads a transposition that is not a finite number as absent', () => {
+    const xml = musicXmlFixture({ transpose: { chromatic: -2, diatonic: -1 }, bars: [{ chords: [{ root: 'C' }] }] }).replace(
+      '<diatonic>-1</diatonic>',
+      '<diatonic>Infinity</diatonic>',
+    );
+    const result = parse(xml);
+    expect(result.ok && result.transpose).toEqual({ chromatic: -2, diatonic: null });
+  });
+
+  it('reads an octave-only transposition as concert', () => {
+    expect(read({ transpose: { chromatic: -12 }, bars: [{ chords: [{ root: 'C' }] }] }).transpose).toBeNull();
+    const xml = musicXmlFixture({ transpose: { chromatic: 0 }, bars: [{ chords: [{ root: 'C' }] }] }).replace(
+      '<chromatic>0</chromatic>',
+      '<chromatic>0</chromatic><octave-change>-1</octave-change>',
+    );
+    const result = parse(xml);
+    expect(result.ok && result.transpose).toBeNull();
+    // A tenor part (a ninth down) still transposes.
+    const tenor = musicXmlFixture({ transpose: { chromatic: -2, diatonic: -1 }, bars: [{ chords: [{ root: 'C' }] }] }).replace(
+      '<chromatic>-2</chromatic>',
+      '<chromatic>-2</chromatic><octave-change>-1</octave-change>',
+    );
+    const tenorResult = parse(tenor);
+    expect(tenorResult.ok && tenorResult.transpose).toEqual({ chromatic: -14, diatonic: -8 });
+  });
+
+  it('refuses a part of more than 2000 bars', () => {
+    const many = (count: number) =>
+      musicXmlFixture({ bars: [{ chords: [{ root: 'C' }] }] }).replace('</part>', `${'<measure/>'.repeat(count - 1)}</part>`);
+    expect(parse(many(2000)).ok).toBe(true);
+    expect(parse(many(2001))).toEqual({ ok: false, reason: 'notMusicXml' });
+  });
+
+  it('scales a metronome mark to quarter notes per minute', () => {
+    const tempo = (unit: string, perMinute: number) =>
+      parse(
+        musicXmlFixture({ tempo: perMinute, bars: [{ chords: [{ root: 'C' }] }] }).replace('<beat-unit>quarter</beat-unit>', unit),
+      );
+    const bpm = (unit: string, perMinute: number) => {
+      const r = tempo(unit, perMinute);
+      return r.ok ? r.tempoBpm : null;
+    };
+    expect(bpm('<beat-unit>half</beat-unit>', 60)).toBe(120);
+    expect(bpm('<beat-unit>quarter</beat-unit><beat-unit-dot/>', 80)).toBe(120);
+    expect(bpm('<beat-unit>eighth</beat-unit>', 201)).toBe(101);
+    expect(bpm('<beat-unit>quarter</beat-unit>', 96)).toBe(96);
+  });
+
   it('reads the first part that has chords', () => {
     const xml = musicXmlFixture({ bars: [{ chords: [{ root: 'G' }] }] }).replace(
       '<part id="P1">',

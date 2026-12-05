@@ -79,6 +79,21 @@ describe('openMusicXml', () => {
     expect(result.ok && result.doc.getElementsByTagName('work-title')[0].textContent).toBe('Café');
   });
 
+  it('decodes by the encoding the XML declaration names when there is no byte order mark', () => {
+    const text = score('Café').replace('encoding="UTF-8"', 'encoding="ISO-8859-1"');
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i);
+    expect(bytes.includes(0xe9)).toBe(true);
+    const result = openMusicXml(bytes, 'tune.xml');
+    expect(result.ok && result.doc.getElementsByTagName('work-title')[0].textContent).toBe('Café');
+  });
+
+  it('falls back to UTF-8 when the declared encoding is unknown', () => {
+    const text = score('Café').replace('encoding="UTF-8"', 'encoding="no-such-encoding"');
+    const result = openMusicXml(strToU8(text), 'tune.xml');
+    expect(result.ok && result.doc.getElementsByTagName('work-title')[0].textContent).toBe('Café');
+  });
+
   it('reads UTF-16 with a byte order mark, either order', () => {
     const text = score('Café');
     const le = new Uint8Array(2 + text.length * 2);

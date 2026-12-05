@@ -55,6 +55,8 @@ export interface ReadMeasure {
   time: string | null;
   /** A jump mark on this bar (D.C., D.S., Coda, Fine). */
   jump: boolean;
+  /** A repeat count or an ending number on this bar was past MAX_PASSES and was clamped. */
+  formClamped: boolean;
 }
 
 export interface ReadScore {
@@ -128,17 +130,33 @@ function readComposer(root: Element): string | null {
   return firstLine(composer?.textContent ?? '') ?? creditOfType(root, 'composer');
 }
 
+/** The most passes a repeat or an ending number is read as. */
+export const MAX_PASSES = 8;
+/** The most bars a part is read with; a longer one is not taken as a score. */
+export const MAX_MEASURES = 2000;
+
+const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+/** An integer from the file within ±limit; anything else (absent, a fraction, not finite) is 0. */
+const boundedInt = (v: number | null, limit: number): number => (v !== null && Number.isInteger(v) ? clamp(v, limit) : 0);
+
+/** Quarter notes in a metronome's beat unit. */
+const BEAT_UNIT_QUARTERS: Record<string, number> = {
+  breve: 8, whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25, '32nd': 0.125, '64th': 0.0625,
+};
+
 const SYLLABIC = new Set(['single', 'begin', 'middle', 'end']);
 const JUMP_ATTRS = ['dacapo', 'dalsegno', 'segno', 'coda', 'tocoda', 'fine'];
 /** Enclosures that make a short direction a section letter. */
 const BOXES = new Set(['rectangle', 'square', 'oval', 'circle', 'bracket', 'triangle', 'diamond']);
 
-function endingNumbers(value: string | null): number[] {
-  const out = (value ?? '')
+function endingNumbers(value: string | null): { numbers: number[]; clamped: boolean } {
+  const read = (value ?? '')
     .split(/[\s,]+/)
     .map((t) => Number(t))
     .filter((n) => Number.isInteger(n) && n > 0);
-  return out.length > 0 ? out : [1];
+  const clamped = read.some((n) => n > MAX_PASSES);
+  const numbers = [...new Set(read.map((n) => Math.min(n, MAX_PASSES)))];
+  return { numbers: numbers.length > 0 ? numbers : [1], clamped };
 }
 
 function readHarmony(el: Element, at: string): ReadHarmony {
@@ -151,13 +169,13 @@ function readHarmony(el: Element, at: string): ReadHarmony {
   return {
     at,
     step: kind === 'none' || !/^[A-G]$/.test(step) ? null : step,
-    alter: Math.round(num(kid(root, 'root-alter')) ?? 0),
+    alter: boundedInt(num(kid(root, 'root-alter')), 2),
     kind,
     degrees: kids(el, 'degree').flatMap((d) => {
       const value = num(kid(d, 'degree-value'));
       return value === null ? [] : [{ value, alter: Math.round(num(kid(d, 'degree-alter')) ?? 0) }];
     }),
-    bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: Math.round(num(kid(bass, 'bass-alter')) ?? 0) } : null,
+    bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: boundedInt(num(kid(bass, 'bass-alter')), 2) } : null,
   };
 }
 
@@ -187,6 +205,7 @@ export function readMusicXml(doc: Document): ReadResult {
   let barLength: { n: number; d: number } | null = null;
   let keySeen = false;
   const measureEls = kids(part, 'measure');
+  if (measureEls.length > MAX_MEASURES) return { ok: false, reason: 'notMusicXml' };
   const hasPickup = measureEls[0]?.getAttribute('implicit') === 'yes';
 
   measureEls.forEach((el, index) => {
@@ -203,6 +222,7 @@ export function readMusicXml(doc: Document): ReadResult {
       texts: [],
       time: null,
       jump: false,
+      formClamped: false,
     };
     // The cursor and the furthest point reached, in divisions; `quarters` is the
     // same furthest point in quarter notes, exact across a change of divisions.
@@ -226,7 +246,7 @@ export function readMusicXml(doc: Document): ReadResult {
           const key = kid(child, 'key');
           if (key && !keySeen) {
             keySeen = true;
-            score.fifths = Math.round(num(kid(key, 'fifths')) ?? 0);
+            score.fifths = boundedInt(num(kid(key, 'fifths')), 7);
             score.mode = text(kid(key, 'mode')).toLowerCase() === 'minor' ? 'minor' : 'major';
           }
           const time = kid(child, 'time');
@@ -239,12 +259,13 @@ export function readMusicXml(doc: Document): ReadResult {
           }
           const transpose = kid(child, 'transpose');
           if (transpose && score.transpose === null) {
-            const chromatic = Math.round(num(kid(transpose, 'chromatic')) ?? 0);
+            // A value that is not a finite number is taken as absent (num gives null).
             const octaves = Math.round(num(kid(transpose, 'octave-change')) ?? 0);
-            const diatonic = num(kid(transpose, 'diatonic'));
-            if (chromatic !== 0 || octaves !== 0) {
-              score.transpose = { chromatic: chromatic + 12 * octaves, diatonic: diatonic === null ? null : Math.round(diatonic) + 7 * octaves };
-            }
+            const chromatic = clamp(Math.round(num(kid(transpose, 'chromatic')) ?? 0) + 12 * octaves, 24);
+            const diatonicRead = num(kid(transpose, 'diatonic'));
+            const diatonic = diatonicRead === null ? null : clamp(Math.round(diatonicRead) + 7 * octaves, 14);
+            // Whole octaves (a guitar, a bass, a tenor voice) sound the written key: a concert part.
+            if (chromatic % 12 !== 0) score.transpose = { chromatic, diatonic };
           }
           break;
         }
@@ -296,7 +317,19 @@ export function readMusicXml(doc: Document): ReadResult {
                 else m.texts.push(words);
               } else if (mark.tagName === 'metronome' && score.tempoBpm === null) {
                 const perMinute = Number.parseFloat(text(kid(mark, 'per-minute')));
-                if (Number.isFinite(perMinute) && perMinute > 0) score.tempoBpm = Math.round(perMinute);
+                // Per minute of the beat unit, as quarter notes per minute; each dot adds half the last value.
+                let unit = BEAT_UNIT_QUARTERS[text(kid(mark, 'beat-unit')).toLowerCase()] ?? 1;
+                let quarters = unit;
+                for (const child of kids(mark)) {
+                  if (child.tagName === 'beat-unit-dot') {
+                    unit /= 2;
+                    quarters += unit;
+                  } else if (child.tagName === 'beat-unit' && child !== kid(mark, 'beat-unit')) {
+                    break; // a second unit is a metric modulation: the first is the tempo's
+                  }
+                }
+                const bpm = Math.round(perMinute * quarters);
+                if (Number.isFinite(bpm) && bpm > 0) score.tempoBpm = bpm;
               } else if (mark.tagName === 'segno' || mark.tagName === 'coda') {
                 m.jump = true;
               }
@@ -315,11 +348,16 @@ export function readMusicXml(doc: Document): ReadResult {
           if (direction === 'forward') m.repeatForward = true;
           if (direction === 'backward') {
             const times = Number(repeat?.getAttribute('times'));
-            m.repeatBackward = Number.isInteger(times) && times > 1 ? times : 2;
+            m.repeatBackward = Number.isInteger(times) && times > 1 ? Math.min(times, MAX_PASSES) : 2;
+            if (Number.isInteger(times) && times > MAX_PASSES) m.formClamped = true;
           }
           const ending = kid(child, 'ending');
           const type = ending?.getAttribute('type');
-          if (type === 'start') m.endingStarts.push(endingNumbers(ending!.getAttribute('number')));
+          if (type === 'start') {
+            const { numbers, clamped } = endingNumbers(ending!.getAttribute('number'));
+            m.endingStarts.push(numbers);
+            if (clamped) m.formClamped = true;
+          }
           if (type === 'stop' || type === 'discontinue') m.endingStop = true;
           break;
         }

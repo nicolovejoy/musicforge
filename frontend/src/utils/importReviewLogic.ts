@@ -631,6 +631,12 @@ export function pagesLabel(pages: number | null): string {
   return pages === 1 ? copy.import.count.pageOne : copy.import.count.pages.replace('{count}', String(pages));
 }
 
+/** The import list's heading: files when a score is among them ("Import 1 file"), else PDFs. */
+export function importListHeading(count: number, hasScores: boolean): string {
+  if (!hasScores) return copy.import.headingMany.replace('{count}', String(count));
+  return count === 1 ? scoreCopy.headingMixedOne : scoreCopy.headingMixed.replace('{count}', String(count));
+}
+
 /** '1 file', '8 files'. */
 export function filesLabel(count: number): string {
   return count === 1 ? copy.import.count.fileOne : copy.import.count.files.replace('{count}', String(count));

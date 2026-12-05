@@ -96,17 +96,21 @@ describe('scoreLines', () => {
         { kind: 'chordSimplified', bar: 4, chord: 'C7' },
         { kind: 'timeChange', bar: 12 },
         { kind: 'jumpNotRead', bar: 24 },
+        { kind: 'pickupChord', bar: 1 },
+        { kind: 'versesNotPlaced', bar: 17 },
       ],
     });
     expect(scoreLines(s)).toEqual([
       'Chord chart, changes key',
       'Melody is not kept',
-      'Read from a B♭ part, stored in concert C',
+      'Read from a part in B♭, stored in concert C',
       'The endings in this file were unclear: check bar 32',
       'A repeat inside a repeat at bar 9: check the bars from there',
       'Bar 4: a chord is written as C7',
       'The time changes at bar 12; the chart stays in 4/4',
       'Bar 24 has a jump mark; the chart plays straight through',
+      'A chord on the pickup bar is in a comment line: check bar 1',
+      'This file has more verses than passes: the words from bar 17 of a later verse are left out',
     ]);
   });
 

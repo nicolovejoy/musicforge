@@ -78,6 +78,15 @@ describe('keys', () => {
     expect(concertFifths(0, -2)).toBe(-2); // C is Bb
     expect(concertFifths(0, -9)).toBe(-3); // C for Eb alto is Eb
     expect(concertFifths(3, 0)).toBe(3);
+    expect(concertFifths(6, 0)).toBe(-6);
+    expect(concertFifths(-7, 0)).toBe(5);
+  });
+
+  it('folds a huge key signature at once, without counting down by twelves', () => {
+    const out = concertFifths(Number.MAX_SAFE_INTEGER, 0);
+    expect(out).toBeGreaterThanOrEqual(-6);
+    expect(out).toBeLessThanOrEqual(5);
+    expect(Number.isInteger(out)).toBe(true);
   });
 
   it('spells a pitch', () => {

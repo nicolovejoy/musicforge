@@ -131,6 +131,113 @@ describe('musicXmlToBarstock', () => {
     expect(out.barstock.startsWith('Title: From File Name\n')).toBe(true);
   });
 
+  it('writes a chord on the pickup bar as a comment line, in concert, with a note', () => {
+    const out = convert({
+      title: 'Pickup Chord',
+      transpose: { chromatic: -2, diatonic: -1 },
+      fifths: 2,
+      bars: [
+        { implicit: true, quarters: 1, chords: [{ root: 'A', kind: 'dominant' }] },
+        { chords: [{ root: 'D' }] },
+      ],
+    });
+    const body = out.barstock.split('\n').slice(4);
+    expect(body).toEqual(['# Pickup: G7', '', '| C |']);
+    expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }, { kind: 'pickupChord', bar: 1 }]);
+  });
+
+  it('names every chord of the pickup on the one comment line', () => {
+    const out = convert({
+      title: 'Two Pickup Chords',
+      bars: [
+        { implicit: true, quarters: 2, chords: [{ root: 'D', kind: 'minor-seventh' }, { root: 'G', kind: 'dominant', beat: 1 }] },
+        { chords: [{ root: 'C' }] },
+      ],
+    });
+    expect(out.barstock).toContain('# Pickup: Dm7 G7');
+    expect(out.notes).toEqual([{ kind: 'pickupChord', bar: 1 }]);
+  });
+
+  it('moves a section mark on the pickup to bar 1; a pickup with no chord has no note', () => {
+    const out = convert({ title: 'Pickup Mark', bars: [{ implicit: true, quarters: 1, rehearsal: 'A' }, { chords: [{ root: 'C' }] }, { chords: [{ root: 'F' }] }] });
+    expect(out.barstock.split('\n').slice(4)).toEqual(['[A]', '| C | F |']);
+    expect(out.notes).toEqual([]);
+  });
+
+  it('notes a third verse under a repeat played twice', () => {
+    const out = convert({
+      title: 'Three Verses',
+      bars: [
+        { chords: [{ root: 'C' }], lyrics: { v1: ['one'], v2: ['two'], v3: ['three'] } },
+        { chords: [{ root: 'F' }], backward: true },
+      ],
+    });
+    expect(out.barstock).not.toContain('three');
+    expect(out.barstock).toContain('two');
+    expect(out.notes).toEqual([{ kind: 'versesNotPlaced', bar: 1 }]);
+  });
+
+  it('notes a second verse with no repeat to sing it on, at its first bar', () => {
+    const out = convert({
+      title: 'Stacked Verses',
+      bars: [
+        { chords: [{ root: 'C' }], lyrics: { v1: ['one'] } },
+        { chords: [{ root: 'F' }], lyrics: { v1: ['two'], v2: ['red'] } },
+        { chords: [{ root: 'G' }], lyrics: { v2: ['blue'] } },
+      ],
+    });
+    expect(out.notes).toEqual([{ kind: 'versesNotPlaced', bar: 2 }]);
+  });
+
+  it('has no verse note when each verse has its pass, the pickup included', () => {
+    const out = convert({
+      title: 'Verses Fit',
+      bars: [
+        { implicit: true, quarters: 1, lyrics: { v1: ['a'], v2: ['and'] } },
+        { chords: [{ root: 'C' }], lyrics: { v1: ['one'], v2: ['two'] } },
+        { chords: [{ root: 'F' }], backward: true },
+      ],
+    });
+    expect(out.notes).toEqual([]);
+  });
+
+  it('plays a repeat marked to run a million times eight times, with a note', () => {
+    const out = convert({ title: 'Many', bars: [{ chords: [{ root: 'C' }] }, { chords: [{ root: 'F' }], backward: 1000000 }] });
+    expect(out.barstock.split('\n').filter((l) => l.startsWith('|'))).toHaveLength(4);
+    expect(out.notes).toEqual([{ kind: 'endingsUnclear', bar: 2 }]);
+  });
+
+  it('reads an octave-only transposition as a concert part', () => {
+    const out = convert({ title: 'Guitar', fifths: 2, transpose: { chromatic: -12 }, bars: [{ chords: [{ root: 'D' }] }] });
+    expect(out).toMatchObject({ key: 'D', part: null, notes: [] });
+    expect(out.barstock).toContain('| D |');
+  });
+
+  it('keeps the written key of a concert part: six and seven sharps stay sharps', () => {
+    expect(convert({ title: 'Sharp', fifths: 6, bars: [{ chords: [{ root: 'F#' }] }] }).barstock).toContain('Key: F#');
+    expect(convert({ title: 'Sharper', fifths: 7, bars: [{ chords: [{ root: 'C#' }] }] }).key).toBe('C#');
+    expect(convert({ title: 'Flat', fifths: -6, bars: [{ chords: [{ root: 'Gb' }] }] }).key).toBe('Gb');
+  });
+
+  it('moves a minor-key Bb part to concert, end to end', () => {
+    const out = convert({
+      title: 'Minor Part',
+      fifths: 1,
+      mode: 'minor',
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [
+        { chords: [{ root: 'E', kind: 'minor-seventh' }] },
+        { chords: [{ root: 'F#', kind: 'half-diminished' }, { root: 'B', kind: 'dominant', beat: 2 }] },
+        { chords: [{ root: 'E', kind: 'minor' }] },
+      ],
+    });
+    expect(out.key).toBe('Dm');
+    expect(out.part).toBe('Bb');
+    expect(out.barstock).toContain('Key: Dm');
+    expect(out.barstock).toContain('| Dm7 | Em7b5 A7 | Dm |');
+    expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }]);
+  });
+
   it('writes a chart the BarStock parser reads back: headers, sections and bars', () => {
     const out = convert({
       title: 'Round Trip',

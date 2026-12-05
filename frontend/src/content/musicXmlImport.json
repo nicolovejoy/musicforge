@@ -1,16 +1,19 @@
 {
   "headingMixed": "Import {count} files",
+  "headingMixedOne": "Import 1 file",
   "pickHint": "A MusicXML file (.musicxml, .xml or .mxl) becomes a chord chart.",
   "source": "Read from the MusicXML file",
   "becomes": "Chord chart, changes key",
   "melodyNotKept": "Melody is not kept",
   "readNotes": {
-    "transposedPart": "Read from a {part} part, stored in concert {key}",
+    "transposedPart": "Read from a part in {part}, stored in concert {key}",
     "endingsUnclear": "The endings in this file were unclear: check bar {bar}",
     "nestedRepeat": "A repeat inside a repeat at bar {bar}: check the bars from there",
     "chordSimplified": "Bar {bar}: a chord is written as {chord}",
     "timeChange": "The time changes at bar {bar}; the chart stays in {time}",
-    "jumpNotRead": "Bar {bar} has a jump mark; the chart plays straight through"
+    "jumpNotRead": "Bar {bar} has a jump mark; the chart plays straight through",
+    "pickupChord": "A chord on the pickup bar is in a comment line: check bar 1",
+    "versesNotPlaced": "This file has more verses than passes: the words from bar {bar} of a later verse are left out"
   },
   "notes": {
     "notMusicXml": "This file could not be read as MusicXML",

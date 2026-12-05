@@ -7,6 +7,7 @@ import type { SongSummary } from '@/types/catalog';
 import {
   catalogTitleIndex,
   importItemsOf,
+  importListHeading,
   importSourceLine,
   initialReview,
   isBlockingNote,
@@ -43,6 +44,17 @@ function readScore(state: ReviewState, id: string, result: ImportResult, sha256:
 const row = (state: ReviewState, id: string) => state.rows.find((r) => r.id === id)!;
 const notesOf = (state: ReviewState, id: string, held: TitleClashCandidate[] = [], catalog = EMPTY, sources: { sha256: string }[] = []) =>
   rowNotes(state, held, catalog, sources).get(id) ?? [];
+
+describe('importListHeading', () => {
+  it('counts files when a score is in the list, one file in the singular', () => {
+    expect(importListHeading(1, true)).toBe('Import 1 file');
+    expect(importListHeading(3, true)).toBe('Import 3 files');
+  });
+
+  it('counts PDFs when the list is PDFs only', () => {
+    expect(importListHeading(3, false)).toBe('Import 3 PDFs');
+  });
+});
 
 describe('initialReview with MusicXML files', () => {
   it('makes a score row for each MusicXML file, titled from its file name, waiting to be read, in concert', () => {

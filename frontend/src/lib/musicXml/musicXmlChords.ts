@@ -144,8 +144,6 @@ export function keyName(fifths: number, mode: 'major' | 'minor'): string {
 /** A written key signature moved to concert: each semitone up is seven fifths,
  *  folded to the signature with the fewest accidentals (six flats over six sharps). */
 export function concertFifths(fifths: number, chromatic: number): number {
-  let out = fifths + chromatic * 7;
-  while (out > 5) out -= 12;
-  while (out < -6) out += 12;
-  return out;
+  // Into -6..5 by arithmetic: a loop by twelves would spin on a huge value.
+  return mod(mod(fifths, 12) + mod(chromatic * 7, 12) + 6, 12) - 6;
 }

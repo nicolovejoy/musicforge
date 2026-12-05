@@ -26,8 +26,7 @@ sessions.
   document. Tests that need `DOMParser` start with
   `// @vitest-environment jsdom` (the default environment is `node`).
 - Fixtures are synthetic, built in the tests by a small helper
-  (`musicXmlFixture.ts`). The tester's three exports stay outside the repo, at
-  `~/Library/CloudStorage/Dropbox/Sib exports for MusicForge/`.
+  (`musicXmlFixture.ts`). The tester's three exports stay outside the repo.
 - Reader-facing text goes in `frontend/src/content/musicXmlImport.json`. The
   pure modules return typed notes (`{ kind, bar }`), never sentences.
 - No new telemetry. Console lines never name a title.
@@ -191,7 +190,7 @@ the concert PDFs bar for bar (Task 7).
   plain augmented chord is written `Daug`. Sections A and B, played twice.
 - Moulin à Café: title "Moulin a Cafe", the boxed A and B as sections, each
   played twice, Sibelius's four text notes as comments.
-- Joined syllables read as one word ("Twentysix"), as the chords view does.
+- Joined syllables read as one word, as the chords view does.
 
 ## Open, for Nico
 

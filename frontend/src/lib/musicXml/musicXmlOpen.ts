@@ -20,10 +20,28 @@ export type ImportResult = { ok: true; score: ImportedScore } | ReadFailure;
 
 const isZip = (bytes: Uint8Array) => bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
 
-/** Bytes to text, honouring a UTF-8 or UTF-16 byte order mark; UTF-8 otherwise. */
+/** The encoding an XML declaration names in the first 200 bytes ("ISO-8859-1"), or null. */
+function declaredEncoding(bytes: Uint8Array): string | null {
+  const head = String.fromCharCode(...bytes.subarray(0, 200));
+  const match = /^\s*<\?xml[^>]*?\sencoding\s*=\s*["']([A-Za-z0-9._:-]+)["']/.exec(head);
+  return match ? match[1] : null;
+}
+
+/** Bytes to text, honouring a UTF-8 or UTF-16 byte order mark, else the declared
+ *  encoding; UTF-8 when there is neither or the label is unknown. */
 function decode(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder('utf-8').decode(bytes);
+  const label = declaredEncoding(bytes);
+  // A declaration read as single bytes cannot be UTF-16, whatever it says.
+  if (label && !/^utf-?16/i.test(label)) {
+    try {
+      return new TextDecoder(label).decode(bytes);
+    } catch {
+      // An unknown label: read it as UTF-8.
+    }
+  }
   return new TextDecoder('utf-8').decode(bytes);
 }
 

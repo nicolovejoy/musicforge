@@ -97,7 +97,7 @@ describe('ImportPdfsDialog with MusicXML files', () => {
     expect(within(row).queryByRole('combobox', { name: 'Written for' })).toBeNull();
     expect(within(row).getByText('Chord chart, changes key')).toBeTruthy();
     expect(within(row).getByText('Melody is not kept')).toBeTruthy();
-    expect(within(row).getByText('Read from a B♭ part, stored in concert C')).toBeTruthy();
+    expect(within(row).getByText('Read from a part in B♭, stored in concert C')).toBeTruthy();
 
     expect(within(group('One.pdf')).getByRole('combobox', { name: 'Written for' })).toBeTruthy();
     expect(within(group('One.pdf')).queryByText('Melody is not kept')).toBeNull();
@@ -159,6 +159,7 @@ describe('ImportPdfsDialog with MusicXML files', () => {
       { title: 'Blue Tune', song_id: 'drv:1', format: 'barstock', default_key: 'c' },
     ] as SongSummary[];
     renderDialog([xmlFile('blue.musicxml', BLUE)], { shelf });
+    expect(screen.getByRole('heading', { name: 'Import 1 file' })).toBeTruthy();
     await readAll();
     const row = group('blue.musicxml');
     expect(within(row).getByText('You already have a chart with this title. Change it or leave this file out.')).toBeTruthy();

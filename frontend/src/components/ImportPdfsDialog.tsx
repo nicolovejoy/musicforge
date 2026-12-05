@@ -25,6 +25,7 @@ import {
   filesLabel,
   heldChartsOfShelf,
   importItemsOf,
+  importListHeading,
   importSourceLine,
   initialReview,
   isBlockingNote,
@@ -174,7 +175,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
       {phase === 'review' ? (
         <ReviewView
           headingId={headingId}
-          heading={(hasScores ? scoreCopy.headingMixed : copy.import.headingMany).replace('{count}', String(state.rows.length))}
+          heading={importListHeading(state.rows.length, hasScores)}
           rows={state.rows}
           notes={notes}
           summary={summary}
