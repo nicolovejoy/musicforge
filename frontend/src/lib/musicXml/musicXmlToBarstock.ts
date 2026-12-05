@@ -23,7 +23,9 @@ export type ImportNote =
   /** The pickup held chords: they are named in a comment line, not drawn. */
   | { kind: 'pickupChord'; bar: number }
   /** A verse with no pass to be sung on: its words from `bar` are not written. */
-  | { kind: 'versesNotPlaced'; bar: number };
+  | { kind: 'versesNotPlaced'; bar: number }
+  /** Chords written as numerals (I, V7, 1, 5) are not read: their bars hold no chord. Once per file. */
+  | { kind: 'numeralChords' };
 
 export interface ImportedScore {
   title: string | null;
@@ -119,6 +121,8 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     if (m.len !== null) out.len = m.len;
     return out;
   });
+
+  if (score.measures.some((m) => m.harmonies.some((h) => h.numeral))) notes.push({ kind: 'numeralChords' });
 
   const time = score.time ?? '4/4';
   for (const m of score.measures) {

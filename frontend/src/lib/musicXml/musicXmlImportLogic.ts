@@ -82,6 +82,8 @@ function noteLine(note: ImportNote, score: Pick<ImportedScore, 'key' | 'time'>):
       return t.chordSimplified.replace('{bar}', String(note.bar)).replace('{chord}', note.chord);
     case 'timeChange':
       return t.timeChange.replace('{bar}', String(note.bar)).replace('{time}', score.time);
+    case 'numeralChords':
+      return t.numeralChords;
     default:
       return t[note.kind].replace('{bar}', String(note.bar));
   }

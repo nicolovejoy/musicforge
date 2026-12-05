@@ -10,6 +10,10 @@ export interface FixtureChord {
   bass?: string;
   /** Quarter notes from the bar's start. */
   beat?: number;
+  /** A chord written as a scale number (`<numeral>`) in place of a root. */
+  numeral?: string;
+  /** A chord written as a function (`<function>`, "V") in place of a root. */
+  function?: string;
 }
 
 export interface FixtureBar {
@@ -51,6 +55,10 @@ function pitch(tag: 'root' | 'bass', name: string): string {
 }
 
 function harmony(c: FixtureChord): string {
+  if (c.numeral !== undefined) {
+    return `<harmony><numeral><numeral-root>${c.numeral}</numeral-root></numeral><kind>${c.kind ?? 'major'}</kind></harmony>`;
+  }
+  if (c.function !== undefined) return `<harmony><function>${c.function}</function><kind>${c.kind ?? 'none'}</kind></harmony>`;
   const root = c.root === null ? '<root><root-step>C</root-step></root>' : pitch('root', c.root);
   const kind = c.root === null ? 'none' : c.kind ?? 'major';
   const degrees = (c.degrees ?? [])

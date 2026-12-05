@@ -26,6 +26,8 @@ export interface ReadHarmony {
   kind: string;
   degrees: ReadDegree[];
   bass: { step: string; alter: number } | null;
+  /** Written as a scale number or a function (`<numeral>`, `<function>`) in place of a root: not read. */
+  numeral?: true;
 }
 
 export interface ReadSyllable {
@@ -166,7 +168,7 @@ function readHarmony(el: Element, at: string): ReadHarmony {
   const bass = kid(el, 'bass');
   const step = root ? text(kid(root, 'root-step')).toUpperCase() : '';
   const bassStep = bass ? text(kid(bass, 'bass-step')).toUpperCase() : '';
-  return {
+  const out: ReadHarmony = {
     at,
     step: kind === 'none' || !/^[A-G]$/.test(step) ? null : step,
     alter: boundedInt(num(kid(root, 'root-alter')), 2),
@@ -177,6 +179,8 @@ function readHarmony(el: Element, at: string): ReadHarmony {
     }),
     bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: boundedInt(num(kid(bass, 'bass-alter')), 2) } : null,
   };
+  if (!root && (kid(el, 'numeral') || kid(el, 'function'))) out.numeral = true;
+  return out;
 }
 
 export function readMusicXml(doc: Document): ReadResult {

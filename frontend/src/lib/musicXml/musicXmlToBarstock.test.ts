@@ -107,6 +107,20 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 2, chord: 'Em' }]);
   });
 
+  it('leaves chords written as numerals out, with one note for the file', () => {
+    const out = convert({
+      title: 'Numbers',
+      bars: [
+        { chords: [{ root: 'C' }] },
+        { chords: [{ root: null, numeral: '5', kind: 'dominant' }] },
+        { chords: [{ root: 'F' }] },
+        { chords: [{ root: null, function: 'IV' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| C | - | F | - |');
+    expect(out.notes).toEqual([{ kind: 'numeralChords' }]);
+  });
+
   it('keeps section letters and writes other text as comments, once each', () => {
     const out = convert({
       title: 'Marks',
