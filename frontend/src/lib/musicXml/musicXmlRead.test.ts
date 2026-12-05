@@ -160,6 +160,22 @@ describe('readMusicXml', () => {
     expect(read({ transpose: { chromatic: -1e15 }, bars: [{ chords: [{ root: 'C' }] }] }).transpose).toBeNull();
   });
 
+  it('clamps each piece of a transposition, not the sum: a contrabass part two octaves and a tone down', () => {
+    const xml = musicXmlFixture({ transpose: { chromatic: -2, diatonic: -1 }, bars: [{ chords: [{ root: 'C' }] }] }).replace(
+      '<chromatic>-2</chromatic>',
+      '<chromatic>-2</chromatic><octave-change>-2</octave-change>',
+    );
+    const result = parse(xml);
+    expect(result.ok && result.transpose).toEqual({ chromatic: -26, diatonic: -15 });
+    // octave-change is clamped to three octaves before it is folded in.
+    const far = parse(xml.replace('<octave-change>-2</octave-change>', '<octave-change>-1000</octave-change>'));
+    expect(far.ok && far.transpose).toEqual({ chromatic: -38, diatonic: -22 });
+  });
+
+  it('reads a bass clarinet (a ninth down) as given', () => {
+    expect(read({ transpose: { chromatic: -14, diatonic: -8 }, bars: [{ chords: [{ root: 'C' }] }] }).transpose).toEqual({ chromatic: -14, diatonic: -8 });
+  });
+
   it('reads a transposition that is not a finite number as absent', () => {
     const xml = musicXmlFixture({ transpose: { chromatic: -2, diatonic: -1 }, bars: [{ chords: [{ root: 'C' }] }] }).replace(
       '<diatonic>-1</diatonic>',

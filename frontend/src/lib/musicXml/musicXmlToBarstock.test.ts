@@ -238,6 +238,24 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }]);
   });
 
+  it('reads a contrabass part (a tone and two octaves down) as a Bb part, a tone lower in concert', () => {
+    const score: FixtureScore = { title: 'Contrabass', fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, bars: [{ chords: [{ root: 'D' }] }] };
+    const xml = musicXmlFixture(score).replace('<chromatic>-2</chromatic>', '<chromatic>-2</chromatic><octave-change>-2</octave-change>');
+    const read = readMusicXml(new DOMParser().parseFromString(xml, 'application/xml'));
+    if (!read.ok) throw new Error('not read');
+    const out = musicXmlToBarstock(read);
+    const plain = convert(score);
+    expect(out).toMatchObject({ key: 'C', part: 'Bb', notes: [{ kind: 'transposedPart', part: 'Bb' }] });
+    expect(out.barstock).toContain('| C |');
+    expect(out.barstock).toBe(plain.barstock);
+  });
+
+  it('reads a bass clarinet (a ninth down) as a Bb part, spelled in flats', () => {
+    const out = convert({ title: 'Bass Clarinet', fifths: 2, transpose: { chromatic: -14, diatonic: -8 }, bars: [{ chords: [{ root: 'D' }, { root: 'F#', kind: 'minor', beat: 2 }] }] });
+    expect(out).toMatchObject({ key: 'C', part: 'Bb' });
+    expect(out.barstock).toContain('| C Em |');
+  });
+
   it('writes a chart the BarStock parser reads back: headers, sections and bars', () => {
     const out = convert({
       title: 'Round Trip',

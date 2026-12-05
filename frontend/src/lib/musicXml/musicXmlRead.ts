@@ -260,10 +260,12 @@ export function readMusicXml(doc: Document): ReadResult {
           const transpose = kid(child, 'transpose');
           if (transpose && score.transpose === null) {
             // A value that is not a finite number is taken as absent (num gives null).
-            const octaves = Math.round(num(kid(transpose, 'octave-change')) ?? 0);
-            const chromatic = clamp(Math.round(num(kid(transpose, 'chromatic')) ?? 0) + 12 * octaves, 24);
+            // Each piece is clamped as read, then the octaves are folded in: clamping the sum
+            // would turn a contrabass part (a tone and two octaves down) into a concert one.
+            const octaves = clamp(Math.round(num(kid(transpose, 'octave-change')) ?? 0), 3);
+            const chromatic = clamp(Math.round(num(kid(transpose, 'chromatic')) ?? 0), 24) + 12 * octaves;
             const diatonicRead = num(kid(transpose, 'diatonic'));
-            const diatonic = diatonicRead === null ? null : clamp(Math.round(diatonicRead) + 7 * octaves, 14);
+            const diatonic = diatonicRead === null ? null : clamp(Math.round(diatonicRead), 14) + 7 * octaves;
             // Whole octaves (a guitar, a bass, a tenor voice) sound the written key: a concert part.
             if (chromatic % 12 !== 0) score.transpose = { chromatic, diatonic };
           }
