@@ -25,8 +25,9 @@ import { test, expect, type Page } from '@playwright/test';
  * track of one width, in type as large as fits one page. At each viewport the
  * page is checked from the real layout: no grid row holds more bars than
  * --sb-bars-per-row (the page's own choice: four on a phone and on any
- * landscape page whenever four are legible; on a portrait full-size page, two
- * where that makes the type clearly larger) and each row wraps onto
+ * landscape page whenever four fit one page at a legible size or the chart
+ * pages; two where only two fit one page; on a portrait full-size page, also
+ * two where that makes the type clearly larger) and each row wraps onto
  * ceil(bars / that) grid rows,
  * no bar runs past its track or its row, the bars of the
  * first two rows are one width, and every row is inside the stage (nothing
@@ -444,7 +445,9 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
 
   // 2026-12-05: a landscape page keeps four bars a row whenever four are
   // legible. I Got Rhythm at 1024x768 with lyrics off drew three columns of
-  // two bars a row before this ruling; it now draws four.
+  // two bars a row before this ruling; it now draws four. The catalog row, its
+  // title, key and tempo are Can't Help Lovin' Dat Man's; only the form served
+  // is I Got Rhythm's.
   test('on a landscape page I Got Rhythm keeps four bars a row, lyrics on and off', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
@@ -461,7 +464,22 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
     expect(withWords.wordLines).toBeGreaterThan(0);
     expect(withWords.barsPerRow).toBe(4);
 
-    await switchLyrics(page);
+    // Lyrics off with Chart Options docked beside the chart: the narrowed page
+    // still keeps every bar inside its track (its bars a row are its own).
+    await page.getByRole('button', { name: 'Chart Options', exact: true }).dispatchEvent('click');
+    const panel = page.getByRole('complementary', { name: 'Chart Options panel' });
+    await expect(panel.getByRole('heading', { name: 'Your view' })).toBeVisible();
+    const lyrics = panel.getByRole('button', { name: 'Lyrics', exact: true });
+    await expect(lyrics).toHaveAttribute('aria-pressed', 'true');
+    await lyrics.click();
+    await expect(lyrics).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(async () => (await sheet.boundingBox())?.width ?? Infinity).toBeLessThan(1024 * 0.9);
+    await settle(page);
+    const docked = await readFit(page);
+    expectSquare(docked);
+    expect(docked.wordLines).toBe(0);
+    await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(panel).toHaveCount(0);
     await expect.poll(async () => (await sheet.boundingBox())?.width ?? 0).toBeGreaterThan(1024 * 0.9);
     await settle(page);
     const chordsOnly = await readFit(page);

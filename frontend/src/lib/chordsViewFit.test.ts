@@ -453,4 +453,15 @@ describe('chooseChordsFit, preferFullRows when the chart pages', () => {
   it('with it, bars too wide for four a row at the floor take the half row', () => {
     expect(chooseChordsFit({ ...land, measureWidth: 320, preferFullRows: true })).toEqual({ columns: 1, barsPerRow: 2, scale: 0.97, onePage: false });
   });
+
+  // A landscape tablet page, three columns allowed: four bars a row page this
+  // chart at a legible size, three columns of two fit it on one page. One page
+  // beats a page turn (2026-12-05), so the half row is kept.
+  it('with it, a chart that fits one page only at the half row keeps the one page', () => {
+    const fit = chooseChordsFit({ blocks: rows(16, 4, 60), measureWidth: 180, contentWidth: 1003.1, columnBudget: 630, maxColumns: 3, preferFullRows: true });
+    expect(fit.columns).toBe(3);
+    expect(fit.barsPerRow).toBe(2);
+    expect(fit.onePage).toBe(true);
+    expect(fit.scale).toBeCloseTo(0.844, 2);
+  });
 });

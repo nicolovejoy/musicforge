@@ -11,9 +11,12 @@
  * half gives a scale more than CHORDS_FIT_HALF_ROW_GAIN times B's: four bars
  * to a row is the look, so it wins a near tie, and clearly larger type wins
  * otherwise (a portrait page with lyrics, 2026-11-29); `preferFullRows` (the
- * phone page and any landscape page, 2026-12-05) keeps B whenever it is
- * legible, on one page or paged. When only one fits, it is taken; when
- * neither does, the fallback at the end pages the chart.
+ * phone page and any landscape page, 2026-12-05) keeps B whenever it fits one
+ * page at a legible size, however much larger the half's type, and when the
+ * chart pages it tries B at every column count before the half. When only
+ * one fits one page, it is taken, so the half row is still taken where only
+ * it fits one page (one page beats a page turn); when neither does, the
+ * fallback at the end pages the chart.
  */
 import { paginateBlocks } from './printPagination';
 import { COLUMN_GAP_BASE } from './songbookGeometry';
@@ -48,8 +51,10 @@ export interface ChordsFitInput {
   /** geometry.columns. */
   maxColumns: number;
   /** The phone page and any landscape page (Nico, 2026-12-03; 2026-12-05): the
-   *  widest row's bar count is kept whenever it is legible, on one page or
-   *  paged, however much larger the half row's type would be. A row's words run
+   *  widest row's bar count is kept whenever it fits one page at a legible
+   *  size, however much larger the half row's type would be, and when the chart
+   *  pages it comes before the half row at any column count. Where only the
+   *  half row fits one page, the half row is taken. A row's words run
    *  under it, so a bar needs only its chords' width, and the bars do not move
    *  when Lyrics is switched. */
   preferFullRows?: boolean;

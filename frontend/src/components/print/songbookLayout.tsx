@@ -607,9 +607,10 @@ export function useSongbookLayout(chart: PrintChart, opts: SongbookLayoutOptions
       els[i] ? Array.from(els[i].querySelectorAll<HTMLElement>(':scope > [data-measure]')).map(m => m.getBoundingClientRect().width) : []);
     // The width the type is sized to: a few crowded bars condense to it.
     const measureWidth = fitMeasureWidth(barWidths.flat());
-    // Full rows (four bars a row whenever four are legible) on the phone page
-    // (`ladder` off) and on any landscape page; a portrait full-size page may
-    // take two bars a row where that makes the type clearly larger.
+    // Full rows on the phone page (`ladder` off) and on any landscape page:
+    // four bars a row whenever four fit one page at a legible size, and when
+    // the chart pages; two where only two fit one page. A portrait full-size
+    // page also takes two where that makes the type clearly larger.
     const fit = chooseChordsFit({ blocks: fitBlocks, measureWidth, contentWidth: contentWidth(geometry), columnBudget, maxColumns: geometry.columns, preferFullRows: !ladder || isLandscapePage(geometry) });
     // Measured from the DOM after layout, so this cannot be derived during render.
     setSquareChoice({ blocks, geometry, showBarlines, fit, measureWidth, columnBudget, barWidths });
