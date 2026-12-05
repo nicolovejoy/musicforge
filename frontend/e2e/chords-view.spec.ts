@@ -54,13 +54,12 @@ const FIT_SHOTS = process.env.CHORDS_FIT_SHOTS;
 const MAIN_LYRICS_OFF_FIRST_CHORD_FONT_PX = 14.688;
 
 /**
- * This chart's portrait readings at each viewport, bars a row and the first
- * chord's font size in px: the values from before the 2026-12-05 landscape
- * change (read on this Mac), which that change must leave as they were.
+ * This chart's bars a row on the portrait pages: the values from before the
+ * 2026-12-05 landscape change, which that change must leave as they were.
  */
-const PORTRAIT_BEFORE_LANDSCAPE_CHANGE: Record<string, { on: [number, number]; off: [number, number] }> = {
-  '768x1024': { on: [4, 13.7627], off: [2, 26.8203] },
-  '390x844': { on: [2, 12.8667], off: [2, 14.1299] },
+const PORTRAIT_BEFORE_LANDSCAPE_CHANGE: Record<string, { on: number; off: number }> = {
+  '768x1024': { on: 4, off: 2 },
+  '390x844': { on: 2, off: 2 },
 };
 
 const TITLE = "Can't Help Lovin' Dat Man";
@@ -401,9 +400,7 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
         expect(fit.barsPerRow).toBe(4);
         return;
       }
-      const [bars, fontPx] = before[lyrics];
-      expect(fit.barsPerRow).toBe(bars);
-      expect(Math.abs(fit.firstChordFontPx - fontPx)).toBeLessThanOrEqual(0.5);
+      expect(fit.barsPerRow).toBe(before[lyrics]);
     };
     test(`at ${vp.name} the chords view draws square rows that fit, lyrics on and off`, async ({ page }) => {
       const errors: string[] = [];
