@@ -29,7 +29,13 @@ export interface ReadHarmony {
   bass: { step: string; alter: number } | null;
   /** Written as a scale number or a function (`<numeral>`, `<function>`) in place of a root: not read. */
   numeral?: true;
+  /** A chord written as text (kind `none`, its shown text not N.C.): `step` is null and the
+   *  text is read as a chord name when the score is written. */
+  text?: string;
 }
+
+/** The shown text of a true "no chord". */
+const NO_CHORD_TEXT = /^(n\.?\s*c\.?|no chord)$/i;
 
 export interface ReadSyllable {
   at: string;
@@ -190,6 +196,8 @@ function readHarmony(el: Element, at: string): ReadHarmony {
     bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: boundedInt(num(kid(bass, 'bass-alter')), 2) } : null,
   };
   if (!root && (kid(el, 'numeral') || kid(el, 'function'))) out.numeral = true;
+  const shown = (kindEl?.getAttribute('text') ?? '').replace(/\s+/g, ' ').trim();
+  if (kind === 'none' && shown && !NO_CHORD_TEXT.test(shown)) out.text = shown;
   return out;
 }
 

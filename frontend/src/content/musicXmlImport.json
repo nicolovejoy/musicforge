@@ -15,7 +15,8 @@
     "jumpNotRead": "Bar {bar} has a jump mark; the chart plays straight through",
     "pickupChord": "A chord on the pickup bar is in a comment line: check bar 1",
     "versesNotPlaced": "This file has more verses than passes: the words from bar {bar} of a later verse are left out",
-    "numeralChords": "Chords written as numerals (I, V7, 1, 5) are not read: those bars are left without a chord"
+    "numeralChords": "Chords written as numerals (I, V7, 1, 5) are not read: those bars are left without a chord",
+    "chordTextNotRead": "Bar {bar}: a chord written as {chord} could not be read and is left out"
   },
   "notes": {
     "notMusicXml": "This file could not be read as MusicXML",

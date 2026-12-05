@@ -14,6 +14,8 @@ export interface FixtureChord {
   numeral?: string;
   /** A chord written as a function (`<function>`, "V") in place of a root. */
   function?: string;
+  /** With `root: null`, the chord's shown text (`<kind text="...">none</kind>` on a root shown as nothing). */
+  text?: string;
 }
 
 export interface FixtureBar {
@@ -64,6 +66,9 @@ function harmony(c: FixtureChord): string {
     return `<harmony><numeral><numeral-root>${c.numeral}</numeral-root></numeral><kind>${c.kind ?? 'major'}</kind></harmony>`;
   }
   if (c.function !== undefined) return `<harmony><function>${c.function}</function><kind>${c.kind ?? 'none'}</kind></harmony>`;
+  if (c.root === null && c.text !== undefined) {
+    return `<harmony><root><root-step text="">C</root-step></root><kind text="${c.text}">none</kind></harmony>`;
+  }
   const root = c.root === null ? '<root><root-step>C</root-step></root>' : pitch('root', c.root);
   const kind = c.root === null ? 'none' : c.kind ?? 'major';
   const degrees = (c.degrees ?? [])

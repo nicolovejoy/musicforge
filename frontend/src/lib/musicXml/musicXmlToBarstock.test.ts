@@ -107,6 +107,22 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 2, chord: 'Em' }]);
   });
 
+  it('reads a chord written as text by its name, in concert; text that is no chord is left out with a note', () => {
+    const out = convert({
+      title: 'Text Chords',
+      fifths: 2,
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [
+        { chords: [{ root: null, text: 'E-7' }] },
+        { chords: [{ root: null, text: 'A7(b9)' }] },
+        { chords: [{ root: null, text: 'D7alt?' }] },
+        { chords: [{ root: null, text: 'N.C.' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| Dm7 | G7b9 | - | - |');
+    expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }, { kind: 'chordTextNotRead', bar: 3, chord: 'D7alt?' }]);
+  });
+
   it('reads each bar with the transposition in force there: an A part that changes to Bb', () => {
     const out = convert({
       title: 'Clarinet Change',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
+import { chordFromText, chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
 
 describe('chordQuality', () => {
   it('names the plain kinds', () => {
@@ -41,6 +41,23 @@ describe('chordQuality', () => {
 
   it('writes an unknown kind as major', () => {
     expect(chordQuality('Tristan', [])).toEqual({ quality: '', exact: false });
+  });
+});
+
+describe('chordFromText', () => {
+  it('reads a chord name, with the common other spellings of a quality', () => {
+    expect(chordFromText('Dm7')).toEqual({ step: 'D', alter: 0, quality: 'm7', kind: 'minor-seventh', bass: null });
+    expect(chordFromText('Bb-7')).toMatchObject({ step: 'B', alter: -1, quality: 'm7' });
+    expect(chordFromText('F#ø')).toMatchObject({ step: 'F', alter: 1, quality: 'm7b5' });
+    expect(chordFromText('CΔ7')).toMatchObject({ quality: 'maj7' });
+    expect(chordFromText('G7(b9)')).toMatchObject({ quality: '7b9' });
+    expect(chordFromText('E♭maj7/G')).toMatchObject({ step: 'E', alter: -1, quality: 'maj7', bass: { step: 'G', alter: 0 } });
+  });
+
+  it('reads nothing that is not a chord name BarStock has', () => {
+    expect(chordFromText('C7alt?')).toBeNull();
+    expect(chordFromText('Hm7')).toBeNull();
+    expect(chordFromText('')).toBeNull();
   });
 });
 

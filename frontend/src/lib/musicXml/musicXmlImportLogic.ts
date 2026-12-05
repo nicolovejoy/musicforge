@@ -80,6 +80,8 @@ function noteLine(note: ImportNote, score: Pick<ImportedScore, 'key' | 'time'>):
       return t.transposedPart.replace('{part}', formatKey(note.part)).replace('{key}', formatKey(score.key));
     case 'chordSimplified':
       return t.chordSimplified.replace('{bar}', String(note.bar)).replace('{chord}', note.chord);
+    case 'chordTextNotRead':
+      return t.chordTextNotRead.replace('{bar}', String(note.bar)).replace('{chord}', note.chord);
     case 'timeChange':
       return t.timeChange.replace('{bar}', String(note.bar)).replace('{time}', score.time);
     case 'numeralChords':

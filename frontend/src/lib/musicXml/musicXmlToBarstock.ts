@@ -5,7 +5,7 @@
 
 import type { CoreForm, FormHarmony, FormMeasure } from '@/lib/coreForm';
 import { formToBarstock } from '@/lib/formProjectionLogic';
-import { chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
+import { chordFromText, chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
 import { readForm, type FormRepeat } from './musicXmlForm';
 import type { ReadHarmony, ReadScore, Transposition } from './musicXmlRead';
 
@@ -25,7 +25,9 @@ export type ImportNote =
   /** A verse with no pass to be sung on: its words from `bar` are not written. */
   | { kind: 'versesNotPlaced'; bar: number }
   /** Chords written as numerals (I, V7, 1, 5) are not read: their bars hold no chord. Once per file. */
-  | { kind: 'numeralChords' };
+  | { kind: 'numeralChords' }
+  /** A chord written as text that is no chord name: the bar holds no chord there. */
+  | { kind: 'chordTextNotRead'; bar: number; chord: string };
 
 export interface ImportedScore {
   title: string | null;
@@ -88,6 +90,17 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     tx ? transposePitch(step, alter, tx.chromatic, tx.diatonic, flats) : pitchName(step, alter);
 
   const harmony = (h: ReadHarmony, bar: number, tx: Transposition | null = score.transpose): FormHarmony => {
+    if (h.step === null && h.text !== undefined) {
+      // A chord written as text: its name if it has one BarStock writes, else no chord and a note.
+      const named = chordFromText(h.text);
+      if (!named) {
+        notes.push({ kind: 'chordTextNotRead', bar, chord: h.text });
+        return { at: h.at, root: null, kind: 'none', text: 'N.C.' };
+      }
+      const out: FormHarmony = { at: h.at, root: concert(named.step, named.alter, tx), kind: named.kind, text: named.quality };
+      if (named.bass) out.bass = concert(named.bass.step, named.bass.alter, tx);
+      return out;
+    }
     if (h.step === null) return { at: h.at, root: null, kind: 'none', text: 'N.C.' };
     const root = concert(h.step, h.alter, tx);
     const { quality, exact } = chordQuality(h.kind, h.degrees);
@@ -110,8 +123,9 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     }
     if (m.n === 0) {
       for (const h of m.harmonies) {
-        if (h.step === null) continue;
+        if (h.step === null && h.text === undefined) continue;
         const f = harmony(h, 1);
+        if (f.root === null) continue;
         pickupChords.push(`${f.root ?? ''}${f.text ?? ''}${f.bass ? `/${f.bass}` : ''}`);
       }
       if (pickupChords.length > 0) notes.push({ kind: 'pickupChord', bar: 1 });

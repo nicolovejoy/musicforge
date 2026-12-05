@@ -100,6 +100,7 @@ describe('scoreLines', () => {
         { kind: 'pickupChord', bar: 1 },
         { kind: 'versesNotPlaced', bar: 17 },
         { kind: 'numeralChords' },
+        { kind: 'chordTextNotRead', bar: 6, chord: 'C7alt?' },
       ],
     });
     expect(scoreLines(s)).toEqual([
@@ -114,6 +115,7 @@ describe('scoreLines', () => {
       'A chord on the pickup bar is in a comment line: check bar 1',
       'This file has more verses than passes: the words from bar 17 of a later verse are left out',
       'Chords written as numerals (I, V7, 1, 5) are not read: those bars are left without a chord',
+      'Bar 6: a chord written as C7alt? could not be read and is left out',
     ]);
   });
 
