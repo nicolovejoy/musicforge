@@ -21,6 +21,20 @@ describe('chordQuality', () => {
     expect(chordQuality('minor-seventh', [{ value: 5, alter: -1 }])).toEqual({ quality: 'm7b5', exact: true });
   });
 
+  it('names a ninth sus4 written with a plain seventh, and an added second', () => {
+    expect(chordQuality('suspended-fourth', [{ value: 7, alter: 0 }, { value: 9, alter: 0 }])).toEqual({ quality: '9sus4', exact: true });
+    expect(chordQuality('major', [{ value: 2, alter: 0 }])).toEqual({ quality: 'add2', exact: true });
+  });
+
+  it('does not take a removed degree for an added one', () => {
+    expect(chordQuality('major', [{ value: 9, alter: 0, subtract: true }])).toEqual({ quality: '', exact: false });
+    expect(chordQuality('major', [{ value: 5, alter: 0, subtract: true }])).toEqual({ quality: '', exact: false });
+  });
+
+  it('writes a minor chord with an added ninth as minor, there being no BarStock name for it', () => {
+    expect(chordQuality('minor', [{ value: 9, alter: 0 }])).toEqual({ quality: 'm', exact: false });
+  });
+
   it('falls back to the kind alone when the degrees have no name', () => {
     expect(chordQuality('minor', [{ value: 11, alter: 1 }])).toEqual({ quality: 'm', exact: false });
   });

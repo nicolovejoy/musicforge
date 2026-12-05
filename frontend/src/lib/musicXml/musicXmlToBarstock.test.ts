@@ -107,6 +107,19 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 2, chord: 'Em' }]);
   });
 
+  it('reads degree spellings to their names, and a removed degree as removed', () => {
+    const out = convert({
+      title: 'Degrees',
+      bars: [
+        { chords: [{ root: 'Eb', kind: 'suspended-fourth', degrees: [[7, 0], [9, 0]] }] },
+        { chords: [{ root: 'C', kind: 'major', degrees: [[2, 0]] }] },
+        { chords: [{ root: 'F', kind: 'major', degrees: [[9, 0, 'subtract']] }] },
+      ],
+    });
+    expect(out.barstock).toContain('| Eb9sus4 | Cadd2 | F |');
+    expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 3, chord: 'F' }]);
+  });
+
   it('leaves chords written as numerals out, with one note for the file', () => {
     const out = convert({
       title: 'Numbers',

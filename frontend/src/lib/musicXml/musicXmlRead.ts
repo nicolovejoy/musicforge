@@ -15,7 +15,8 @@ export function wholeNoteFraction(divisions: number, perQuarter: number): string
   return d === 1 ? String(n) : `${n}/${d}`;
 }
 
-export interface ReadDegree { value: number; alter: number }
+/** A degree added or altered, or (`subtract`) taken out of the chord. */
+export interface ReadDegree { value: number; alter: number; subtract?: true }
 
 export interface ReadHarmony {
   /** Offset from the bar's start, as a fraction of a whole note. */
@@ -175,7 +176,10 @@ function readHarmony(el: Element, at: string): ReadHarmony {
     kind,
     degrees: kids(el, 'degree').flatMap((d) => {
       const value = num(kid(d, 'degree-value'));
-      return value === null ? [] : [{ value, alter: Math.round(num(kid(d, 'degree-alter')) ?? 0) }];
+      if (value === null) return [];
+      const degree: ReadDegree = { value, alter: Math.round(num(kid(d, 'degree-alter')) ?? 0) };
+      if (text(kid(d, 'degree-type')).toLowerCase() === 'subtract') degree.subtract = true;
+      return [degree];
     }),
     bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: boundedInt(num(kid(bass, 'bass-alter')), 2) } : null,
   };

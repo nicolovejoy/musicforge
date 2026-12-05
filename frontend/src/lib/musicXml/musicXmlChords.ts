@@ -2,7 +2,8 @@
 // as a BarStock quality, a root moved to concert pitch, a key signature's
 // name. Pure.
 
-interface Degree { value: number; alter: number }
+/** A degree added or altered, or (`subtract`) taken out of the chord. */
+interface Degree { value: number; alter: number; subtract?: boolean }
 
 /** BarStock quality -> MusicXML kind and degrees. The same table as
  *  DISPLAY_TO_KIND in tools/core_form_chords.py; keep the two alike. An
@@ -70,11 +71,15 @@ const QUALITY_KINDS: [string, string, Degree[]][] = [
   ['7#5', 'augmented-seventh', []],
   ['m7b5', 'minor-seventh', [{ value: 5, alter: -1 }]],
   ['7sus4', 'suspended-fourth', [{ value: 7, alter: 0 }]],
+  ['9sus4', 'suspended-fourth', [{ value: 7, alter: 0 }, { value: 9, alter: 0 }]],
+  // A name BarStock reads that the catalog table does not write.
+  ['add2', 'major', [{ value: 2, alter: 0 }]],
 ];
 
-/** Kind plus its degrees, order and add-or-alter left out: writers disagree on both. */
+/** Kind plus its degrees, order and add-or-alter left out: writers disagree on both.
+ *  A removed degree keeps its own mark, so it never matches an added one. */
 function kindKey(kind: string, degrees: Degree[]): string {
-  const parts = degrees.map((d) => `${d.value}:${d.alter}`).sort();
+  const parts = degrees.map((d) => (d.subtract ? `${d.value}:no` : `${d.value}:${d.alter}`)).sort();
   return [kind, ...parts].join('|');
 }
 

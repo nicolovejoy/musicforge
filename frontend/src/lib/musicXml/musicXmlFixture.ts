@@ -5,8 +5,8 @@ export interface FixtureChord {
   /** Root as "D", "F#", "Bb"; null for no chord. */
   root: string | null;
   kind?: string;
-  /** Degrees as [value, alter]. */
-  degrees?: [number, number][];
+  /** Degrees as [value, alter], or [value, alter, degree-type] ("add" when left out). */
+  degrees?: ([number, number] | [number, number, 'add' | 'alter' | 'subtract'])[];
   bass?: string;
   /** Quarter notes from the bar's start. */
   beat?: number;
@@ -62,7 +62,7 @@ function harmony(c: FixtureChord): string {
   const root = c.root === null ? '<root><root-step>C</root-step></root>' : pitch('root', c.root);
   const kind = c.root === null ? 'none' : c.kind ?? 'major';
   const degrees = (c.degrees ?? [])
-    .map(([v, a]) => `<degree><degree-value>${v}</degree-value><degree-alter>${a}</degree-alter><degree-type>add</degree-type></degree>`)
+    .map(([v, a, type]) => `<degree><degree-value>${v}</degree-value><degree-alter>${a}</degree-alter><degree-type>${type ?? 'add'}</degree-type></degree>`)
     .join('');
   return `<harmony>${root}<kind>${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}</harmony>`;
 }
