@@ -359,7 +359,6 @@ describe('followedViewRecording', () => {
     ['not held', { kind: 'not-held', publisher: 'nico' }, { history: false, telemetry: false }],
     ['generate by title (hosted, as today)', { kind: 'generate' }, { history: true, telemetry: true }],
     ['generate, hosted LilyPond', { kind: 'generate', entry: hostedLy, holdingKind: 'hosted:lilypond' }, { history: true, telemetry: true, title: 'All of Me', songID: 'id-aom' }],
-    ['derived, hosted LilyPond', { kind: 'derived', entry: hostedLy, lookup: { kind: 'doc', docId: 'id-aom-derived' }, holdingKind: 'hosted:lilypond' }, { history: true, telemetry: true, title: 'All of Me', songID: 'id-aom' }],
     ['native, hosted BarStock', nativeHosted, { history: true, telemetry: true, title: 'Hosted Blues', songID: 'id-hb' }],
     ['native, Drive BarStock', nativeDrive, { history: true, telemetry: false, title: 'Blue Bossa', songID: 'drv:bs1' }],
     ['render, Drive LilyPond', { kind: 'render', entry: driveLy, holdingKind: 'drive:lilypond', differs: false }, { history: true, telemetry: false, title: 'Core Tune', songID: 'drv:ly1' }],

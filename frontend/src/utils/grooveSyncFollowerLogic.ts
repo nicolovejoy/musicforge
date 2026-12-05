@@ -13,7 +13,6 @@ import { isDriveSongId, type HoldingStore } from '@/types/chartRef';
 import { capabilitiesOf, holdingKind, type HoldingKind } from '@/types/songFormat';
 import { holdingOf, resolveChart, type ShelfHolding } from './chartHolding';
 import { chordsViewChart, isChordsViewAvailable, isChordsViewForm } from './chordsViewLogic';
-import type { DerivedChartLookup } from './derivedChart';
 import { normalizeKeyToApi } from './keyConvert';
 import { standInFor, type StandIn, type StandInContext } from './standInLogic';
 import {
@@ -34,9 +33,6 @@ export type FollowerChart =
   | { kind: 'not-held'; publisher?: string }
   /** BarStock text on the shelf, hosted or Drive: rendered in the browser. */
   | { kind: 'native'; entry: BarstockSongSummary; holdingKind: HoldingKind; differs: boolean; standIn?: StandIn }
-  /** A hosted LilyPond row read from `derivedCharts` (#272). No resolver returns it since #1087: a
-   *  leader on the chords view is followed from the form file (`chords`). */
-  | { kind: 'derived'; entry: SongSummary; lookup: DerivedChartLookup; holdingKind: HoldingKind }
   /** The leader is on the chords view of a LilyPond chart the follower holds (#1087): the same form file, by the
    *  leader's Core hash. `fallback` is what the follower opens when the form cannot be had. */
   | { kind: 'chords'; entry: SongSummary; sha256: string; holdingKind: HoldingKind; fallback: FollowerChart }
