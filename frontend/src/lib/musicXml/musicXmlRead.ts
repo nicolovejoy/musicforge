@@ -71,6 +71,8 @@ export interface ReadMeasure {
   /** The transposition in force on this bar, when it is not the part's (an instrument change);
    *  null for concert. Left out when it is the part's. */
   transpose?: Transposition | null;
+  /** A key signature that starts on this bar, after the first, as written for the part. */
+  key?: { fifths: number; mode: 'major' | 'minor' };
 }
 
 /** Written pitch plus this is concert. */
@@ -284,10 +286,16 @@ export function readMusicXml(doc: Document): ReadResult {
             perQuarter = divisions;
           }
           const key = kid(child, 'key');
-          if (key && !keySeen) {
-            keySeen = true;
-            score.fifths = boundedInt(num(kid(key, 'fifths')), 7);
-            score.mode = text(kid(key, 'mode')).toLowerCase() === 'minor' ? 'minor' : 'major';
+          if (key) {
+            const fifths = boundedInt(num(kid(key, 'fifths')), 7);
+            const mode = text(kid(key, 'mode')).toLowerCase() === 'minor' ? 'minor' : 'major';
+            if (!keySeen) {
+              keySeen = true;
+              score.fifths = fifths;
+              score.mode = mode;
+            } else {
+              m.key = { fifths, mode };
+            }
           }
           const time = kid(child, 'time');
           const beats = num(kid(time, 'beats'));

@@ -31,7 +31,9 @@ export type ImportNote =
   /** A polychord (one chord over another) is written as its upper chord. */
   | { kind: 'polychord'; bar: number }
   /** Two chords fell on one beat (two voices or staves): `chord` is the one left out. */
-  | { kind: 'chordNotShown'; bar: number; chord: string };
+  | { kind: 'chordNotShown'; bar: number; chord: string }
+  /** The key changes here (the first change only); the chart keeps the first key. */
+  | { kind: 'keyChange'; bar: number };
 
 export interface ImportedScore {
   title: string | null;
@@ -148,6 +150,15 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
   });
 
   if (score.measures.some((m) => m.harmonies.some((h) => h.numeral))) notes.push({ kind: 'numeralChords' });
+
+  // The chart keeps its first key (the chords are right either way). The first change of
+  // concert key is noted; a new signature for an instrument change that keeps it is not.
+  const concertKey = (written: number, mode: string, tx: Transposition | null) => `${concertFifths(written, tx?.chromatic ?? 0)} ${mode}`;
+  const firstKey = concertKey(score.fifths, score.mode, score.transpose);
+  const keyChange = score.measures.find(
+    (m) => m.key && concertKey(m.key.fifths, m.key.mode, m.transpose === undefined ? score.transpose : m.transpose) !== firstKey,
+  );
+  if (keyChange) notes.push({ kind: 'keyChange', bar: Math.max(1, keyChange.n) });
 
   const time = score.time ?? '4/4';
   for (const m of score.measures) {

@@ -107,6 +107,31 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 2, chord: 'Em' }]);
   });
 
+  it('keeps the first key when the key changes, with one note at the first change', () => {
+    const out = convert({
+      title: 'Modulates',
+      bars: [
+        { chords: [{ root: 'C' }] },
+        { fifths: 1, chords: [{ root: 'G' }] },
+        { fifths: 0, chords: [{ root: 'F' }] },
+        { fifths: -1, mode: 'minor', chords: [{ root: 'D', kind: 'minor' }] },
+      ],
+    });
+    expect(out.key).toBe('C');
+    expect(out.barstock).toContain('| C | G | F | Dm |');
+    expect(out.notes).toEqual([{ kind: 'keyChange', bar: 2 }]);
+  });
+
+  it('has no key note when a key signature restates the key, or an instrument change keeps the concert key', () => {
+    expect(convert({ title: 'Same Key', bars: [{ chords: [{ root: 'C' }] }, { fifths: 0, chords: [{ root: 'F' }] }] }).notes).toEqual([]);
+    const change = convert({
+      title: 'Clarinet Change',
+      transpose: { chromatic: 0 },
+      bars: [{ chords: [{ root: 'C' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, chords: [{ root: 'D' }] }],
+    });
+    expect(change.notes).toEqual([]);
+  });
+
   it('notes a chord left out because another sits on the same beat, once however often the bar is played', () => {
     const out = convert({
       title: 'Two Voices',
