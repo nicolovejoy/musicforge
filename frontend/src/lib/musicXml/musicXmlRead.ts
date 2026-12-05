@@ -37,6 +37,9 @@ export interface ReadHarmony {
   /** A chord with a root whose `<kind>` is empty: the kind's shown text, a whole chord
    *  name or the part after the root, read when the score is written. */
   kindText?: string;
+  /** The transposition in force where this chord stands, when an instrument change later in
+   *  its bar gives the bar another; null for concert. Left out when it is the bar's. */
+  transpose?: Transposition | null;
 }
 
 /** The shown text of a true "no chord". */
@@ -282,6 +285,8 @@ export function readMusicXml(doc: Document): ReadResult {
     let cursor = 0;
     let reached = 0;
     let lastNoteStart = 0;
+    // Each chord with the transposition in force where it stands.
+    const placed: [ReadHarmony, Transposition | null][] = [];
     const at = (divisions: number) => wholeNoteFraction(Math.max(0, divisions), perQuarter);
 
     for (const child of kids(el)) {
@@ -365,9 +370,12 @@ export function readMusicXml(doc: Document): ReadResult {
           cursor += num(kid(child, 'duration')) ?? 0;
           reached = Math.max(reached, cursor);
           break;
-        case 'harmony':
-          m.harmonies.push(readHarmony(child, at(cursor + (num(kid(child, 'offset')) ?? 0))));
+        case 'harmony': {
+          const h = readHarmony(child, at(cursor + (num(kid(child, 'offset')) ?? 0)));
+          m.harmonies.push(h);
+          placed.push([h, transposeNow]);
           break;
+        }
         case 'direction': {
           for (const type of kids(child, 'direction-type')) {
             for (const mark of kids(type)) {
@@ -436,11 +444,14 @@ export function readMusicXml(doc: Document): ReadResult {
       const full = (barLength.n * 4 * perQuarter) / barLength.d;
       if (Math.abs(reached - full) > 1e-6 && reached < full) m.len = at(reached);
     }
-    const part = score.transpose;
-    const sameAsPart =
-      transposeNow === part ||
-      (transposeNow !== null && part !== null && transposeNow.chromatic === part.chromatic && transposeNow.diatonic === part.diatonic);
-    if (!sameAsPart) m.transpose = transposeNow;
+    const same = (a: Transposition | null, b: Transposition | null) =>
+      a === b || (a !== null && b !== null && a.chromatic === b.chromatic && a.diatonic === b.diatonic);
+    if (!same(transposeNow, score.transpose)) m.transpose = transposeNow;
+    // A chord before an instrument change in its bar keeps the transposition it was written
+    // under. The first bar is all the part's.
+    if (index > 0) {
+      for (const [h, tx] of placed) if (!same(tx, transposeNow)) h.transpose = tx;
+    }
     // The part's transposition is the one its first bar sets (none is concert); one met
     // later is an instrument change.
     transposeSeen = true;

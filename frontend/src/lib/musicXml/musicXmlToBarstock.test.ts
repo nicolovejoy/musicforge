@@ -259,6 +259,22 @@ describe('musicXmlToBarstock', () => {
     expect(out.barstock).toContain('| C | F |');
   });
 
+  it('reads a change of instrument in the middle of a bar: only the chords after it move', () => {
+    const out = convert({
+      title: 'Mid Bar Change',
+      bars: [
+        { chords: [{ root: 'C' }] },
+        {
+          midTranspose: { beat: 2, chromatic: -2, diatonic: -1 },
+          chords: [{ root: 'F' }, { root: 'A', kind: 'minor', beat: 2 }],
+        },
+        { chords: [{ root: 'D', kind: 'dominant' }] },
+      ],
+    });
+    expect(out).toMatchObject({ key: 'C', part: null });
+    expect(out.barstock).toContain('| C | F Gm | C7 |');
+  });
+
   it('reads a change to a part an octave away (an octave-change on the new transposition)', () => {
     const out = convert({
       title: 'To Bass Clarinet',

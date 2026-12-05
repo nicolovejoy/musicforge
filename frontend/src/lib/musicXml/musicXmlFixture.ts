@@ -44,6 +44,8 @@ export interface FixtureBar {
   mode?: 'major' | 'minor';
   /** A transposition that starts on this bar (not the first): an instrument change. */
   transpose?: { chromatic: number; diatonic?: number; octave?: number };
+  /** A transposition that starts partway through this bar, at `beat` quarter notes. */
+  midTranspose?: { beat: number; chromatic: number; diatonic?: number };
 }
 
 export interface FixtureScore {
@@ -134,7 +136,12 @@ export function musicXmlFixture(score: FixtureScore): string {
     const chords = bar.chords ?? [];
     const eighths = Math.round(quarters * 2);
     const verses = Object.entries(bar.lyrics ?? {});
+    const mid = bar.midTranspose;
     for (let e = 0; e < eighths; e += 1) {
+      if (mid && Math.round(mid.beat * 2) === e) {
+        const d = mid.diatonic === undefined ? '' : `<diatonic>${mid.diatonic}</diatonic>`;
+        out.push(`<attributes><transpose>${d}<chromatic>${mid.chromatic}</chromatic></transpose></attributes>`);
+      }
       for (const c of chords) if (Math.round((c.beat ?? 0) * 2) === e) out.push(harmony(c));
       const words =
         e % 2 === 0

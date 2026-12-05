@@ -150,7 +150,8 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
       return out;
     }
     const tx = m.transpose === undefined ? score.transpose : m.transpose;
-    const out: FormMeasure = { n: m.n, harmony: m.harmonies.map((h) => harmony(h, m.n, tx)), lyrics };
+    // A chord before an instrument change in its bar carries the transposition it was written under.
+    const out: FormMeasure = { n: m.n, harmony: m.harmonies.map((h) => harmony(h, m.n, h.transpose === undefined ? tx : h.transpose)), lyrics };
     if (m.len !== null) out.len = m.len;
     return out;
   });
