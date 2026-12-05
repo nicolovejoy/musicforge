@@ -223,8 +223,9 @@ function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, 
   const readDone = readable.filter((r) => r.read === 'done').length;
   // summary.included counts the files kept in, not the rows listed (a left-out or invalid file is a row too).
   const summaryLine = importSummaryLine(summary.included, summary.pages);
-  // The headers follow the rows listed now, worked out on every render.
-  const columns = importColumns(rows);
+  // The headers follow the rows that draw fields, worked out on every render: a refused file draws none, so it does not
+  // count; a file the person left out does (its fields stay drawn).
+  const columns = importColumns(readable);
   // PDFs and scores together: a score row fills the written for column with "Concert".
   const concertCell = columns.writtenFor && columns.key === 'plain';
 
@@ -428,7 +429,10 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
           </div>}
 
           {isScore && concertCell && (
-            <div className="hidden md:flex min-h-11 items-center text-sm text-ink-muted">{scoreCopy.writtenForScore}</div>
+            <div className="hidden md:flex min-h-11 items-center text-sm text-ink-muted">
+              <span className="sr-only">{copy.import.labels.writtenFor}</span>
+              {scoreCopy.writtenForScore}
+            </div>
           )}
         </>
       )}
