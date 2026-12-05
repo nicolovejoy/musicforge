@@ -9,8 +9,10 @@ import {
   fileSizeLabel,
   filesLabel,
   heldChartsOfShelf,
+  importColumns,
   importItemsOf,
   importSourceLine,
+  importSummaryLine,
   initialReview,
   isBlockingNote,
   noteLine,
@@ -810,6 +812,44 @@ describe('importItemsOf', () => {
         details: { composer: 'W. C. Handy', key: 'f', writtenFor: 'Bb' },
       },
     ]);
+  });
+});
+
+describe('importSummaryLine', () => {
+  // The first argument is the count of files included (not left out), which reviewSummary(...).included gives; it is
+  // not the number of rows in the list.
+  it('says "It is saved" for one included file and "They are saved" for more', () => {
+    expect(importSummaryLine(1, 0)).toBe('1 file. It is saved to your Google Drive.');
+    expect(importSummaryLine(1, 3)).toBe('1 file, 3 pages. It is saved to your Google Drive.');
+    expect(importSummaryLine(2, 0)).toBe('2 files. They are saved to your Google Drive.');
+    expect(importSummaryLine(2, 5)).toBe('2 files, 5 pages. They are saved to your Google Drive.');
+  });
+
+  it('follows the included count, not the row count', () => {
+    // Two rows; the second is not a PDF, so it is left out and only one file is included.
+    const state = initialReview([ST_LOUIS_FILE, TEXT_FILE], 'C');
+    const { included, pages } = reviewSummary(state, rowNotes(state, [], EMPTY));
+    expect(state.rows).toHaveLength(2);
+    expect(included).toBe(1);
+    expect(importSummaryLine(included, pages)).toMatch(/^1 file\. It is saved/);
+  });
+});
+
+describe('importColumns', () => {
+  it('only PDF rows (and an empty list) keep the headers as they were', () => {
+    expect(importColumns([{ kind: 'pdf' }])).toEqual({ key: 'page', writtenFor: true });
+    expect(importColumns([{ kind: 'pdf' }, { kind: 'pdf' }])).toEqual({ key: 'page', writtenFor: true });
+    expect(importColumns([])).toEqual({ key: 'page', writtenFor: true });
+  });
+
+  it('only score rows: the key is just "Key" and nothing is written for', () => {
+    expect(importColumns([{ kind: 'score' }])).toEqual({ key: 'plain', writtenFor: false });
+    expect(importColumns([{ kind: 'score' }, { kind: 'score' }])).toEqual({ key: 'plain', writtenFor: false });
+  });
+
+  it('PDFs and scores together: "Key", and the written for column stays for the PDFs', () => {
+    expect(importColumns([{ kind: 'pdf' }, { kind: 'score' }])).toEqual({ key: 'plain', writtenFor: true });
+    expect(importColumns([{ kind: 'score' }, { kind: 'pdf' }])).toEqual({ key: 'plain', writtenFor: true });
   });
 });
 

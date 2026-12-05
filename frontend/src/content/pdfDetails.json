@@ -43,6 +43,8 @@
     "fileFacts": "{file} · {facts}",
     "summary": "{files}, {pages}. They are saved to your Google Drive.",
     "summaryNoPages": "{files}. They are saved to your Google Drive.",
+    "summaryOne": "{files}, {pages}. It is saved to your Google Drive.",
+    "summaryOneNoPages": "{files}. It is saved to your Google Drive.",
     "importCount": "Import {count}",
     "cancel": "Cancel",
     "needsChange": "Some files need a change or to be left out.",

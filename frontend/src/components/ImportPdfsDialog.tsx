@@ -22,11 +22,12 @@ import type { Instrument, SongSummary } from '@/types/catalog';
 import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
 import {
   catalogTitleIndex,
-  filesLabel,
   heldChartsOfShelf,
   importItemsOf,
+  importColumns,
   importListHeading,
   importSourceLine,
+  importSummaryLine,
   initialReview,
   isBlockingNote,
   noteLine,
@@ -220,9 +221,13 @@ function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, 
   // the included ones, which hold up Import).
   const readable = rows.filter((r) => r.invalid === null);
   const readDone = readable.filter((r) => r.read === 'done').length;
-  const summaryLine = (summary.pages === 0 ? copy.import.summaryNoPages : copy.import.summary)
-    .replace('{files}', filesLabel(summary.included))
-    .replace('{pages}', pagesLabel(summary.pages));
+  // summary.included counts the files kept in, not the rows listed (a left-out or invalid file is a row too).
+  const summaryLine = importSummaryLine(summary.included, summary.pages);
+  // The headers follow the rows that draw fields, worked out on every render: a refused file draws none, so it does not
+  // count; a file the person left out does (its fields stay drawn).
+  const columns = importColumns(readable);
+  // PDFs and scores together: a score row fills the written for column with "Concert".
+  const concertCell = columns.writtenFor && columns.key === 'plain';
 
   return (
     <>
@@ -250,12 +255,14 @@ function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, 
         </div>
       </div>
 
-      <div className={`hidden md:grid ${ROW_GRID} px-4 py-2 border-b border-line text-xs font-medium text-ink-muted`}>
+      <div data-testid="import-columns"
+        className={`hidden md:grid ${ROW_GRID} px-4 py-2 border-b border-line text-xs font-medium text-ink-muted`}>
         <span>{copy.import.columns.file}</span>
         <span>{copy.import.columns.title}</span>
         <span>{copy.import.columns.composer}</span>
-        <span>{copy.import.columns.key}</span>
-        <span>{copy.import.columns.writtenFor}</span>
+        <span>{columns.key === 'page' ? copy.import.columns.key : copy.import.labels.key}</span>
+        {/* An empty cell when no row is written for: the button column keeps its place (col-start-6). */}
+        <span>{columns.writtenFor ? copy.import.columns.writtenFor : ''}</span>
         <span />
       </div>
 
@@ -264,6 +271,7 @@ function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, 
           <ReviewRowView
             key={row.id}
             row={row}
+            concertCell={concertCell}
             notes={notes.get(row.id) ?? []}
             idBase={`${fieldIdBase}-${row.id}`}
             notFoundId={notFoundId}
@@ -300,8 +308,10 @@ function fieldLook(mark: GuessMark | undefined, notFound: boolean): string {
   return `${FIELD_BASE} ${FIELD_PLAIN}`;
 }
 
-function ReviewRowView({ row, notes, idBase, notFoundId, onEdit, onSkip, onInclude }: {
+function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, onSkip, onInclude }: {
   row: ReviewRow;
+  /** A score row shows "Concert" in the written for column (the list has PDF rows too). */
+  concertCell: boolean;
   notes: readonly RowNote[];
   idBase: string;
   notFoundId: string;
@@ -417,6 +427,13 @@ function ReviewRowView({ row, notes, idBase, notFoundId, onEdit, onSkip, onInclu
             </label>
             {writtenFor.source}
           </div>}
+
+          {isScore && concertCell && (
+            <div className="hidden md:flex min-h-11 items-center text-sm text-ink-muted">
+              <span className="sr-only">{copy.import.labels.writtenFor}</span>
+              {scoreCopy.writtenForScore}
+            </div>
+          )}
         </>
       )}
 
