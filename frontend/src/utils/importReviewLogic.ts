@@ -642,6 +642,16 @@ export function filesLabel(count: number): string {
   return count === 1 ? copy.import.count.fileOne : copy.import.count.files.replace('{count}', String(count));
 }
 
+/** The list's footer: "2 files, 5 pages. They are saved to your Google Drive."; one file reads "It is saved".
+ *  `included` is the count of files that are in the batch (reviewSummary(...).included), left-out rows not counted. */
+export function importSummaryLine(included: number, pages: number): string {
+  const one = included === 1;
+  const template = pages === 0
+    ? (one ? copy.import.summaryOneNoPages : copy.import.summaryNoPages)
+    : (one ? copy.import.summaryOne : copy.import.summary);
+  return template.replace('{files}', filesLabel(included)).replace('{pages}', pagesLabel(pages));
+}
+
 const MIB = 1024 * 1024;
 
 /** Under 1 MiB, whole KB (at least 1); under 10 MiB, MB to one decimal; else whole MB. */

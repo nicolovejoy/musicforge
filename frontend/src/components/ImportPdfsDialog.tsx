@@ -22,11 +22,11 @@ import type { Instrument, SongSummary } from '@/types/catalog';
 import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
 import {
   catalogTitleIndex,
-  filesLabel,
   heldChartsOfShelf,
   importItemsOf,
   importListHeading,
   importSourceLine,
+  importSummaryLine,
   initialReview,
   isBlockingNote,
   noteLine,
@@ -220,9 +220,8 @@ function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, 
   // the included ones, which hold up Import).
   const readable = rows.filter((r) => r.invalid === null);
   const readDone = readable.filter((r) => r.read === 'done').length;
-  const summaryLine = (summary.pages === 0 ? copy.import.summaryNoPages : copy.import.summary)
-    .replace('{files}', filesLabel(summary.included))
-    .replace('{pages}', pagesLabel(summary.pages));
+  // summary.included counts the files kept in, not the rows listed (a left-out or invalid file is a row too).
+  const summaryLine = importSummaryLine(summary.included, summary.pages);
 
   return (
     <>
