@@ -279,9 +279,9 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([]);
   });
 
-  it('writes a root shown with no chord kind as its root, with a note; a true no chord stays silent', () => {
+  it('reads no chord as no chord, silently, whatever root is shown under it', () => {
     const xml = musicXmlFixture({
-      title: 'Bare Roots',
+      title: 'No Chord Roots',
       bars: [
         { chords: [{ root: 'D', kind: 'none' }] },
         { chords: [{ root: 'G', kind: 'none' }] },
@@ -290,6 +290,9 @@ describe('musicXmlToBarstock', () => {
         { chords: [{ root: null, text: 'N.C.' }] },
         { chords: [{ root: null, text: 'NC' }] },
         { chords: [{ root: null, text: 'no chord' }] },
+        { chords: [{ root: 'E', kind: 'none', kindText: 'N.C.' }] },
+        { chords: [{ root: 'F', kind: 'none', kindText: '' }] },
+        { chords: [{ root: 'B', kind: 'none', kindText: '  ' }] },
       ],
     })
       .replace('<root-step>G</root-step>', '<root-step></root-step>')
@@ -297,9 +300,28 @@ describe('musicXmlToBarstock', () => {
     const read = readMusicXml(new DOMParser().parseFromString(xml, 'application/xml'));
     if (!read.ok) throw new Error('not read');
     const out = musicXmlToBarstock(read);
-    expect(out.barstock).toContain('| D | - | - | - |');
-    expect(out.barstock).toContain('| - | - | - |');
-    expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 1, chord: 'D' }]);
+    expect(out.barstock).toContain('| - | - | - | - |');
+    expect(out.barstock).toContain('| - | - | - | - |\n| - | - |');
+    expect(out.notes).toEqual([]);
+  });
+
+  it('reads a no-chord text after its shown root when the text alone is no chord name', () => {
+    const out = convert({
+      title: 'Text After Root',
+      fifths: 2,
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [
+        { chords: [{ root: 'G', kind: 'none', kindText: '7sus' }] },
+        { chords: [{ root: 'G', kind: 'none', kindText: '7alt?' }] },
+        { chords: [{ root: null, text: '7sus' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| F7sus4 | - | - |');
+    expect(out.notes).toEqual([
+      { kind: 'transposedPart', part: 'Bb' },
+      { kind: 'chordTextNotRead', bar: 2, chord: '7alt?' },
+      { kind: 'chordTextNotRead', bar: 3, chord: '7sus' },
+    ]);
   });
 
   it('reads each bar with the transposition in force there: an A part that changes to Bb', () => {

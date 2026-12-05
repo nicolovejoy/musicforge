@@ -113,7 +113,8 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     if (h.polychord) notes.push({ kind: 'polychord', bar });
     if (h.step === null && h.text !== undefined) {
       // A chord written as text: its name if it has one BarStock writes, else no chord and a note.
-      const named = chordFromText(h.text);
+      // The text as a whole name, else after the root shown before it.
+      const named = chordFromText(h.text) ?? (h.textRoot === undefined ? null : chordFromText(h.textRoot + h.text));
       if (!named) {
         notes.push({ kind: 'chordTextNotRead', bar, chord: h.text });
         return { at: h.at, root: null, kind: 'none', text: 'N.C.' };

@@ -2,6 +2,8 @@
 // needs: bars with their chords, words, barlines and marks. Pure: it takes a
 // parsed Document and does no I/O. Melody is not read.
 
+import { pitchName } from './musicXmlChords';
+
 /** An exact fraction of a whole note, as the form file writes it: "0", "1/2", "3/8". */
 export function wholeNoteFraction(divisions: number, perQuarter: number): string {
   // divisions of a quarter note -> a fraction of a whole note.
@@ -32,6 +34,9 @@ export interface ReadHarmony {
   /** A chord written as text (kind `none`, its shown text not N.C.): `step` is null and the
    *  text is read as a chord name when the score is written. */
   text?: string;
+  /** With `text`, the root shown before it ("F" of F and "7sus"), as written; left out when
+   *  the root is shown as nothing. */
+  textRoot?: string;
   /** A polychord: only its upper chord is read here. */
   polychord?: true;
   /** A chord with a root whose `<kind>` is empty: the kind's shown text, a whole chord
@@ -210,12 +215,10 @@ function readHarmony(el: Element, at: string): ReadHarmony {
   const bassStep = bass ? text(kid(bass, 'bass-step')).toUpperCase() : '';
   // A root shown as nothing (`text=""` on its step) is no root.
   const rootShown = /^[A-G]$/.test(step) && rootStep?.getAttribute('text') !== '';
-  // Kind `none` is no chord, but a shown root with no text is a chord whose kind was lost:
-  // it is written as its root, with a note.
-  const bareRoot = kind === 'none' && !shown && rootShown;
   const out: ReadHarmony = {
     at,
-    step: (kind === 'none' && !bareRoot) || !/^[A-G]$/.test(step) ? null : step,
+    // Kind `none` is no chord, whatever root is written under it.
+    step: kind === 'none' || !/^[A-G]$/.test(step) ? null : step,
     alter: boundedInt(num(kid(root, 'root-alter')), 2),
     kind,
     degrees: upper.filter((c) => c.tagName === 'degree').flatMap((d) => {
@@ -229,7 +232,10 @@ function readHarmony(el: Element, at: string): ReadHarmony {
   };
   if (!root && (first('numeral') || first('function'))) out.numeral = true;
   if (groups.length > 1) out.polychord = true;
-  if (kind === 'none' && shown && !NO_CHORD_TEXT.test(shown)) out.text = shown;
+  if (kind === 'none' && shown && !NO_CHORD_TEXT.test(shown)) {
+    out.text = shown;
+    if (rootShown) out.textRoot = pitchName(step, out.alter);
+  }
   if (!kindContent && shown && out.step !== null) out.kindText = shown;
   return out;
 }
