@@ -93,7 +93,8 @@ Phase 1 (tolerant reads, `2c26a86` / `c2481a1`) plus four PRs:
    array rewrites for setlist items covering all four key fields
    (`rendition.concertKey`, `params.whatKey`, the legacy flat `concertKey`, and
    the book-projected `edition.concertKey`), and `defaultKey` on barstock
-   `publishedSongs` and `derivedCharts`. History never touched; barstock `Key:`
+   `publishedSongs` and `derivedCharts` (that collection was retired 2026-12-05
+   and the tool no longer reads it). History never touched; barstock `Key:`
    headers never touched. Modelled on `tools/repair_preferred_keys.py`.
 4. **The derived-chart transpose gates are gone** (web, and the iOS app while it existed).
 
