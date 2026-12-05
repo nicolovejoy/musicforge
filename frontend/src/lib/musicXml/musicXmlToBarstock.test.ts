@@ -132,6 +132,15 @@ describe('musicXmlToBarstock', () => {
     expect(change.notes).toEqual([]);
   });
 
+  it('reads a part with no transposition that changes to Bb: the change holds from its bar', () => {
+    const out = convert({
+      title: 'Plain Then Bb',
+      bars: [{ chords: [{ root: 'C' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, chords: [{ root: 'A' }] }],
+    });
+    expect(out).toMatchObject({ key: 'C', part: null, notes: [] });
+    expect(out.barstock).toContain('| C | G |');
+  });
+
   it('notes a chord left out because another sits on the same beat, once however often the bar is played', () => {
     const out = convert({
       title: 'Two Voices',

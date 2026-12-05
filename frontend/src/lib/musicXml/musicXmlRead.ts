@@ -242,8 +242,8 @@ export function readMusicXml(doc: Document): ReadResult {
   let perQuarter = 1;
   let barLength: { n: number; d: number } | null = null;
   let keySeen = false;
-  // The part's transposition is the first one met; a later one (an instrument change)
-  // holds from its bar on.
+  // The part's transposition is the one in its first bar; a later one (an instrument
+  // change) holds from its bar on.
   let transposeSeen = false;
   let transposeNow: Transposition | null = null;
   const measureEls = kids(part, 'measure');
@@ -430,6 +430,9 @@ export function readMusicXml(doc: Document): ReadResult {
       transposeNow === part ||
       (transposeNow !== null && part !== null && transposeNow.chromatic === part.chromatic && transposeNow.diatonic === part.diatonic);
     if (!sameAsPart) m.transpose = transposeNow;
+    // The part's transposition is the one its first bar sets (none is concert); one met
+    // later is an instrument change.
+    transposeSeen = true;
     score.measures.push(m);
   });
 
