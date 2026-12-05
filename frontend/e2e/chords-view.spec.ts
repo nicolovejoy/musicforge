@@ -24,8 +24,10 @@ import { test, expect, type Page } from '@playwright/test';
  * Phase 3 (the fit): the chords view draws square rows, each bar a grid
  * track of one width, in type as large as fits one page. At each viewport the
  * page is checked from the real layout: no grid row holds more bars than
- * --sb-bars-per-row (the page's own choice: four, or two where that makes the
- * type clearly larger) and each row wraps onto ceil(bars / that) grid rows,
+ * --sb-bars-per-row (the page's own choice: four on a phone and on any
+ * landscape page whenever four are legible; on a portrait full-size page, two
+ * where that makes the type clearly larger) and each row wraps onto
+ * ceil(bars / that) grid rows,
  * no bar runs past its track or its row, the bars of the
  * first two rows are one width, and every row is inside the stage (nothing
  * under the footer or the page indicator). The fit's screenshots go to
@@ -34,7 +36,8 @@ import { test, expect, type Page } from '@playwright/test';
 
 const E2E = path.dirname(fileURLToPath(import.meta.url));
 const MOCK_PDF = path.join(E2E, 'fixtures', 'mock.pdf');
-const FORM_FIXTURE = path.join(E2E, '..', 'src', 'lib', '__fixtures__', 'coreForms', 'canthelp.json');
+const FORM_FIXTURES = path.join(E2E, '..', 'src', 'lib', '__fixtures__', 'coreForms');
+const FORM_FIXTURE = path.join(FORM_FIXTURES, 'canthelp.json');
 const SHOTS = process.env.CHORDS_VIEW_SHOTS;
 const FIT_SHOTS = process.env.CHORDS_FIT_SHOTS;
 
@@ -49,6 +52,16 @@ const FIT_SHOTS = process.env.CHORDS_FIT_SHOTS;
  * do not bring it under main's.
  */
 const MAIN_LYRICS_OFF_FIRST_CHORD_FONT_PX = 14.688;
+
+/**
+ * This chart's portrait readings at each viewport, bars a row and the first
+ * chord's font size in px: the values from before the 2026-12-05 landscape
+ * change (read on this Mac), which that change must leave as they were.
+ */
+const PORTRAIT_BEFORE_LANDSCAPE_CHANGE: Record<string, { on: [number, number]; off: [number, number] }> = {
+  '768x1024': { on: [4, 13.7627], off: [2, 26.8203] },
+  '390x844': { on: [2, 12.8667], off: [2, 14.1299] },
+};
 
 const TITLE = "Can't Help Lovin' Dat Man";
 const CORE_SHA = createHash('sha256').update('e2e chords view core').digest('hex');
@@ -72,6 +85,11 @@ const ROW = {
 
 /** The fixture's form, as the bucket would hold it for this row's Core. */
 const FORM = { ...JSON.parse(readFileSync(FORM_FIXTURE, 'utf8')), coreSha256: CORE_SHA };
+
+/** Another fixture's form (`coreForms/<name>.json`), served as this row's Core. */
+function formFixture(name: string): object {
+  return { ...JSON.parse(readFileSync(path.join(FORM_FIXTURES, `${name}.json`), 'utf8')), coreSha256: CORE_SHA };
+}
 
 /** The form with bar `index`'s chords and both verses' words replaced, at eight places in the bar. */
 function withDenseBar(index: number, chords: { root: string; text: string; bass?: string }[], words: string[]) {
@@ -374,7 +392,19 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
     { width: 1024, height: 768, name: '1024x768' },
     { width: 768, height: 1024, name: '768x1024' },
     { width: 390, height: 844, name: '390x844' },
+    { width: 844, height: 390, name: '844x390' },
   ]) {
+    /** Four bars a row on a landscape page; a portrait page as it was. */
+    const expectBars = (fit: FitReport, lyrics: 'on' | 'off') => {
+      const before = PORTRAIT_BEFORE_LANDSCAPE_CHANGE[vp.name];
+      if (!before) {
+        expect(fit.barsPerRow).toBe(4);
+        return;
+      }
+      const [bars, fontPx] = before[lyrics];
+      expect(fit.barsPerRow).toBe(bars);
+      expect(Math.abs(fit.firstChordFontPx - fontPx)).toBeLessThanOrEqual(0.5);
+    };
     test(`at ${vp.name} the chords view draws square rows that fit, lyrics on and off`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (err) => errors.push(err.message));
@@ -390,6 +420,7 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
       await settle(page);
       const withWords = await readFit(page);
       expectSquare(withWords);
+      expectBars(withWords, 'on');
       // With words, the bars are the same beat grids and each row's words read beneath it.
       expect(withWords.beatGrids).toBeGreaterThan(0);
       expect(withWords.wordLines).toBeGreaterThan(0);
@@ -405,6 +436,7 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
       await settle(page);
       const chordsOnly = await readFit(page);
       expectSquare(chordsOnly);
+      expectBars(chordsOnly, 'off');
       // Chords alone, every bar is a beat grid (expectSquare checks each chord's place).
       expect(chordsOnly.beatGrids).toBeGreaterThan(0);
       await page.mouse.move(1, vp.height - 1);
@@ -412,6 +444,35 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  // 2026-12-05: a landscape page keeps four bars a row whenever four are
+  // legible. I Got Rhythm at 1024x768 with lyrics off drew three columns of
+  // two bars a row before this ruling; it now draws four.
+  test('on a landscape page I Got Rhythm keeps four bars a row, lyrics on and off', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await installMocks(page, 'present', formFixture('rhythm'));
+    await openSheet(page);
+    await tapChordChart(page);
+    const sheet = page.locator('.sbv-page').first();
+    await expect(sheet).toBeVisible({ timeout: 20_000 });
+    await expect(sheet).toHaveClass(/\bsb-square\b/);
+    await settle(page);
+    const withWords = await readFit(page);
+    expectSquare(withWords);
+    expect(withWords.wordLines).toBeGreaterThan(0);
+    expect(withWords.barsPerRow).toBe(4);
+
+    await switchLyrics(page);
+    await expect.poll(async () => (await sheet.boundingBox())?.width ?? 0).toBeGreaterThan(1024 * 0.9);
+    await settle(page);
+    const chordsOnly = await readFit(page);
+    expectSquare(chordsOnly);
+    expect(chordsOnly.wordLines).toBe(0);
+    expect(chordsOnly.barsPerRow).toBe(4);
+    expect(errors).toEqual([]);
+  });
 
   // #1087, final review: a dense bar the page holds, and a bar too wide for
   // any legible size (the fallback: fewer columns, then fewer bars a row,
