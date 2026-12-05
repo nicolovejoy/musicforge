@@ -197,6 +197,15 @@ describe('musicXmlToBarstock', () => {
     expect(out.barstock).toContain('| C | F |');
   });
 
+  it('reads a change to a part an octave away (an octave-change on the new transposition)', () => {
+    const out = convert({
+      title: 'To Bass Clarinet',
+      bars: [{ chords: [{ root: 'C' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1, octave: -1 }, chords: [{ root: 'D' }, { root: 'E', kind: 'minor', beat: 2 }] }],
+    });
+    expect(out).toMatchObject({ key: 'C', part: null, notes: [] });
+    expect(out.barstock).toContain('| C | C Dm |');
+  });
+
   it('reads a concert part that changes to Bb: the first bars stay as written', () => {
     const out = convert({
       title: 'Concert Then Bb',

@@ -41,7 +41,7 @@ export interface FixtureBar {
   fifths?: number;
   mode?: 'major' | 'minor';
   /** A transposition that starts on this bar (not the first): an instrument change. */
-  transpose?: { chromatic: number; diatonic?: number };
+  transpose?: { chromatic: number; diatonic?: number; octave?: number };
 }
 
 export interface FixtureScore {
@@ -49,7 +49,7 @@ export interface FixtureScore {
   composer?: string;
   fifths?: number;
   mode?: 'major' | 'minor';
-  transpose?: { chromatic: number; diatonic?: number };
+  transpose?: { chromatic: number; diatonic?: number; octave?: number };
   tempo?: number;
   time?: [number, number];
   bars: FixtureBar[];
@@ -113,7 +113,8 @@ export function musicXmlFixture(score: FixtureScore): string {
       const transpose = index === 0 ? score.transpose : bar.transpose;
       if (transpose) {
         const d = transpose.diatonic;
-        out.push(`<transpose>${d === undefined ? '' : `<diatonic>${d}</diatonic>`}<chromatic>${transpose.chromatic}</chromatic></transpose>`);
+        const octave = transpose.octave === undefined ? '' : `<octave-change>${transpose.octave}</octave-change>`;
+        out.push(`<transpose>${d === undefined ? '' : `<diatonic>${d}</diatonic>`}<chromatic>${transpose.chromatic}</chromatic>${octave}</transpose>`);
       }
       out.push('</attributes>');
     }
