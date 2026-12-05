@@ -27,7 +27,9 @@ export type ImportNote =
   /** Chords written as numerals (I, V7, 1, 5) are not read: their bars hold no chord. Once per file. */
   | { kind: 'numeralChords' }
   /** A chord written as text that is no chord name: the bar holds no chord there. */
-  | { kind: 'chordTextNotRead'; bar: number; chord: string };
+  | { kind: 'chordTextNotRead'; bar: number; chord: string }
+  /** A polychord (one chord over another) is written as its upper chord. */
+  | { kind: 'polychord'; bar: number };
 
 export interface ImportedScore {
   title: string | null;
@@ -90,6 +92,7 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     tx ? transposePitch(step, alter, tx.chromatic, tx.diatonic, flats) : pitchName(step, alter);
 
   const harmony = (h: ReadHarmony, bar: number, tx: Transposition | null = score.transpose): FormHarmony => {
+    if (h.polychord) notes.push({ kind: 'polychord', bar });
     if (h.step === null && h.text !== undefined) {
       // A chord written as text: its name if it has one BarStock writes, else no chord and a note.
       const named = chordFromText(h.text);

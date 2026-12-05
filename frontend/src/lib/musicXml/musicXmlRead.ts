@@ -32,6 +32,8 @@ export interface ReadHarmony {
   /** A chord written as text (kind `none`, its shown text not N.C.): `step` is null and the
    *  text is read as a chord name when the score is written. */
   text?: string;
+  /** A polychord: only its upper chord is read here. */
+  polychord?: true;
 }
 
 /** The shown text of a true "no chord". */
@@ -174,11 +176,22 @@ function endingNumbers(value: string | null): { numbers: number[]; clamped: bool
   return { numbers: numbers.length > 0 ? numbers : [1], clamped };
 }
 
+const CHORD_STARTS = new Set(['root', 'numeral', 'function']);
+
 function readHarmony(el: Element, at: string): ReadHarmony {
-  const root = kid(el, 'root');
-  const kindEl = kid(el, 'kind');
+  // A polychord holds a root (or numeral) with its kind, bass and degrees once per chord,
+  // the upper chord first: only the upper chord is read, with only its own bass.
+  const groups: Element[][] = [];
+  for (const child of kids(el)) {
+    if (CHORD_STARTS.has(child.tagName)) groups.push([child]);
+    else if (groups.length > 0) groups[groups.length - 1].push(child);
+  }
+  const upper = groups[0] ?? kids(el);
+  const first = (name: string) => upper.find((c) => c.tagName === name) ?? null;
+  const root = first('root');
+  const kindEl = first('kind');
   const kind = text(kindEl) || 'major';
-  const bass = kid(el, 'bass');
+  const bass = first('bass');
   const step = root ? text(kid(root, 'root-step')).toUpperCase() : '';
   const bassStep = bass ? text(kid(bass, 'bass-step')).toUpperCase() : '';
   const out: ReadHarmony = {
@@ -186,7 +199,7 @@ function readHarmony(el: Element, at: string): ReadHarmony {
     step: kind === 'none' || !/^[A-G]$/.test(step) ? null : step,
     alter: boundedInt(num(kid(root, 'root-alter')), 2),
     kind,
-    degrees: kids(el, 'degree').flatMap((d) => {
+    degrees: upper.filter((c) => c.tagName === 'degree').flatMap((d) => {
       const value = num(kid(d, 'degree-value'));
       if (value === null) return [];
       const degree: ReadDegree = { value, alter: Math.round(num(kid(d, 'degree-alter')) ?? 0) };
@@ -195,7 +208,8 @@ function readHarmony(el: Element, at: string): ReadHarmony {
     }),
     bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: boundedInt(num(kid(bass, 'bass-alter')), 2) } : null,
   };
-  if (!root && (kid(el, 'numeral') || kid(el, 'function'))) out.numeral = true;
+  if (!root && (first('numeral') || first('function'))) out.numeral = true;
+  if (groups.length > 1) out.polychord = true;
   const shown = (kindEl?.getAttribute('text') ?? '').replace(/\s+/g, ' ').trim();
   if (kind === 'none' && shown && !NO_CHORD_TEXT.test(shown)) out.text = shown;
   return out;

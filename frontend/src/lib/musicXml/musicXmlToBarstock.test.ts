@@ -107,6 +107,23 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 2, chord: 'Em' }]);
   });
 
+  it('writes a polychord as its upper chord, with its own bass only, and a note', () => {
+    const out = convert({
+      title: 'Polychords',
+      bars: [
+        { chords: [{ root: 'Bb', kind: 'major-sixth', under: { root: 'G', kind: 'minor' } }] },
+        { chords: [{ root: 'F', kind: 'half-diminished', under: { root: 'A', kind: 'minor', bass: 'F' } }] },
+        { chords: [{ root: 'F', bass: 'A', under: { root: 'G', kind: 'suspended-second' } }] },
+      ],
+    });
+    expect(out.barstock).toContain('| Bb6 | Fm7b5 | F/A |');
+    expect(out.notes).toEqual([
+      { kind: 'polychord', bar: 1 },
+      { kind: 'polychord', bar: 2 },
+      { kind: 'polychord', bar: 3 },
+    ]);
+  });
+
   it('reads a chord written as text by its name, in concert; text that is no chord is left out with a note', () => {
     const out = convert({
       title: 'Text Chords',

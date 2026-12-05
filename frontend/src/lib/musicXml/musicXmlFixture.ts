@@ -16,6 +16,8 @@ export interface FixtureChord {
   function?: string;
   /** With `root: null`, the chord's shown text (`<kind text="...">none</kind>` on a root shown as nothing). */
   text?: string;
+  /** A polychord's lower chord, written in the same `<harmony>` after this one. */
+  under?: { root: string; kind?: string; bass?: string };
 }
 
 export interface FixtureBar {
@@ -74,7 +76,11 @@ function harmony(c: FixtureChord): string {
   const degrees = (c.degrees ?? [])
     .map(([v, a, type]) => `<degree><degree-value>${v}</degree-value><degree-alter>${a}</degree-alter><degree-type>${type ?? 'add'}</degree-type></degree>`)
     .join('');
-  return `<harmony>${root}<kind>${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}</harmony>`;
+  const under = c.under
+    ? `${pitch('root', c.under.root)}<kind>${c.under.kind ?? 'major'}</kind>${c.under.bass ? pitch('bass', c.under.bass) : ''}`
+    : '';
+  const open = c.under ? '<harmony arrangement="vertical">' : '<harmony>';
+  return `${open}${root}<kind>${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}${under}</harmony>`;
 }
 
 function lyric(verse: string, syllable: string, previous: string | undefined): string {

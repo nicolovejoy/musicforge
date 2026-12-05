@@ -101,6 +101,7 @@ describe('scoreLines', () => {
         { kind: 'versesNotPlaced', bar: 17 },
         { kind: 'numeralChords' },
         { kind: 'chordTextNotRead', bar: 6, chord: 'C7alt?' },
+        { kind: 'polychord', bar: 7 },
       ],
     });
     expect(scoreLines(s)).toEqual([
@@ -116,6 +117,7 @@ describe('scoreLines', () => {
       'This file has more verses than passes: the words from bar 17 of a later verse are left out',
       'Chords written as numerals (I, V7, 1, 5) are not read: those bars are left without a chord',
       'Bar 6: a chord written as C7alt? could not be read and is left out',
+      'Bar 7: a chord over another chord is written as the upper chord',
     ]);
   });
 
