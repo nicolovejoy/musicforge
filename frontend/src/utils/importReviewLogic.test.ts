@@ -9,6 +9,7 @@ import {
   fileSizeLabel,
   filesLabel,
   heldChartsOfShelf,
+  importColumns,
   importItemsOf,
   importSourceLine,
   importSummaryLine,
@@ -831,6 +832,24 @@ describe('importSummaryLine', () => {
     expect(state.rows).toHaveLength(2);
     expect(included).toBe(1);
     expect(importSummaryLine(included, pages)).toMatch(/^1 file\. It is saved/);
+  });
+});
+
+describe('importColumns', () => {
+  it('only PDF rows (and an empty list) keep the headers as they were', () => {
+    expect(importColumns([{ kind: 'pdf' }])).toEqual({ key: 'page', writtenFor: true });
+    expect(importColumns([{ kind: 'pdf' }, { kind: 'pdf' }])).toEqual({ key: 'page', writtenFor: true });
+    expect(importColumns([])).toEqual({ key: 'page', writtenFor: true });
+  });
+
+  it('only score rows: the key is just "Key" and nothing is written for', () => {
+    expect(importColumns([{ kind: 'score' }])).toEqual({ key: 'plain', writtenFor: false });
+    expect(importColumns([{ kind: 'score' }, { kind: 'score' }])).toEqual({ key: 'plain', writtenFor: false });
+  });
+
+  it('PDFs and scores together: "Key", and the written for column stays for the PDFs', () => {
+    expect(importColumns([{ kind: 'pdf' }, { kind: 'score' }])).toEqual({ key: 'plain', writtenFor: true });
+    expect(importColumns([{ kind: 'score' }, { kind: 'pdf' }])).toEqual({ key: 'plain', writtenFor: true });
   });
 });
 

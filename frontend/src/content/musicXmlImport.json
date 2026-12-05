@@ -3,6 +3,7 @@
   "headingMixedOne": "Import 1 file",
   "pickHint": "A MusicXML file (.musicxml, .xml or .mxl) becomes a chord chart.",
   "source": "Read from the MusicXML file",
+  "writtenForScore": "Concert",
   "becomes": "Chord chart, changes key",
   "melodyNotKept": "Melody is not kept",
   "readNotes": {

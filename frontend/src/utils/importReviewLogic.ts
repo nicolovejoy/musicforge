@@ -652,6 +652,17 @@ export function importSummaryLine(included: number, pages: number): string {
   return template.replace('{files}', filesLabel(included)).replace('{pages}', pagesLabel(pages));
 }
 
+/** Which column headers the list shows, from the rows on it now. A PDF's key is "on the page" (it may be written in a
+ *  transposing part); a score's key is plain. Any score row makes the key header plain; a list of only scores has no
+ *  "written for" column; PDFs and scores together keep it (a score row shows Concert in it). */
+export function importColumns(rows: readonly { kind: ReviewRow['kind'] }[]): {
+  key: 'page' | 'plain';
+  writtenFor: boolean;
+} {
+  const scores = rows.filter((r) => r.kind === 'score').length;
+  return { key: scores > 0 ? 'plain' : 'page', writtenFor: scores < rows.length || rows.length === 0 };
+}
+
 const MIB = 1024 * 1024;
 
 /** Under 1 MiB, whole KB (at least 1); under 10 MiB, MB to one decimal; else whole MB. */

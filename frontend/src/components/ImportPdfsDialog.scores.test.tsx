@@ -104,6 +104,42 @@ describe('ImportPdfsDialog with MusicXML files', () => {
     expect(importButton(2).disabled).toBe(false);
   });
 
+  describe('the column headers follow the rows listed', () => {
+    const headers = () => within(screen.getByTestId('import-columns'));
+
+    it('only PDFs: the headers are Key on the page and Written for', async () => {
+      renderDialog([pdf('One.pdf'), pdf('Two.pdf')]);
+      await readAll();
+      expect(headers().getByText('Key on the page')).toBeTruthy();
+      expect(headers().getByText('Written for')).toBeTruthy();
+      expect(screen.queryByText('Concert')).toBeNull();
+    });
+
+    it('only scores: the key header is Key, there is no Written for and no Concert cell', async () => {
+      renderDialog([xmlFile('blue.musicxml', BLUE)]);
+      await readAll();
+      expect(headers().queryByText('Written for')).toBeNull();
+      expect(headers().queryByText('Key on the page')).toBeNull();
+      expect(headers().getByText('Key')).toBeTruthy();
+      expect(screen.queryByText('Written for')).toBeNull();
+      expect(screen.queryByText('Key on the page')).toBeNull();
+      expect(screen.queryByText('Concert')).toBeNull();
+    });
+
+    it('PDFs and scores: Written for stays, and the score row shows Concert in that column', async () => {
+      renderDialog([pdf('One.pdf'), xmlFile('blue.musicxml', BLUE)]);
+      await readAll();
+      expect(headers().getByText('Written for')).toBeTruthy();
+      expect(headers().queryByText('Key on the page')).toBeNull();
+      expect(headers().getByText('Key')).toBeTruthy();
+      expect(within(group('blue.musicxml')).getByText('Concert')).toBeTruthy();
+      expect(within(group('One.pdf')).queryByText('Concert')).toBeNull();
+      // The Leave out button keeps its own column: it is placed there, not after the row's last cell.
+      expect(within(group('blue.musicxml')).getByRole('button', { name: 'Leave this file out' }).parentElement?.className)
+        .toContain('md:col-start-6');
+    });
+  });
+
   it('Import saves the PDF and the score, with the row’s edits in the score’s header and its source kept', async () => {
     const blue = xmlFile('blue.musicxml', BLUE);
     const { onClose } = renderDialog([pdf('One.pdf'), blue]);
