@@ -186,6 +186,68 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }, { kind: 'chordTextNotRead', bar: 3, chord: 'D7alt?' }]);
   });
 
+  it('reads a chord whose kind is empty by its shown text, as a whole name or a suffix, in concert, with its own bass', () => {
+    const out = convert({
+      title: 'Kind Text',
+      fifths: 2,
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [
+        { chords: [{ root: 'E', kind: '', kindText: '-7' }] },
+        { chords: [{ root: 'A', kind: '', kindText: 'A7(b9)' }] },
+        { chords: [{ root: 'D', kind: '', kindText: 'maj7', bass: 'F#' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| Dm7 | G7b9 | Cmaj7/E |');
+    expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }]);
+  });
+
+  it('writes a chord whose kind is empty and whose shown text has no name as its root, with a note', () => {
+    const out = convert({
+      title: 'Kind Text Unread',
+      bars: [
+        { chords: [{ root: 'C', kind: '', kindText: '7alt' }] },
+        { chords: [{ root: 'G', kind: '', kindText: '7alt', bass: 'B' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| C | G/B |');
+    expect(out.notes).toEqual([
+      { kind: 'chordSimplified', bar: 1, chord: 'C' },
+      { kind: 'chordSimplified', bar: 2, chord: 'G/B' },
+    ]);
+  });
+
+  it('reads a kind with content as written, whatever its shown text says', () => {
+    const out = convert({
+      title: 'Kind And Text',
+      bars: [{ chords: [{ root: 'C', kind: 'dominant', kindText: '7alt' }] }, { chords: [{ root: 'F', kind: 'major-seventh', kindText: 'Δ' }] }],
+    });
+    expect(out.barstock).toContain('| C7 | Fmaj7 |');
+    expect(out.notes).toEqual([]);
+  });
+
+  it('writes a root shown with no chord kind as its root, with a note; a true no chord stays silent', () => {
+    const xml = musicXmlFixture({
+      title: 'Bare Roots',
+      bars: [
+        { chords: [{ root: 'D', kind: 'none' }] },
+        { chords: [{ root: 'G', kind: 'none' }] },
+        { chords: [{ root: 'A', kind: 'none' }] },
+        { chords: [{ root: null }] },
+        { chords: [{ root: null, text: 'N.C.' }] },
+        { chords: [{ root: null, text: 'NC' }] },
+        { chords: [{ root: null, text: 'no chord' }] },
+      ],
+    })
+      .replace('<root-step>G</root-step>', '<root-step></root-step>')
+      .replace('<root-step>A</root-step>', '<root-step text="">A</root-step>');
+    const read = readMusicXml(new DOMParser().parseFromString(xml, 'application/xml'));
+    if (!read.ok) throw new Error('not read');
+    const out = musicXmlToBarstock(read);
+    expect(out.barstock).toContain('| D | - | - | - |');
+    expect(out.barstock).toContain('| - | - | - |');
+    expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 1, chord: 'D' }]);
+  });
+
   it('reads each bar with the transposition in force there: an A part that changes to Bb', () => {
     const out = convert({
       title: 'Clarinet Change',

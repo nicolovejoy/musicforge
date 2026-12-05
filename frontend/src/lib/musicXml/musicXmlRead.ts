@@ -34,6 +34,9 @@ export interface ReadHarmony {
   text?: string;
   /** A polychord: only its upper chord is read here. */
   polychord?: true;
+  /** A chord with a root whose `<kind>` is empty: the kind's shown text, a whole chord
+   *  name or the part after the root, read when the score is written. */
+  kindText?: string;
 }
 
 /** The shown text of a true "no chord". */
@@ -192,13 +195,21 @@ function readHarmony(el: Element, at: string): ReadHarmony {
   const first = (name: string) => upper.find((c) => c.tagName === name) ?? null;
   const root = first('root');
   const kindEl = first('kind');
-  const kind = text(kindEl) || 'major';
+  const kindContent = text(kindEl);
+  const kind = kindContent || 'major';
+  const shown = (kindEl?.getAttribute('text') ?? '').replace(/\s+/g, ' ').trim();
   const bass = first('bass');
-  const step = root ? text(kid(root, 'root-step')).toUpperCase() : '';
+  const rootStep = kid(root, 'root-step');
+  const step = text(rootStep).toUpperCase();
   const bassStep = bass ? text(kid(bass, 'bass-step')).toUpperCase() : '';
+  // A root shown as nothing (`text=""` on its step) is no root.
+  const rootShown = /^[A-G]$/.test(step) && rootStep?.getAttribute('text') !== '';
+  // Kind `none` is no chord, but a shown root with no text is a chord whose kind was lost:
+  // it is written as its root, with a note.
+  const bareRoot = kind === 'none' && !shown && rootShown;
   const out: ReadHarmony = {
     at,
-    step: kind === 'none' || !/^[A-G]$/.test(step) ? null : step,
+    step: (kind === 'none' && !bareRoot) || !/^[A-G]$/.test(step) ? null : step,
     alter: boundedInt(num(kid(root, 'root-alter')), 2),
     kind,
     degrees: upper.filter((c) => c.tagName === 'degree').flatMap((d) => {
@@ -212,8 +223,8 @@ function readHarmony(el: Element, at: string): ReadHarmony {
   };
   if (!root && (first('numeral') || first('function'))) out.numeral = true;
   if (groups.length > 1) out.polychord = true;
-  const shown = (kindEl?.getAttribute('text') ?? '').replace(/\s+/g, ' ').trim();
   if (kind === 'none' && shown && !NO_CHORD_TEXT.test(shown)) out.text = shown;
+  if (!kindContent && shown && out.step !== null) out.kindText = shown;
   return out;
 }
 

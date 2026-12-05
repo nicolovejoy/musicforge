@@ -113,8 +113,14 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     }
     if (h.step === null) return { at: h.at, root: null, kind: 'none', text: 'N.C.' };
     const root = concert(h.step, h.alter, tx);
-    const { quality, exact } = chordQuality(h.kind, h.degrees);
-    const out: FormHarmony = { at: h.at, root, kind: h.kind, text: quality };
+    // An empty kind with shown text: the text's name (a whole name, or the part after the
+    // root) with this harmony's own root and bass; with no name, the root alone and a note.
+    const fromText =
+      h.kindText === undefined ? undefined : chordFromText(h.kindText) ?? chordFromText(pitchName(h.step, h.alter) + h.kindText);
+    const { quality, exact } =
+      fromText === undefined ? chordQuality(h.kind, h.degrees) : { quality: fromText?.quality ?? '', exact: fromText !== null };
+    const kind = fromText ? fromText.kind : h.kind;
+    const out: FormHarmony = { at: h.at, root, kind, text: quality };
     if (h.bass) out.bass = concert(h.bass.step, h.bass.alter, tx);
     const token = root + quality + (out.bass ? `/${out.bass}` : '');
     if (!exact) notes.push({ kind: 'chordSimplified', bar, chord: token });

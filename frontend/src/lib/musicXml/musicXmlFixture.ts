@@ -18,6 +18,8 @@ export interface FixtureChord {
   text?: string;
   /** A polychord's lower chord, written in the same `<harmony>` after this one. */
   under?: { root: string; kind?: string; bass?: string };
+  /** With a root, a `text` attribute on `<kind>`; its content stays `kind` (give `kind: ''` for none). */
+  kindText?: string;
 }
 
 export interface FixtureBar {
@@ -71,8 +73,10 @@ function harmony(c: FixtureChord): string {
   if (c.root === null && c.text !== undefined) {
     return `<harmony><root><root-step text="">C</root-step></root><kind text="${c.text}">none</kind></harmony>`;
   }
-  const root = c.root === null ? '<root><root-step>C</root-step></root>' : pitch('root', c.root);
+  // No chord with no shown text: a harmony with no root at all.
+  const root = c.root === null ? '' : pitch('root', c.root);
   const kind = c.root === null ? 'none' : c.kind ?? 'major';
+  const kindOpen = c.kindText === undefined ? '<kind>' : `<kind text="${c.kindText}">`;
   const degrees = (c.degrees ?? [])
     .map(([v, a, type]) => `<degree><degree-value>${v}</degree-value><degree-alter>${a}</degree-alter><degree-type>${type ?? 'add'}</degree-type></degree>`)
     .join('');
@@ -80,7 +84,7 @@ function harmony(c: FixtureChord): string {
     ? `${pitch('root', c.under.root)}<kind>${c.under.kind ?? 'major'}</kind>${c.under.bass ? pitch('bass', c.under.bass) : ''}`
     : '';
   const open = c.under ? '<harmony arrangement="vertical">' : '<harmony>';
-  return `${open}${root}<kind>${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}${under}</harmony>`;
+  return `${open}${root}${kindOpen}${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}${under}</harmony>`;
 }
 
 function lyric(verse: string, syllable: string, previous: string | undefined): string {
