@@ -2,6 +2,8 @@
 // needs: bars with their chords, words, barlines and marks. Pure: it takes a
 // parsed Document and does no I/O. Melody is not read.
 
+import { pitchName } from './musicXmlChords';
+
 /** An exact fraction of a whole note, as the form file writes it: "0", "1/2", "3/8". */
 export function wholeNoteFraction(divisions: number, perQuarter: number): string {
   // divisions of a quarter note -> a fraction of a whole note.
@@ -15,7 +17,8 @@ export function wholeNoteFraction(divisions: number, perQuarter: number): string
   return d === 1 ? String(n) : `${n}/${d}`;
 }
 
-export interface ReadDegree { value: number; alter: number }
+/** A degree added or altered, or (`subtract`) taken out of the chord. */
+export interface ReadDegree { value: number; alter: number; subtract?: true }
 
 export interface ReadHarmony {
   /** Offset from the bar's start, as a fraction of a whole note. */
@@ -26,7 +29,26 @@ export interface ReadHarmony {
   kind: string;
   degrees: ReadDegree[];
   bass: { step: string; alter: number } | null;
+  /** Written as a scale number or a function (`<numeral>`, `<function>`) in place of a root: not read. */
+  numeral?: true;
+  /** A chord written as text (kind `none`, its shown text not N.C.): `step` is null and the
+   *  text is read as a chord name when the score is written. */
+  text?: string;
+  /** With `text`, the root shown before it ("F" of F and "7sus"), as written; left out when
+   *  the root is shown as nothing. */
+  textRoot?: string;
+  /** A polychord: only its upper chord is read here. */
+  polychord?: true;
+  /** A chord with a root whose `<kind>` is empty: the kind's shown text, a whole chord
+   *  name or the part after the root, read when the score is written. */
+  kindText?: string;
+  /** The transposition in force where this chord stands, when an instrument change later in
+   *  its bar gives the bar another; null for concert. Left out when it is the bar's. */
+  transpose?: Transposition | null;
 }
+
+/** The shown text of a true "no chord". */
+const NO_CHORD_TEXT = /^(n\.?\s*c\.?|no chord)$/i;
 
 export interface ReadSyllable {
   at: string;
@@ -57,7 +79,16 @@ export interface ReadMeasure {
   jump: boolean;
   /** A repeat count or an ending number on this bar was past MAX_PASSES and was clamped. */
   formClamped: boolean;
+  /** The transposition in force on this bar, when it is not the part's (an instrument change);
+   *  null for concert. Left out when it is the part's. */
+  transpose?: Transposition | null;
+  /** A key signature that starts on this bar, after the first, as written for the part.
+   *  `modeless` when it has no `<mode>` (its mode is then read as major). */
+  key?: { fifths: number; mode: 'major' | 'minor'; modeless?: true };
 }
+
+/** Written pitch plus this is concert. */
+export interface Transposition { chromatic: number; diatonic: number | null }
 
 export interface ReadScore {
   ok: true;
@@ -66,8 +97,10 @@ export interface ReadScore {
   /** The first key signature, as written for the part. */
   fifths: number;
   mode: 'major' | 'minor';
+  /** The first key signature has no `<mode>` (`mode` is then major). */
+  modeless?: true;
   /** The part's transposition: written pitch plus this is concert. Null for a concert part. */
-  transpose: { chromatic: number; diatonic: number | null } | null;
+  transpose: Transposition | null;
   time: string | null;
   tempoBpm: number | null;
   measures: ReadMeasure[];
@@ -159,24 +192,52 @@ function endingNumbers(value: string | null): { numbers: number[]; clamped: bool
   return { numbers: numbers.length > 0 ? numbers : [1], clamped };
 }
 
+const CHORD_STARTS = new Set(['root', 'numeral', 'function']);
+
 function readHarmony(el: Element, at: string): ReadHarmony {
-  const root = kid(el, 'root');
-  const kindEl = kid(el, 'kind');
-  const kind = text(kindEl) || 'major';
-  const bass = kid(el, 'bass');
-  const step = root ? text(kid(root, 'root-step')).toUpperCase() : '';
+  // A polychord holds a root (or numeral) with its kind, bass and degrees once per chord,
+  // the upper chord first: only the upper chord is read, with only its own bass.
+  const groups: Element[][] = [];
+  for (const child of kids(el)) {
+    if (CHORD_STARTS.has(child.tagName)) groups.push([child]);
+    else if (groups.length > 0) groups[groups.length - 1].push(child);
+  }
+  const upper = groups[0] ?? kids(el);
+  const first = (name: string) => upper.find((c) => c.tagName === name) ?? null;
+  const root = first('root');
+  const kindEl = first('kind');
+  const kindContent = text(kindEl);
+  const kind = kindContent || 'major';
+  const shown = (kindEl?.getAttribute('text') ?? '').replace(/\s+/g, ' ').trim();
+  const bass = first('bass');
+  const rootStep = kid(root, 'root-step');
+  const step = text(rootStep).toUpperCase();
   const bassStep = bass ? text(kid(bass, 'bass-step')).toUpperCase() : '';
-  return {
+  // A root shown as nothing (`text=""` on its step) is no root.
+  const rootShown = /^[A-G]$/.test(step) && rootStep?.getAttribute('text') !== '';
+  const out: ReadHarmony = {
     at,
+    // Kind `none` is no chord, whatever root is written under it.
     step: kind === 'none' || !/^[A-G]$/.test(step) ? null : step,
     alter: boundedInt(num(kid(root, 'root-alter')), 2),
     kind,
-    degrees: kids(el, 'degree').flatMap((d) => {
+    degrees: upper.filter((c) => c.tagName === 'degree').flatMap((d) => {
       const value = num(kid(d, 'degree-value'));
-      return value === null ? [] : [{ value, alter: Math.round(num(kid(d, 'degree-alter')) ?? 0) }];
+      if (value === null) return [];
+      const degree: ReadDegree = { value, alter: Math.round(num(kid(d, 'degree-alter')) ?? 0) };
+      if (text(kid(d, 'degree-type')).toLowerCase() === 'subtract') degree.subtract = true;
+      return [degree];
     }),
     bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: boundedInt(num(kid(bass, 'bass-alter')), 2) } : null,
   };
+  if (!root && (first('numeral') || first('function'))) out.numeral = true;
+  if (groups.length > 1) out.polychord = true;
+  if (kind === 'none' && shown && !NO_CHORD_TEXT.test(shown)) {
+    out.text = shown;
+    if (rootShown) out.textRoot = pitchName(step, out.alter);
+  }
+  if (!kindContent && shown && out.step !== null) out.kindText = shown;
+  return out;
 }
 
 export function readMusicXml(doc: Document): ReadResult {
@@ -204,6 +265,10 @@ export function readMusicXml(doc: Document): ReadResult {
   let perQuarter = 1;
   let barLength: { n: number; d: number } | null = null;
   let keySeen = false;
+  // The part's transposition is the one in its first bar; a later one (an instrument
+  // change) holds from its bar on.
+  let transposeSeen = false;
+  let transposeNow: Transposition | null = null;
   const measureEls = kids(part, 'measure');
   if (measureEls.length > MAX_MEASURES) return { ok: false, reason: 'notMusicXml' };
   const hasPickup = measureEls[0]?.getAttribute('implicit') === 'yes';
@@ -229,6 +294,8 @@ export function readMusicXml(doc: Document): ReadResult {
     let cursor = 0;
     let reached = 0;
     let lastNoteStart = 0;
+    // Each chord with the transposition in force where it stands.
+    const placed: [ReadHarmony, Transposition | null][] = [];
     const at = (divisions: number) => wholeNoteFraction(Math.max(0, divisions), perQuarter);
 
     for (const child of kids(el)) {
@@ -244,10 +311,19 @@ export function readMusicXml(doc: Document): ReadResult {
             perQuarter = divisions;
           }
           const key = kid(child, 'key');
-          if (key && !keySeen) {
-            keySeen = true;
-            score.fifths = boundedInt(num(kid(key, 'fifths')), 7);
-            score.mode = text(kid(key, 'mode')).toLowerCase() === 'minor' ? 'minor' : 'major';
+          if (key) {
+            const fifths = boundedInt(num(kid(key, 'fifths')), 7);
+            const mode = text(kid(key, 'mode')).toLowerCase() === 'minor' ? 'minor' : 'major';
+            const modeless = !text(kid(key, 'mode'));
+            if (!keySeen) {
+              keySeen = true;
+              score.fifths = fifths;
+              score.mode = mode;
+              if (modeless) score.modeless = true;
+            } else {
+              m.key = { fifths, mode };
+              if (modeless) m.key.modeless = true;
+            }
           }
           const time = kid(child, 'time');
           const beats = num(kid(time, 'beats'));
@@ -258,7 +334,7 @@ export function readMusicXml(doc: Document): ReadResult {
             if (score.time === null) score.time = m.time;
           }
           const transpose = kid(child, 'transpose');
-          if (transpose && score.transpose === null) {
+          if (transpose) {
             // A value that is not a finite number is taken as absent (num gives null).
             // Each piece is clamped as read, then the octaves are folded in: clamping the sum
             // would turn a contrabass part (a tone and two octaves down) into a concert one.
@@ -267,7 +343,11 @@ export function readMusicXml(doc: Document): ReadResult {
             const diatonicRead = num(kid(transpose, 'diatonic'));
             const diatonic = diatonicRead === null ? null : clamp(Math.round(diatonicRead), 14) + 7 * octaves;
             // Whole octaves (a guitar, a bass, a tenor voice) sound the written key: a concert part.
-            if (chromatic % 12 !== 0) score.transpose = { chromatic, diatonic };
+            transposeNow = chromatic % 12 !== 0 ? { chromatic, diatonic } : null;
+            if (!transposeSeen) {
+              transposeSeen = true;
+              score.transpose = transposeNow;
+            }
           }
           break;
         }
@@ -302,9 +382,12 @@ export function readMusicXml(doc: Document): ReadResult {
           cursor += num(kid(child, 'duration')) ?? 0;
           reached = Math.max(reached, cursor);
           break;
-        case 'harmony':
-          m.harmonies.push(readHarmony(child, at(cursor + (num(kid(child, 'offset')) ?? 0))));
+        case 'harmony': {
+          const h = readHarmony(child, at(cursor + (num(kid(child, 'offset')) ?? 0)));
+          m.harmonies.push(h);
+          placed.push([h, transposeNow]);
           break;
+        }
         case 'direction': {
           for (const type of kids(child, 'direction-type')) {
             for (const mark of kids(type)) {
@@ -373,6 +456,17 @@ export function readMusicXml(doc: Document): ReadResult {
       const full = (barLength.n * 4 * perQuarter) / barLength.d;
       if (Math.abs(reached - full) > 1e-6 && reached < full) m.len = at(reached);
     }
+    const same = (a: Transposition | null, b: Transposition | null) =>
+      a === b || (a !== null && b !== null && a.chromatic === b.chromatic && a.diatonic === b.diatonic);
+    if (!same(transposeNow, score.transpose)) m.transpose = transposeNow;
+    // A chord before an instrument change in its bar keeps the transposition it was written
+    // under. The first bar is all the part's.
+    if (index > 0) {
+      for (const [h, tx] of placed) if (!same(tx, transposeNow)) h.transpose = tx;
+    }
+    // The part's transposition is the one its first bar sets (none is concert); one met
+    // later is an instrument change.
+    transposeSeen = true;
     score.measures.push(m);
   });
 

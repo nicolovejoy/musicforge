@@ -154,6 +154,25 @@ describe('readMusicXml', () => {
     expect(second.alter).toBe(0);
   });
 
+  it('reads a root or bass alteration written as a decimal (-1.0)', () => {
+    const xml = musicXmlFixture({ bars: [{ chords: [{ root: 'Bb', bass: 'F#' }] }] })
+      .replace('<root-alter>-1</root-alter>', '<root-alter>-1.0</root-alter>')
+      .replace('<bass-alter>1</bass-alter>', '<bass-alter>1.0</bass-alter>');
+    const result = parse(xml);
+    if (!result.ok) throw new Error('not read');
+    expect(result.measures[0].harmonies[0]).toMatchObject({ step: 'B', alter: -1, bass: { step: 'F', alter: 1 } });
+  });
+
+  it('reads a part inside a part group', () => {
+    const xml = musicXmlFixture({ bars: [{ chords: [{ root: 'G' }] }] }).replace(
+      /<part-list>(.*)<\/part-list>/,
+      '<part-list><part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>$1<part-group type="stop" number="1"/></part-list>',
+    );
+    expect(xml).toContain('<part-group type="start"');
+    const result = parse(xml);
+    expect(result.ok && result.measures[0].harmonies[0].step).toBe('G');
+  });
+
   it('clamps a transposition: chromatic to 24, diatonic to 14', () => {
     expect(read({ transpose: { chromatic: -2, diatonic: -1000 }, bars: [{ chords: [{ root: 'C' }] }] }).transpose).toEqual({ chromatic: -2, diatonic: -14 });
     // Clamped to two octaves down, which is concert.

@@ -99,6 +99,11 @@ describe('scoreLines', () => {
         { kind: 'jumpNotRead', bar: 24 },
         { kind: 'pickupChord', bar: 1 },
         { kind: 'versesNotPlaced', bar: 17 },
+        { kind: 'numeralChords' },
+        { kind: 'chordTextNotRead', bar: 6, chord: 'C7alt?' },
+        { kind: 'polychord', bar: 7 },
+        { kind: 'chordNotShown', bar: 8, chord: 'Dm' },
+        { kind: 'keyChange', bar: 9 },
       ],
     });
     expect(scoreLines(s)).toEqual([
@@ -112,6 +117,28 @@ describe('scoreLines', () => {
       'Bar 24 has a jump mark; the chart plays straight through',
       'A chord on the pickup bar is in a comment line: check bar 1',
       'This file has more verses than passes: the words from bar 17 of a later verse are left out',
+      'Chords written as numerals (I, V7, 1, 5) are not read: those bars are left without a chord',
+      'Bar 6: a chord written as C7alt? could not be read and is left out',
+      'Bar 7: a chord over another chord is written as the upper chord',
+      'Bar 8: Dm falls on the same beat as another chord and is left out',
+      "The key changes at bar 9; the chart's key stays C",
+    ]);
+  });
+
+  it("shows a chord's text from the file as written, $ signs included, cut to 24 characters", () => {
+    const s = score({
+      notes: [
+        { kind: 'chordTextNotRead', bar: 2, chord: 'C$&$1' },
+        { kind: 'chordTextNotRead', bar: 3, chord: 'abcdefghijklmnopqrstuvwxyz' },
+        { kind: 'chordNotShown', bar: 4, chord: "D$'" },
+        { kind: 'chordSimplified', bar: 5, chord: 'E$`' },
+      ],
+    });
+    expect(scoreLines(s).slice(2)).toEqual([
+      'Bar 2: a chord written as C$&$1 could not be read and is left out',
+      'Bar 3: a chord written as abcdefghijklmnopqrstuvwx… could not be read and is left out',
+      "Bar 4: D$' falls on the same beat as another chord and is left out",
+      'Bar 5: a chord is written as E$`',
     ]);
   });
 

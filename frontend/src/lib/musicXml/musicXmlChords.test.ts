@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
+import { chordFromText, chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
 
 describe('chordQuality', () => {
   it('names the plain kinds', () => {
@@ -21,12 +21,47 @@ describe('chordQuality', () => {
     expect(chordQuality('minor-seventh', [{ value: 5, alter: -1 }])).toEqual({ quality: 'm7b5', exact: true });
   });
 
+  it('names a ninth sus4 written with a plain seventh, and an added second', () => {
+    expect(chordQuality('suspended-fourth', [{ value: 7, alter: 0 }, { value: 9, alter: 0 }])).toEqual({ quality: '9sus4', exact: true });
+    expect(chordQuality('major', [{ value: 2, alter: 0 }])).toEqual({ quality: 'add2', exact: true });
+  });
+
+  it('does not take a removed degree for an added one', () => {
+    expect(chordQuality('major', [{ value: 9, alter: 0, subtract: true }])).toEqual({ quality: '', exact: false });
+    expect(chordQuality('major', [{ value: 5, alter: 0, subtract: true }])).toEqual({ quality: '', exact: false });
+  });
+
+  it('writes a minor chord with an added ninth as minor, there being no BarStock name for it', () => {
+    expect(chordQuality('minor', [{ value: 9, alter: 0 }])).toEqual({ quality: 'm', exact: false });
+  });
+
   it('falls back to the kind alone when the degrees have no name', () => {
     expect(chordQuality('minor', [{ value: 11, alter: 1 }])).toEqual({ quality: 'm', exact: false });
   });
 
   it('writes an unknown kind as major', () => {
     expect(chordQuality('Tristan', [])).toEqual({ quality: '', exact: false });
+  });
+});
+
+describe('chordFromText', () => {
+  it('reads a chord name, with the common other spellings of a quality', () => {
+    expect(chordFromText('Dm7')).toEqual({ step: 'D', alter: 0, quality: 'm7', kind: 'minor-seventh', bass: null });
+    expect(chordFromText('Bb-7')).toMatchObject({ step: 'B', alter: -1, quality: 'm7' });
+    expect(chordFromText('F#ø')).toMatchObject({ step: 'F', alter: 1, quality: 'm7b5' });
+    expect(chordFromText('CΔ7')).toMatchObject({ quality: 'maj7' });
+    expect(chordFromText('C△')).toMatchObject({ quality: 'maj7' });
+    expect(chordFromText('C△7')).toMatchObject({ quality: 'maj7' });
+    expect(chordFromText('Cm△7')).toMatchObject({ quality: 'mM7' });
+    expect(chordFromText('C-△7')).toMatchObject({ quality: 'mM7' });
+    expect(chordFromText('G7(b9)')).toMatchObject({ quality: '7b9' });
+    expect(chordFromText('E♭maj7/G')).toMatchObject({ step: 'E', alter: -1, quality: 'maj7', bass: { step: 'G', alter: 0 } });
+  });
+
+  it('reads nothing that is not a chord name BarStock has', () => {
+    expect(chordFromText('C7alt?')).toBeNull();
+    expect(chordFromText('Hm7')).toBeNull();
+    expect(chordFromText('')).toBeNull();
   });
 });
 

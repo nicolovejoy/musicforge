@@ -2,7 +2,8 @@
 // as a BarStock quality, a root moved to concert pitch, a key signature's
 // name. Pure.
 
-interface Degree { value: number; alter: number }
+/** A degree added or altered, or (`subtract`) taken out of the chord. */
+interface Degree { value: number; alter: number; subtract?: boolean }
 
 /** BarStock quality -> MusicXML kind and degrees. The same table as
  *  DISPLAY_TO_KIND in tools/core_form_chords.py; keep the two alike. An
@@ -70,11 +71,15 @@ const QUALITY_KINDS: [string, string, Degree[]][] = [
   ['7#5', 'augmented-seventh', []],
   ['m7b5', 'minor-seventh', [{ value: 5, alter: -1 }]],
   ['7sus4', 'suspended-fourth', [{ value: 7, alter: 0 }]],
+  ['9sus4', 'suspended-fourth', [{ value: 7, alter: 0 }, { value: 9, alter: 0 }]],
+  // A name BarStock reads that the catalog table does not write.
+  ['add2', 'major', [{ value: 2, alter: 0 }]],
 ];
 
-/** Kind plus its degrees, order and add-or-alter left out: writers disagree on both. */
+/** Kind plus its degrees, order and add-or-alter left out: writers disagree on both.
+ *  A removed degree keeps its own mark, so it never matches an added one. */
 function kindKey(kind: string, degrees: Degree[]): string {
-  const parts = degrees.map((d) => `${d.value}:${d.alter}`).sort();
+  const parts = degrees.map((d) => (d.subtract ? `${d.value}:no` : `${d.value}:${d.alter}`)).sort();
   return [kind, ...parts].join('|');
 }
 
@@ -90,6 +95,51 @@ export function chordQuality(kind: string, degrees: Degree[]): { quality: string
   const named = BY_KIND.get(kindKey(kind, degrees));
   if (named !== undefined) return { quality: named, exact: true };
   return { quality: BY_KIND.get(kind) ?? '', exact: false };
+}
+
+/** Quality spellings a chord written as text may use, as the BarStock name. */
+const QUALITY_SPELLINGS = new Map<string, string>(Object.entries({
+  maj: '', M: '', '-': 'm', min: 'm', mi: 'm',
+  '-7': 'm7', min7: 'm7', mi7: 'm7', '-6': 'm6', '-9': 'm9', '-11': 'm11',
+  M7: 'maj7', Maj7: 'maj7', ma7: 'maj7', 'Δ': 'maj7', 'Δ7': 'maj7', '△': 'maj7', '△7': 'maj7', '^7': 'maj7',
+  'ø': 'm7b5', 'ø7': 'm7b5', '-7b5': 'm7b5', min7b5: 'm7b5',
+  o: 'dim', '°': 'dim', o7: 'dim7', '°7': 'dim7', '+': 'aug', '+5': 'aug',
+  'm(maj7)': 'mM7', mMaj7: 'mM7', '-Δ7': 'mM7', 'mΔ7': 'mM7', '-△7': 'mM7', 'm△7': 'mM7', 'm^7': 'mM7',
+  sus: 'sus4', '7sus': '7sus4',
+}));
+
+const KIND_OF_QUALITY = new Map<string, string>();
+for (const [quality, kind] of QUALITY_KINDS) if (!KIND_OF_QUALITY.has(quality)) KIND_OF_QUALITY.set(quality, kind);
+
+const ALTER_SIGNS: Record<string, number> = { '': 0, '#': 1, '♯': 1, b: -1, '♭': -1 };
+
+/** A chord written as text ("Bb-7", "G7(b9)", "C/E") read as a root, a BarStock quality and a
+ *  bass; null when it is not a chord name BarStock has. */
+export function chordFromText(value: string): {
+  step: string;
+  alter: number;
+  quality: string;
+  kind: string;
+  bass: { step: string; alter: number } | null;
+} | null {
+  const m = /^([A-G])([#♯b♭]?)(.*?)(?:\/([A-G])([#♯b♭]?))?$/.exec(value.trim());
+  if (!m) return null;
+  // "7(b9)" and "7(b9,#5)" are 7b9 and 7b9#5; a flat or sharp sign in the quality is ASCII.
+  const written = m[3].replace(/♭/g, 'b').replace(/♯/g, '#');
+  const bare = written.replace(/[(),\s]/g, '');
+  const quality = KIND_OF_QUALITY.has(written)
+    ? written
+    : KIND_OF_QUALITY.has(bare)
+      ? bare
+      : QUALITY_SPELLINGS.get(written) ?? QUALITY_SPELLINGS.get(bare);
+  if (quality === undefined) return null;
+  return {
+    step: m[1],
+    alter: ALTER_SIGNS[m[2]],
+    quality,
+    kind: KIND_OF_QUALITY.get(quality)!,
+    bass: m[4] ? { step: m[4], alter: ALTER_SIGNS[m[5]] } : null,
+  };
 }
 
 const STEPS = 'CDEFGAB';

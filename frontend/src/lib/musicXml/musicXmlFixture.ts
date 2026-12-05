@@ -5,11 +5,21 @@ export interface FixtureChord {
   /** Root as "D", "F#", "Bb"; null for no chord. */
   root: string | null;
   kind?: string;
-  /** Degrees as [value, alter]. */
-  degrees?: [number, number][];
+  /** Degrees as [value, alter], or [value, alter, degree-type] ("add" when left out). */
+  degrees?: ([number, number] | [number, number, 'add' | 'alter' | 'subtract'])[];
   bass?: string;
   /** Quarter notes from the bar's start. */
   beat?: number;
+  /** A chord written as a scale number (`<numeral>`) in place of a root. */
+  numeral?: string;
+  /** A chord written as a function (`<function>`, "V") in place of a root. */
+  function?: string;
+  /** With `root: null`, the chord's shown text (`<kind text="...">none</kind>` on a root shown as nothing). */
+  text?: string;
+  /** A polychord's lower chord, written in the same `<harmony>` after this one. */
+  under?: { root: string; kind?: string; bass?: string };
+  /** With a root, a `text` attribute on `<kind>`; its content stays `kind` (give `kind: ''` for none). */
+  kindText?: string;
 }
 
 export interface FixtureBar {
@@ -29,6 +39,15 @@ export interface FixtureBar {
   quarters?: number;
   implicit?: boolean;
   sound?: string;
+  /** A key signature that starts on this bar (not the first). */
+  fifths?: number;
+  mode?: 'major' | 'minor';
+  /** The key signature on this bar is written with no `<mode>`. */
+  noMode?: boolean;
+  /** A transposition that starts on this bar (not the first): an instrument change. */
+  transpose?: { chromatic: number; diatonic?: number; octave?: number };
+  /** A transposition that starts partway through this bar, at `beat` quarter notes. */
+  midTranspose?: { beat: number; chromatic: number; diatonic?: number };
 }
 
 export interface FixtureScore {
@@ -36,7 +55,9 @@ export interface FixtureScore {
   composer?: string;
   fifths?: number;
   mode?: 'major' | 'minor';
-  transpose?: { chromatic: number; diatonic?: number };
+  /** The first key signature is written with no `<mode>`. */
+  noMode?: boolean;
+  transpose?: { chromatic: number; diatonic?: number; octave?: number };
   tempo?: number;
   time?: [number, number];
   bars: FixtureBar[];
@@ -51,12 +72,25 @@ function pitch(tag: 'root' | 'bass', name: string): string {
 }
 
 function harmony(c: FixtureChord): string {
-  const root = c.root === null ? '<root><root-step>C</root-step></root>' : pitch('root', c.root);
+  if (c.numeral !== undefined) {
+    return `<harmony><numeral><numeral-root>${c.numeral}</numeral-root></numeral><kind>${c.kind ?? 'major'}</kind></harmony>`;
+  }
+  if (c.function !== undefined) return `<harmony><function>${c.function}</function><kind>${c.kind ?? 'none'}</kind></harmony>`;
+  if (c.root === null && c.text !== undefined) {
+    return `<harmony><root><root-step text="">C</root-step></root><kind text="${c.text}">none</kind></harmony>`;
+  }
+  // No chord with no shown text: a harmony with no root at all.
+  const root = c.root === null ? '' : pitch('root', c.root);
   const kind = c.root === null ? 'none' : c.kind ?? 'major';
+  const kindOpen = c.kindText === undefined ? '<kind>' : `<kind text="${c.kindText}">`;
   const degrees = (c.degrees ?? [])
-    .map(([v, a]) => `<degree><degree-value>${v}</degree-value><degree-alter>${a}</degree-alter><degree-type>add</degree-type></degree>`)
+    .map(([v, a, type]) => `<degree><degree-value>${v}</degree-value><degree-alter>${a}</degree-alter><degree-type>${type ?? 'add'}</degree-type></degree>`)
     .join('');
-  return `<harmony>${root}<kind>${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}</harmony>`;
+  const under = c.under
+    ? `${pitch('root', c.under.root)}<kind>${c.under.kind ?? 'major'}</kind>${c.under.bass ? pitch('bass', c.under.bass) : ''}`
+    : '';
+  const open = c.under ? '<harmony arrangement="vertical">' : '<harmony>';
+  return `${open}${root}${kindOpen}${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}${under}</harmony>`;
 }
 
 function lyric(verse: string, syllable: string, previous: string | undefined): string {
@@ -78,16 +112,20 @@ export function musicXmlFixture(score: FixtureScore): string {
       if (bar.forward) out.push('<barline location="left"><repeat direction="forward"/></barline>');
       out.push(...endings);
     }
-    if (index === 0 || bar.time) {
+    if (index === 0 || bar.time || bar.transpose || bar.fifths !== undefined) {
       out.push('<attributes>');
-      if (index === 0) {
-        out.push(`<divisions>${DIVISIONS}</divisions>`);
-        out.push(`<key><fifths>${score.fifths ?? 0}</fifths><mode>${score.mode ?? 'major'}</mode></key>`);
+      if (index === 0) out.push(`<divisions>${DIVISIONS}</divisions>`);
+      if (index === 0 || bar.fifths !== undefined) {
+        const mode = (index === 0 ? score.mode : bar.mode ?? score.mode) ?? 'major';
+        const noMode = index === 0 ? score.noMode : bar.noMode;
+        out.push(`<key><fifths>${index === 0 ? score.fifths ?? 0 : bar.fifths}</fifths>${noMode ? '' : `<mode>${mode}</mode>`}</key>`);
       }
-      out.push(`<time><beats>${current[0]}</beats><beat-type>${current[1]}</beat-type></time>`);
-      if (index === 0 && score.transpose) {
-        const d = score.transpose.diatonic;
-        out.push(`<transpose>${d === undefined ? '' : `<diatonic>${d}</diatonic>`}<chromatic>${score.transpose.chromatic}</chromatic></transpose>`);
+      if (index === 0 || bar.time) out.push(`<time><beats>${current[0]}</beats><beat-type>${current[1]}</beat-type></time>`);
+      const transpose = index === 0 ? score.transpose : bar.transpose;
+      if (transpose) {
+        const d = transpose.diatonic;
+        const octave = transpose.octave === undefined ? '' : `<octave-change>${transpose.octave}</octave-change>`;
+        out.push(`<transpose>${d === undefined ? '' : `<diatonic>${d}</diatonic>`}<chromatic>${transpose.chromatic}</chromatic>${octave}</transpose>`);
       }
       out.push('</attributes>');
     }
@@ -103,7 +141,12 @@ export function musicXmlFixture(score: FixtureScore): string {
     const chords = bar.chords ?? [];
     const eighths = Math.round(quarters * 2);
     const verses = Object.entries(bar.lyrics ?? {});
+    const mid = bar.midTranspose;
     for (let e = 0; e < eighths; e += 1) {
+      if (mid && Math.round(mid.beat * 2) === e) {
+        const d = mid.diatonic === undefined ? '' : `<diatonic>${mid.diatonic}</diatonic>`;
+        out.push(`<attributes><transpose>${d}<chromatic>${mid.chromatic}</chromatic></transpose></attributes>`);
+      }
       for (const c of chords) if (Math.round((c.beat ?? 0) * 2) === e) out.push(harmony(c));
       const words =
         e % 2 === 0

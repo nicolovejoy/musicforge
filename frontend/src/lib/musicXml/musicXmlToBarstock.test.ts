@@ -107,6 +107,296 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 2, chord: 'Em' }]);
   });
 
+  it('keeps the first key when the key changes, with one note at the first change', () => {
+    const out = convert({
+      title: 'Modulates',
+      bars: [
+        { chords: [{ root: 'C' }] },
+        { fifths: 1, chords: [{ root: 'G' }] },
+        { fifths: 0, chords: [{ root: 'F' }] },
+        { fifths: -1, mode: 'minor', chords: [{ root: 'D', kind: 'minor' }] },
+      ],
+    });
+    expect(out.key).toBe('C');
+    expect(out.barstock).toContain('| C | G | F | Dm |');
+    expect(out.notes).toEqual([{ kind: 'keyChange', bar: 2 }]);
+  });
+
+  it('has no key note when a key signature restates the key, or an instrument change keeps the concert key', () => {
+    expect(convert({ title: 'Same Key', bars: [{ chords: [{ root: 'C' }] }, { fifths: 0, chords: [{ root: 'F' }] }] }).notes).toEqual([]);
+    const change = convert({
+      title: 'Clarinet Change',
+      transpose: { chromatic: 0 },
+      bars: [{ chords: [{ root: 'C' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, chords: [{ root: 'D' }] }],
+    });
+    expect(change.notes).toEqual([]);
+  });
+
+  it('has no key note when a minor key is restated with no mode, or a key with no mode is restated as minor', () => {
+    const restated = convert({ title: 'Minor Restated', fifths: -3, mode: 'minor', bars: [{ chords: [{ root: 'C', kind: 'minor' }] }, { fifths: -3, noMode: true, chords: [{ root: 'G', kind: 'dominant' }] }] });
+    expect(restated.notes).toEqual([]);
+    const first = convert({ title: 'No Mode First', fifths: -3, noMode: true, bars: [{ chords: [{ root: 'C', kind: 'minor' }] }, { fifths: -3, mode: 'minor', chords: [{ root: 'G', kind: 'dominant' }] }] });
+    expect(first.notes).toEqual([]);
+    const changed = convert({ title: 'No Mode Change', fifths: -3, mode: 'minor', bars: [{ chords: [{ root: 'C', kind: 'minor' }] }, { fifths: -2, noMode: true, chords: [{ root: 'G', kind: 'dominant' }] }] });
+    expect(changed.notes).toEqual([{ kind: 'keyChange', bar: 2 }]);
+  });
+
+  it('reads a part with no transposition that changes to Bb: the change holds from its bar', () => {
+    const out = convert({
+      title: 'Plain Then Bb',
+      bars: [{ chords: [{ root: 'C' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, chords: [{ root: 'A' }] }],
+    });
+    expect(out).toMatchObject({ key: 'C', part: null, notes: [] });
+    expect(out.barstock).toContain('| C | G |');
+  });
+
+  it('notes a chord left out because another sits on the same beat, once however often the bar is played', () => {
+    const out = convert({
+      title: 'Two Voices',
+      bars: [
+        { chords: [{ root: 'D' }, { root: 'D', kind: 'minor' }] },
+        { chords: [{ root: 'G', kind: 'dominant' }], backward: true },
+      ],
+    });
+    expect(out.barstock).toContain('| D | G7 | D | G7 |');
+    expect(out.notes).toEqual([{ kind: 'chordNotShown', bar: 1, chord: 'Dm' }]);
+  });
+
+  it('has no left-out note for a no chord that shares a beat with a chord', () => {
+    const out = convert({
+      title: 'No Chord Shares',
+      bars: [
+        { chords: [{ root: 'D' }, { root: null, text: 'N.C.' }] },
+        { chords: [{ root: 'G' }, { root: null, text: 'D7alt?' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| D | G |');
+    expect(out.notes).toEqual([{ kind: 'chordTextNotRead', bar: 2, chord: 'D7alt?' }]);
+  });
+
+  it('raises a note once when two chords in one bar give the same note', () => {
+    const out = convert({
+      title: 'Two Polychords',
+      bars: [
+        {
+          chords: [
+            { root: 'Bb', kind: 'major-sixth', under: { root: 'G', kind: 'minor' } },
+            { root: 'C', kind: 'dominant', under: { root: 'D', kind: 'minor' }, beat: 2 },
+          ],
+        },
+      ],
+    });
+    expect(out.barstock).toContain('| Bb6 C7 |');
+    expect(out.notes).toEqual([{ kind: 'polychord', bar: 1 }]);
+  });
+
+  it('reads a text chord with a slash bass through a transposition: root and bass both move', () => {
+    const out = convert({
+      title: 'Text Slash',
+      fifths: 2,
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [{ chords: [{ root: null, text: 'E-7/A' }] }],
+    });
+    expect(out.barstock).toContain('| Dm7/G |');
+    expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }]);
+  });
+
+  it('reads a degree marked as altered by the table: a seventh with its fifth lowered is 7b5', () => {
+    const out = convert({ title: 'Altered', bars: [{ chords: [{ root: 'G', kind: 'dominant', degrees: [[5, -1, 'alter']] }] }] });
+    expect(out.barstock).toContain('| G7b5 |');
+    expect(out.notes).toEqual([]);
+  });
+
+  it('writes a polychord as its upper chord, with its own bass only, and a note', () => {
+    const out = convert({
+      title: 'Polychords',
+      bars: [
+        { chords: [{ root: 'Bb', kind: 'major-sixth', under: { root: 'G', kind: 'minor' } }] },
+        { chords: [{ root: 'F', kind: 'half-diminished', under: { root: 'A', kind: 'minor', bass: 'F' } }] },
+        { chords: [{ root: 'F', bass: 'A', under: { root: 'G', kind: 'suspended-second' } }] },
+      ],
+    });
+    expect(out.barstock).toContain('| Bb6 | Fm7b5 | F/A |');
+    expect(out.notes).toEqual([
+      { kind: 'polychord', bar: 1 },
+      { kind: 'polychord', bar: 2 },
+      { kind: 'polychord', bar: 3 },
+    ]);
+  });
+
+  it('reads a chord written as text by its name, in concert; text that is no chord is left out with a note', () => {
+    const out = convert({
+      title: 'Text Chords',
+      fifths: 2,
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [
+        { chords: [{ root: null, text: 'E-7' }] },
+        { chords: [{ root: null, text: 'A7(b9)' }] },
+        { chords: [{ root: null, text: 'D7alt?' }] },
+        { chords: [{ root: null, text: 'N.C.' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| Dm7 | G7b9 | - | - |');
+    expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }, { kind: 'chordTextNotRead', bar: 3, chord: 'D7alt?' }]);
+  });
+
+  it('reads a chord whose kind is empty by its shown text, as a whole name or a suffix, in concert, with its own bass', () => {
+    const out = convert({
+      title: 'Kind Text',
+      fifths: 2,
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [
+        { chords: [{ root: 'E', kind: '', kindText: '-7' }] },
+        { chords: [{ root: 'A', kind: '', kindText: 'A7(b9)' }] },
+        { chords: [{ root: 'D', kind: '', kindText: 'maj7', bass: 'F#' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| Dm7 | G7b9 | Cmaj7/E |');
+    expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }]);
+  });
+
+  it('writes a chord whose kind is empty and whose shown text has no name as its root, with a note', () => {
+    const out = convert({
+      title: 'Kind Text Unread',
+      bars: [
+        { chords: [{ root: 'C', kind: '', kindText: '7alt' }] },
+        { chords: [{ root: 'G', kind: '', kindText: '7alt', bass: 'B' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| C | G/B |');
+    expect(out.notes).toEqual([
+      { kind: 'chordSimplified', bar: 1, chord: 'C' },
+      { kind: 'chordSimplified', bar: 2, chord: 'G/B' },
+    ]);
+  });
+
+  it('reads a kind with content as written, whatever its shown text says', () => {
+    const out = convert({
+      title: 'Kind And Text',
+      bars: [{ chords: [{ root: 'C', kind: 'dominant', kindText: '7alt' }] }, { chords: [{ root: 'F', kind: 'major-seventh', kindText: 'Δ' }] }],
+    });
+    expect(out.barstock).toContain('| C7 | Fmaj7 |');
+    expect(out.notes).toEqual([]);
+  });
+
+  it('reads no chord as no chord, silently, whatever root is shown under it', () => {
+    const xml = musicXmlFixture({
+      title: 'No Chord Roots',
+      bars: [
+        { chords: [{ root: 'D', kind: 'none' }] },
+        { chords: [{ root: 'G', kind: 'none' }] },
+        { chords: [{ root: 'A', kind: 'none' }] },
+        { chords: [{ root: null }] },
+        { chords: [{ root: null, text: 'N.C.' }] },
+        { chords: [{ root: null, text: 'NC' }] },
+        { chords: [{ root: null, text: 'no chord' }] },
+        { chords: [{ root: 'E', kind: 'none', kindText: 'N.C.' }] },
+        { chords: [{ root: 'F', kind: 'none', kindText: '' }] },
+        { chords: [{ root: 'B', kind: 'none', kindText: '  ' }] },
+      ],
+    })
+      .replace('<root-step>G</root-step>', '<root-step></root-step>')
+      .replace('<root-step>A</root-step>', '<root-step text="">A</root-step>');
+    const read = readMusicXml(new DOMParser().parseFromString(xml, 'application/xml'));
+    if (!read.ok) throw new Error('not read');
+    const out = musicXmlToBarstock(read);
+    expect(out.barstock).toContain('| - | - | - | - |');
+    expect(out.barstock).toContain('| - | - | - | - |\n| - | - |');
+    expect(out.notes).toEqual([]);
+  });
+
+  it('reads a no-chord text after its shown root when the text alone is no chord name', () => {
+    const out = convert({
+      title: 'Text After Root',
+      fifths: 2,
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [
+        { chords: [{ root: 'G', kind: 'none', kindText: '7sus' }] },
+        { chords: [{ root: 'G', kind: 'none', kindText: '7alt?' }] },
+        { chords: [{ root: null, text: '7sus' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| F7sus4 | - | - |');
+    expect(out.notes).toEqual([
+      { kind: 'transposedPart', part: 'Bb' },
+      { kind: 'chordTextNotRead', bar: 2, chord: '7alt?' },
+      { kind: 'chordTextNotRead', bar: 3, chord: '7sus' },
+    ]);
+  });
+
+  it('reads each bar with the transposition in force there: an A part that changes to Bb', () => {
+    const out = convert({
+      title: 'Clarinet Change',
+      fifths: -3,
+      transpose: { chromatic: -3, diatonic: -2 },
+      bars: [{ chords: [{ root: 'Eb' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, chords: [{ root: 'G' }] }],
+    });
+    expect(out).toMatchObject({ key: 'C', part: 'A', notes: [{ kind: 'transposedPart', part: 'A' }] });
+    expect(out.barstock).toContain('| C | F |');
+  });
+
+  it('reads a change of instrument in the middle of a bar: only the chords after it move', () => {
+    const out = convert({
+      title: 'Mid Bar Change',
+      bars: [
+        { chords: [{ root: 'C' }] },
+        {
+          midTranspose: { beat: 2, chromatic: -2, diatonic: -1 },
+          chords: [{ root: 'F' }, { root: 'A', kind: 'minor', beat: 2 }],
+        },
+        { chords: [{ root: 'D', kind: 'dominant' }] },
+      ],
+    });
+    expect(out).toMatchObject({ key: 'C', part: null });
+    expect(out.barstock).toContain('| C | F Gm | C7 |');
+  });
+
+  it('reads a change to a part an octave away (an octave-change on the new transposition)', () => {
+    const out = convert({
+      title: 'To Bass Clarinet',
+      bars: [{ chords: [{ root: 'C' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1, octave: -1 }, chords: [{ root: 'D' }, { root: 'E', kind: 'minor', beat: 2 }] }],
+    });
+    expect(out).toMatchObject({ key: 'C', part: null, notes: [] });
+    expect(out.barstock).toContain('| C | C Dm |');
+  });
+
+  it('reads a concert part that changes to Bb: the first bars stay as written', () => {
+    const out = convert({
+      title: 'Concert Then Bb',
+      transpose: { chromatic: 0 },
+      bars: [{ chords: [{ root: 'C' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, chords: [{ root: 'A' }] }],
+    });
+    expect(out).toMatchObject({ key: 'C', part: null, notes: [] });
+    expect(out.barstock).toContain('| C | G |');
+  });
+
+  it('reads degree spellings to their names, and a removed degree as removed', () => {
+    const out = convert({
+      title: 'Degrees',
+      bars: [
+        { chords: [{ root: 'Eb', kind: 'suspended-fourth', degrees: [[7, 0], [9, 0]] }] },
+        { chords: [{ root: 'C', kind: 'major', degrees: [[2, 0]] }] },
+        { chords: [{ root: 'F', kind: 'major', degrees: [[9, 0, 'subtract']] }] },
+      ],
+    });
+    expect(out.barstock).toContain('| Eb9sus4 | Cadd2 | F |');
+    expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 3, chord: 'F' }]);
+  });
+
+  it('leaves chords written as numerals out, with one note for the file', () => {
+    const out = convert({
+      title: 'Numbers',
+      bars: [
+        { chords: [{ root: 'C' }] },
+        { chords: [{ root: null, numeral: '5', kind: 'dominant' }] },
+        { chords: [{ root: 'F' }] },
+        { chords: [{ root: null, function: 'IV' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| C | - | F | - |');
+    expect(out.notes).toEqual([{ kind: 'numeralChords' }]);
+  });
+
   it('keeps section letters and writes other text as comments, once each', () => {
     const out = convert({
       title: 'Marks',
