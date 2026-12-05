@@ -107,6 +107,18 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 2, chord: 'Em' }]);
   });
 
+  it('notes a chord left out because another sits on the same beat, once however often the bar is played', () => {
+    const out = convert({
+      title: 'Two Voices',
+      bars: [
+        { chords: [{ root: 'D' }, { root: 'D', kind: 'minor' }] },
+        { chords: [{ root: 'G', kind: 'dominant' }], backward: true },
+      ],
+    });
+    expect(out.barstock).toContain('| D | G7 | D | G7 |');
+    expect(out.notes).toEqual([{ kind: 'chordNotShown', bar: 1, chord: 'Dm' }]);
+  });
+
   it('writes a polychord as its upper chord, with its own bass only, and a note', () => {
     const out = convert({
       title: 'Polychords',

@@ -29,7 +29,9 @@ export type ImportNote =
   /** A chord written as text that is no chord name: the bar holds no chord there. */
   | { kind: 'chordTextNotRead'; bar: number; chord: string }
   /** A polychord (one chord over another) is written as its upper chord. */
-  | { kind: 'polychord'; bar: number };
+  | { kind: 'polychord'; bar: number }
+  /** Two chords fell on one beat (two voices or staves): `chord` is the one left out. */
+  | { kind: 'chordNotShown'; bar: number; chord: string };
 
 export interface ImportedScore {
   title: string | null;
@@ -43,6 +45,9 @@ export interface ImportedScore {
   barstock: string;
   notes: ImportNote[];
 }
+
+/** The comment line formToBarstock writes for a chord it found no beat for. */
+const HIDDEN_CHORD_LINE = /^# bar (\d+): (.+) is not shown$/;
 
 /** A header value on one line, with nothing a chart would read as markup. */
 const headerValue = (value: string) => value.replace(/\s+/g, ' ').trim();
@@ -211,6 +216,15 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
   const blank = lines.indexOf('');
   const head = lines.slice(0, blank < 0 ? lines.length : blank);
   const body = blank < 0 ? [] : lines.slice(blank + 1);
+  // The projection keeps one chord per beat and names each one it leaves out in a comment
+  // line ("# bar 3: Dm is not shown"), once per pass: one note per bar and chord.
+  const notShown = new Set<string>();
+  for (const line of body) {
+    const hidden = HIDDEN_CHORD_LINE.exec(line);
+    if (!hidden || notShown.has(`${hidden[1]} ${hidden[2]}`)) continue;
+    notShown.add(`${hidden[1]} ${hidden[2]}`);
+    notes.push({ kind: 'chordNotShown', bar: Number(hidden[1]), chord: hidden[2] });
+  }
   const composer = score.composer ? headerValue(score.composer) : null;
   if (composer) head.splice(1, 0, `Author: ${composer}`);
   // The writer's own text marks ("Swing", "v1.1 fixed error in measure 17") as comments.

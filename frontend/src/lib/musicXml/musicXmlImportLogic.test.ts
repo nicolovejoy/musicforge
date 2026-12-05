@@ -102,6 +102,7 @@ describe('scoreLines', () => {
         { kind: 'numeralChords' },
         { kind: 'chordTextNotRead', bar: 6, chord: 'C7alt?' },
         { kind: 'polychord', bar: 7 },
+        { kind: 'chordNotShown', bar: 8, chord: 'Dm' },
       ],
     });
     expect(scoreLines(s)).toEqual([
@@ -118,6 +119,7 @@ describe('scoreLines', () => {
       'Chords written as numerals (I, V7, 1, 5) are not read: those bars are left without a chord',
       'Bar 6: a chord written as C7alt? could not be read and is left out',
       'Bar 7: a chord over another chord is written as the upper chord',
+      'Bar 8: Dm falls on the same beat as another chord and is left out',
     ]);
   });
 
