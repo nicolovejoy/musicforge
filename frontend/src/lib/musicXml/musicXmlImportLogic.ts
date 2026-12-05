@@ -15,6 +15,17 @@ export function isMusicXmlFile(name: string): boolean {
   return MUSIC_XML_EXTENSION.test(name);
 }
 
+/** The `accept` of the import file input. iOS and iPadOS map `accept` to
+ * system file types and know none for `.musicxml` or `.mxl`, so the Files
+ * picker greys those out (seen 2026-12-04, Safari, Chrome and the installed
+ * app). There the input takes any file: the importer routes by extension and
+ * refuses what it cannot read. iPadOS Safari reports `Macintosh`, so a
+ * multi-touch Mac is an iPad. */
+export function importAcceptAttr(userAgent: string, maxTouchPoints: number): string | undefined {
+  const appleTouch = /iPad|iPhone|iPod/.test(userAgent) || (userAgent.includes('Macintosh') && maxTouchPoints > 1);
+  return appleTouch ? undefined : 'application/pdf,.musicxml,.xml,.mxl';
+}
+
 /** Files that open the import list rather than the one-PDF upload dialog: two or more, or any MusicXML file. */
 export function opensImportList(files: readonly Pick<File, 'name'>[]): boolean {
   return files.length >= 2 || files.some((f) => isMusicXmlFile(f.name));

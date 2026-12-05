@@ -13,7 +13,7 @@ import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
 import { useStorage } from '@/contexts/StorageContext';
 import { usePublisher } from '@/hooks/usePublisher';
-import { opensImportList } from '@/lib/musicXml/musicXmlImportLogic';
+import { importAcceptAttr, opensImportList } from '@/lib/musicXml/musicXmlImportLogic';
 import { readAndGuess } from '@/services/importGuess';
 import { readPdfFacts } from '@/services/pdfFacts';
 import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
@@ -181,7 +181,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
       <div className="p-4 space-y-3">
         <p className="text-sm text-ink-muted">Adds a PDF from this device to your own charts. To put a chart you are viewing into a setlist, use Add to Setlist instead.</p>
         <label htmlFor={fileId} className="block text-sm text-ink-muted">PDF file</label>
-        <input id={fileId} type="file" accept="application/pdf,.musicxml,.xml,.mxl" multiple onChange={onFile} className="block w-full text-ink-strong" />
+        <input id={fileId} type="file" accept={importAcceptAttr(navigator.userAgent, navigator.maxTouchPoints)} multiple onChange={onFile} className="block w-full text-ink-strong" />
         {file && facts !== null && (
           <p className="text-xs text-ink-muted break-words">
             {copy.import.fileFacts.replace('{file}', file.name).replace('{facts}', facts)}

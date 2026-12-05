@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  importAcceptAttr,
   isMusicXmlFile,
   opensImportList,
   scoreBarstockForSave,
@@ -116,5 +117,30 @@ describe('scoreLines', () => {
 
   it('a concert score has the two lines only', () => {
     expect(scoreLines(score())).toEqual(['Chord chart, changes key', 'Melody is not kept']);
+  });
+});
+
+describe('importAcceptAttr', () => {
+  const IPAD_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+  const IPAD_CHROME = 'Mozilla/5.0 (iPad; CPU OS 17_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1';
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const MAC = IPAD_SAFARI;
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+  it('names PDFs and the MusicXML extensions on a desktop', () => {
+    for (const [ua, touch] of [[MAC, 0], [WINDOWS, 0], [WINDOWS, 10]] as const) {
+      const accept = importAcceptAttr(ua, touch);
+      expect(accept).toContain('application/pdf');
+      for (const ext of ['.musicxml', '.xml', '.mxl']) expect(accept?.split(',')).toContain(ext);
+    }
+  });
+
+  // iOS and iPadOS map `accept` to system file types and know none for
+  // .musicxml or .mxl, so Files greys those out. No filter there: the
+  // importer routes by extension and refuses what it cannot read.
+  it('sets no filter on an iPhone or an iPad, in any browser', () => {
+    expect(importAcceptAttr(IPAD_SAFARI, 5)).toBeUndefined();
+    expect(importAcceptAttr(IPAD_CHROME, 5)).toBeUndefined();
+    expect(importAcceptAttr(IPHONE, 5)).toBeUndefined();
   });
 });
