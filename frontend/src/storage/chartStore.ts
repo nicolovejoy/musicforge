@@ -144,9 +144,9 @@ export function chartTitleKey(title: string): string {
  * Same-title check, case-insensitive, trimmed; ignores `exceptId`. `scoresOnly`:
  * uploaded PDFs are not counted (a score save beside a PDF of its title).
  */
-export function findDuplicateTitle(
-  charts: readonly StoredChart[], title: string, exceptId?: string, opts?: { scoresOnly?: boolean },
-): StoredChart | undefined {
+export function findDuplicateTitle<C extends Pick<StoredChart, 'id' | 'title' | 'format'>>(
+  charts: readonly C[], title: string, exceptId?: string, opts?: { scoresOnly?: boolean },
+): C | undefined {
   const t = chartTitleKey(title);
   return charts.find((c) => c.id !== exceptId && chartTitleKey(c.title) === t && !(opts?.scoresOnly && c.format === 'pdf-upload'));
 }
@@ -201,6 +201,7 @@ export class InMemoryChartStore implements ChartStore {
   private blobs = new Map<string, Blob>();
   private bytes = new Map<string, Uint8Array>();
   private sources: StoredSource[] = []; // metadata only: nothing reads a source's bytes back
+  private sourceSaveFails = false;
   private seq = 0;
   constructor(seed?: { charts?: StoredChart[]; drafts?: StoredDraft[] }) {
     this.charts = [...(seed?.charts ?? [])];
@@ -222,10 +223,16 @@ export class InMemoryChartStore implements ChartStore {
     const listed = opts?.listed ?? this.charts;
     const chartId = mintUploadChartId(input.title, input, listed);
     const chart = this.createBarstock(listed, input.title, input.barstock, chartId);
+    if (this.sourceSaveFails) {
+      this.sourceSaveFails = false;
+      return { chart, sourceKept: false };
+    }
     const { fileName, sha256 } = input.source;
     this.sources.push({ id: this.nextId(), fileName, sourceOf: chart.id, sha256, createdAt: this.now() });
     return { chart, sourceKept: true };
   }
+  /** For tests: the next saveScoreWithSource saves the score and not its source, as a failed Drive write would. */
+  failNextSourceSave() { this.sourceSaveFails = true; }
   async listSources() {
     return liveSources(this.sources, this.charts).map((s) => ({ ...s }));
   }

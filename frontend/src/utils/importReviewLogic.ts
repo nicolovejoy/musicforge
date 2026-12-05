@@ -2,8 +2,17 @@
 // match, the review's reducer, the notes that say why a row is left out or blocks the import, and the labels.
 // Order of trust: docs/superpowers/plans/2026-11-30-chart-import-phase-2.md, "What a real collection changed", part A.
 import copy from '@/content/pdfDetails.json';
+import scoreCopy from '@/content/musicXmlImport.json';
 import { validatePdfFile } from '@/components/addChartLogic';
-import { findPdfClash, type TitleClashCandidate } from '@/storage/chartStore';
+import {
+  isMusicXmlFile,
+  scoreBarstockForSave,
+  scoreDraftKey,
+  scoreTitleOfFileName,
+} from '@/lib/musicXml/musicXmlImportLogic';
+import type { ImportResult } from '@/lib/musicXml/musicXmlOpen';
+import type { ImportedScore } from '@/lib/musicXml/musicXmlToBarstock';
+import { chartTitleKey, findDuplicateTitle, findPdfClash, type TitleClashCandidate } from '@/storage/chartStore';
 import { songGroupKey } from './songVersionsLogic';
 import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
 import { formatKey, isWrittenFor, type SongSummary, type WrittenFor } from '@/types/catalog';
@@ -169,8 +178,13 @@ export function heldChartsOfShelf(shelf: readonly SongSummary[]): TitleClashCand
   return held;
 }
 
+/** Why a row is left out for good: a PDF that is not one or is too large, or a MusicXML file that is not imported. */
+export type InvalidReason = 'notPdf' | 'tooBig' | 'notMusicXml' | 'noChords' | 'timewise';
+
 export interface ReviewRow {
   id: string;
+  /** 'score': a MusicXML file, saved as a BarStock score with its source kept beside it (isMusicXmlFile). */
+  kind: 'pdf' | 'score';
   file: File;
   fileName: string;
   size: number;
@@ -183,7 +197,9 @@ export interface ReviewRow {
   marks: Partial<Record<DraftField, GuessMark>>;
   edited: readonly DraftField[];
   skipped: boolean;
-  invalid: 'notPdf' | 'tooBig' | null;
+  invalid: InvalidReason | null;
+  /** A score row once read: what importMusicXml made of the file. Null for a PDF, or before the read. */
+  score: ImportedScore | null;
 }
 export interface ReviewState {
   rows: readonly ReviewRow[];
@@ -197,6 +213,14 @@ export type ReviewAction =
       guess: ImportGuess;
       sha256: string | null;
       held: readonly TitleClashCandidate[];
+    }
+  | {
+      type: 'READ_SCORE';
+      id: string;
+      result: ImportResult;
+      sha256: string | null;
+      /** The sources the person already keeps (ChartStore.listSources): the same bytes are left out. */
+      heldSources: readonly { sha256: string }[];
     }
   | { type: 'EDIT'; id: string; field: DraftField; value: string }
   | { type: 'SKIP'; id: string }
@@ -250,13 +274,38 @@ export function mergeGuess(current: MarkedDraft, guess: ImportGuess): Pick<Marke
   return { draft, marks };
 }
 
-/** Rows in file order, each filled at once from its file name (marked 'fileName'); invalid files left out and read. */
+/** A score row before its file is read: titled from the file name, in concert ("written for" is never asked). */
+function initialScoreRow(file: File, index: number, maxBytes: number): ReviewRow {
+  const invalid = file.size > maxBytes ? 'tooBig' : null;
+  const title = scoreTitleOfFileName(file.name);
+  return {
+    id: `row-${index}`,
+    kind: 'score',
+    file,
+    fileName: file.name,
+    size: file.size,
+    read: invalid ? 'done' : 'pending',
+    pages: null,
+    hasText: null,
+    sha256: null,
+    draft: { title, composer: '', writtenFor: 'C', pageKey: '' },
+    marks: title !== '' ? { title: { source: 'fileName' } } : {},
+    edited: [],
+    skipped: invalid !== null,
+    invalid,
+    score: null,
+  };
+}
+
+/** Rows in file order, each filled at once from its file name (marked 'fileName'); invalid files left out and read.
+ *  A MusicXML file (by extension) is a score row; every other file is a PDF row. */
 export function initialReview(
   files: readonly File[],
   defaultWrittenFor: WrittenFor,
   maxBytes: number = PDF_UPLOAD_MAX_BYTES,
 ): ReviewState {
   const rows = files.map((file, index): ReviewRow => {
+    if (isMusicXmlFile(file.name)) return initialScoreRow(file, index, maxBytes);
     const invalid = validatePdfFile(file, Infinity).ok ? (validatePdfFile(file, maxBytes).ok ? null : 'tooBig') : 'notPdf';
     const blank: MarkedDraft = {
       draft: { title: '', composer: '', writtenFor: defaultWrittenFor, pageKey: '' },
@@ -267,6 +316,7 @@ export function initialReview(
     const { draft, marks } = mergeGuess(blank, fromName);
     return {
       id: `row-${index}`,
+      kind: 'pdf',
       file,
       fileName: file.name,
       size: file.size,
@@ -279,6 +329,7 @@ export function initialReview(
       edited: [],
       skipped: invalid !== null,
       invalid,
+      score: null,
     };
   });
   return { rows };
@@ -300,9 +351,14 @@ function asCandidate(row: ReviewRow): TitleClashCandidate {
   };
 }
 
-/** The rows before `index` an included row is compared with: not skipped, not invalid. */
+/** The rows before `index` of one kind that a row is compared with: not skipped, not invalid. */
+function earlierIncludedRows(rows: readonly ReviewRow[], index: number, kind: ReviewRow['kind']): ReviewRow[] {
+  return rows.slice(0, index).filter((r) => r.kind === kind && !r.skipped && r.invalid === null);
+}
+
+/** The PDF rows before `index` a PDF row's labels are compared with. A score row never clashes with a PDF. */
 function earlierIncluded(rows: readonly ReviewRow[], index: number): TitleClashCandidate[] {
-  return rows.slice(0, index).filter((r) => !r.skipped && r.invalid === null).map(asCandidate);
+  return earlierIncludedRows(rows, index, 'pdf').map(asCandidate);
 }
 
 /** Part D: the same bytes as a held PDF, or as an earlier included row (not skipped, not invalid: leaving the first
@@ -311,8 +367,32 @@ function sameBytesNote(rows: readonly ReviewRow[], index: number, held: readonly
   const sha = rows[index].sha256;
   if (!sha) return null;
   if (held.some((c) => c.format === 'pdf-upload' && c.sha256 === sha)) return { kind: 'alreadyHeld' };
-  const earlier = rows.slice(0, index).find((r) => !r.skipped && r.invalid === null && r.sha256 === sha);
+  const earlier = earlierIncludedRows(rows, index, 'pdf').find((r) => r.sha256 === sha);
   return earlier ? { kind: 'sameFile', fileName: earlier.fileName } : null;
+}
+
+/** A score row's source: the same bytes as a kept source, or as an earlier included score row (leaving out the first
+ *  copy frees the second). Checked before the title rule; no edit clears it. */
+function sameSourceNote(
+  rows: readonly ReviewRow[],
+  index: number,
+  heldSources: readonly { sha256: string }[],
+): RowNote | null {
+  const sha = rows[index].sha256;
+  if (!sha) return null;
+  if (heldSources.some((s) => s.sha256 === sha)) return { kind: 'sourceHeld' };
+  const earlier = earlierIncludedRows(rows, index, 'score').find((r) => r.sha256 === sha);
+  return earlier ? { kind: 'sourceHeld', fileName: earlier.fileName } : null;
+}
+
+/** What a read score fills in, marked as read from the file. */
+function scoreGuess(score: ImportedScore): ImportGuess {
+  const pageKey = scoreDraftKey(score);
+  return {
+    ...(score.title ? { title: guessed(score.title, 'scoreFile') } : {}),
+    ...(score.composer ? { composer: guessed(score.composer, 'scoreFile') } : {}),
+    ...(pageKey ? { pageKey: guessed(pageKey, 'scoreFile') } : {}),
+  };
 }
 
 export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewState {
@@ -322,7 +402,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
   let next: ReviewRow;
   switch (action.type) {
     case 'READ': {
-      if (current.invalid !== null) return state;
+      if (current.kind !== 'pdf' || current.invalid !== null) return state;
       const merged = mergeGuess(current, action.guess);
       next = {
         ...current,
@@ -341,7 +421,24 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       if (clashes) next = { ...next, skipped: true };
       break;
     }
+    case 'READ_SCORE': {
+      if (current.kind !== 'score' || current.invalid !== null) return state;
+      const { result } = action;
+      if (!result.ok) {
+        next = { ...current, read: 'done', sha256: action.sha256, invalid: result.reason, skipped: true };
+        break;
+      }
+      const merged = mergeGuess(current, scoreGuess(result.score));
+      next = { ...current, ...merged, read: 'done', sha256: action.sha256, score: result.score };
+      const rows = state.rows.map((r, i) => (i === index ? next : r));
+      if (sameSourceNote(rows, index, action.heldSources) !== null) next = { ...next, skipped: true };
+      break;
+    }
     case 'EDIT': {
+      // A score is in concert, and its chart always names a key.
+      if (current.kind === 'score' && (action.field === 'writtenFor' || (action.field === 'pageKey' && action.value === ''))) {
+        return state;
+      }
       if (action.field === 'writtenFor' && !isWrittenFor(action.value)) return state;
       if (action.field === 'pageKey' && action.value !== '' && !PAGE_KEY_CHOICES.includes(action.value)) return state;
       const draft = { ...current.draft, [action.field]: action.value } as PdfDetailsDraft;
@@ -372,20 +469,53 @@ export type RowNote =
   | { kind: 'sameFile'; fileName: string }
   | { kind: 'noTitle' }
   | { kind: 'alsoInCatalog' }
-  | { kind: 'otherCopyHeld' };
+  | { kind: 'otherCopyHeld' }
+  // Score rows (MusicXML import).
+  | { kind: 'notMusicXml' }
+  | { kind: 'noChords' }
+  | { kind: 'timewise' }
+  /** A score of this title is held: the duplicate-title rule of every score save (findDuplicateTitle, scoresOnly). */
+  | { kind: 'scoreTitleHeld' }
+  /** The same source bytes are kept already, or (fileName) picked earlier in this batch. */
+  | { kind: 'sourceHeld'; fileName?: string };
 
-const BLOCKING: ReadonlySet<RowNote['kind']> = new Set(['alreadyHeld', 'sameAsRow', 'sameFile', 'noTitle']);
+const BLOCKING: ReadonlySet<RowNote['kind']> = new Set([
+  'alreadyHeld', 'sameAsRow', 'sameFile', 'noTitle', 'notMusicXml', 'noChords', 'timewise', 'scoreTitleHeld', 'sourceHeld',
+]);
 
 export function isBlockingNote(note: RowNote): boolean {
   return BLOCKING.has(note.kind);
 }
 
+/** A score row's notes after its source check: no title, a held score of the title, an earlier score row of the title;
+ *  else also in the catalog; another held chart of the song when no score of the title is held. */
+function scoreRowNotes(
+  rows: readonly ReviewRow[],
+  index: number,
+  held: readonly TitleClashCandidate[],
+  catalog: CatalogTitleIndex,
+  heldSongKeys: ReadonlySet<string>,
+): RowNote[] {
+  const title = rows[index].draft.title.trim();
+  if (title === '') return [{ kind: 'noTitle' }];
+  const notes: RowNote[] = [];
+  const heldScore = findDuplicateTitle(held, title, undefined, { scoresOnly: true });
+  if (heldScore) notes.push({ kind: 'scoreTitleHeld' });
+  const earlier = earlierIncludedRows(rows, index, 'score').find((r) => chartTitleKey(r.draft.title) === chartTitleKey(title));
+  if (earlier) notes.push({ kind: 'sameAsRow', fileName: earlier.fileName });
+  if (catalog.has(looseTitleKey(title))) notes.push({ kind: 'alsoInCatalog' });
+  if (!heldScore && heldSongKeys.has(songGroupKey(title))) notes.push({ kind: 'otherCopyHeld' });
+  return notes;
+}
+
 /** Each row's notes, in order: why it is invalid (alone); the same bytes (alone); a held clash; a clash with an earlier
- *  included row; no title; also in the catalog; another held chart of the song (any format). A skipped row keeps its notes. */
+ *  included row; no title; also in the catalog; another held chart of the song (any format). A skipped row keeps its notes.
+ *  A score row's same bytes are checked against `heldSources` and earlier score rows (scoreRowNotes for the rest). */
 export function rowNotes(
   state: ReviewState,
   held: readonly TitleClashCandidate[],
   catalog: CatalogTitleIndex,
+  heldSources: readonly { sha256: string }[] = [],
 ): ReadonlyMap<string, readonly RowNote[]> {
   const out = new Map<string, readonly RowNote[]>();
   // Once per call: a Drive-filled account holds hundreds of charts, and this runs on every edit in the list.
@@ -393,6 +523,11 @@ export function rowNotes(
   state.rows.forEach((row, index) => {
     if (row.invalid !== null) {
       out.set(row.id, [{ kind: row.invalid }]);
+      return;
+    }
+    if (row.kind === 'score') {
+      const source = sameSourceNote(state.rows, index, heldSources);
+      out.set(row.id, source ? [source] : scoreRowNotes(state.rows, index, held, catalog, heldSongKeys));
       return;
     }
     const bytes = sameBytesNote(state.rows, index, held);
@@ -444,20 +579,25 @@ export interface ImportItem {
   pageKey: string;
   pages: number | null;
   details: { composer?: string; key?: string; writtenFor: WrittenFor };
+  /** A score row: the BarStock text to save, the row's title, composer and key in its header. Absent for a PDF. */
+  score?: { barstock: string };
 }
 
 /** Included rows with no blocking note, in file order, as the queue takes them. */
 export function importItemsOf(state: ReviewState, notes: ReadonlyMap<string, readonly RowNote[]>): ImportItem[] {
   return state.rows
-    .filter((r) => !r.skipped && !(notes.get(r.id) ?? []).some(isBlockingNote))
+    .filter((r) => !r.skipped && !(notes.get(r.id) ?? []).some(isBlockingNote) && (r.kind === 'pdf' || r.score !== null))
     .map((r) => {
       const { title, ...details } = detailsFromDraft(r.draft);
-      return { rowId: r.id, fileName: r.fileName, title, pageKey: r.draft.pageKey, pages: r.pages, details };
+      const item: ImportItem = { rowId: r.id, fileName: r.fileName, title, pageKey: r.draft.pageKey, pages: r.pages, details };
+      if (r.score) item.score = { barstock: scoreBarstockForSave(r.score, r.draft) };
+      return item;
     });
 }
 
 /** Where a guess came from (copy.import.sources). A credit with no words before the name reads as the top of page 1. */
 export function importSourceLine(mark: GuessMark): string {
+  if (mark.source === 'scoreFile') return scoreCopy.source;
   if (mark.source === 'pageCredit') {
     return mark.label ? copy.import.sources.pageCredit.replace('{label}', mark.label) : copy.import.sources.pageTop;
   }
@@ -471,6 +611,15 @@ export function noteLine(note: RowNote): string {
       return copy.import.notes.sameAsRow.replace('{file}', note.fileName);
     case 'sameFile':
       return copy.import.notes.sameFile.replace('{file}', note.fileName);
+    case 'sourceHeld':
+      return note.fileName === undefined
+        ? scoreCopy.notes.sourceHeld
+        : scoreCopy.notes.sourceHeldInBatch.replace('{file}', note.fileName);
+    case 'notMusicXml':
+    case 'noChords':
+    case 'timewise':
+    case 'scoreTitleHeld':
+      return scoreCopy.notes[note.kind];
     default:
       return copy.import.notes[note.kind];
   }

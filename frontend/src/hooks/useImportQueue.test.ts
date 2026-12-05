@@ -264,4 +264,87 @@ describe('useImportQueue', () => {
     expect(h.upload).toHaveBeenCalledTimes(1);
     expect(h.listCharts).toHaveBeenCalledTimes(1);
   });
+
+  describe('score items (MusicXML import)', () => {
+    const BYTES = new Uint8Array([60, 115, 99, 111, 114, 101, 47, 62]);
+    const scoreItem = (n: number, over: Partial<ImportItem> = {}) =>
+      item(n, {
+        fileName: `Tune ${n}.musicxml`, title: `Tune ${n}`, pages: null,
+        details: { composer: 'A. Writer', key: 'bf', writtenFor: 'C' },
+        score: { barstock: `Title: Tune ${n}\nKey: Bb\n\n| Bb |` },
+        ...over,
+      });
+    const scoreDeps = (store: InMemoryChartStore): Partial<ImportQueueDeps> => ({
+      listCharts: () => store.listCharts(),
+      upload: (t, f, i, o) => store.uploadPdf(t, f, i, o),
+      saveScore: (input, opts) => store.saveScoreWithSource(input, opts),
+      readBytes: async () => BYTES,
+      hash: async (b) => `hash-of-${b.length}`,
+    });
+
+    it('saves a score with its source as picked, beside PDFs, in one listing that grows with the batch', async () => {
+      const store = new InMemoryChartStore();
+      const save = vi.spyOn(store, 'saveScoreWithSource');
+      const listedAtSave: number[] = [];
+      const items = [scoreItem(0), item(1, { title: 'Tune 0' })];
+      const h = harness(items, {
+        ...scoreDeps(store),
+        saveScore: (input, opts) => { listedAtSave.push(opts.listed?.length ?? -1); return store.saveScoreWithSource(input, opts); },
+      });
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+
+      expect(statuses(h)).toEqual([['row-0', 'saved', undefined], ['row-1', 'saved', undefined]]);
+      expect(h.readFacts).toHaveBeenCalledTimes(1);
+      const [input] = save.mock.calls[0];
+      expect(input).toEqual({
+        title: 'Tune 0',
+        barstock: 'Title: Tune 0\nKey: Bb\n\n| Bb |',
+        source: { fileName: 'Tune 0.musicxml', bytes: BYTES, sha256: 'hash-of-8' },
+        publisherSlug: 'nico',
+        takenChartIds: TAKEN,
+      });
+      expect(listedAtSave).toEqual([0]);
+      const held = await store.listCharts();
+      expect(held.map((c) => [c.title, c.format, c.chartId])).toEqual([
+        ['Tune 0', 'barstock', 'nico/tune-0'],
+        ['Tune 0', 'pdf-upload', 'nico/tune-0-2'],
+      ]);
+      expect((await store.listSources()).map((src) => [src.fileName, src.sha256])).toEqual([['Tune 0.musicxml', 'hash-of-8']]);
+      expect(h.hook.result.current.state.items[0].sourceNotKept).toBeUndefined();
+    });
+
+    it('a score whose source was not kept counts as saved and says so', async () => {
+      const store = new InMemoryChartStore();
+      store.failNextSourceSave();
+      const items = [scoreItem(0)];
+      const h = harness(items, scoreDeps(store));
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+      expect(statuses(h)).toEqual([['row-0', 'saved', undefined]]);
+      expect(h.hook.result.current.state.items[0].sourceNotKept).toBe(true);
+      expect((await store.listCharts()).map((c) => c.title)).toEqual(['Tune 0']);
+      expect(await store.listSources()).toEqual([]);
+    });
+
+    it('a score title already held as a score fails as a duplicate and writes nothing', async () => {
+      const store = new InMemoryChartStore();
+      await store.saveBarstockChart('tune 0', 'Title: tune 0');
+      const items = [scoreItem(0)];
+      const h = harness(items, scoreDeps(store));
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+      expect(statuses(h)).toEqual([['row-0', 'failed', 'duplicate']]);
+      expect(await store.listSources()).toEqual([]);
+    });
+
+    it('a score with no way to save it fails as other', async () => {
+      const items = [scoreItem(0)];
+      const h = harness(items, { readBytes: async () => BYTES, hash: async () => 'h' });
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+      expect(statuses(h)).toEqual([['row-0', 'failed', 'other']]);
+      expect(h.upload).not.toHaveBeenCalled();
+    });
+  });
 });

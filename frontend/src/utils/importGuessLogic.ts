@@ -10,7 +10,9 @@ export type GuessSource =
   | 'pageCredit'
   | 'pageChords'
   | 'pageKeyLine'
-  | 'catalog';
+  | 'catalog'
+  /** A MusicXML file's own title, composer or key (MusicXML import). */
+  | 'scoreFile';
 
 export interface Guessed<T> {
   value: T;

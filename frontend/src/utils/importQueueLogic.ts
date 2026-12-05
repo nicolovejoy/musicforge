@@ -9,6 +9,8 @@ export type ImportFailure = 'network' | 'quota' | 'reconnect' | 'duplicate' | 's
 export interface QueueItem extends ImportItem {
   status: 'waiting' | 'saving' | 'saved' | 'failed';
   failure?: ImportFailure;
+  /** A score saved without its source (ChartStore.saveScoreWithSource answered sourceKept: false). */
+  sourceNotKept?: true;
 }
 export interface QueueState {
   items: readonly QueueItem[];
@@ -17,7 +19,7 @@ export interface QueueState {
 export type QueueAction =
   | { type: 'START'; items: readonly ImportItem[] }
   | { type: 'SAVING'; rowId: string }
-  | { type: 'SAVED'; rowId: string }
+  | { type: 'SAVED'; rowId: string; sourceNotKept?: true }
   | { type: 'FAILED'; rowId: string; failure: ImportFailure }
   | { type: 'STOP' } // stopping = true
   | { type: 'STOPPED' } // every waiting item failed 'stopped'; stopping = false
@@ -53,7 +55,10 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
     case 'SAVING':
       return changeItem(state, action.rowId, (i) => setStatus(i, 'saving'));
     case 'SAVED':
-      return changeItem(state, action.rowId, (i) => setStatus(i, 'saved'));
+      return changeItem(state, action.rowId, (i) => {
+        const saved = setStatus(i, 'saved');
+        return action.sourceNotKept ? { ...saved, sourceNotKept: true } : saved;
+      });
     case 'FAILED':
       return changeItem(state, action.rowId, (i) => setStatus(i, 'failed', action.failure));
     case 'STOP':
