@@ -22,8 +22,8 @@ THIS SCRIPT WRITES NOTHING. It has no --apply flag and no Firestore/S3 import
 at all. `plan_book()` and `build_planned_doc()` are pure functions that return
 a plan; wiring that plan to a Firestore write is future work, deliberately
 kept out of this module so the planning logic stays testable without
-credentials (mirrors tools/materialize_barstock_derived.py's DRY RUN default,
-one step further back).
+credentials (one step further back than the DRY RUN default of the other
+Firestore tools here).
 
 Exclusion rules applied before conversion (docs/capo-chart-design.md +
 docs/country-book-ingestion.md §4):

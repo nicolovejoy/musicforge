@@ -526,10 +526,9 @@ export function resolveFollowerChartSource(
 }
 
 /**
- * Present a fetched derived chart as the barstock catalog row the follower's
- * native render path already knows how to draw (#272) — same substitution iOS
- * makes with `Song.withDerivedChart`, so both platforms reuse the #186 A3
- * renderer rather than growing a second one.
+ * Present a derived chart (the chords view's, built from a form file) as the
+ * barstock catalog row the follower's native render path already knows how to
+ * draw, so it reuses the #186 A3 renderer rather than growing a second one.
  */
 export function derivedChartAsBarstockSong(
   match: SongSummary,

@@ -26,7 +26,6 @@ vi.mock('@/contexts/MirrorContext', () => ({ useScoreMirror: () => null }));
 vi.mock('@/services/grooveSyncService', () => ({ getSessionLiveness: vi.fn(() => null) }));
 vi.mock('@/services/api', () => ({ api: { generatePDF: vi.fn() } }));
 vi.mock('@/services/usageBeacon', () => ({ sendTelemetry: vi.fn() }));
-vi.mock('@/services/derivedChartService', () => ({ fetchDerivedChart: vi.fn().mockResolvedValue(null) }));
 vi.mock('react-pdf', () => ({
   Document: ({ children, file }: { children?: React.ReactNode; file?: unknown }) => (
     <div data-testid="pdf-doc" data-file={typeof file === 'string' ? file : undefined}>{children}</div>

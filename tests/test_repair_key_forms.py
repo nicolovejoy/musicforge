@@ -180,11 +180,6 @@ class TestPlanScalarField:
         assert changes[0].path == 'publishedSongs/song-0042.defaultKey'
         assert (changes[0].old, changes[0].new) == ('F min', 'fm')
 
-    def test_derived_chart_default_key(self):
-        changes = plan_scalar_field('derivedCharts', 'd1', {'defaultKey': 'Ebm'}, 'defaultKey')
-        assert changes[0].path == 'derivedCharts/d1.defaultKey'
-        assert changes[0].new == 'efm'
-
     def test_absent_or_canonical_field(self):
         assert plan_scalar_field('publishedSongs', 'x', {}, 'defaultKey') == []
         assert plan_scalar_field('publishedSongs', 'x', {'defaultKey': 'fm'}, 'defaultKey') == []

@@ -26,7 +26,6 @@ Repaired:
                                           docs/edition-overlay-model.md is
                                           unaffected.)
     publishedSongs/{id}.defaultKey        where format == 'barstock'
-    derivedCharts/{id}.defaultKey
 
 NEVER touched:
     Any history collection — history is a log (feedback_history_is_a_log.md).
@@ -68,7 +67,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from transpose_chart import normalize_lily_key  # noqa: E402
 
-COLLECTIONS = ('prefs', 'setlists', 'published', 'derived')
+COLLECTIONS = ('prefs', 'setlists', 'published')
 
 # `raw_key` carries the untouched Firestore map key for preferredKeys entries
 # (a song title may contain dots and must never be interpolated into a dotted
@@ -293,9 +292,6 @@ def main():
         collected['publishedSongs'] = [
             (d.id, d.to_dict() or {})
             for d in db.collection('publishedSongs').where('format', '==', 'barstock').stream()]
-    if 'derived' in wanted:
-        collected['derivedCharts'] = [(d.id, d.to_dict() or {})
-                                      for d in db.collection('derivedCharts').stream()]
 
     if args.backup:
         exported_at = _write_snapshot(args.backup, collected)
@@ -326,8 +322,7 @@ def main():
                            {'items': new_items}, changes))
         per_collection.setdefault('setlists', []).extend(changes)
 
-    for name, collection, field in (('publishedSongs', 'publishedSongs', 'defaultKey'),
-                                    ('derivedCharts', 'derivedCharts', 'defaultKey')):
+    for name, collection, field in (('publishedSongs', 'publishedSongs', 'defaultKey'),):
         for doc_id, data in collected.get(name, []):
             docs_scanned += 1
             changes = plan_scalar_field(name, doc_id, data, field)
@@ -344,7 +339,7 @@ def main():
 
     total_fields = sum(len(v) for v in per_collection.values())
     print()
-    for name in ('users', 'setlists', 'publishedSongs', 'derivedCharts'):
+    for name in ('users', 'setlists', 'publishedSongs'):
         if name in collected:
             print(f'  {name:<16}{len(collected[name]):>5} docs   '
                   f'{len(per_collection.get(name, [])):>4} fields')

@@ -547,9 +547,6 @@ describe('Groove Sync Contract Tests', () => {
           case 'nativeBarstock':
             expect(resolved.kind).toBe('native');
             break;
-          case 'derivedChart':
-            expect(resolved).toEqual({ kind: 'derived', lookup: c.expect.lookup });
-            break;
           default:
             expect(resolved.kind).toBe('pdf');
         }

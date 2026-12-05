@@ -98,10 +98,9 @@ class FirestorePublishedSong(TypedDict, total=False):
     firstPublishedAt: str                # #882: ISO 8601 UTC, ms + 'Z'; set once, kept across re-syncs
     derived: Optional[bool]              # #267: True for a regenerated barstock chart derived from
                                           # a LilyPond song. NOT normally set on a publishedSongs doc
-                                          # today — derived charts materialize into the separate
-                                          # `derivedCharts` collection (tools/materialize_barstock_derived.py)
-                                          # to avoid a second doc sharing the source song's title
-                                          # (Song identity = title string). Guarded here anyway, and
+                                          # today (the separate collection derived charts once went
+                                          # to was retired 2026-12-05; the chords view reads a form
+                                          # file). Guarded here anyway, and
                                           # checked by the songwriter save/metadata/unpublish endpoints,
                                           # so a future collection merge doesn't silently make a
                                           # regenerated chart owner-editable.

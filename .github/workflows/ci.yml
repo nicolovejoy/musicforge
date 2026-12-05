@@ -343,6 +343,7 @@ jobs:
           tests/test_catalog_row_contract.py
           tools/test_parity_compare.py
           tools/test_aws_bundles_bucket.py
+          tools/test_delete_derived_charts.py
           tools/test_publish_bundle_workflow.py
           tools/test_update_catalog_workflow.py
           tools/test_core_form_chords.py

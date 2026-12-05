@@ -5,7 +5,7 @@ import type { CoreForm } from '@/lib/coreForm';
 import { readCoreForm } from '@/services/coreFormSource';
 import type { ScoreMirror } from '@/storage/scoreMirror';
 
-/** The form of `sha256` (store, then network), or null. `pending` is derived at render time, as useDerivedChartLookup does:
+/** The form of `sha256` (store, then network), or null. `pending` is derived at render time:
  *  true from the first render with a new hash until its read settles. A rejection settles as null. Null hash: no read. */
 export function useCoreForm(sha256: string | null, mirror: ScoreMirror | null): { form: CoreForm | null; pending: boolean } {
   // A settled read is stored WITH the hash it answered, so a caller acting on `pending` never sees a frame

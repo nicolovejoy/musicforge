@@ -28,7 +28,6 @@ import {
   clampFollowerPage,
   computeFollowerPage,
   concertKeyLabel,
-  derivedChartAsBarstockSong,
   followedPlayhead,
   formatDuration,
   isLeaderStale,
@@ -58,11 +57,9 @@ import {
 import { FOLLOWER_COPY } from '@/utils/grooveSyncFollowerCopy';
 import { endConfirmNames } from '@/utils/grooveSyncSessionEndLogic';
 import { EndForEveryoneControl } from './EndForEveryoneControl';
-import { useDerivedChartLookup } from '@/hooks/useDerivedChart';
 import { useCoreForm } from '@/hooks/useCoreForm';
 import { resolveChordsViewLyrics } from '@/utils/chordsViewLogic';
 import { allowedParamsForSong } from '@/utils/paramGate';
-import type { DerivedChartLookup } from '@/utils/derivedChart';
 import { calculateOptimalScale as calcScale, pageIndicatorText } from './pdfViewerLogic';
 import { resolveBarstockKeys } from '@/hooks/useSongViewerHelpers';
 import { parseChart } from '@/lib/chartParser';
@@ -228,13 +225,10 @@ export function GrooveSyncFollower({
   //
   // Native barstock rendering (#186 A3): BarStock text on the shelf, hosted
   // or Drive, renders as the paged sheet (#824) instead of round-tripping
-  // through a server PDF. #272: a leader on a LilyPond song's DERIVED chart
-  // (#267 P3) broadcasts `barstock` for a song whose shelf row is LilyPond —
-  // that resolves to a `derivedCharts` read, and the fetched chart is
-  // presented as a barstock row so everything below is unchanged. Everything
-  // else hosted goes through the PDF pipeline; the follower's own Drive
-  // LilyPond chart (the render route) and uploaded PDF (read from their
-  // Drive) are PDFs too, loaded by the same effect.
+  // through a server PDF. Everything else hosted goes through the PDF
+  // pipeline; the follower's own Drive LilyPond chart (the render route) and
+  // uploaded PDF (read from their Drive) are PDFs too, loaded by the same
+  // effect.
   //
   // Chart import Phase 3, Part B (rule 6): a user-held chart the follower does
   // not hold, once the shelf is ready, opens their own chart of the same song,
@@ -274,20 +268,14 @@ export function GrooveSyncFollower({
   );
   const followerEntry = entryOf(followerChart);
   const followerKind = followerChart?.kind ?? null;
-  const derivedLookup: DerivedChartLookup =
-    followerChart?.kind === 'derived' ? followerChart.lookup : { kind: 'skip' };
-  const { chart: derivedChart, pending: derivedPending } = useDerivedChartLookup(derivedLookup);
-  // A read in flight that decides what is drawn (a derivedCharts doc, the chords form): nothing is wanted yet.
-  const sourcePending = derivedPending || chordsPending;
+  // A read in flight that decides what is drawn (the chords form): nothing is wanted yet.
+  const sourcePending = chordsPending;
 
   const barstockChartSong = useMemo(() => {
     if (followerChart?.kind === 'native') return followerChart.entry;
     if (followerChart?.kind === 'chords') return chordsSong;
-    if (followerChart?.kind === 'derived' && derivedChart) {
-      return derivedChartAsBarstockSong(followerChart.entry, derivedChart);
-    }
     return null;
-  }, [followerChart, derivedChart, chordsSong]);
+  }, [followerChart, chordsSong]);
   const barstockChart = useMemo(
     () => (barstockChartSong ? parseChart(barstockChartSong.chart_content) : null),
     [barstockChartSong]
@@ -352,8 +340,8 @@ export function GrooveSyncFollower({
   // The load key of the leader's chart (followerLoadKey; see the load effect
   // below), and `wantedKey`: that key when this follower draws the chart from
   // a PDF loaded by that effect, null otherwise (no song, no instrument, the
-  // native sheet, a chart they do not hold or cannot tell yet, a derived
-  // lookup in flight). Computed on every render, never stored (#1073): a
+  // native sheet, a chart they do not hold or cannot tell yet, the chords
+  // form in flight). Computed on every render, never stored (#1073): a
   // document is drawn only when it was loaded for the wanted key.
   const songKey = followerLoadKey(currentSong, followerChart);
   const wantedKey =
@@ -456,7 +444,7 @@ export function GrooveSyncFollower({
     [barstockChart, barstockChartSong, barstockKeys, followerViewKey, followerWrittenKeyActive, followedTempo, followedTimeSig, followerChordNames],
   );
   // The catalog's edit time in the page footer, as the viewer shows it (App
-  // passes none for a derived chart).
+  // passes none for the chords view).
   const sheetUpdatedAt = followerChart?.kind === 'native' ? followerChart.entry.updated_at : undefined;
   const rowStarts = useMemo(() => (printChart ? lineRowStarts(printChart) : []), [printChart]);
   const measureTotal = useMemo(() => (printChart ? totalMeasures(printChart) : 0), [printChart]);
@@ -754,7 +742,7 @@ export function GrooveSyncFollower({
     if (recording.telemetry) sendTelemetry('song_open', beacon);
   }, []);
 
-  // Native barstock / derived-chart path: rendered synchronously from the
+  // Native barstock / chords-view path: rendered synchronously from the
   // catalog, so the view is "rendered" as soon as the key settles.
   useEffect(() => {
     const song = currentSongRef.current;
@@ -779,11 +767,11 @@ export function GrooveSyncFollower({
       return;
     }
     if (sourcePending) {
-      // #272: a derivedCharts read is in flight for this song (and #1087 the
-      // chords form for a leader on the chords view). Wait for it — firing the
-      // PDF now would compile a sheet we're about to replace with the chart,
-      // and flash it on screen on the way there. A form that settles with
-      // none turns the chords outcome into its fallback, which loads then.
+      // #1087: the chords form is in flight for a leader on the chords view.
+      // Wait for it — firing the PDF now would compile a sheet we're about to
+      // replace with the chart, and flash it on screen on the way there. A
+      // form that settles with none turns the chords outcome into its
+      // fallback, which loads then.
       return;
     }
     // One load at a time (#1073): nothing starts while one runs, and a key
@@ -1060,7 +1048,7 @@ export function GrooveSyncFollower({
   const standInNote = standIn && currentSong && ownCopyShown ? standInLine(standIn, currentSong.title) : null;
   // The document drawn below, null when none is (#1073).
   const docUrl = view.docUrl;
-  // The spinner also covers a derived-chart lookup or a chords form in flight
+  // The spinner also covers a chords form in flight
   // (#1073, #1087), which leave nothing wanted yet; never over a native BarStock chart.
   const chartLoading = view.loading || (sourcePending && !useNativeBarstock);
 
