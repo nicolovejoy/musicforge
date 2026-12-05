@@ -3,13 +3,21 @@
 // them or leaves a file out, then imports. The saving view then shows the queue's progress and stays open until the
 // batch ends (Decision 11). The logic lives in utils/importReviewLogic.ts and utils/importQueueLogic.ts; chrome comes
 // from the shared Modal, as AddChartDialog's does.
+// MusicXML import (Task 5): a .musicxml, .xml or .mxl file in the batch is a score row. It is read by importMusicXml,
+// asks no "written for" (a score is in concert), shows what it becomes and its reading notes, and is saved as a BarStock
+// chart with the file kept beside it (ChartStore.saveScoreWithSource). The sources already kept are listed once, before
+// any score is read, so a file imported before is left out.
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
+import scoreCopy from '@/content/musicXmlImport.json';
 import { useStorage } from '@/contexts/StorageContext';
 import { useImportQueue } from '@/hooks/useImportQueue';
-import { useImportReading } from '@/hooks/useImportReading';
+import { useImportReading, useScoreReading } from '@/hooks/useImportReading';
 import { usePublisher } from '@/hooks/usePublisher';
+import { scoreLines } from '@/lib/musicXml/musicXmlImportLogic';
 import type { ReadResult } from '@/services/importGuess';
+import type { ScoreReadResult } from '@/services/scoreImportReading';
+import type { StoredSource } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
 import {
@@ -17,6 +25,7 @@ import {
   filesLabel,
   heldChartsOfShelf,
   importItemsOf,
+  importListHeading,
   importSourceLine,
   initialReview,
   isBlockingNote,
@@ -35,6 +44,7 @@ import { PAGE_KEY_CHOICES, WRITTEN_FOR_VALUES, writtenForDefault } from '@/utils
 import { Modal } from './Modal';
 
 const NOOP = () => {};
+const NO_SOURCES: readonly StoredSource[] = [];
 
 // One template for the column headers and every row, from md up; the file column is at least 14rem, so a file name
 // wraps at its breaks (fileNameWithBreaks), not inside a word. Below md a row stacks on two columns: the file line
@@ -95,15 +105,53 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
     (id: string, r: ReadResult) => dispatch({ type: 'READ', id, ...r, held: heldRef.current }),
     [],
   );
-  useImportReading(state.rows, catalog, onRead);
+  const pdfRows = useMemo(() => state.rows.filter((r) => r.kind === 'pdf'), [state.rows]);
+  useImportReading(pdfRows, catalog, onRead);
 
-  const notes = useMemo(() => rowNotes(state, held, catalog), [state, held, catalog]);
+  // The sources already kept, listed once when the batch has a score; until then no score is read, so each score row
+  // stays "reading" and holds up Import. A listing that fails counts as none kept.
+  const hasScores = useMemo(() => state.rows.some((r) => r.kind === 'score'), [state.rows]);
+  const [listedSources, setListedSources] = useState<readonly StoredSource[] | null>(null);
+  const heldSources = useMemo(
+    () => (hasScores && store ? listedSources : NO_SOURCES),
+    [hasScores, store, listedSources],
+  );
+  useEffect(() => {
+    if (!hasScores || !store) return;
+    let live = true;
+    store.listSources().then(
+      (sources) => { if (live) setListedSources(sources); },
+      () => {
+        if (!live) return;
+        console.warn('MusicXML import: could not list the kept source files');
+        setListedSources([]);
+      },
+    );
+    return () => { live = false; };
+  }, [hasScores, store]);
+  const heldSourcesRef = useRef(heldSources);
+  useEffect(() => {
+    heldSourcesRef.current = heldSources;
+  }, [heldSources]);
+  const onScoreRead = useCallback(
+    (id: string, r: ScoreReadResult) =>
+      dispatch({ type: 'READ_SCORE', id, ...r, heldSources: heldSourcesRef.current ?? NO_SOURCES }),
+    [],
+  );
+  const scoreRows = useMemo(
+    () => (heldSources === null ? [] : state.rows.filter((r) => r.kind === 'score')),
+    [state.rows, heldSources],
+  );
+  useScoreReading(scoreRows, onScoreRead);
+
+  const notes = useMemo(() => rowNotes(state, held, catalog, heldSources ?? NO_SOURCES), [state, held, catalog, heldSources]);
   const summary = reviewSummary(state, notes);
 
   const filesByRow = useMemo(() => new Map(state.rows.map((r) => [r.id, r.file])), [state.rows]);
   const queue = useImportQueue(filesByRow, {
     listCharts: () => (store ? store.listCharts() : Promise.reject(new Error('Storage is not connected'))),
     upload: (t, f, i, o) => mutate((s) => s.uploadPdf(t, f, i, o)),
+    saveScore: (input, o) => mutate((s) => s.saveScoreWithSource(input, o)),
     ...(publisher && !publisherLoading ? { publisherSlug: publisher.slug } : {}),
     takenChartIds,
   });
@@ -127,6 +175,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
       {phase === 'review' ? (
         <ReviewView
           headingId={headingId}
+          heading={importListHeading(state.rows.length, hasScores)}
           rows={state.rows}
           notes={notes}
           summary={summary}
@@ -152,8 +201,9 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   );
 }
 
-function ReviewView({ headingId, rows, notes, summary, onEdit, onSkip, onInclude, onCancel, onImport }: {
+function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, onInclude, onCancel, onImport }: {
   headingId: string;
+  heading: string;
   rows: readonly ReviewRow[];
   notes: ReadonlyMap<string, readonly RowNote[]>;
   summary: ReturnType<typeof reviewSummary>;
@@ -178,7 +228,7 @@ function ReviewView({ headingId, rows, notes, summary, onEdit, onSkip, onInclude
     <>
       <div className="p-4 border-b border-line space-y-2">
         <h3 id={headingId} className="text-lg font-bold text-ink-strong">
-          {copy.import.headingMany.replace('{count}', String(rows.length))}
+          {heading}
         </h3>
         <p className="text-sm text-ink-muted">{copy.import.intro}</p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
@@ -283,6 +333,9 @@ function ReviewRowView({ row, notes, idBase, notFoundId, onEdit, onSkip, onInclu
   const composer = look('composer', row.draft.composer === '');
   const pageKey = look('pageKey', row.draft.pageKey === '');
   const writtenFor = look('writtenFor', true);
+  const isScore = row.kind === 'score';
+  // What a score becomes and what its file said, under its fields; a PDF has none.
+  const lines = row.score && row.invalid === null ? scoreLines(row.score) : [];
 
   const fileLine = (
     <div className={`flex-1 min-w-0 md:pt-2 ${row.skipped ? 'opacity-60' : ''}`}>
@@ -345,14 +398,15 @@ function ReviewRowView({ row, notes, idBase, notFoundId, onEdit, onSkip, onInclu
               <select aria-label={copy.import.labels.key} value={row.draft.pageKey} title={pageKey.title}
                 aria-describedby={pageKey['aria-describedby']} className={pageKey.className}
                 onChange={(e) => onEdit('pageKey', e.target.value)}>
-                <option value="">{copy.fields.keyNotSet}</option>
+                {/* A score always names a key: "Not set" shows only until its file is read. */}
+                {(!isScore || row.draft.pageKey === '') && <option value="">{copy.fields.keyNotSet}</option>}
                 {PAGE_KEY_CHOICES.map((k) => <option key={k} value={k}>{pageKeyLabel(k)}</option>)}
               </select>
             </label>
             {pageKey.source}
           </div>
 
-          <div className="col-span-1 min-w-0">
+          {!isScore && <div className="col-span-1 min-w-0">
             <label className="block">
               <span aria-hidden="true" className="md:hidden block text-xs text-ink-muted mb-1">{copy.import.labels.writtenFor}</span>
               <select aria-label={copy.import.labels.writtenFor} value={row.draft.writtenFor} title={writtenFor.title}
@@ -362,12 +416,15 @@ function ReviewRowView({ row, notes, idBase, notFoundId, onEdit, onSkip, onInclu
               </select>
             </label>
             {writtenFor.source}
-          </div>
+          </div>}
         </>
       )}
 
-      {notes.length > 0 && (
+      {(lines.length > 0 || notes.length > 0) && (
         <div className="col-span-2 md:col-start-2 md:col-span-5 space-y-1 text-sm">
+          {lines.map((line, i) => (
+            <p key={`line-${i}`} className="text-ink-muted">{line}</p>
+          ))}
           {notes.map((note, i) => (
             <p key={`${note.kind}-${i}`} className={isBlockingNote(note) ? 'text-danger' : 'text-ink-muted'}>
               {noteLine(note)}
@@ -437,7 +494,7 @@ function SavingView({ headingId, items, stopping, running, onStop, onRetry, onRe
           const details = [
             item.details.composer ?? '',
             pageKeyLabel(item.pageKey),
-            copy.writtenFor[item.details.writtenFor],
+            item.score ? '' : copy.writtenFor[item.details.writtenFor],
           ].filter((part) => part !== '');
           return (
             <div key={item.rowId} role="group" aria-label={item.fileName}
@@ -449,6 +506,9 @@ function SavingView({ headingId, items, stopping, running, onStop, onRetry, onRe
               <p className={`text-sm ${item.status === 'failed' ? 'text-danger' : item.status === 'saved' ? 'text-ink-strong' : 'text-ink-muted'}`}>
                 {copy.import.saving.status[item.status]}
               </p>
+              {item.status === 'saved' && item.sourceNotKept && (
+                <p className="col-span-2 text-sm text-ink-muted">{scoreCopy.saving.sourceNotKept}</p>
+              )}
               {item.status === 'failed' && (
                 <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-danger">

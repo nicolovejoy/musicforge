@@ -237,6 +237,25 @@ describe('App: Upload a PDF takes many files and drops', () => {
     expect(add().initialFile).toBeUndefined();
   });
 
+  it('a drop of one MusicXML file opens the import list with it, not the upload dialog', () => {
+    render(ui());
+    const score = new File(['<score-partwise/>'], 'Blue Tune.musicxml');
+    drop([score]);
+    expect(addDialog()).toBeNull();
+    expect(importDialog()).toBeTruthy();
+    expect(list().files).toEqual([score]);
+    expect(list().shelf).toBe(CATALOG);
+  });
+
+  it('one MusicXML file picked in the upload dialog closes it and opens the import list with it', () => {
+    render(ui());
+    act(() => { (h.topNavProps!.onUploadPdf as () => void)(); });
+    const score = new File(['PK'], 'Blue Tune.mxl');
+    act(() => { add().onPickedMany([score]); });
+    expect(addDialog()).toBeNull();
+    expect(list().files).toEqual([score]);
+  });
+
   it('with Drive not connected, a drop says to connect it first and opens nothing', () => {
     h.status = 'disconnected';
     render(ui());

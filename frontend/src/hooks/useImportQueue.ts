@@ -5,7 +5,13 @@
 // further upload; an upload already sent still completes in Drive.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readPdfFacts } from '@/services/pdfFacts';
-import type { ImportWriteOptions, PdfUploadInput } from '@/storage/chartStore';
+import type {
+  ImportWriteOptions,
+  PdfUploadInput,
+  ScoreWithSourceInput,
+  ScoreWithSourceSaved,
+} from '@/storage/chartStore';
+import { sha256Hex } from '@/utils/bundleHash';
 import type { StoredChart } from '@/storage/driveTypes';
 import {
   EMPTY_QUEUE,
@@ -22,8 +28,17 @@ export interface ImportQueueDeps {
   listCharts: () => Promise<StoredChart[]>;
   upload: (title: string, file: File, input: PdfUploadInput, opts: ImportWriteOptions) => Promise<StoredChart>;
   readFacts?: typeof readPdfFacts;
+  /** A score item (MusicXML import): saves the chart and keeps its source beside it. */
+  saveScore?: (input: ScoreWithSourceInput, opts: ImportWriteOptions) => Promise<ScoreWithSourceSaved>;
+  /** A score's source bytes as picked; the file's own bytes when absent. */
+  readBytes?: (file: File) => Promise<Uint8Array>;
+  hash?: (bytes: Uint8Array) => Promise<string>;
   publisherSlug?: string;
   takenChartIds: ReadonlySet<string>;
+}
+
+async function fileBytes(file: File): Promise<Uint8Array> {
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 export function useImportQueue(
@@ -93,6 +108,23 @@ export function useImportQueue(
           const file = filesRef.current.get(item.rowId);
           if (!file) throw new Error('No file for this row');
           const d = depsRef.current;
+          if (item.score) {
+            if (!d.saveScore) throw new Error('No way to save a score');
+            const bytes = await (d.readBytes ?? fileBytes)(file);
+            const sha256 = await (d.hash ?? sha256Hex)(bytes);
+            if (!mountedRef.current) return; // no save starts after unmount
+            const input: ScoreWithSourceInput = {
+              title: item.title,
+              barstock: item.score.barstock,
+              source: { fileName: item.fileName, bytes, sha256 },
+              ...(d.publisherSlug ? { publisherSlug: d.publisherSlug } : {}),
+              takenChartIds: d.takenChartIds,
+            };
+            const saved = await d.saveScore(input, { listed });
+            listed.push(saved.chart);
+            apply({ type: 'SAVED', rowId: item.rowId, ...(saved.sourceKept ? {} : { sourceNotKept: true as const }) });
+            continue;
+          }
           const facts = await (d.readFacts ?? readPdfFacts)(file, { countPages: async () => item.pages });
           if (!mountedRef.current) return; // no upload starts after unmount
           const input: PdfUploadInput = {

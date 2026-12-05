@@ -41,6 +41,7 @@ import { DEVICE_RENDER_NOTICE_DIALOG_ID, deviceRenderNoticeOwed, deviceRenderNot
 import { useOtherDialogOpen } from './hooks/useOtherDialogOpen';
 import { AddChartDialog } from './components/AddChartDialog';
 import { ImportPdfsDialog } from './components/ImportPdfsDialog';
+import { opensImportList } from './lib/musicXml/musicXmlImportLogic';
 import { EditPdfDetailsDialog } from './components/EditPdfDetailsDialog';
 import { SongVersionsDialog } from './components/SongVersionsDialog';
 import { groupOf } from '@/utils/songVersionsLogic';
@@ -1238,12 +1239,12 @@ function App() {
 
   // PDFs dropped on the page (chart import Phase 2, Decision 14): one opens the upload dialog with it, two or more the
   // import list; with Drive not connected, a line says to connect it first. Only while the menu bar is up, with no
-  // chart open or loading, no editor and no dialog.
+  // chart open or loading, no editor and no dialog. A MusicXML file, even alone, opens the import list (MusicXML import).
   usePdfDrop({
     action: pdfDropAction({ live: appFrameUp && uploadLive, status: storage.status, dialogOpen: anyDialogOpen || appDialogOpen }),
     onFiles: (files) => {
-      if (files.length === 1) { setAddChartFile(files[0]); setShowAddChart(true); }
-      else if (files.length > 1) setImportFiles(files);
+      if (opensImportList(files)) setImportFiles(files);
+      else if (files.length === 1) { setAddChartFile(files[0]); setShowAddChart(true); }
     },
     onNeedsDrive: () => showDropToast(),
   });

@@ -1,0 +1,149 @@
+// Chord names and pitch for a MusicXML import: a harmony's kind and degrees
+// as a BarStock quality, a root moved to concert pitch, a key signature's
+// name. Pure.
+
+interface Degree { value: number; alter: number }
+
+/** BarStock quality -> MusicXML kind and degrees. The same table as
+ *  DISPLAY_TO_KIND in tools/core_form_chords.py; keep the two alike. An
+ *  earlier row wins where two share a kind and degrees. */
+const QUALITY_KINDS: [string, string, Degree[]][] = [
+  ['', 'major', []],
+  ['m', 'minor', []],
+  ['7', 'dominant', []],
+  ['maj7', 'major-seventh', []],
+  ['m7', 'minor-seventh', []],
+  ['6', 'major-sixth', []],
+  ['m6', 'minor-sixth', []],
+  ['dim', 'diminished', []],
+  ['dim7', 'diminished-seventh', []],
+  ['m7b5', 'half-diminished', []],
+  ['aug', 'augmented', []],
+  ['mM7', 'major-minor', []],
+  ['9', 'dominant-ninth', []],
+  ['maj9', 'major-ninth', []],
+  ['m9', 'minor-ninth', []],
+  ['11', 'dominant-11th', []],
+  ['maj11', 'major-11th', []],
+  ['m11', 'minor-11th', []],
+  ['13', 'dominant-13th', []],
+  ['maj13', 'major-13th', []],
+  ['m13', 'minor-13th', []],
+  ['sus4', 'suspended-fourth', []],
+  ['sus2', 'suspended-second', []],
+  ['maj13#11', 'major-13th', [{ value: 11, alter: 1 }]],
+  ['maj9#11', 'major-ninth', [{ value: 11, alter: 1 }]],
+  ['maj7#11', 'major-seventh', [{ value: 11, alter: 1 }]],
+  ['maj7b5', 'major-seventh', [{ value: 5, alter: -1 }]],
+  ['13#11', 'dominant-13th', [{ value: 11, alter: 1 }]],
+  ['13b9', 'dominant-13th', [{ value: 9, alter: -1 }]],
+  ['9#11', 'dominant-ninth', [{ value: 11, alter: 1 }]],
+  ['7#9#5', 'dominant', [{ value: 9, alter: 1 }, { value: 5, alter: 1 }]],
+  ['7#9b5', 'dominant', [{ value: 9, alter: 1 }, { value: 5, alter: -1 }]],
+  ['7b9#5', 'dominant', [{ value: 9, alter: -1 }, { value: 5, alter: 1 }]],
+  ['7b9b5', 'dominant', [{ value: 9, alter: -1 }, { value: 5, alter: -1 }]],
+  ['7#9', 'dominant', [{ value: 9, alter: 1 }]],
+  ['7b9', 'dominant', [{ value: 9, alter: -1 }]],
+  ['7b13', 'dominant', [{ value: 13, alter: -1 }]],
+  ['7#5', 'dominant', [{ value: 5, alter: 1 }]],
+  ['7b5', 'dominant', [{ value: 5, alter: -1 }]],
+  ['7#11', 'dominant', [{ value: 11, alter: 1 }]],
+  ['9#5', 'dominant-ninth', [{ value: 5, alter: 1 }]],
+  ['9b5', 'dominant-ninth', [{ value: 5, alter: -1 }]],
+  ['add9', 'major', [{ value: 9, alter: 0 }]],
+  ['9sus4', 'suspended-fourth', [{ value: 7, alter: -1 }, { value: 9, alter: 0 }]],
+  ['m7#5', 'minor-seventh', [{ value: 5, alter: 1 }]],
+  ['7sus4', 'suspended-fourth', [{ value: 7, alter: -1 }]],
+  ['7sus2', 'suspended-second', [{ value: 7, alter: -1 }]],
+  ['13sus4', 'suspended-fourth', [{ value: 7, alter: -1 }, { value: 9, alter: 0 }, { value: 13, alter: 0 }]],
+  ['m6/9', 'minor-sixth', [{ value: 9, alter: 0 }]],
+  ['6/9', 'major-sixth', [{ value: 9, alter: 0 }]],
+  ['m#5', 'minor', [{ value: 5, alter: 1 }]],
+  ['5', 'power', []],
+  ['maj7#5', 'major-seventh', [{ value: 5, alter: 1 }]],
+  ['mM9', 'major-minor', [{ value: 9, alter: 0 }]],
+  ['m11b5', 'half-diminished', [{ value: 11, alter: 0 }]],
+  ['13b9b5', 'dominant-13th', [{ value: 9, alter: -1 }, { value: 5, alter: -1 }]],
+  // What notation programs write that the table above spells another way.
+  ['7#5', 'augmented', [{ value: 7, alter: 0 }]],
+  ['7#5', 'augmented', [{ value: 7, alter: -1 }]],
+  ['7#5', 'augmented-seventh', []],
+  ['m7b5', 'minor-seventh', [{ value: 5, alter: -1 }]],
+  ['7sus4', 'suspended-fourth', [{ value: 7, alter: 0 }]],
+];
+
+/** Kind plus its degrees, order and add-or-alter left out: writers disagree on both. */
+function kindKey(kind: string, degrees: Degree[]): string {
+  const parts = degrees.map((d) => `${d.value}:${d.alter}`).sort();
+  return [kind, ...parts].join('|');
+}
+
+const BY_KIND = new Map<string, string>();
+for (const [quality, kind, degrees] of QUALITY_KINDS) {
+  const key = kindKey(kind, degrees);
+  if (!BY_KIND.has(key)) BY_KIND.set(key, quality);
+}
+
+/** A harmony's BarStock quality ("m7", "7#5"). `exact` is false when its degrees had
+ *  no name here and the kind alone was written (an unknown kind is written as major). */
+export function chordQuality(kind: string, degrees: Degree[]): { quality: string; exact: boolean } {
+  const named = BY_KIND.get(kindKey(kind, degrees));
+  if (named !== undefined) return { quality: named, exact: true };
+  return { quality: BY_KIND.get(kind) ?? '', exact: false };
+}
+
+const STEPS = 'CDEFGAB';
+const STEP_SEMITONES = [0, 2, 4, 5, 7, 9, 11];
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+
+function spell(step: number, alter: number): string {
+  return STEPS[step] + (alter > 0 ? '#'.repeat(alter) : 'b'.repeat(-alter));
+}
+
+/** A pitch name ("Bb", "F#") from a letter and its alteration. */
+export function pitchName(step: string, alter: number): string {
+  return spell(STEPS.indexOf(step.toUpperCase()), alter);
+}
+
+/** A written pitch moved by a part's transposition, as a display name. It keeps the
+ *  letter the diatonic step count gives; one that comes out a double flat or
+ *  sharp (or with no `diatonic`, any pitch) takes the nearest plain spelling,
+ *  flats when `preferFlats`. */
+export function transposePitch(
+  step: string,
+  alter: number,
+  chromatic: number,
+  diatonic: number | null,
+  preferFlats = true,
+): string {
+  const from = STEPS.indexOf(step.toUpperCase());
+  if (from < 0) return step;
+  const semitone = mod(STEP_SEMITONES[from] + alter + chromatic, 12);
+  const steps = diatonic ?? Math.sign(chromatic) * Math.round((Math.abs(chromatic) * 7) / 12);
+  const to = mod(from + steps, 7);
+  let shift = mod(semitone - STEP_SEMITONES[to], 12);
+  if (shift > 6) shift -= 12;
+  if (Math.abs(shift) <= 1) return spell(to, shift);
+  // Respell: a natural if there is one, else the flat or the sharp.
+  const natural = STEP_SEMITONES.indexOf(semitone);
+  if (natural >= 0) return spell(natural, 0);
+  return preferFlats
+    ? spell(STEP_SEMITONES.indexOf(mod(semitone + 1, 12)), -1)
+    : spell(STEP_SEMITONES.indexOf(mod(semitone - 1, 12)), 1);
+}
+
+const MAJOR_BY_FIFTHS = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
+const MINOR_BY_FIFTHS = ['Abm', 'Ebm', 'Bbm', 'Fm', 'Cm', 'Gm', 'Dm', 'Am', 'Em', 'Bm', 'F#m', 'C#m', 'G#m', 'D#m', 'A#m'];
+
+/** A key signature's name: 2 sharps is "D", or "Bm" in minor. */
+export function keyName(fifths: number, mode: 'major' | 'minor'): string {
+  const i = Math.min(14, Math.max(0, fifths + 7));
+  return (mode === 'minor' ? MINOR_BY_FIFTHS : MAJOR_BY_FIFTHS)[i];
+}
+
+/** A written key signature moved to concert: each semitone up is seven fifths,
+ *  folded to the signature with the fewest accidentals (six flats over six sharps). */
+export function concertFifths(fifths: number, chromatic: number): number {
+  // Into -6..5 by arithmetic: a loop by twelves would spin on a huge value.
+  return mod(mod(fifths, 12) + mod(chromatic * 7, 12) + 6, 12) - 6;
+}

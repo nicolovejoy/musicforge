@@ -6,11 +6,14 @@
 // to the import list (App opens it). One file is read on the device and each
 // field the person has not changed takes what was read, marked with where it
 // came from (mergeGuess, shared with the import list). Add does not wait for
-// the read.
+// the read. MusicXML import: the input takes .musicxml, .xml and .mxl too, and a
+// MusicXML file always goes to the import list, which makes it a chord chart.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
+import scoreCopy from '@/content/musicXmlImport.json';
 import { useStorage } from '@/contexts/StorageContext';
 import { usePublisher } from '@/hooks/usePublisher';
+import { opensImportList } from '@/lib/musicXml/musicXmlImportLogic';
 import { readAndGuess } from '@/services/importGuess';
 import { readPdfFacts } from '@/services/pdfFacts';
 import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
@@ -66,7 +69,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
   hostedRows: readonly SongSummary[];
   /** A file dropped on the page: the dialog starts with it, as if picked. */
   initialFile?: File;
-  /** Two or more files picked: App closes this dialog and opens the import list with them. */
+  /** Two or more files picked, or any MusicXML file: App closes this dialog and opens the import list with them. */
   onPickedMany: (files: File[]) => void;
 }) {
   const { mutate } = useStorage();
@@ -112,7 +115,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    if (files.length >= 2) { onPickedMany(files); return; }
+    if (opensImportList(files)) { onPickedMany(files); return; }
     const f = files[0] ?? null;
     setError(null);
     if (!f) { setFile(null); return; }
@@ -178,13 +181,14 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
       <div className="p-4 space-y-3">
         <p className="text-sm text-ink-muted">Adds a PDF from this device to your own charts. To put a chart you are viewing into a setlist, use Add to Setlist instead.</p>
         <label htmlFor={fileId} className="block text-sm text-ink-muted">PDF file</label>
-        <input id={fileId} type="file" accept="application/pdf" multiple onChange={onFile} className="block w-full text-ink-strong" />
+        <input id={fileId} type="file" accept="application/pdf,.musicxml,.xml,.mxl" multiple onChange={onFile} className="block w-full text-ink-strong" />
         {file && facts !== null && (
           <p className="text-xs text-ink-muted break-words">
             {copy.import.fileFacts.replace('{file}', file.name).replace('{facts}', facts)}
           </p>
         )}
         <p className="text-xs text-ink-muted">{copy.import.pickHint}</p>
+        <p className="text-xs text-ink-muted">{scoreCopy.pickHint}</p>
         <PdfDetailsFields value={draft} onChange={onDraftChange} disabled={busy} marks={marked.marks} />
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       </div>

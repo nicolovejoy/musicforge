@@ -31,6 +31,20 @@ export interface StoredChart extends ChartIdentity {
   createdAt: string;     // ISO 8601
 }
 
+/**
+ * A score's source as listed: the file a score was imported from (a
+ * `.musicxml`, `.xml` or `.mxl`), kept beside it under its picked name.
+ * Metadata only, never its bytes. Not a chart: no chart listing, count or
+ * bundle includes it.
+ */
+export interface StoredSource {
+  id: string;            // provider file id
+  fileName: string;      // as picked
+  sourceOf: string;      // the score's provider file id (mfSourceOf)
+  sha256: string;        // hex, of the bytes as picked (mfSha256)
+  createdAt: string;     // ISO 8601
+}
+
 export interface StoredDraft {
   id: string;
   title: string;

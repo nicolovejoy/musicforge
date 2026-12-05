@@ -250,6 +250,19 @@ describe('AddChartDialog', () => {
       expect(title().value).toBe('');
     });
 
+    it('(d2) takes MusicXML files too, and one MusicXML file goes to the import list, unread', () => {
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      const input = screen.getByLabelText('PDF file') as HTMLInputElement;
+      expect(input.accept.split(',')).toEqual(['application/pdf', '.musicxml', '.xml', '.mxl']);
+      expect(screen.getByText('A MusicXML file (.musicxml, .xml or .mxl) becomes a chord chart.')).toBeTruthy();
+      const score = new File(['<score-partwise/>'], 'Blue Tune.mxl');
+      pickFile(input, score);
+      expect(onPickedMany).toHaveBeenCalledWith([score]);
+      expect(reading.readAndGuess).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('(e) a file dropped on the page starts the dialog as if picked', async () => {
       reading.readAndGuess.mockResolvedValue(READ_ST_LOUIS);
       const file = stLouis();

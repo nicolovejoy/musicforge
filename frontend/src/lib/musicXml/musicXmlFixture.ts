@@ -1,0 +1,133 @@
+// Builds small MusicXML documents for tests. Synthetic on purpose: no real
+// tune or lyric is kept in the repo.
+
+export interface FixtureChord {
+  /** Root as "D", "F#", "Bb"; null for no chord. */
+  root: string | null;
+  kind?: string;
+  /** Degrees as [value, alter]. */
+  degrees?: [number, number][];
+  bass?: string;
+  /** Quarter notes from the bar's start. */
+  beat?: number;
+}
+
+export interface FixtureBar {
+  chords?: FixtureChord[];
+  /** Words per verse name, one syllable per quarter note: "sun-" begins a word. */
+  lyrics?: Record<string, string[]>;
+  forward?: boolean;
+  backward?: boolean | number;
+  /** Ending numbers that start here, one entry per `<ending type="start">`. */
+  endingStart?: string[];
+  endingStop?: string;
+  rehearsal?: string;
+  boxed?: string;
+  words?: string;
+  time?: [number, number];
+  /** Quarter notes in the bar when it is short (a pickup). */
+  quarters?: number;
+  implicit?: boolean;
+  sound?: string;
+}
+
+export interface FixtureScore {
+  title?: string;
+  composer?: string;
+  fifths?: number;
+  mode?: 'major' | 'minor';
+  transpose?: { chromatic: number; diatonic?: number };
+  tempo?: number;
+  time?: [number, number];
+  bars: FixtureBar[];
+  root?: 'score-partwise' | 'score-timewise';
+}
+
+const DIVISIONS = 2;
+
+function pitch(tag: 'root' | 'bass', name: string): string {
+  const alter = name.endsWith('#') ? 1 : name.endsWith('b') && name.length > 1 ? -1 : 0;
+  return `<${tag}><${tag}-step>${name[0]}</${tag}-step>${alter ? `<${tag}-alter>${alter}</${tag}-alter>` : ''}</${tag}>`;
+}
+
+function harmony(c: FixtureChord): string {
+  const root = c.root === null ? '<root><root-step>C</root-step></root>' : pitch('root', c.root);
+  const kind = c.root === null ? 'none' : c.kind ?? 'major';
+  const degrees = (c.degrees ?? [])
+    .map(([v, a]) => `<degree><degree-value>${v}</degree-value><degree-alter>${a}</degree-alter><degree-type>add</degree-type></degree>`)
+    .join('');
+  return `<harmony>${root}<kind>${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}</harmony>`;
+}
+
+function lyric(verse: string, syllable: string, previous: string | undefined): string {
+  const begins = syllable.endsWith('-');
+  const continues = previous?.endsWith('-') ?? false;
+  const syllabic = begins ? (continues ? 'middle' : 'begin') : continues ? 'end' : 'single';
+  return `<lyric number="${verse}"><syllabic>${syllabic}</syllabic><text>${syllable.replace(/-$/, '')}</text></lyric>`;
+}
+
+export function musicXmlFixture(score: FixtureScore): string {
+  const time = score.time ?? [4, 4];
+  let current = time;
+  const measures = score.bars.map((bar, index) => {
+    if (bar.time) current = bar.time;
+    const quarters = bar.quarters ?? (current[0] * 4) / current[1];
+    const out: string[] = [];
+    if (bar.forward || bar.endingStart) {
+      const endings = (bar.endingStart ?? []).map((n) => `<barline location="left"><ending number="${n}" type="start"/></barline>`);
+      if (bar.forward) out.push('<barline location="left"><repeat direction="forward"/></barline>');
+      out.push(...endings);
+    }
+    if (index === 0 || bar.time) {
+      out.push('<attributes>');
+      if (index === 0) {
+        out.push(`<divisions>${DIVISIONS}</divisions>`);
+        out.push(`<key><fifths>${score.fifths ?? 0}</fifths><mode>${score.mode ?? 'major'}</mode></key>`);
+      }
+      out.push(`<time><beats>${current[0]}</beats><beat-type>${current[1]}</beat-type></time>`);
+      if (index === 0 && score.transpose) {
+        const d = score.transpose.diatonic;
+        out.push(`<transpose>${d === undefined ? '' : `<diatonic>${d}</diatonic>`}<chromatic>${score.transpose.chromatic}</chromatic></transpose>`);
+      }
+      out.push('</attributes>');
+    }
+    if (index === 0 && score.tempo) {
+      out.push(`<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${score.tempo}</per-minute></metronome></direction-type></direction>`);
+    }
+    if (bar.rehearsal) out.push(`<direction><direction-type><rehearsal>${bar.rehearsal}</rehearsal></direction-type></direction>`);
+    if (bar.boxed) out.push(`<direction><direction-type><words enclosure="rectangle">${bar.boxed}</words></direction-type></direction>`);
+    if (bar.words) out.push(`<direction><direction-type><words>${bar.words}</words></direction-type></direction>`);
+    if (bar.sound) out.push(`<direction><direction-type><words>jump</words></direction-type><sound ${bar.sound}="yes"/></direction>`);
+
+    // One eighth note per half beat, so a chord can sit on any half beat.
+    const chords = bar.chords ?? [];
+    const eighths = Math.round(quarters * 2);
+    const verses = Object.entries(bar.lyrics ?? {});
+    for (let e = 0; e < eighths; e += 1) {
+      for (const c of chords) if (Math.round((c.beat ?? 0) * 2) === e) out.push(harmony(c));
+      const words =
+        e % 2 === 0
+          ? verses.map(([verse, list]) => (list[e / 2] ? lyric(verse, list[e / 2], list[e / 2 - 1]) : '')).join('')
+          : '';
+      out.push(`<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type>${words}</note>`);
+    }
+    if (bar.backward || bar.endingStop) {
+      const ending = bar.endingStop ? `<ending number="${bar.endingStop}" type="stop"/>` : '';
+      const times = typeof bar.backward === 'number' ? ` times="${bar.backward}"` : '';
+      const repeat = bar.backward ? `<repeat direction="backward"${times}/>` : '';
+      out.push(`<barline location="right">${ending}${repeat}</barline>`);
+    }
+    return `<measure number="${index + 1}"${bar.implicit ? ' implicit="yes"' : ''}>${out.join('')}</measure>`;
+  });
+
+  const root = score.root ?? 'score-partwise';
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<${root} version="3.0">`,
+    score.title === undefined ? '' : `<work><work-title>${score.title}</work-title></work>`,
+    score.composer ? `<identification><creator type="composer">${score.composer}</creator></identification>` : '',
+    '<part-list><score-part id="P1"><part-name>Lead</part-name></score-part></part-list>',
+    `<part id="P1">${measures.join('')}</part>`,
+    `</${root}>`,
+  ].join('');
+}

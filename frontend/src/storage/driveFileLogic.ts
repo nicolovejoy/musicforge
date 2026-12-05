@@ -2,6 +2,7 @@ import { isWrittenFor } from '@/types/catalog';
 import {
   FOLDER_MIME, MF_FOLDER_NAME,
   type ChartIdentity, type DriveFileMeta, type PdfDetails, type StoredChart, type StoredDraft, type StoredFormat, type StoredKind, type StoredCatalogStatus,
+  type StoredSource,
 } from './driveTypes';
 
 function q(s: string): string {
@@ -18,10 +19,45 @@ export function rootFolderQuery(): string {
  * chart. A single id keeps the original one-clause spelling.
  */
 export function kindQuery(folderIds: string | readonly string[], kind: StoredKind): string {
+  return `${parentsClause(folderIds)} and appProperties has { key='mfKind' and value='${kind}' } and trashed = false`;
+}
+
+function parentsClause(folderIds: string | readonly string[]): string {
   const ids = typeof folderIds === 'string' ? [folderIds] : folderIds;
   const clauses = ids.map((id) => `'${q(id)}' in parents`);
-  const parents = clauses.length === 1 ? clauses[0] : `(${clauses.join(' or ')})`;
-  return `${parents} and appProperties has { key='mfKind' and value='${kind}' } and trashed = false`;
+  return clauses.length === 1 ? clauses[0] : `(${clauses.join(' or ')})`;
+}
+
+/**
+ * A score's source: the MusicXML file a score was imported from, kept beside
+ * it (MusicXML import, 2026-12-04). Tagged `mfKind: 'source'`, so neither
+ * `kindQuery(…, 'chart')` nor `metaToChart` ever takes it for a chart.
+ * `mfSourceOf` is the score's Drive file id, `mfSha256` the hash of the
+ * source's bytes as picked.
+ */
+export function sourceAppProperties(sourceOf: string, sha256: string): Record<string, string> {
+  return { mfKind: 'source', mfSourceOf: sourceOf, mfSha256: sha256 };
+}
+
+/** Every source across the roots, or with `sourceOf` the sources of one score. */
+export function sourceQuery(folderIds: readonly string[], sourceOf?: string): string {
+  const of = sourceOf === undefined ? '' : ` and appProperties has { key='mfSourceOf' and value='${q(sourceOf)}' }`;
+  return `${parentsClause(folderIds)} and appProperties has { key='mfKind' and value='source' }${of} and trashed = false`;
+}
+
+export function metaToSource(meta: DriveFileMeta): StoredSource | null {
+  const p = meta.appProperties ?? {};
+  if (p.mfKind !== 'source' || !p.mfSourceOf || !p.mfSha256) return null;
+  return { id: meta.id, fileName: meta.name, sourceOf: p.mfSourceOf, sha256: p.mfSha256, createdAt: meta.createdTime ?? '' };
+}
+
+/** The MIME type a source is uploaded as, by the picked file's extension. */
+export function sourceMimeType(fileName: string): string {
+  const ext = /\.([^.]+)$/.exec(fileName)?.[1].toLowerCase();
+  if (ext === 'mxl') return 'application/vnd.recordare.musicxml';
+  if (ext === 'musicxml') return 'application/vnd.recordare.musicxml+xml';
+  if (ext === 'xml') return 'application/xml';
+  return 'application/octet-stream';
 }
 
 const FORMATS: ReadonlySet<string> = new Set(['barstock', 'pdf-upload', 'lilypond']);
