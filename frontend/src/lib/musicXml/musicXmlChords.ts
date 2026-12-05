@@ -101,10 +101,10 @@ export function chordQuality(kind: string, degrees: Degree[]): { quality: string
 const QUALITY_SPELLINGS = new Map<string, string>(Object.entries({
   maj: '', M: '', '-': 'm', min: 'm', mi: 'm',
   '-7': 'm7', min7: 'm7', mi7: 'm7', '-6': 'm6', '-9': 'm9', '-11': 'm11',
-  M7: 'maj7', Maj7: 'maj7', ma7: 'maj7', 'Δ': 'maj7', 'Δ7': 'maj7', '^7': 'maj7',
+  M7: 'maj7', Maj7: 'maj7', ma7: 'maj7', 'Δ': 'maj7', 'Δ7': 'maj7', '△': 'maj7', '△7': 'maj7', '^7': 'maj7',
   'ø': 'm7b5', 'ø7': 'm7b5', '-7b5': 'm7b5', min7b5: 'm7b5',
   o: 'dim', '°': 'dim', o7: 'dim7', '°7': 'dim7', '+': 'aug', '+5': 'aug',
-  'm(maj7)': 'mM7', mMaj7: 'mM7', '-Δ7': 'mM7', 'mΔ7': 'mM7', 'm^7': 'mM7',
+  'm(maj7)': 'mM7', mMaj7: 'mM7', '-Δ7': 'mM7', 'mΔ7': 'mM7', '-△7': 'mM7', 'm△7': 'mM7', 'm^7': 'mM7',
   sus: 'sus4', '7sus': '7sus4',
 }));
 

@@ -82,6 +82,17 @@ function playedPasses(order: number[], repeats: FormRepeat[]): { n: number; pass
   return out;
 }
 
+/** Each note once: two chords in a bar can raise the same note (kind and values alike). */
+function uniqueNotes(notes: ImportNote[]): ImportNote[] {
+  const seen = new Set<string>();
+  return notes.filter((note) => {
+    const key = JSON.stringify(note);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): ImportedScore {
   const notes: ImportNote[] = [];
   const chromatic = score.transpose?.chromatic ?? 0;
@@ -160,11 +171,14 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
 
   // The chart keeps its first key (the chords are right either way). The first change of
   // concert key is noted; a new signature for an instrument change that keeps it is not.
-  const concertKey = (written: number, mode: string, tx: Transposition | null) => `${concertFifths(written, tx?.chromatic ?? 0)} ${mode}`;
-  const firstKey = concertKey(score.fifths, score.mode, score.transpose);
-  const keyChange = score.measures.find(
-    (m) => m.key && concertKey(m.key.fifths, m.key.mode, m.transpose === undefined ? score.transpose : m.transpose) !== firstKey,
-  );
+  // A signature with no mode is compared by its fifths alone: its mode is unknown.
+  const firstFifths = concertFifths(score.fifths, score.transpose?.chromatic ?? 0);
+  const keyChange = score.measures.find((m) => {
+    if (!m.key) return false;
+    const fifthsHere = concertFifths(m.key.fifths, (m.transpose === undefined ? score.transpose : m.transpose)?.chromatic ?? 0);
+    if (fifthsHere !== firstFifths) return true;
+    return !score.modeless && !m.key.modeless && m.key.mode !== score.mode;
+  });
   if (keyChange) notes.push({ kind: 'keyChange', bar: Math.max(1, keyChange.n) });
 
   const time = score.time ?? '4/4';
@@ -239,7 +253,8 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
   const notShown = new Set<string>();
   for (const line of body) {
     const hidden = HIDDEN_CHORD_LINE.exec(line);
-    if (!hidden || notShown.has(`${hidden[1]} ${hidden[2]}`)) continue;
+    // A no chord ("-") left out beside a real chord loses nothing.
+    if (!hidden || hidden[2] === '-' || notShown.has(`${hidden[1]} ${hidden[2]}`)) continue;
     notShown.add(`${hidden[1]} ${hidden[2]}`);
     notes.push({ kind: 'chordNotShown', bar: Number(hidden[1]), chord: hidden[2] });
   }
@@ -261,6 +276,6 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     time,
     part,
     barstock: [...head, '', ...comments, ...(comments.length > 0 ? [''] : []), ...body].join('\n'),
-    notes,
+    notes: uniqueNotes(notes),
   };
 }

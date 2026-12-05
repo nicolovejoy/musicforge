@@ -132,6 +132,15 @@ describe('musicXmlToBarstock', () => {
     expect(change.notes).toEqual([]);
   });
 
+  it('has no key note when a minor key is restated with no mode, or a key with no mode is restated as minor', () => {
+    const restated = convert({ title: 'Minor Restated', fifths: -3, mode: 'minor', bars: [{ chords: [{ root: 'C', kind: 'minor' }] }, { fifths: -3, noMode: true, chords: [{ root: 'G', kind: 'dominant' }] }] });
+    expect(restated.notes).toEqual([]);
+    const first = convert({ title: 'No Mode First', fifths: -3, noMode: true, bars: [{ chords: [{ root: 'C', kind: 'minor' }] }, { fifths: -3, mode: 'minor', chords: [{ root: 'G', kind: 'dominant' }] }] });
+    expect(first.notes).toEqual([]);
+    const changed = convert({ title: 'No Mode Change', fifths: -3, mode: 'minor', bars: [{ chords: [{ root: 'C', kind: 'minor' }] }, { fifths: -2, noMode: true, chords: [{ root: 'G', kind: 'dominant' }] }] });
+    expect(changed.notes).toEqual([{ kind: 'keyChange', bar: 2 }]);
+  });
+
   it('reads a part with no transposition that changes to Bb: the change holds from its bar', () => {
     const out = convert({
       title: 'Plain Then Bb',
@@ -151,6 +160,51 @@ describe('musicXmlToBarstock', () => {
     });
     expect(out.barstock).toContain('| D | G7 | D | G7 |');
     expect(out.notes).toEqual([{ kind: 'chordNotShown', bar: 1, chord: 'Dm' }]);
+  });
+
+  it('has no left-out note for a no chord that shares a beat with a chord', () => {
+    const out = convert({
+      title: 'No Chord Shares',
+      bars: [
+        { chords: [{ root: 'D' }, { root: null, text: 'N.C.' }] },
+        { chords: [{ root: 'G' }, { root: null, text: 'D7alt?' }] },
+      ],
+    });
+    expect(out.barstock).toContain('| D | G |');
+    expect(out.notes).toEqual([{ kind: 'chordTextNotRead', bar: 2, chord: 'D7alt?' }]);
+  });
+
+  it('raises a note once when two chords in one bar give the same note', () => {
+    const out = convert({
+      title: 'Two Polychords',
+      bars: [
+        {
+          chords: [
+            { root: 'Bb', kind: 'major-sixth', under: { root: 'G', kind: 'minor' } },
+            { root: 'C', kind: 'dominant', under: { root: 'D', kind: 'minor' }, beat: 2 },
+          ],
+        },
+      ],
+    });
+    expect(out.barstock).toContain('| Bb6 C7 |');
+    expect(out.notes).toEqual([{ kind: 'polychord', bar: 1 }]);
+  });
+
+  it('reads a text chord with a slash bass through a transposition: root and bass both move', () => {
+    const out = convert({
+      title: 'Text Slash',
+      fifths: 2,
+      transpose: { chromatic: -2, diatonic: -1 },
+      bars: [{ chords: [{ root: null, text: 'E-7/A' }] }],
+    });
+    expect(out.barstock).toContain('| Dm7/G |');
+    expect(out.notes).toEqual([{ kind: 'transposedPart', part: 'Bb' }]);
+  });
+
+  it('reads a degree marked as altered by the table: a seventh with its fifth lowered is 7b5', () => {
+    const out = convert({ title: 'Altered', bars: [{ chords: [{ root: 'G', kind: 'dominant', degrees: [[5, -1, 'alter']] }] }] });
+    expect(out.barstock).toContain('| G7b5 |');
+    expect(out.notes).toEqual([]);
   });
 
   it('writes a polychord as its upper chord, with its own bass only, and a note', () => {

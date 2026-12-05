@@ -50,6 +50,10 @@ describe('chordFromText', () => {
     expect(chordFromText('Bb-7')).toMatchObject({ step: 'B', alter: -1, quality: 'm7' });
     expect(chordFromText('F#ø')).toMatchObject({ step: 'F', alter: 1, quality: 'm7b5' });
     expect(chordFromText('CΔ7')).toMatchObject({ quality: 'maj7' });
+    expect(chordFromText('C△')).toMatchObject({ quality: 'maj7' });
+    expect(chordFromText('C△7')).toMatchObject({ quality: 'maj7' });
+    expect(chordFromText('Cm△7')).toMatchObject({ quality: 'mM7' });
+    expect(chordFromText('C-△7')).toMatchObject({ quality: 'mM7' });
     expect(chordFromText('G7(b9)')).toMatchObject({ quality: '7b9' });
     expect(chordFromText('E♭maj7/G')).toMatchObject({ step: 'E', alter: -1, quality: 'maj7', bass: { step: 'G', alter: 0 } });
   });

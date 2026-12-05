@@ -121,7 +121,24 @@ describe('scoreLines', () => {
       'Bar 6: a chord written as C7alt? could not be read and is left out',
       'Bar 7: a chord over another chord is written as the upper chord',
       'Bar 8: Dm falls on the same beat as another chord and is left out',
-      'The key changes at bar 9; the chart stays in C',
+      "The key changes at bar 9; the chart's key stays C",
+    ]);
+  });
+
+  it("shows a chord's text from the file as written, $ signs included, cut to 24 characters", () => {
+    const s = score({
+      notes: [
+        { kind: 'chordTextNotRead', bar: 2, chord: 'C$&$1' },
+        { kind: 'chordTextNotRead', bar: 3, chord: 'abcdefghijklmnopqrstuvwxyz' },
+        { kind: 'chordNotShown', bar: 4, chord: "D$'" },
+        { kind: 'chordSimplified', bar: 5, chord: 'E$`' },
+      ],
+    });
+    expect(scoreLines(s).slice(2)).toEqual([
+      'Bar 2: a chord written as C$&$1 could not be read and is left out',
+      'Bar 3: a chord written as abcdefghijklmnopqrstuvwx… could not be read and is left out',
+      "Bar 4: D$' falls on the same beat as another chord and is left out",
+      'Bar 5: a chord is written as E$`',
     ]);
   });
 

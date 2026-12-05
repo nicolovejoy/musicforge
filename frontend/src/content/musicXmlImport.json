@@ -19,7 +19,7 @@
     "chordTextNotRead": "Bar {bar}: a chord written as {chord} could not be read and is left out",
     "polychord": "Bar {bar}: a chord over another chord is written as the upper chord",
     "chordNotShown": "Bar {bar}: {chord} falls on the same beat as another chord and is left out",
-    "keyChange": "The key changes at bar {bar}; the chart stays in {key}"
+    "keyChange": "The key changes at bar {bar}; the chart's key stays {key}"
   },
   "notes": {
     "notMusicXml": "This file could not be read as MusicXML",

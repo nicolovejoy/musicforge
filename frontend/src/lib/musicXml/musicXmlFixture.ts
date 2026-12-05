@@ -42,6 +42,8 @@ export interface FixtureBar {
   /** A key signature that starts on this bar (not the first). */
   fifths?: number;
   mode?: 'major' | 'minor';
+  /** The key signature on this bar is written with no `<mode>`. */
+  noMode?: boolean;
   /** A transposition that starts on this bar (not the first): an instrument change. */
   transpose?: { chromatic: number; diatonic?: number; octave?: number };
   /** A transposition that starts partway through this bar, at `beat` quarter notes. */
@@ -53,6 +55,8 @@ export interface FixtureScore {
   composer?: string;
   fifths?: number;
   mode?: 'major' | 'minor';
+  /** The first key signature is written with no `<mode>`. */
+  noMode?: boolean;
   transpose?: { chromatic: number; diatonic?: number; octave?: number };
   tempo?: number;
   time?: [number, number];
@@ -113,7 +117,8 @@ export function musicXmlFixture(score: FixtureScore): string {
       if (index === 0) out.push(`<divisions>${DIVISIONS}</divisions>`);
       if (index === 0 || bar.fifths !== undefined) {
         const mode = (index === 0 ? score.mode : bar.mode ?? score.mode) ?? 'major';
-        out.push(`<key><fifths>${index === 0 ? score.fifths ?? 0 : bar.fifths}</fifths><mode>${mode}</mode></key>`);
+        const noMode = index === 0 ? score.noMode : bar.noMode;
+        out.push(`<key><fifths>${index === 0 ? score.fifths ?? 0 : bar.fifths}</fifths>${noMode ? '' : `<mode>${mode}</mode>`}</key>`);
       }
       if (index === 0 || bar.time) out.push(`<time><beats>${current[0]}</beats><beat-type>${current[1]}</beat-type></time>`);
       const transpose = index === 0 ? score.transpose : bar.transpose;

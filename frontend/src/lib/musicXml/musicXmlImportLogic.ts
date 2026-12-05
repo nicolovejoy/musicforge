@@ -73,17 +73,31 @@ export function scoreBarstockForSave(
   return [...head, ...lines.slice(headEnd)].join('\n');
 }
 
+/** The most characters of a file's own text a note shows. */
+const FILE_TEXT_SHOWN = 24;
+
+/** A file's text as a note shows it: cut with an ellipsis past FILE_TEXT_SHOWN characters. */
+function fileText(value: string): string {
+  const chars = [...value];
+  return chars.length > FILE_TEXT_SHOWN ? `${chars.slice(0, FILE_TEXT_SHOWN).join('')}…` : value;
+}
+
+/** A note's text with `{name}` filled in literally (a `$` in a value is not a replace pattern). */
+function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
+}
+
 function noteLine(note: ImportNote, score: Pick<ImportedScore, 'key' | 'time'>): string {
   const t = copy.readNotes;
   switch (note.kind) {
     case 'transposedPart':
       return t.transposedPart.replace('{part}', formatKey(note.part)).replace('{key}', formatKey(score.key));
     case 'chordSimplified':
-      return t.chordSimplified.replace('{bar}', String(note.bar)).replace('{chord}', note.chord);
+      return fill(t.chordSimplified, { bar: String(note.bar), chord: note.chord });
     case 'chordTextNotRead':
-      return t.chordTextNotRead.replace('{bar}', String(note.bar)).replace('{chord}', note.chord);
+      return fill(t.chordTextNotRead, { bar: String(note.bar), chord: fileText(note.chord) });
     case 'chordNotShown':
-      return t.chordNotShown.replace('{bar}', String(note.bar)).replace('{chord}', note.chord);
+      return fill(t.chordNotShown, { bar: String(note.bar), chord: note.chord });
     case 'timeChange':
       return t.timeChange.replace('{bar}', String(note.bar)).replace('{time}', score.time);
     case 'keyChange':

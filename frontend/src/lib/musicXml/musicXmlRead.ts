@@ -77,8 +77,9 @@ export interface ReadMeasure {
   /** The transposition in force on this bar, when it is not the part's (an instrument change);
    *  null for concert. Left out when it is the part's. */
   transpose?: Transposition | null;
-  /** A key signature that starts on this bar, after the first, as written for the part. */
-  key?: { fifths: number; mode: 'major' | 'minor' };
+  /** A key signature that starts on this bar, after the first, as written for the part.
+   *  `modeless` when it has no `<mode>` (its mode is then read as major). */
+  key?: { fifths: number; mode: 'major' | 'minor'; modeless?: true };
 }
 
 /** Written pitch plus this is concert. */
@@ -91,6 +92,8 @@ export interface ReadScore {
   /** The first key signature, as written for the part. */
   fifths: number;
   mode: 'major' | 'minor';
+  /** The first key signature has no `<mode>` (`mode` is then major). */
+  modeless?: true;
   /** The part's transposition: written pitch plus this is concert. Null for a concert part. */
   transpose: Transposition | null;
   time: string | null;
@@ -305,12 +308,15 @@ export function readMusicXml(doc: Document): ReadResult {
           if (key) {
             const fifths = boundedInt(num(kid(key, 'fifths')), 7);
             const mode = text(kid(key, 'mode')).toLowerCase() === 'minor' ? 'minor' : 'major';
+            const modeless = !text(kid(key, 'mode'));
             if (!keySeen) {
               keySeen = true;
               score.fifths = fifths;
               score.mode = mode;
+              if (modeless) score.modeless = true;
             } else {
               m.key = { fifths, mode };
+              if (modeless) m.key.modeless = true;
             }
           }
           const time = kid(child, 'time');
