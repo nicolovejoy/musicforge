@@ -27,7 +27,6 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'user1
 vi.mock('@/services/grooveSyncService', () => ({ getSessionLiveness: vi.fn(() => null) }));
 vi.mock('@/services/api', () => ({ api: { generatePDF: vi.fn() } }));
 vi.mock('@/services/usageBeacon', () => ({ sendTelemetry: vi.fn() }));
-vi.mock('@/services/derivedChartService', () => ({ fetchDerivedChart: vi.fn().mockResolvedValue(null) }));
 // A `file` in this set is one react-pdf cannot read: the mock calls onLoadError.
 const unreadableFiles = vi.hoisted(() => new Set<string>());
 vi.mock('react-pdf', () => ({

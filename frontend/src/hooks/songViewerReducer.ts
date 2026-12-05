@@ -42,8 +42,8 @@ export interface BarstockViewer {
   timeSignature: string | null;
   composer: string | null;
   ownerId?: string | null;
-  /** #267 P3: this chart came from the `derivedCharts` collection — machine
-   *  converted from the song's LilyPond source, read-only in the viewer. */
+  /** #267 P3: this chart is the chords view of a LilyPond song, projected from its
+   *  form file; read-only in the viewer. */
   derived?: boolean;
   /** #267 P3: the sheet-music viewer this chart was switched from. Present
    *  only on a derived chart opened through the chart switcher. SWITCH_TO_SHEET

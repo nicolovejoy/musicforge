@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 //
 // The form file of a Core, read for a Groove Sync follower (#1087): pending is
-// derived at render time, as useDerivedChartLookup does, so a caller acting on
-// it never sees a frame with the wrong answer.
+// derived at render time, so a caller acting on it never sees a frame with the
+// wrong answer.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor, cleanup } from '@testing-library/react';
 import { parseCoreForm, type CoreForm } from '@/lib/coreForm';

@@ -63,14 +63,6 @@ vi.mock('@/services/usageBeacon', () => ({
   sendTelemetry: (...args: unknown[]) => sendTelemetry(...args),
 }));
 
-// #272: the derivedCharts read behind a follower whose leader is on a LilyPond
-// song's derived chart. Mocked here (it talks to Firestore); the lookup rules
-// themselves are pinned in grooveSyncHelpers.test.ts + the shared fixtures.
-const fetchDerivedChart = vi.fn();
-vi.mock('@/services/derivedChartService', () => ({
-  fetchDerivedChart: (...args: unknown[]) => fetchDerivedChart(...args),
-}));
-
 // #1087: the on-device store a chords view reads its form from first (null by
 // default: no device library), and the one GET behind it.
 const mirrorValue: { current: ScoreMirror | null } = { current: null };
@@ -117,10 +109,7 @@ vi.mock('./Metronome', () => ({
 
 const mockedGeneratePDF = vi.mocked(api.generatePDF);
 
-// Default for every test: no derived chart exists (the pre-#272 world).
 beforeEach(() => {
-  fetchDerivedChart.mockReset();
-  fetchDerivedChart.mockResolvedValue(null);
   fetchForm.mockReset();
   fetchForm.mockResolvedValue(null);
   mirrorValue.current = null;
@@ -630,22 +619,10 @@ describe('GrooveSyncFollower and a leader on a LilyPond chart shown as chords (#
   // chords view. Until the follower reads the same form file (Phase 3) it opens
   // the PDF, even when an older derivedCharts doc exists: that doc is another chart.
   it('opens the PDF and never reads derivedCharts, even when a derived chart exists', async () => {
-    fetchDerivedChart.mockResolvedValue({
-      docId: '2026-06-01T22:16:31.034642Z-derived',
-      title: 'Blue Bossa',
-      chartContent: 'Title: Blue Bossa\nKey: C\n\n[Verse]\n| C | F |\nConverted lyrics here\n',
-      defaultKey: 'c',
-      composer: null,
-      tempoBpm: null,
-      timeSignature: null,
-      sourceSongId: '2026-06-01T22:16:31.034642Z',
-      warnings: [],
-    });
     setSession(makeBarstockSession());
     const { container } = render(<GrooveSyncFollower catalog={[lilypondCatalogSong]} />);
 
     await waitFor(() => expect(mockedGeneratePDF).toHaveBeenCalledTimes(1));
-    expect(fetchDerivedChart).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain('Converted lyrics');
   });
 
@@ -654,7 +631,6 @@ describe('GrooveSyncFollower and a leader on a LilyPond chart shown as chords (#
     render(<GrooveSyncFollower catalog={[lilypondCatalogSong]} />);
 
     await waitFor(() => expect(mockedGeneratePDF).toHaveBeenCalledTimes(1));
-    expect(fetchDerivedChart).not.toHaveBeenCalled();
   });
 });
 
@@ -1727,7 +1703,6 @@ describe('GrooveSyncFollower resolves by reference (#683)', () => {
       <GrooveSyncFollower catalog={[driveBlueBossa, hostedBlueBossaLy]} shelfReady />,
     );
     await waitFor(() => expect(mockedGeneratePDF).toHaveBeenCalledTimes(1));
-    expect(fetchDerivedChart).not.toHaveBeenCalled();
     expect(mockedGeneratePDF.mock.calls[0][0]).toBe('Blue Bossa');
     // The param gate is the resolved hosted entry's.
     expect(mockedGeneratePDF.mock.calls[0][7]).toEqual(expect.arrayContaining(['alternateChords']));
