@@ -60,7 +60,13 @@ export interface ReadMeasure {
   jump: boolean;
   /** A repeat count or an ending number on this bar was past MAX_PASSES and was clamped. */
   formClamped: boolean;
+  /** The transposition in force on this bar, when it is not the part's (an instrument change);
+   *  null for concert. Left out when it is the part's. */
+  transpose?: Transposition | null;
 }
+
+/** Written pitch plus this is concert. */
+export interface Transposition { chromatic: number; diatonic: number | null }
 
 export interface ReadScore {
   ok: true;
@@ -70,7 +76,7 @@ export interface ReadScore {
   fifths: number;
   mode: 'major' | 'minor';
   /** The part's transposition: written pitch plus this is concert. Null for a concert part. */
-  transpose: { chromatic: number; diatonic: number | null } | null;
+  transpose: Transposition | null;
   time: string | null;
   tempoBpm: number | null;
   measures: ReadMeasure[];
@@ -212,6 +218,10 @@ export function readMusicXml(doc: Document): ReadResult {
   let perQuarter = 1;
   let barLength: { n: number; d: number } | null = null;
   let keySeen = false;
+  // The part's transposition is the first one met; a later one (an instrument change)
+  // holds from its bar on.
+  let transposeSeen = false;
+  let transposeNow: Transposition | null = null;
   const measureEls = kids(part, 'measure');
   if (measureEls.length > MAX_MEASURES) return { ok: false, reason: 'notMusicXml' };
   const hasPickup = measureEls[0]?.getAttribute('implicit') === 'yes';
@@ -266,7 +276,7 @@ export function readMusicXml(doc: Document): ReadResult {
             if (score.time === null) score.time = m.time;
           }
           const transpose = kid(child, 'transpose');
-          if (transpose && score.transpose === null) {
+          if (transpose) {
             // A value that is not a finite number is taken as absent (num gives null).
             // Each piece is clamped as read, then the octaves are folded in: clamping the sum
             // would turn a contrabass part (a tone and two octaves down) into a concert one.
@@ -275,7 +285,11 @@ export function readMusicXml(doc: Document): ReadResult {
             const diatonicRead = num(kid(transpose, 'diatonic'));
             const diatonic = diatonicRead === null ? null : clamp(Math.round(diatonicRead), 14) + 7 * octaves;
             // Whole octaves (a guitar, a bass, a tenor voice) sound the written key: a concert part.
-            if (chromatic % 12 !== 0) score.transpose = { chromatic, diatonic };
+            transposeNow = chromatic % 12 !== 0 ? { chromatic, diatonic } : null;
+            if (!transposeSeen) {
+              transposeSeen = true;
+              score.transpose = transposeNow;
+            }
           }
           break;
         }
@@ -381,6 +395,11 @@ export function readMusicXml(doc: Document): ReadResult {
       const full = (barLength.n * 4 * perQuarter) / barLength.d;
       if (Math.abs(reached - full) > 1e-6 && reached < full) m.len = at(reached);
     }
+    const part = score.transpose;
+    const sameAsPart =
+      transposeNow === part ||
+      (transposeNow !== null && part !== null && transposeNow.chromatic === part.chromatic && transposeNow.diatonic === part.diatonic);
+    if (!sameAsPart) m.transpose = transposeNow;
     score.measures.push(m);
   });
 

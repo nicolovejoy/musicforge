@@ -7,7 +7,7 @@ import type { CoreForm, FormHarmony, FormMeasure } from '@/lib/coreForm';
 import { formToBarstock } from '@/lib/formProjectionLogic';
 import { chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
 import { readForm, type FormRepeat } from './musicXmlForm';
-import type { ReadHarmony, ReadScore } from './musicXmlRead';
+import type { ReadHarmony, ReadScore, Transposition } from './musicXmlRead';
 
 export type ImportNote =
   /** The file was a transposing part: `part` is its pitch ("Bb"), the chart is in concert. */
@@ -82,15 +82,17 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
   const part = score.transpose ? transposePitch('C', 0, chromatic, diatonic, true) : null;
   if (part) notes.push({ kind: 'transposedPart', part });
 
-  const concert = (step: string, alter: number) =>
-    score.transpose ? transposePitch(step, alter, chromatic, diatonic, flats) : pitchName(step, alter);
+  // Each bar is read with the transposition in force there: an instrument change mid-part
+  // moves the bars after it by the new one. Spelling follows the chart's key.
+  const concert = (step: string, alter: number, tx: Transposition | null) =>
+    tx ? transposePitch(step, alter, tx.chromatic, tx.diatonic, flats) : pitchName(step, alter);
 
-  const harmony = (h: ReadHarmony, bar: number): FormHarmony => {
+  const harmony = (h: ReadHarmony, bar: number, tx: Transposition | null = score.transpose): FormHarmony => {
     if (h.step === null) return { at: h.at, root: null, kind: 'none', text: 'N.C.' };
-    const root = concert(h.step, h.alter);
+    const root = concert(h.step, h.alter, tx);
     const { quality, exact } = chordQuality(h.kind, h.degrees);
     const out: FormHarmony = { at: h.at, root, kind: h.kind, text: quality };
-    if (h.bass) out.bass = concert(h.bass.step, h.bass.alter);
+    if (h.bass) out.bass = concert(h.bass.step, h.bass.alter, tx);
     const token = root + quality + (out.bass ? `/${out.bass}` : '');
     if (!exact) notes.push({ kind: 'chordSimplified', bar, chord: token });
     return out;
@@ -117,7 +119,8 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
       if (m.len !== null) out.len = m.len;
       return out;
     }
-    const out: FormMeasure = { n: m.n, harmony: m.harmonies.map((h) => harmony(h, m.n)), lyrics };
+    const tx = m.transpose === undefined ? score.transpose : m.transpose;
+    const out: FormMeasure = { n: m.n, harmony: m.harmonies.map((h) => harmony(h, m.n, tx)), lyrics };
     if (m.len !== null) out.len = m.len;
     return out;
   });

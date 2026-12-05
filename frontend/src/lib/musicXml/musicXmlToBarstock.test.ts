@@ -107,6 +107,27 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([{ kind: 'chordSimplified', bar: 2, chord: 'Em' }]);
   });
 
+  it('reads each bar with the transposition in force there: an A part that changes to Bb', () => {
+    const out = convert({
+      title: 'Clarinet Change',
+      fifths: -3,
+      transpose: { chromatic: -3, diatonic: -2 },
+      bars: [{ chords: [{ root: 'Eb' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, chords: [{ root: 'G' }] }],
+    });
+    expect(out).toMatchObject({ key: 'C', part: 'A', notes: [{ kind: 'transposedPart', part: 'A' }] });
+    expect(out.barstock).toContain('| C | F |');
+  });
+
+  it('reads a concert part that changes to Bb: the first bars stay as written', () => {
+    const out = convert({
+      title: 'Concert Then Bb',
+      transpose: { chromatic: 0 },
+      bars: [{ chords: [{ root: 'C' }] }, { fifths: 2, transpose: { chromatic: -2, diatonic: -1 }, chords: [{ root: 'A' }] }],
+    });
+    expect(out).toMatchObject({ key: 'C', part: null, notes: [] });
+    expect(out.barstock).toContain('| C | G |');
+  });
+
   it('reads degree spellings to their names, and a removed degree as removed', () => {
     const out = convert({
       title: 'Degrees',

@@ -33,6 +33,11 @@ export interface FixtureBar {
   quarters?: number;
   implicit?: boolean;
   sound?: string;
+  /** A key signature that starts on this bar (not the first). */
+  fifths?: number;
+  mode?: 'major' | 'minor';
+  /** A transposition that starts on this bar (not the first): an instrument change. */
+  transpose?: { chromatic: number; diatonic?: number };
 }
 
 export interface FixtureScore {
@@ -86,16 +91,18 @@ export function musicXmlFixture(score: FixtureScore): string {
       if (bar.forward) out.push('<barline location="left"><repeat direction="forward"/></barline>');
       out.push(...endings);
     }
-    if (index === 0 || bar.time) {
+    if (index === 0 || bar.time || bar.transpose || bar.fifths !== undefined) {
       out.push('<attributes>');
-      if (index === 0) {
-        out.push(`<divisions>${DIVISIONS}</divisions>`);
-        out.push(`<key><fifths>${score.fifths ?? 0}</fifths><mode>${score.mode ?? 'major'}</mode></key>`);
+      if (index === 0) out.push(`<divisions>${DIVISIONS}</divisions>`);
+      if (index === 0 || bar.fifths !== undefined) {
+        const mode = (index === 0 ? score.mode : bar.mode ?? score.mode) ?? 'major';
+        out.push(`<key><fifths>${index === 0 ? score.fifths ?? 0 : bar.fifths}</fifths><mode>${mode}</mode></key>`);
       }
-      out.push(`<time><beats>${current[0]}</beats><beat-type>${current[1]}</beat-type></time>`);
-      if (index === 0 && score.transpose) {
-        const d = score.transpose.diatonic;
-        out.push(`<transpose>${d === undefined ? '' : `<diatonic>${d}</diatonic>`}<chromatic>${score.transpose.chromatic}</chromatic></transpose>`);
+      if (index === 0 || bar.time) out.push(`<time><beats>${current[0]}</beats><beat-type>${current[1]}</beat-type></time>`);
+      const transpose = index === 0 ? score.transpose : bar.transpose;
+      if (transpose) {
+        const d = transpose.diatonic;
+        out.push(`<transpose>${d === undefined ? '' : `<diatonic>${d}</diatonic>`}<chromatic>${transpose.chromatic}</chromatic></transpose>`);
       }
       out.push('</attributes>');
     }
