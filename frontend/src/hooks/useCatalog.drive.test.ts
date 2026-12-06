@@ -10,7 +10,7 @@ vi.mock('@/services/api', () => ({ api: { getCatalog: vi.fn(async () => ({ songs
 
 const storage = vi.hoisted(() => ({
   status: 'connected' as string, version: 0, error: null, connect: vi.fn(), disconnect: vi.fn(), mutate: vi.fn(),
-  store: null as { listCharts: () => Promise<unknown[]> } | null,
+  store: null as { listCharts: () => Promise<unknown[]>; listCollections: () => Promise<unknown[]> } | null,
 }));
 vi.mock('@/contexts/StorageContext', () => ({ useStorage: () => storage }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'uid-1' } }) }));
@@ -28,7 +28,10 @@ import type { Instrument } from '@/types/catalog';
 // already hoists its instrument the same way.
 const instrument: Instrument = { id: 'piano', label: 'Piano', transposition: 'C', clef: 'treble' };
 
-const originalStore = { listCharts: vi.fn(async () => [{ id: 'f1', title: 'Blue Bossa', format: 'pdf-upload', createdAt: '', updatedAt: '' }]) };
+const originalStore = {
+  listCharts: vi.fn(async () => [{ id: 'f1', title: 'Blue Bossa', format: 'pdf-upload', createdAt: '', updatedAt: '' }]),
+  listCollections: vi.fn(async () => [] as unknown[]),
+};
 
 // Each test mutates `storage` in place (that's how these mocks simulate a
 // live status/store change without remounting StorageContext); reset it so
@@ -133,7 +136,7 @@ describe('useCatalog with Drive', () => {
     it('is false while a new store\'s first listing is in flight', async () => {
       const { result, rerender } = renderHook(() => useCatalog(instrument));
       await waitFor(() => expect(result.current.driveListed).toBe(true));
-      storage.store = { listCharts: vi.fn(() => new Promise<unknown[]>(() => {})) };
+      storage.store = { listCharts: vi.fn(() => new Promise<unknown[]>(() => {})), listCollections: vi.fn(async () => [] as unknown[]) };
       rerender();
       expect(result.current.driveListed).toBe(false);
     });

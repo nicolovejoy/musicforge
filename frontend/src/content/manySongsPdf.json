@@ -1,0 +1,3 @@
+{
+  "versionPages": { "one": "p. {first}", "many": "pp. {first}–{last}" }
+}

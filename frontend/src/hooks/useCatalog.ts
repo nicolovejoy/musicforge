@@ -7,7 +7,7 @@ import { useFirestoreCatalogSource } from './useFirestoreCatalogSource';
 import { useStorage } from '@/contexts/StorageContext';
 import { useAuth } from '../contexts/AuthContext';
 import { mergeCatalog } from '@/storage/catalogMergeLogic';
-import type { StoredChart } from '@/storage/driveTypes';
+import type { StoredChart, StoredCollection } from '@/storage/driveTypes';
 import { syncMirror } from '@/storage/mirrorSync';
 import { takeMirrorWrites } from '@/storage/mirrorWrites';
 import { useScoreMirror } from '@/contexts/MirrorContext';
@@ -47,6 +47,8 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
   const mirror = useScoreMirror();
   const renderSwitch = useRenderSwitch();
   const [driveCharts, setDriveCharts] = useState<StoredChart[]>([]);
+  // The PDFs with many songs, listed beside the charts; each entry is a row. Never fed to the mirror sync.
+  const [driveCollections, setDriveCollections] = useState<StoredCollection[]>([]);
   // #476: a failed list used to be console-only, so Browse silently showed none
   // of the user's charts. Keep the last-known list, expose the failure, and let
   // the user retry without a full reload.
@@ -88,6 +90,7 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
       // catalog down to just the shared charts on a blip.
       if (storageStatus === 'disconnected' || storageStatus === 'unconfigured') {
         setDriveCharts([]); // eslint-disable-line react-hooks/set-state-in-effect -- reset when Drive goes away (unreported while the route fetch lived in this hook)
+        setDriveCollections([]);
       }
       // #491: whenever the store goes away — for any reason, including
       // 'error' — a stale list failure from before it went away must not
@@ -101,8 +104,13 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     // This uid's signal, taken now: a list that answers after a sign-out
     // syncs under the aborted signal, so it fetches nothing.
     const signal = mirrorSyncAbort.current?.signal;
-    store.listCharts()
-      .then((charts) => { if (!cancelled) { setDriveCharts(charts); setDriveListError(null); setListedStore(store); if (mirror) {
+    // A failed collections list costs only those rows: the charts still show, with no banner.
+    const collections = store.listCollections().catch((err: unknown) => {
+      console.warn('Failed to list Drive collections:', err);
+      return [] as StoredCollection[];
+    });
+    Promise.all([store.listCharts(), collections])
+      .then(([charts, held]) => { if (!cancelled) { setDriveCharts(charts); setDriveCollections(held); setDriveListError(null); setListedStore(store); if (mirror) {
         // The keys go into the log even when this listing was replaced
         // meanwhile: the mirror holds those scores and no later sync fetches
         // them again. They are dropped only when the mirror itself is no
@@ -141,8 +149,8 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
 
   const catalog = useMemo(
     // On the render-on-device switch, a Drive score wins over the hosted row for the same chart id.
-    () => mergeCatalog(hostedRows, driveCharts, user?.uid ?? '', { driveWins: renderSwitch }),
-    [hostedRows, driveCharts, user, renderSwitch]
+    () => mergeCatalog(hostedRows, driveCharts, user?.uid ?? '', { driveWins: renderSwitch, collections: driveCollections }),
+    [hostedRows, driveCharts, driveCollections, user, renderSwitch]
   );
 
   // Compute available letters from catalog for alphabet sidebar

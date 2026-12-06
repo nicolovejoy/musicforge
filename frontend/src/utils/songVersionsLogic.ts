@@ -1,4 +1,5 @@
 import copy from '@/content/songVersions.json';
+import pagesCopy from '@/content/manySongsPdf.json';
 import { isUploadedPdfSong, type Instrument, type SongSummary } from '@/types/catalog';
 import { chartPublisher, isDriveSongId } from '@/types/chartRef';
 import { looseTitleKey } from '@/utils/importGuessLogic';
@@ -131,7 +132,15 @@ function whoseWord(row: SongSummary, reader: Reader): string {
 export function versionLine(row: SongSummary, instrument: Instrument, reader: Reader): string {
   const kind = versionKind(row);
   const key = kind === 'score' ? displayKeyWithMode(row.default_key || 'c', instrument) : pdfRowKeyLabel(row, instrument);
-  return [copy.kind[kind], key, whoseWord(row, reader)].filter((p): p is string => p !== null).join(' · ');
+  return [copy.kind[kind], key, whoseWord(row, reader), pagesWord(row)].filter((p): p is string => p !== null).join(' · ');
+}
+
+/** "p. 7" or "pp. 7–12" for one song of a PDF with many songs; null for any other row. */
+function pagesWord(row: SongSummary): string | null {
+  const r = row.pdf_pages;
+  if (!r) return null;
+  const line = r.first === r.last ? pagesCopy.versionPages.one : pagesCopy.versionPages.many;
+  return line.replace('{first}', String(r.first)).replace('{last}', String(r.last));
 }
 
 /** The search overlay's text for a version of a song with two or more: "Score · G · Catalog", "PDF · F · B♭ part · Yours". */

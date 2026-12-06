@@ -1,9 +1,9 @@
 import type { SongSummary } from '@/types/catalog';
-import type { StoredChart } from './driveTypes';
+import type { CollectionEntry, StoredChart, StoredCollection } from './driveTypes';
 import { parseHeaderFields } from '@/lib/chartParser';
 import { foldQuotes, stripDiacritics, stripLeadingArticle, stripLeadingParenthetical } from '@/utils/textNormalize';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
-import { driveSongId } from '@/types/chartRef';
+import { collectionEntrySongId, driveSongId } from '@/types/chartRef';
 import { readHeaderField } from '@/lib/barstockHeaderLogic';
 
 /**
@@ -83,6 +83,34 @@ export function storedChartToSummary(chart: StoredChart, uid: string): SongSumma
 }
 
 /**
+ * One song of a PDF with many songs as a shelf row: a `pdf-upload` row on the
+ * collection's PDF, its pages named by `pdf_pages` and its id by the page range
+ * (`drv:<file id>#p<first>-<last>`). The chart identity and the PDF's hash are
+ * the entry's chart id and the file's hash.
+ */
+export function collectionEntryToSummary(c: StoredCollection, e: CollectionEntry, uid: string): SongSummary {
+  return {
+    title: e.title,
+    song_id: collectionEntrySongId(c.id, { first: e.first, last: e.last }),
+    owner_id: uid,
+    available_params: [],
+    has_lyrics: false,
+    format: 'pdf-upload',
+    pdf_file_id: c.id,
+    default_key: e.key ?? '',
+    ...(e.composer ? { composer: e.composer } : {}),
+    ...(e.writtenFor ? { written_for: e.writtenFor } : {}),
+    ...(e.chartId ? { chart_id: e.chartId } : {}),
+    ...(c.sha256 ? { chart_sha256: c.sha256 } : {}),
+    ...(c.createdAt ? { added_at: c.createdAt } : {}),
+    pdf_pages: { first: e.first, last: e.last },
+    collection_id: c.id,
+    collection_title: c.title,
+    collection_entry_id: e.id,
+  };
+}
+
+/**
  * The hosted row's catalog fields a Drive row takes over when Drive wins: what
  * a Core alone cannot say (the wrapper's base octave, the song options Eric's
  * wrapper offers, the lyrics flag, tempo and time, the note range, the
@@ -137,9 +165,10 @@ export function mergeCatalog(
   apiSongs: SongSummary[],
   driveCharts: StoredChart[],
   uid: string,
-  opts?: { driveWins?: boolean },
+  opts?: { driveWins?: boolean; collections?: readonly StoredCollection[] },
 ): SongSummary[] {
-  if (driveCharts.length === 0) return apiSongs;
+  const collections = opts?.collections ?? [];
+  if (driveCharts.length === 0 && collections.length === 0) return apiSongs;
   const driveIds = opts?.driveWins
     ? new Set(driveCharts.filter((c) => c.format === 'lilypond' && c.chartId).map((c) => c.chartId))
     : null;
@@ -161,6 +190,8 @@ export function mergeCatalog(
     const twin = candidates.find((t) => t.title === c.title) ?? candidates[0];
     return withHostedTwin(row, twin);
   });
-  const merged = [...hosted, ...driveRows];
+  // Each song of a PDF with many songs is a Drive row too; none is a LilyPond twin.
+  const entryRows = collections.flatMap((c) => c.entries.map((e) => collectionEntryToSummary(c, e, uid)));
+  const merged = [...hosted, ...driveRows, ...entryRows];
   return merged.sort((a, b) => titleSortKey(a.title).localeCompare(titleSortKey(b.title)));
 }
