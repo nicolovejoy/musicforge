@@ -8,6 +8,8 @@ export interface FixtureChord {
   /** Degrees as [value, alter], or [value, alter, degree-type] ("add" when left out). */
   degrees?: ([number, number] | [number, number, 'add' | 'alter' | 'subtract'])[];
   bass?: string;
+  /** The content of `<inversion>`: 1 for first inversion; a string to write one that is no number. */
+  inversion?: number | string;
   /** Quarter notes from the bar's start. */
   beat?: number;
   /** A chord written as a scale number (`<numeral>`) in place of a root. */
@@ -76,8 +78,9 @@ function harmony(c: FixtureChord): string {
     return `<harmony><numeral><numeral-root>${c.numeral}</numeral-root></numeral><kind>${c.kind ?? 'major'}</kind></harmony>`;
   }
   if (c.function !== undefined) return `<harmony><function>${c.function}</function><kind>${c.kind ?? 'none'}</kind></harmony>`;
+  const inversion = c.inversion === undefined ? '' : `<inversion>${c.inversion}</inversion>`;
   if (c.root === null && c.text !== undefined) {
-    return `<harmony><root><root-step text="">C</root-step></root><kind text="${c.text}">none</kind></harmony>`;
+    return `<harmony><root><root-step text="">C</root-step></root><kind text="${c.text}">none</kind>${inversion}</harmony>`;
   }
   // No chord with no shown text: a harmony with no root at all.
   const root = c.root === null ? '' : pitch('root', c.root);
@@ -90,7 +93,7 @@ function harmony(c: FixtureChord): string {
     ? `${pitch('root', c.under.root)}<kind>${c.under.kind ?? 'major'}</kind>${c.under.bass ? pitch('bass', c.under.bass) : ''}`
     : '';
   const open = c.under ? '<harmony arrangement="vertical">' : '<harmony>';
-  return `${open}${root}${kindOpen}${kind}</kind>${c.bass ? pitch('bass', c.bass) : ''}${degrees}${under}</harmony>`;
+  return `${open}${root}${kindOpen}${kind}</kind>${inversion}${c.bass ? pitch('bass', c.bass) : ''}${degrees}${under}</harmony>`;
 }
 
 function lyric(verse: string, syllable: string, previous: string | undefined): string {

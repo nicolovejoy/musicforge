@@ -98,6 +98,8 @@ function noteLine(note: ImportNote, score: Pick<ImportedScore, 'key' | 'time'>):
       return fill(t.chordTextNotRead, { bar: String(note.bar), chord: fileText(note.chord) });
     case 'chordNotShown':
       return fill(t.chordNotShown, { bar: String(note.bar), chord: note.chord });
+    case 'inversionNotRead':
+      return fill(t.inversionNotRead, { bar: String(note.bar), chord: note.chord });
     case 'timeChange':
       return t.timeChange.replace('{bar}', String(note.bar)).replace('{time}', score.time);
     case 'keyChange':

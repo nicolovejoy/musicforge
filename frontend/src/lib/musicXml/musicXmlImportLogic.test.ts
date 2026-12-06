@@ -104,6 +104,7 @@ describe('scoreLines', () => {
         { kind: 'polychord', bar: 7 },
         { kind: 'chordNotShown', bar: 8, chord: 'Dm' },
         { kind: 'keyChange', bar: 9 },
+        { kind: 'inversionNotRead', bar: 10, chord: 'Gsus4' },
       ],
     });
     expect(scoreLines(s)).toEqual([
@@ -122,6 +123,7 @@ describe('scoreLines', () => {
       'Bar 7: a chord over another chord is written as the upper chord',
       'Bar 8: Dm falls on the same beat as another chord and is left out',
       "The key changes at bar 9; the chart's key stays C",
+      'Bar 10: the inversion of Gsus4 could not be read; it is written in root position',
     ]);
   });
 

@@ -29,6 +29,10 @@ export interface ReadHarmony {
   kind: string;
   degrees: ReadDegree[];
   bass: { step: string; alter: number } | null;
+  /** `<inversion>` on a chord with no bass: 1 for first inversion, and so on; null when it
+   *  is written but is no whole number from 1. Left out for root position (0 or absent)
+   *  and when the chord has a bass, which wins. */
+  inversion?: number | null;
   /** Written as a scale number or a function (`<numeral>`, `<function>`) in place of a root: not read. */
   numeral?: true;
   /** A chord written as text (kind `none`, its shown text not N.C.): `step` is null and the
@@ -230,6 +234,11 @@ function readHarmony(el: Element, at: string): ReadHarmony {
     }),
     bass: /^[A-G]$/.test(bassStep) ? { step: bassStep, alter: boundedInt(num(kid(bass, 'bass-alter')), 2) } : null,
   };
+  const inversionEl = first('inversion');
+  if (inversionEl && !out.bass) {
+    const inversion = num(inversionEl);
+    if (inversion !== 0) out.inversion = inversion !== null && Number.isInteger(inversion) && inversion > 0 ? inversion : null;
+  }
   if (!root && (first('numeral') || first('function'))) out.numeral = true;
   if (groups.length > 1) out.polychord = true;
   if (kind === 'none' && shown && !NO_CHORD_TEXT.test(shown)) {

@@ -5,7 +5,7 @@
 
 import type { CoreForm, FormHarmony, FormMeasure } from '@/lib/coreForm';
 import { formToBarstock } from '@/lib/formProjectionLogic';
-import { chordFromText, chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
+import { chordFromText, chordQuality, concertFifths, inversionBass, keyName, pitchName, transposePitch } from './musicXmlChords';
 import { readForm, type FormRepeat } from './musicXmlForm';
 import type { ReadHarmony, ReadScore, Transposition } from './musicXmlRead';
 
@@ -33,7 +33,9 @@ export type ImportNote =
   /** Two chords fell on one beat (two voices or staves): `chord` is the one left out. */
   | { kind: 'chordNotShown'; bar: number; chord: string }
   /** The key changes here (the first change only); the chart keeps the first key. */
-  | { kind: 'keyChange'; bar: number };
+  | { kind: 'keyChange'; bar: number }
+  /** A chord's inversion named no bass note: `chord` is written in root position. */
+  | { kind: 'inversionNotRead'; bar: number; chord: string };
 
 export interface ImportedScore {
   title: string | null;
@@ -109,6 +111,24 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
   const concert = (step: string, alter: number, tx: Transposition | null) =>
     tx ? transposePitch(step, alter, tx.chromatic, tx.diatonic, flats) : pitchName(step, alter);
 
+  // A chord with an inversion and no bass takes the bass the inversion names: a note of the
+  // chord as it is written, moved to concert with it, a doubled accidental respelled. Where
+  // it names none, or the chord was written more simply than the file has it, the chord
+  // stays in root position with a note.
+  const invert = (
+    out: FormHarmony,
+    h: ReadHarmony,
+    written: { step: string; alter: number; quality: string; exact: boolean },
+    bar: number,
+    tx: Transposition | null,
+  ) => {
+    if (h.inversion === undefined || out.bass) return;
+    const bass =
+      written.exact && h.inversion !== null ? inversionBass(written.step, written.alter, written.quality, h.inversion) : null;
+    if (bass) out.bass = transposePitch(bass.step, bass.alter, tx?.chromatic ?? 0, tx ? tx.diatonic : 0, flats);
+    else notes.push({ kind: 'inversionNotRead', bar, chord: `${out.root ?? ''}${written.quality}` });
+  };
+
   const harmony = (h: ReadHarmony, bar: number, tx: Transposition | null = score.transpose): FormHarmony => {
     if (h.polychord) notes.push({ kind: 'polychord', bar });
     if (h.step === null && h.text !== undefined) {
@@ -121,6 +141,7 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
       }
       const out: FormHarmony = { at: h.at, root: concert(named.step, named.alter, tx), kind: named.kind, text: named.quality };
       if (named.bass) out.bass = concert(named.bass.step, named.bass.alter, tx);
+      invert(out, h, { step: named.step, alter: named.alter, quality: named.quality, exact: true }, bar, tx);
       return out;
     }
     if (h.step === null) return { at: h.at, root: null, kind: 'none', text: 'N.C.' };
@@ -136,6 +157,7 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
     if (h.bass) out.bass = concert(h.bass.step, h.bass.alter, tx);
     const token = root + quality + (out.bass ? `/${out.bass}` : '');
     if (!exact) notes.push({ kind: 'chordSimplified', bar, chord: token });
+    invert(out, h, { step: h.step, alter: h.alter, quality, exact }, bar, tx);
     return out;
   };
 
