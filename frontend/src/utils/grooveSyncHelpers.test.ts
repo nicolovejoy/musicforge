@@ -1348,3 +1348,35 @@ describe('songSeq in equality and identity (#1073)', () => {
     });
   });
 });
+
+describe('sharedSongIdentity: one song of a PDF with many songs', () => {
+  const entry = (pages: string | undefined, extra: Partial<SharedSong> = {}): SharedSong => ({
+    title: 'Wave', concertKey: 'c', source: 'pdf', version: 'h', userHeld: true, ...(pages ? { pages } : {}), ...extra,
+  });
+
+  it('two songs of one PDF with the same title and no chart id are two songs', () => {
+    expect(isSameSharedSong(entry('1-6'), entry('7-12'))).toBe(false);
+    expect(isSameSharedSong(entry('7-12'), entry('7-12', { currentPage: 3 }))).toBe(true);
+  });
+
+  it('with chart ids they also differ by pages', () => {
+    expect(isSameSharedSong(entry('1-6', { chartId: 'nico/wave' }), entry('7-12', { chartId: 'nico/wave' }))).toBe(false);
+  });
+
+  it('the page range is appended after the identity a share without pages has, which is unchanged', () => {
+    expect(sharedSongIdentity(entry(undefined))).toBe('\u0000Wave\u0000held\u0000h');
+    expect(sharedSongIdentity(entry('7-12'))).toBe('\u0000Wave\u0000held\u0000h\u0000p7-12');
+    expect(sharedSongIdentity(entry(undefined, { chartId: 'nico/wave' }))).toBe('nico/wave\u0000Wave\u0000held');
+    expect(sharedSongIdentity(entry('7-12', { chartId: 'nico/wave' }))).toBe('nico/wave\u0000Wave\u0000held\u0000p7-12');
+  });
+});
+
+describe('sharedSongEqual: the page range of one song of a PDF with many songs', () => {
+  const entry = (extra: Partial<SharedSong> = {}): SharedSong => ({ title: 'Wave', concertKey: 'c', source: 'pdf', version: 'h', ...extra });
+  it('tells shares apart by pages, and absent equals absent', () => {
+    expect(sharedSongEqual(entry({ pages: '1-6' }), entry({ pages: '7-12' }))).toBe(false);
+    expect(sharedSongEqual(entry({ pages: '7-12' }), entry())).toBe(false);
+    expect(sharedSongEqual(entry({ pages: '7-12' }), entry({ pages: '7-12' }))).toBe(true);
+    expect(sharedSongEqual(entry(), entry())).toBe(true);
+  });
+});

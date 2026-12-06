@@ -7,7 +7,7 @@ import type { Setlist } from '@/types/setlist';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
 import type { ChartRendition } from '@/types/chartRendition';
 import { encodeSetlistItemPatch, projectForCarrier, stripCatalogTempo, type CatalogTempo } from '@/types/renditionCodec';
-import { resolveAddedSetlist, type AddedSetlist } from './addToSetlistLogic';
+import { addToSetlistInput, resolveAddedSetlist, type AddedSetlist } from './addToSetlistLogic';
 import { copiedSetlistName } from '@/utils/setlistNaming';
 import { describeSetlistWriteFailure } from './setlistWriteErrorLogic';
 import { useDialogChrome } from '@/hooks/useDialogChrome';
@@ -33,6 +33,8 @@ interface AddToSetlistModalProps {
   pdfSha256?: string;
   /** An uploaded PDF's own key in API form, when known. The rendition stores no key for a PDF; this is what a score standing in for it opens in. */
   pdfKey?: string;
+  /** A song's pages of a PDF with many songs (`7-12`), when known; stored beside the file hash. */
+  pdfPages?: string;
   /** The viewer's whole rendition — key, octave, tempo, time signature,
    *  lyrics language, chart options — as the item should store it (leak 4). */
   rendition: ChartRendition;
@@ -62,6 +64,7 @@ export function AddToSetlistModal({
   chartId,
   pdfSha256,
   pdfKey,
+  pdfPages,
   rendition,
   catalogTempo,
   currentSetlist,
@@ -116,24 +119,7 @@ export function AddToSetlistModal({
     setError(null);
     setAddingToId(setlistId);
     try {
-      await addItem(setlistId, {
-        songTitle,
-        songID: songID ?? null,
-        ...(chartId ? { chartId } : {}),
-        ...(pdfSha256 ? { pdfSha256 } : {}),
-        ...(pdfKey ? { pdfKey } : {}),
-        // Leak 4: the whole rendition the viewer shows, projected to the
-        // fields a setlist item carries (types/renditionCodec.ts), minus a
-        // tempo that is just the song default. #240: the barstock viewer's
-        // key is chart form; normalize at the write site.
-        rendition: projectForCarrier(
-          stripCatalogTempo(
-            { ...rendition, title: songTitle, concertKey: normalizeKeyToApi(rendition.concertKey) },
-            catalogTempo ?? {},
-          ),
-          'setlistItem',
-        ),
-      });
+      await addItem(setlistId, addToSetlistInput({ songTitle, songID, chartId, pdfSha256, pdfKey, pdfPages, rendition, catalogTempo }));
     } catch (err) {
       console.error('Failed to add to setlist:', err);
       setError(describeSetlistWriteFailure(err, 'add'));

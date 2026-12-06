@@ -619,3 +619,30 @@ describe('standInOpenKey', () => {
     expect(standInOpenKey({ concertKey: 'gm' }, s({ ...pdf, default_key: '' }))).toBeNull();
   });
 });
+
+describe('pdfByHash: one song of a PDF with many songs', () => {
+  const entry = (title: string, first: number, last: number): SongSummary => s({
+    title, song_id: `drv:abc#p${first}-${last}`, format: 'pdf-upload', pdf_file_id: 'abc', default_key: '',
+    chart_sha256: 'h', pdf_pages: { first, last }, collection_id: 'abc',
+  });
+  const first = entry('All of Me', 1, 6);
+  const second = entry('Wave', 7, 12);
+
+  it("a share with pages picks the follower's entry of those bytes and that range", () => {
+    for (const shelf of [[first, second], [second, first]]) {
+      expect(pdfByHash({ source: 'pdf', version: 'h', title: 'Wave', pages: '7-12' }, shelf)).toMatchObject({ entry: second });
+    }
+    expect(pdfByHash({ source: 'pdf', version: 'h', title: 'Wave', pages: '1-6' }, [first, second])).toMatchObject({ entry: first });
+    expect(pdfByHash({ source: 'pdf', version: 'h', title: 'Wave', pages: '13-14' }, [first, second])).toBeNull();
+  });
+
+  it('a share without pages never picks an entry', () => {
+    expect(pdfByHash({ source: 'pdf', version: 'h', title: 'Wave' }, [first, second])).toBeNull();
+  });
+
+  it('resolveFollowerChart opens the entry of the leader\'s range', () => {
+    // The range wins over the title: the leader's song is pages 1-6, whatever the follower's shelf calls it.
+    const leaderSong = song({ title: 'Wave', source: 'pdf', version: 'h', userHeld: true, pages: '1-6' });
+    expect(outcome(resolveFollowerChart(leaderSong, [second, first], true))).toBe('drive-pdf drv:abc#p1-6 (drive:pdf)');
+  });
+});

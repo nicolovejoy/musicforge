@@ -205,6 +205,13 @@ describe('Add to Setlist for an uploaded PDF (#708)', () => {
     expect((call[1] as { rendition: { concertKey: string } }).rendition.concertKey).toBe('');
   });
 
+  it('the row stores the page range App hands the viewer for a song of a PDF with many songs', () => {
+    const call = addFromViewer(
+      <PDFViewer pdfUrl="blob:test" metadata={UPLOADED_METADATA} pdfSha256="sha-f1" pdfPages="7-12" onClose={vi.fn()} />,
+    );
+    expect(call[1]).toMatchObject({ pdfSha256: 'sha-f1', pdfPages: '7-12' });
+  });
+
   it('control: a score is handed no hash, and its row stores none', () => {
     const call = addFromViewer(<PDFViewer pdfUrl="blob:test" metadata={STANDARD_METADATA} onClose={vi.fn()} />);
     expect(call[1]).not.toHaveProperty('pdfSha256');

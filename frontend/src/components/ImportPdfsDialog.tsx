@@ -7,9 +7,13 @@
 // asks no "written for" (a score is in concert), shows what it becomes and its reading notes, and is saved as a BarStock
 // chart with the file kept beside it (ChartStore.saveScoreWithSource). The sources already kept are listed once, before
 // any score is read, so a file imported before is left out.
+// A PDF with many songs (books Task 11): its row lists the songs its outline gives, each with a title and its pages, a
+// switch to import it as one chart instead, and the offer of a setlist in the PDF's order. The queue saves it; once the
+// queue ends, App's `makeSetlist` makes each setlist asked for, and a failure marks its saved row.
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
+import manySongsCopy from '@/content/manySongsPdf.json';
 import { useStorage } from '@/contexts/StorageContext';
 import { useImportQueue } from '@/hooks/useImportQueue';
 import { useImportReading, useScoreReading } from '@/hooks/useImportReading';
@@ -17,11 +21,15 @@ import { usePublisher } from '@/hooks/usePublisher';
 import { scoreLines } from '@/lib/musicXml/musicXmlImportLogic';
 import type { ReadResult } from '@/services/importGuess';
 import type { ScoreReadResult } from '@/services/scoreImportReading';
-import type { StoredSource } from '@/storage/driveTypes';
+import type { StoredCollection, StoredSource } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
+import { collectionSetlistOffer, makesSetlist } from '@/utils/collectionSetlistLogic';
 import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
 import {
   catalogTitleIndex,
+  entryNoteLine,
+  droppedLine,
+  entryNotes,
   heldChartsOfShelf,
   importItemsOf,
   importColumns,
@@ -36,13 +44,16 @@ import {
   reviewReducer,
   reviewSummary,
   rowNotes,
+  type CollectionEntryDraft,
   type DraftField,
+  type EntryNote,
   type GuessMark,
   type ReviewRow,
   type RowNote,
 } from '@/utils/importReviewLogic';
 import { PAGE_KEY_CHOICES, WRITTEN_FOR_VALUES, writtenForDefault } from '@/utils/pdfDetailsLogic';
 import { Modal } from './Modal';
+import { ToggleSwitch } from './ToggleSwitch';
 
 const NOOP = () => {};
 const NO_SOURCES: readonly StoredSource[] = [];
@@ -78,13 +89,25 @@ const BUTTON_SECONDARY =
 const BUTTON_PRIMARY =
   'min-h-11 px-4 bg-accent-tint text-ink-strong border-2 border-line rounded-none font-medium disabled:opacity-50';
 
-export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, onClose }: {
+/** What a collection row's songs and choices send back to the review reducer. */
+interface CollectionHandlers {
+  onEntryEdit: (entryKey: string, field: 'title' | 'first' | 'last', value: string) => void;
+  onEntrySkip: (entryKey: string) => void;
+  onEntryInclude: (entryKey: string) => void;
+  onAsOne: (asOne: boolean) => void;
+  onMakeSetlist: (on: boolean) => void;
+}
+
+export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, makeSetlist, onClose }: {
   files: readonly File[];
   instrument: Instrument | null;
   /** App's merged catalog: the person's Drive rows are the duplicate check's held charts. */
   shelf: readonly SongSummary[];
   hostedRows: readonly SongSummary[];
   takenChartIds: ReadonlySet<string>;
+  /** Makes the setlist of a saved PDF with many songs, in its page order (App, through the setlist context); rejects
+   *  when it could not. */
+  makeSetlist: (collection: StoredCollection) => Promise<void>;
   onClose: () => void;
 }) {
   const { store, mutate } = useStorage();
@@ -151,13 +174,34 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   const filesByRow = useMemo(() => new Map(state.rows.map((r) => [r.id, r.file])), [state.rows]);
   const queue = useImportQueue(filesByRow, {
     listCharts: () => (store ? store.listCharts() : Promise.reject(new Error('Storage is not connected'))),
+    listCollections: () => (store ? store.listCollections() : Promise.reject(new Error('Storage is not connected'))),
     upload: (t, f, i, o) => mutate((s) => s.uploadPdf(t, f, i, o)),
     saveScore: (input, o) => mutate((s) => s.saveScoreWithSource(input, o)),
+    saveCollection: (input) => mutate((s) => s.saveCollection(input)),
     ...(publisher && !publisherLoading ? { publisherSlug: publisher.slug } : {}),
     takenChartIds,
   });
   const running = queue.running;
   const [phase, setPhase] = useState<'review' | 'saving'>('review');
+
+  // When the queue ends, each saved PDF with many songs whose setlist is asked for (and within the cap) gets it, once;
+  // a retry that saves one later makes its setlist when that run ends.
+  const setlistsAskedRef = useRef(new Set<string>());
+  const makeSetlistRef = useRef(makeSetlist);
+  useEffect(() => {
+    makeSetlistRef.current = makeSetlist;
+  }, [makeSetlist]);
+  const { setlistNotMade } = queue;
+  useEffect(() => {
+    if (running) return;
+    for (const item of queue.state.items) {
+      const saved = item.savedCollection;
+      if (item.status !== 'saved' || !item.collection || !saved || !makesSetlist(item.collection)) continue;
+      if (setlistsAskedRef.current.has(item.rowId)) continue;
+      setlistsAskedRef.current.add(item.rowId);
+      makeSetlistRef.current(saved).catch(() => setlistNotMade(item.rowId));
+    }
+  }, [running, queue.state.items, setlistNotMade]);
 
   const startImport = () => {
     if (!summary.canImport) return;
@@ -183,6 +227,13 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
           onEdit={(id, field, value) => dispatch({ type: 'EDIT', id, field, value })}
           onSkip={(id) => dispatch({ type: 'SKIP', id })}
           onInclude={(id) => dispatch({ type: 'INCLUDE', id })}
+          collectionHandlers={(id) => ({
+            onEntryEdit: (entryKey, field, value) => dispatch({ type: 'ENTRY_EDIT', id, entryKey, field, value }),
+            onEntrySkip: (entryKey) => dispatch({ type: 'ENTRY_SKIP', id, entryKey }),
+            onEntryInclude: (entryKey) => dispatch({ type: 'ENTRY_INCLUDE', id, entryKey }),
+            onAsOne: (asOne) => dispatch({ type: 'AS_ONE', id, asOne }),
+            onMakeSetlist: (on) => dispatch({ type: 'MAKE_SETLIST', id, on }),
+          })}
           onCancel={onClose}
           onImport={startImport}
         />
@@ -202,7 +253,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   );
 }
 
-function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, onInclude, onCancel, onImport }: {
+function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, onInclude, collectionHandlers, onCancel, onImport }: {
   headingId: string;
   heading: string;
   rows: readonly ReviewRow[];
@@ -211,6 +262,7 @@ function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, 
   onEdit: (id: string, field: DraftField, value: string) => void;
   onSkip: (id: string) => void;
   onInclude: (id: string) => void;
+  collectionHandlers: (id: string) => CollectionHandlers;
   onCancel: () => void;
   onImport: () => void;
 }) {
@@ -278,6 +330,7 @@ function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, 
             onEdit={(field, value) => onEdit(row.id, field, value)}
             onSkip={() => onSkip(row.id)}
             onInclude={() => onInclude(row.id)}
+            collection={collectionHandlers(row.id)}
           />
         ))}
       </div>
@@ -308,7 +361,7 @@ function fieldLook(mark: GuessMark | undefined, notFound: boolean): string {
   return `${FIELD_BASE} ${FIELD_PLAIN}`;
 }
 
-function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, onSkip, onInclude }: {
+function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, onSkip, onInclude, collection }: {
   row: ReviewRow;
   /** A score row shows "Concert" in the written for column (the list has PDF rows too). */
   concertCell: boolean;
@@ -318,6 +371,7 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
   onEdit: (field: DraftField, value: string) => void;
   onSkip: () => void;
   onInclude: () => void;
+  collection: CollectionHandlers;
 }) {
   const meta =
     row.read === 'pending'
@@ -344,6 +398,8 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
   const pageKey = look('pageKey', row.draft.pageKey === '');
   const writtenFor = look('writtenFor', true);
   const isScore = row.kind === 'score';
+  // Imported as its songs: the file line asks only Title and Written for (nothing stores a composer or key per file).
+  const asSongs = row.collection !== null && !row.collection.asOne;
   // What a score becomes and what its file said, under its fields; a PDF has none.
   const lines = row.score && row.invalid === null ? scoreLines(row.score) : [];
 
@@ -391,7 +447,9 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
             {title.source}
           </div>
 
-          <div className="col-span-2 md:col-span-1 min-w-0">
+          {asSongs && <div aria-hidden="true" className="hidden md:block md:col-span-2" />}
+
+          {!asSongs && <div className="col-span-2 md:col-span-1 min-w-0">
             <label className="block">
               <span aria-hidden="true" className="md:hidden block text-xs text-ink-muted mb-1">{copy.import.labels.composer}</span>
               <input aria-label={copy.import.labels.composer} value={row.draft.composer} title={composer.title}
@@ -400,9 +458,9 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
                 onChange={(e) => onEdit('composer', e.target.value)} />
             </label>
             {composer.source}
-          </div>
+          </div>}
 
-          <div className="col-span-1 min-w-0">
+          {!asSongs && <div className="col-span-1 min-w-0">
             <label className="block">
               <span aria-hidden="true" className="md:hidden block text-xs text-ink-muted mb-1">{copy.import.labels.key}</span>
               <select aria-label={copy.import.labels.key} value={row.draft.pageKey} title={pageKey.title}
@@ -414,7 +472,7 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
               </select>
             </label>
             {pageKey.source}
-          </div>
+          </div>}
 
           {!isScore && <div className="col-span-1 min-w-0">
             <label className="block">
@@ -449,7 +507,102 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
           ))}
         </div>
       )}
+
+      {row.invalid === null && row.collection && (
+        <CollectionView row={row} idBase={idBase} handlers={collection} />
+      )}
     </div>
+  );
+}
+
+const CHECK = 'w-5 h-5 shrink-0';
+
+/** A PDF with many songs: the switch back to one chart and, while it is off, its songs and the setlist offer. */
+function CollectionView({ row, idBase, handlers }: { row: ReviewRow; idBase: string; handlers: CollectionHandlers }) {
+  const c = row.collection!;
+  const countId = `${idBase}-songs`;
+  const included = c.entries.filter((e) => e.included).length;
+  const offer = collectionSetlistOffer(included);
+  const notes = entryNotes(row);
+  return (
+    <div className="col-span-2 md:col-start-2 md:col-span-5 space-y-2 text-sm">
+      <label className="flex items-center gap-2 min-h-11 text-ink-strong">
+        <ToggleSwitch checked={c.asOne} onChange={handlers.onAsOne} />
+        {manySongsCopy.asOne}
+      </label>
+      {!c.asOne && (
+        <>
+          <p id={countId} className="font-medium text-ink-strong">
+            {manySongsCopy.songsFound.replace('{count}', String(c.entries.length))}
+          </p>
+          {c.dropped > 0 && (
+            <p className="text-ink-muted">{droppedLine(c.dropped)}</p>
+          )}
+          <label className="flex items-center gap-2 min-h-11 text-ink-strong">
+            <input type="checkbox" checked={c.makeSetlist && offer.available} disabled={!offer.available}
+              className={`${CHECK} disabled:opacity-50`} onChange={(e) => handlers.onMakeSetlist(e.target.checked)} />
+            {manySongsCopy.makeSetlist}
+          </label>
+          {offer.line && <p className="text-ink-muted">{offer.line}</p>}
+          {/* A plain list, no windowing: 400 songs of three fields each draw fine. */}
+          <ul aria-labelledby={countId} className="border-t border-line">
+            {c.entries.map((entry) => (
+              <EntryRowView key={entry.key} entry={entry} pages={row.pages}
+                notes={notes.get(entry.key) ?? []} handlers={handlers} />
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+const ENTRY_GRID = 'grid grid-cols-[minmax(0,1fr)_5rem_5rem_auto] gap-x-2 gap-y-1 items-end py-2 border-b border-line';
+
+function EntryRowView({ entry, pages, notes, handlers }: {
+  entry: CollectionEntryDraft;
+  pages: number | null;
+  notes: readonly EntryNote[];
+  handlers: CollectionHandlers;
+}) {
+  const cols = manySongsCopy.entryColumns;
+  const fieldClass = `${FIELD_BASE} ${FIELD_PLAIN}`;
+  return (
+    <li className={ENTRY_GRID}>
+      <label className={`block min-w-0 ${entry.included ? '' : 'opacity-60'}`}>
+        <span aria-hidden="true" className="block text-xs text-ink-muted mb-1">{cols.title}</span>
+        <input aria-label={cols.title} value={entry.title} className={fieldClass}
+          onChange={(e) => handlers.onEntryEdit(entry.key, 'title', e.target.value)} />
+      </label>
+      <label className={`block ${entry.included ? '' : 'opacity-60'}`}>
+        <span aria-hidden="true" className="block text-xs text-ink-muted mb-1">{cols.first}</span>
+        <input type="number" inputMode="numeric" min={1} max={pages ?? undefined} aria-label={cols.first}
+          value={entry.first} className={fieldClass}
+          onChange={(e) => handlers.onEntryEdit(entry.key, 'first', e.target.value)} />
+      </label>
+      <label className={`block ${entry.included ? '' : 'opacity-60'}`}>
+        <span aria-hidden="true" className="block text-xs text-ink-muted mb-1">{cols.last}</span>
+        <input type="number" inputMode="numeric" min={1} max={pages ?? undefined} aria-label={cols.last}
+          value={entry.last} className={fieldClass}
+          onChange={(e) => handlers.onEntryEdit(entry.key, 'last', e.target.value)} />
+      </label>
+      {entry.included ? (
+        <button type="button" aria-label={manySongsCopy.leaveOutEntry} onClick={() => handlers.onEntrySkip(entry.key)}
+          className="min-h-11 min-w-11 flex items-center justify-center text-ink-muted hover:text-ink-strong hover:bg-surface-hover rounded-none">
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M3 3l10 10M13 3L3 13" />
+          </svg>
+        </button>
+      ) : (
+        <button type="button" aria-label={manySongsCopy.includeEntry} onClick={() => handlers.onEntryInclude(entry.key)}
+          className="min-h-11 px-3 bg-surface-raised hover:bg-surface-active text-ink-strong border-2 border-line rounded-none text-sm font-medium">
+          {copy.import.includeShort}
+        </button>
+      )}
+      {notes.map((note) => (
+        <p key={note.kind} className="col-span-4 text-danger">{entryNoteLine(note, pages)}</p>
+      ))}
+    </li>
   );
 }
 
@@ -525,6 +678,9 @@ function SavingView({ headingId, items, stopping, running, onStop, onRetry, onRe
               </p>
               {item.status === 'saved' && item.sourceNotKept && (
                 <p className="col-span-2 text-sm text-ink-muted">{scoreCopy.saving.sourceNotKept}</p>
+              )}
+              {item.status === 'saved' && item.setlistNotMade && (
+                <p className="col-span-2 text-sm text-danger">{manySongsCopy.setlistNotMade}</p>
               )}
               {item.status === 'failed' && (
                 <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">

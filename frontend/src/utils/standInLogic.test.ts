@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { standInFor, standInLine, standInRowLine, standInRowOpenKey, type StandIn } from './standInLogic';
+import { samePdfBytes, standInFor, standInLine, standInRowLine, standInRowOpenKey, type StandIn } from './standInLogic';
 import { groupSongs, preferredVersion, type SongGroup } from './songVersionsLogic';
 import type { SongSummary } from '@/types/catalog';
 
@@ -93,6 +93,46 @@ describe('standInFor', () => {
   });
   it('a score stand-in never has keys', () => {
     expect(standInFor({ title: 'Wave', theirKey: 'cm' }, [eric], ctx)?.keys).toBeUndefined();
+  });
+});
+
+describe('a PDF with many songs: the same bytes, then the same page range', () => {
+  const entry = (song_id: string, title: string, first: number, last: number, file: string) => row({
+    title, song_id, format: 'pdf-upload', pdf_file_id: file, default_key: '', owner_id: 'u1', chart_sha256: 'h',
+    pdf_pages: { first, last }, collection_id: file,
+  });
+  const allOfMe = entry('drv:abc#p1-6', 'All of Me', 1, 6, 'abc');
+  const wave = entry('drv:abc#p7-12', 'Wave', 7, 12, 'abc');
+  const othersWave = entry('drv:xyz#p7-12', 'Wave', 7, 12, 'xyz');
+  const plainH = row({ title: 'Scan', song_id: 'drv:plain', format: 'pdf-upload', pdf_file_id: 'plain', default_key: '', owner_id: 'u1', chart_sha256: 'h' });
+
+  it('a row with a page range matches a p7-12 row of those bytes, never p1-6', () => {
+    for (const shelf of [[allOfMe, wave, othersWave], [allOfMe, othersWave], [othersWave, allOfMe, wave]]) {
+      const s = standInFor({ title: 'Wave', sha256: 'h', pages: '7-12' }, shelf, ctx);
+      expect(s?.via).toBe('hash');
+      expect(s?.entry.pdf_pages).toEqual({ first: 7, last: 12 });
+    }
+    expect(standInFor({ title: 'All of Me', sha256: 'h', pages: '7-12' }, [allOfMe, wave], ctx)?.entry).toBe(wave);
+  });
+  it('a range none of those bytes has is no hash match', () => {
+    expect(standInFor({ title: 'Nope', sha256: 'h', pages: '13-14' }, [allOfMe, wave, plainH], ctx)).toBeNull();
+  });
+  it('a row with no page range matches no entry by hash and falls to the song step', () => {
+    const s = standInFor({ title: 'All of Me', sha256: 'h' }, [allOfMe, wave], ctx);
+    expect(s?.via).toBe('song');
+    expect(s?.entry).toBe(allOfMe);
+  });
+  it('a plain PDF with those bytes is matched only when the row has no page range', () => {
+    expect(standInFor({ title: 'Wave', sha256: 'h' }, [wave, plainH], ctx)).toMatchObject({ entry: plainH, via: 'hash' });
+    expect(standInFor({ title: 'Scan', sha256: 'h', pages: '7-12' }, [plainH, wave], ctx)).toMatchObject({ entry: wave, via: 'hash' });
+    expect(standInFor({ title: 'Scan', sha256: 'h', pages: '1-6' }, [plainH], ctx)?.via).toBe('song');
+  });
+  it('samePdfBytes: the wanted title first, else the first in shelf order; undefined with no match', () => {
+    expect(samePdfBytes({ sha256: 'h', title: 'Wave', pages: '7-12' }, [othersWave, wave])).toBe(othersWave);
+    expect(samePdfBytes({ sha256: 'h', title: 'Wave', pages: '7-12' }, [allOfMe, wave])).toBe(wave);
+    expect(samePdfBytes({ sha256: 'h', title: 'Other' }, [allOfMe, plainH])).toBe(plainH);
+    expect(samePdfBytes({ sha256: 'h', title: 'Wave', pages: null }, [wave])).toBeUndefined();
+    expect(samePdfBytes({ sha256: 'nope', title: 'Wave', pages: '7-12' }, [wave])).toBeUndefined();
   });
 });
 

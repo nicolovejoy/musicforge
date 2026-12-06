@@ -8,6 +8,7 @@ import {
   partitionSetlistResults,
   performSetlistSearchAdd,
   resolveSetlistSearchAccess,
+  searchAddFields,
   searchOpening,
   searchRowKeyText,
   SEARCH_CLOSED,
@@ -15,6 +16,7 @@ import {
 } from './searchOverlayLogic';
 import type { SongSummary } from '@/types/catalog';
 import type { RowPointer } from '@/types/chartRef';
+import { rowPointer, rowPointerForEntry } from '@/utils/chartRowPointer';
 
 function song(title: string, composer?: string): SongSummary {
   return { title, default_key: 'c', composer: composer ?? null } as SongSummary;
@@ -239,6 +241,26 @@ describe('performSetlistSearchAdd', () => {
     await performSetlistSearchAdd({ canWrite: true, setlistId: 'setlist-a', songTitle: 'Wave', songID: 'drv:p1', pdfSha256: 'x', pdfKey: 'gm', addItem });
     expect(calls).toEqual([['setlist-a', { songTitle: 'Wave', songID: 'drv:p1', pdfSha256: 'x', pdfKey: 'gm' }]]);
   });
+  it('passes a song\'s page range of a PDF with many songs through to the write', async () => {
+    const calls: unknown[][] = [];
+    const addItem = async (...args: unknown[]) => { calls.push(args); };
+    await performSetlistSearchAdd({ canWrite: true, setlistId: 'setlist-a', songTitle: 'Wave', songID: 'drv:abc#p7-12', pdfSha256: 'h', pdfPages: '7-12', addItem });
+    expect(calls).toEqual([['setlist-a', { songTitle: 'Wave', songID: 'drv:abc#p7-12', pdfSha256: 'h', pdfPages: '7-12' }]]);
+  });
+  it('searchAddFields: every pointer field reaches the write, from App\'s search and the setlist\'s own catalog add', async () => {
+    const waveEntry = {
+      title: 'Wave', song_id: 'drv:abc#p7-12', format: 'pdf-upload', pdf_file_id: 'abc', chart_id: 'nico/wave',
+      chart_sha256: 'h', default_key: 'd', pdf_pages: { first: 7, last: 12 }, collection_id: 'abc',
+    } as unknown as SongSummary;
+    expect(searchAddFields(rowPointerForEntry(waveEntry))).toEqual({
+      songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfKey: 'd', pdfPages: '7-12',
+    });
+    expect(searchAddFields(rowPointer({ songTitle: 'My Tune' }))).toEqual({ songTitle: 'My Tune', songID: null });
+    const calls: unknown[][] = [];
+    const addItem = async (...args: unknown[]) => { calls.push(args); };
+    await performSetlistSearchAdd({ canWrite: true, setlistId: 'setlist-a', ...searchAddFields(rowPointerForEntry(waveEntry)), addItem });
+    expect(calls[0][1]).toEqual({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfKey: 'd', pdfPages: '7-12' });
+  });
   it('writes no chartId field when there is none', async () => {
     const calls: unknown[][] = [];
     const addItem = async (...args: unknown[]) => { calls.push(args); };
@@ -273,6 +295,20 @@ describe('compileSetlistMembership', () => {
     const other = { ...pdf, song_id: 'drv:b' } as SongSummary;
     expect(member(pdf, items, [pdf, other])).toBe(true);
     expect(member(other, items, [pdf, other])).toBe(false);
+  });
+
+  it('a song of a PDF with many songs names that song only, never the other songs of the file', () => {
+    const entry = (song_id: string, title: string) => ({ title, default_key: '', format: 'pdf-upload', pdf_file_id: 'abc', song_id } as unknown as SongSummary);
+    const allOfMe = entry('drv:abc#p1-6', 'All of Me');
+    const wave = entry('drv:abc#p7-12', 'Wave');
+    const items: RowPointer[] = [{ songTitle: 'Wave', songID: 'drv:abc#p7-12' }];
+    expect(member(wave, items, [allOfMe, wave])).toBe(true);
+    expect(member(allOfMe, items, [allOfMe, wave])).toBe(false);
+    // A range the file no longer has is stale: it falls back to the title, as any stale id does.
+    expect(member(wave, [{ songTitle: 'Wave', songID: 'drv:abc#p8-12' }], [allOfMe, wave])).toBe(true);
+    expect(member(allOfMe, [{ songTitle: 'Wave', songID: 'drv:abc#p8-12' }], [allOfMe, wave])).toBe(false);
+    // A legacy rendition id on the file still names its rows by file.
+    expect(member(wave, [{ songTitle: 'Wave', songID: 'drv:abc#Wave' }], [allOfMe, wave])).toBe(true);
   });
 
   it('an item with a chart id names the row with that chart id', () => {

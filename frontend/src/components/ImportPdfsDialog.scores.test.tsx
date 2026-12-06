@@ -58,7 +58,7 @@ function renderDialog(files: File[], props: Partial<React.ComponentProps<typeof 
   const onClose = vi.fn();
   render(
     <ImportPdfsDialog files={files} instrument={null} shelf={[]} hostedRows={[]} takenChartIds={new Set()}
-      onClose={onClose} {...props} />,
+      makeSetlist={async () => {}} onClose={onClose} {...props} />,
   );
   return { onClose };
 }

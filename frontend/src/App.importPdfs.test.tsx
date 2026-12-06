@@ -9,6 +9,8 @@ import { render, act, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TERMS_VERSION } from '@/utils/consentGateLogic';
 import type { SongSummary } from '@/types/catalog';
+import type { StoredCollection } from '@/storage/driveTypes';
+import type { SetlistItem } from '@/types/setlist';
 
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
@@ -21,6 +23,7 @@ const h = vi.hoisted(() => ({
   importProps: null as Record<string, unknown> | null,
   consentProps: null as Record<string, unknown> | null,
   shortcuts: null as { onFind: () => void } | null,
+  createSetlistFromItems: null as unknown as ReturnType<typeof vi.fn>,
 }));
 
 vi.mock('@/firebase', () => ({ auth: {}, db: {} }));
@@ -86,7 +89,9 @@ vi.mock('./hooks/useSongBrowser', () => ({
   }),
 }));
 vi.mock('./contexts/SongwriterContext', () => ({ useSongwriter: () => ({ drafts: [] }) }));
-vi.mock('./contexts/SetlistContext', () => ({ useSetlists: () => ({ setlists: [], loading: false }) }));
+vi.mock('./contexts/SetlistContext', () => ({
+  useSetlists: () => ({ setlists: [], loading: false, createSetlistFromItems: h.createSetlistFromItems }),
+}));
 vi.mock('./contexts/GroupsContext', () => ({ useGroups: () => ({ groups: [] }) }));
 vi.mock('./hooks/useSongViewer', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./hooks/useSongViewer')>()),
@@ -158,7 +163,14 @@ const add = () => h.addProps as {
   onPickedMany: (files: File[]) => void;
   onClose: () => void;
 };
-const list = () => h.importProps as { files: File[]; shelf: unknown; hostedRows: unknown; takenChartIds: ReadonlySet<string>; onClose: () => void };
+const list = () => h.importProps as {
+  files: File[];
+  shelf: unknown;
+  hostedRows: unknown;
+  takenChartIds: ReadonlySet<string>;
+  makeSetlist: (c: StoredCollection) => Promise<void>;
+  onClose: () => void;
+};
 
 /** A file drop on the window, as the browser sends it. */
 function drop(files: File[]): Event {
@@ -186,6 +198,7 @@ beforeEach(() => {
   h.importProps = null;
   h.consentProps = null;
   h.shortcuts = null;
+  h.createSetlistFromItems = vi.fn(async () => 'setlist-1');
   vi.spyOn(console, 'error').mockImplementation(() => {});
   localStorage.clear();
 });
@@ -332,5 +345,37 @@ describe('App: Upload a PDF takes many files and drops', () => {
     expect(addDialog()).toBeNull();
     expect(importDialog()).toBeNull();
     expect(screen.queryByText(NEEDS_DRIVE)).toBeNull();
+  });
+});
+
+describe('App: the import list makes the setlist of a PDF with many songs', () => {
+  const saved: StoredCollection = {
+    id: 'file-1', title: 'Standards Vol 1', sha256: 'c'.repeat(64), pages: 12, contentsId: 'contents-1',
+    entries: [
+      { id: 'e3', title: 'Wave', first: 7, last: 12 },
+      { id: 'e0', title: 'All of Me', first: 2, last: 3, key: 'c' },
+      { id: 'e1', title: 'Autumn Leaves', first: 4, last: 4, key: 'gm' },
+      { id: 'e2', title: 'Blue Bossa', first: 4, last: 6 },
+    ],
+    nextEntry: 4, createdAt: '2026-12-05T00:00:00Z', updatedAt: '2026-12-05T00:00:00Z',
+  };
+
+  it('passes makeSetlist, which makes a setlist named for the PDF with its songs in page order', async () => {
+    render(ui());
+    drop([f1, f2]);
+    await act(async () => { await list().makeSetlist(saved); });
+    expect(h.createSetlistFromItems).toHaveBeenCalledTimes(1);
+    const [name, items] = h.createSetlistFromItems.mock.calls[0] as [string, SetlistItem[]];
+    expect(name).toBe('Standards Vol 1');
+    expect(items.map((i) => i.songTitle)).toEqual(['All of Me', 'Autumn Leaves', 'Blue Bossa', 'Wave']);
+    expect(items.map((i) => i.pdfPages)).toEqual(['2-3', '4-4', '4-6', '7-12']);
+    expect(items.map((i) => i.position)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('a setlist that could not be made rejects, so the list can say so', async () => {
+    h.createSetlistFromItems = vi.fn(async () => { throw new Error('offline'); });
+    render(ui());
+    drop([f1, f2]);
+    await expect(list().makeSetlist(saved)).rejects.toThrow('offline');
   });
 });

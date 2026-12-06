@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { SongSummary } from '@/types/catalog';
-import { refFromRow } from '@/types/chartRef';
-import { findRowForOpenSong, findShelfEntry, formOfStoredFormat, holdingOf, holdingOfStoredChart, resolveChart, resolveRow } from './chartHolding';
+import { collectionEntrySongId, refFromRow } from '@/types/chartRef';
+import { findOpenSongRow, findRowForOpenSong, resolveOpenSongRow, sameShelfRow, findShelfEntry, formOfStoredFormat, holdingOf, holdingOfStoredChart, resolveChart, resolveRow } from './chartHolding';
 import type { StoredChart } from '@/storage/driveTypes';
 import { mergeCatalog } from '@/storage/catalogMergeLogic';
 
@@ -235,6 +235,90 @@ describe('one Core hosted as two rows (saved items from before the catalog made 
       const chartItem = { songTitle: 'My renamed copy', songID: 'drv:f1', chartId: 'neonscribe/spring-is-here' };
       expect(findShelfEntry(refFromRow(chartItem), offSwitch)).toBe(driveF);
       expect(findShelfEntry(refFromRow({ songTitle: 'My renamed copy', songID: 'drv:f1' }), offSwitch)).toBe(driveF);
+    });
+  });
+});
+
+describe('a collection file: one PDF, several page-range entries', () => {
+  const entry = (title: string, first: number, last: number) =>
+    s({ title, song_id: collectionEntrySongId('abc', { first, last }), format: 'pdf-upload', pdf_file_id: 'abc' });
+  const collectionShelf = [entry('Autumn Leaves', 1, 2), entry('Wave', 3, 5), entry('Wave', 6, 6)];
+
+  it('a drive ref with pages finds that entry and no other', () => {
+    expect(findShelfEntry({ kind: 'drive', fileId: 'abc', title: 'Wave', pages: { first: 6, last: 6 } }, collectionShelf)?.song_id).toBe('drv:abc#p6-6');
+    expect(findShelfEntry({ kind: 'drive', fileId: 'abc', title: 'Wave', pages: { first: 7, last: 8 } }, collectionShelf)).toBeUndefined();
+  });
+
+  it('two songs on one page: the line\'s title picks among them; a lone row stands whatever its title; else none', () => {
+    const first = entry('First', 5, 5);
+    const second = entry('Second', 5, 5);
+    const ref = (title: string) => ({ kind: 'drive' as const, fileId: 'abc', title, pages: { first: 5, last: 5 } });
+    expect(findShelfEntry(ref('Second'), [first, second])).toBe(second);
+    expect(findShelfEntry(ref('First'), [first, second])).toBe(first);
+    expect(findShelfEntry(ref('Renamed'), [second])).toBe(second);
+    expect(findShelfEntry(ref('Renamed'), [first, second])).toBeUndefined();
+  });
+});
+
+describe('the open song of a PDF with many songs: two songs on one page share a song id', () => {
+  const entry = (title: string, entryId: string) => s({
+    title, song_id: 'drv:abc#p5-5', format: 'pdf-upload', pdf_file_id: 'abc',
+    pdf_pages: { first: 5, last: 5 }, collection_id: 'abc', collection_title: 'Vol 1', collection_entry_id: entryId,
+  });
+  const FIRST = entry('First', 'e1');
+  const SECOND = entry('Second', 'e2');
+  const open = (title: string | undefined, collectionEntryId?: string) => ({
+    songID: 'drv:abc#p5-5', title, ...(collectionEntryId ? { collectionId: 'abc', collectionEntryId } : {}),
+  });
+
+  describe('resolveOpenSongRow (Edit details and Delete)', () => {
+    it('by entry id when the metadata has one, whatever the titles', () => {
+      expect(resolveOpenSongRow([FIRST, SECOND], open('Second', 'e2'))).toBe(SECOND);
+      expect(resolveOpenSongRow([FIRST, SECOND], open('Renamed', 'e2'))).toBe(SECOND);
+      expect(resolveOpenSongRow([FIRST, entry('First', 'e2')], open('First', 'e2'))?.collection_entry_id).toBe('e2');
+    });
+
+    it('open on the first song, removed elsewhere: the second song left alone with the id is never it', () => {
+      expect(resolveOpenSongRow([SECOND], open('First', 'e1'))).toBeUndefined();
+      expect(resolveOpenSongRow([SECOND], open('First'))).toBeUndefined();
+    });
+
+    it('with no entry id: the one row with the open song\'s title among those carrying the id, else none', () => {
+      expect(resolveOpenSongRow([FIRST, SECOND], open('Second'))).toBe(SECOND);
+      expect(resolveOpenSongRow([FIRST], open('First'))).toBe(FIRST);
+      expect(resolveOpenSongRow([FIRST, SECOND], open('Third'))).toBeUndefined();
+      expect(resolveOpenSongRow([FIRST, entry('First', 'e2')], open('First'))).toBeUndefined();
+      expect(resolveOpenSongRow([FIRST, SECOND], open(undefined))).toBeUndefined();
+      expect(resolveOpenSongRow([FIRST], open('Renamed'))).toBeUndefined();
+    });
+
+    it('any other song: findRowForOpenSong\'s answer', () => {
+      const twin = s({ title: 'All of Me', song_id: 'drv:f1', hosted_twin: { song_id: 'h1' } as SongSummary['hosted_twin'] });
+      expect(resolveOpenSongRow([twin], { songID: 'h1', title: 'All of Me' })).toBe(findRowForOpenSong([twin], 'h1', 'All of Me'));
+      expect(resolveOpenSongRow([FIRST], { songID: null, title: 'First' })).toBeUndefined();
+    });
+  });
+
+  describe('findOpenSongRow (the pointer, the version, the hosted twin)', () => {
+    it('by entry id when the metadata has one; none when that entry is gone', () => {
+      expect(findOpenSongRow([FIRST, SECOND], open('Second', 'e2'))).toBe(SECOND);
+      expect(findOpenSongRow([SECOND], open('First', 'e1'))).toBeUndefined();
+    });
+
+    it('with no entry id: the row with the title among those carrying the id', () => {
+      expect(findOpenSongRow([FIRST, SECOND], open('Second'))).toBe(SECOND);
+      expect(findRowForOpenSong([FIRST, SECOND], 'drv:abc#p5-5', 'Second')).toBe(SECOND);
+      expect(findRowForOpenSong([FIRST, SECOND], 'drv:abc#p5-5')).toBe(FIRST);
+    });
+  });
+
+  describe('sameShelfRow (a row handed to the viewer, found again on the current shelf)', () => {
+    it('a song of such a PDF by its entry id; any other row by song id, the title breaking a tie', () => {
+      const relisted = { ...SECOND, default_key: 'g' };
+      expect(sameShelfRow([FIRST, relisted], SECOND)).toBe(relisted);
+      expect(sameShelfRow([FIRST], SECOND)).toBeUndefined();
+      const plain = s({ title: 'Blue', song_id: 'drv:p1' });
+      expect(sameShelfRow([plain], { ...plain })).toBe(plain);
     });
   });
 });

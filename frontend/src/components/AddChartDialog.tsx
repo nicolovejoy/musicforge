@@ -8,6 +8,10 @@
 // came from (mergeGuess, shared with the import list). Add does not wait for
 // the read. MusicXML import: the input takes .musicxml, .xml and .mxl too, and a
 // MusicXML file always goes to the import list, which makes it a chord chart.
+// A PDF with many songs: when the one read finds two or more songs in the file's
+// outline (holdsManySongs), the file goes to the import list too. Add waits for
+// that read, up to OUTLINE_WAIT_MS; an upload started after the wait and then
+// failed hands a file found to hold many songs over (addChartLogic).
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
@@ -19,6 +23,7 @@ import { readPdfFacts } from '@/services/pdfFacts';
 import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import { guessFromFileName } from '@/utils/importGuessLogic';
+import { holdsManySongs } from '@/utils/pdfOutlineLogic';
 import {
   catalogTitleIndex,
   fileSizeLabel,
@@ -31,7 +36,7 @@ import {
 import { detailsFromDraft, writtenForDefault, type PdfDetailsDraft } from '@/utils/pdfDetailsLogic';
 import { Modal } from './Modal';
 import { PdfDetailsFields } from './PdfDetailsFields';
-import { validatePdfFile } from './addChartLogic';
+import { OUTLINE_WAIT_MS, canAddFile, handOffNow, validatePdfFile, type FileReadState } from './addChartLogic';
 
 const DRAFT_FIELDS: readonly DraftField[] = ['title', 'composer', 'writtenFor', 'pageKey'];
 
@@ -69,7 +74,8 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
   hostedRows: readonly SongSummary[];
   /** A file dropped on the page: the dialog starts with it, as if picked. */
   initialFile?: File;
-  /** Two or more files picked, or any MusicXML file: App closes this dialog and opens the import list with them. */
+  /** Two or more files picked, any MusicXML file, or one PDF whose outline holds many songs: App closes this dialog
+   *  and opens the import list with them. */
   onPickedMany: (files: File[]) => void;
 }) {
   const { mutate } = useStorage();
@@ -97,20 +103,41 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
     catalogRef.current = catalog;
   }, [catalog]);
 
-  // Read the dialog's file; a read that lands after another file was picked is dropped.
+  // The read's hand-off to the import list goes through refs, so a new callback or an upload in flight never re-reads.
+  const onPickedManyRef = useRef(onPickedMany);
+  useEffect(() => {
+    onPickedManyRef.current = onPickedMany;
+  }, [onPickedMany]);
+  const busyRef = useRef(false);
+  // The file whose read found many songs while an upload ran: a failed upload hands it over.
+  const manySongsFileRef = useRef<File | null>(null);
+  // The file whose read settled (resolved or failed), and the file whose wait ran out: Add waits for one of them.
+  const [settledFile, setSettledFile] = useState<File | null>(null);
+  const [waitedFile, setWaitedFile] = useState<File | null>(null);
+
+  // Read the dialog's file; a read that lands after another file was picked is dropped. A PDF whose outline holds many
+  // songs goes to the import list (its own reader makes the songs' rows).
   useEffect(() => {
     if (!file) return;
     let current = true;
     readAndGuess(file, { catalog: catalogRef.current }).then(
       (result) => {
         if (!current) return;
+        setSettledFile(file);
+        const manySongs = holdsManySongs(result.outline, result.pages);
+        if (handOffNow({ manySongs, busy: busyRef.current })) {
+          onPickedManyRef.current([file]);
+          return;
+        }
+        if (manySongs) manySongsFileRef.current = file;
         setMarked((m) => ({ ...m, ...mergeGuess(m, result.guess) }));
         setRead({ file, pages: result.pages });
       },
       // An unreadable file keeps what its name gave; nothing is reported (no file names leave the device).
-      () => {},
+      () => { if (current) setSettledFile(file); },
     );
-    return () => { current = false; };
+    const wait = setTimeout(() => setWaitedFile(file), OUTLINE_WAIT_MS);
+    return () => { current = false; clearTimeout(wait); };
   }, [file]);
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -145,11 +172,14 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
     ? [pagesLabel(read.pages), fileSizeLabel(file.size)].filter((part) => part !== '').join(', ')
     : null;
 
-  const canAdd = !!file && draft.title.trim().length > 0 && !busy;
+  const readState: FileReadState = !file || settledFile === file ? 'settled' : waitedFile === file ? 'waited' : 'pending';
+  const canAdd = canAddFile({ hasFile: !!file, title: draft.title, busy, read: readState });
 
   const add = async () => {
     if (!file) return;
+    busyRef.current = true;
     setBusy(true); setError(null);
+    let failed = false;
     try {
       const details = detailsFromDraft(draft);
       const { sha256, pages } = await readPdfFacts(file);
@@ -165,13 +195,17 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
       await mutate((s) => s.uploadPdf(details.title, file, input));
       onAdded(); onClose();
     } catch (e) {
+      failed = true;
       // A title clash is always the same labels (findPdfClash), so a DuplicateTitleError always names them.
       const err = e as { name?: string; title?: string; message?: string };
       const named = err.title ?? draft.title.trim();
       setError(err.name !== 'DuplicateTitleError'
         ? 'Upload failed. Check your connection and try again.'
         : copy.import.duplicateSameLabels.replace('{title}', named));
-    } finally { setBusy(false); }
+    } finally {
+      busyRef.current = false; setBusy(false);
+      if (failed && handOffNow({ manySongs: manySongsFileRef.current === file, busy: false })) onPickedManyRef.current([file]);
+    }
   };
 
   return (
@@ -192,6 +226,9 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
         <PdfDetailsFields value={draft} onChange={onDraftChange} disabled={busy} marks={marked.marks} />
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       </div>
+      {file && readState === 'pending' && (
+        <p role="status" className="px-4 text-xs text-ink-muted">{copy.import.reading}</p>
+      )}
       <div className="p-4 border-t border-line flex gap-2">
         <button onClick={onClose} className="flex-1 py-2 bg-surface-raised hover:bg-surface-active text-ink-strong rounded-none font-medium">Cancel</button>
         <button onClick={add} disabled={!canAdd} className="flex-1 py-2 bg-accent-tint text-ink-strong border-2 border-line rounded-none font-medium disabled:opacity-50">{busy ? 'Adding…' : 'Add'}</button>

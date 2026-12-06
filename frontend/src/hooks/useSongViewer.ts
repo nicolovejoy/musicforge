@@ -13,13 +13,13 @@ import { CATALOG_ADDRESS } from '@/utils/catalogAddress';
 import { withVersionParam } from '@/routes/songRouteLogic';
 import { mirroredCoreText, renderChart, type RenderChartRequest, type RenderChartResult } from '@/services/renderChart';
 import { sendTelemetry } from '@/services/usageBeacon';
-import { isBarstockSong, isDriveLilypondSong, isUploadedPdfSong, normalizeAvailableOptions, type Instrument, type SongSummary } from '@/types/catalog';
+import { isBarstockSong, isCollectionEntry, isDriveLilypondSong, isUploadedPdfSong, normalizeAvailableOptions, type Instrument, type SongSummary } from '@/types/catalog';
 import { useStorage } from '@/contexts/StorageContext';
 import { useScoreMirror } from '@/contexts/MirrorContext';
 import { readUploadedPdfBlob } from '@/services/uploadedPdfSource';
 import { patchMetadataWithCatalogTempo } from '@/components/buildMetadata';
 import { resolveCatalogEntry } from '@/utils/catalogResolve';
-import { findRowForOpenSong } from '@/utils/chartHolding';
+import { findRowForOpenSong, sameShelfRow } from '@/utils/chartHolding';
 import { buildSongViewRecord } from '@/utils/songViewRecord';
 import type { PdfMetadata, SetlistNavigation } from '@/types/app';
 import type { HistoryEntry } from '@/types/history';
@@ -81,6 +81,12 @@ export async function openUploadedPdfAction(
     cached: true,
     generationTimeMs: 0,
     uploaded: true,
+    // One song of a PDF with many songs: the bytes are the whole PDF's, the viewer shows these pages only.
+    ...(song.pdf_pages ? { pageRange: { first: song.pdf_pages.first, last: song.pdf_pages.last } } : {}),
+    // ...and Edit details and Delete find its entry by these, never by its song id (two songs on one page share it).
+    ...(isCollectionEntry(song) && song.collection_entry_id
+      ? { collectionId: song.collection_id!, collectionEntryId: song.collection_entry_id }
+      : {}),
   };
   return {
     type: 'OPEN_PDF',
@@ -1047,7 +1053,8 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     const source: OpenSource = { from: 'route' };
     // Chart import Phase 3: two versions of one song share a title, so the
     // route hands the row it resolved, matched here by song id.
-    const catalogEntry = cat.find((s) => !!entry.song_id && s.song_id === entry.song_id) ?? entry;
+    // A song of a PDF with many songs by its entry id: two songs on one page share a song id.
+    const catalogEntry = sameShelfRow(cat, entry) ?? entry;
 
     if (isBarstockSong(catalogEntry)) {
       const catalogIndex = cat.indexOf(catalogEntry);

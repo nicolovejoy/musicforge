@@ -1,7 +1,7 @@
 import { isWrittenFor } from '@/types/catalog';
 import {
   FOLDER_MIME, MF_FOLDER_NAME,
-  type ChartIdentity, type DriveFileMeta, type PdfDetails, type StoredChart, type StoredDraft, type StoredFormat, type StoredKind, type StoredCatalogStatus,
+  type ChartIdentity, type DriveFileMeta, type PdfDetails, type StoredChart, type StoredCollection, type StoredDraft, type StoredFormat, type StoredKind, type StoredCatalogStatus,
   type StoredSource,
 } from './driveTypes';
 
@@ -183,6 +183,49 @@ export function pdfUploadAppProperties(
     ...(details.mfWrittenFor ? { mfWrittenFor: details.mfWrittenFor } : {}),
     ...(Number.isInteger(input.pages) && input.pages! > 0 ? { mfPages: String(input.pages) } : {}),
   };
+}
+
+/**
+ * The tags of a PDF with many songs: `mfKind: 'collection'`, so `metaToChart`
+ * and `kindQuery(…, 'chart')` never list it as a chart. `mfFormat` is
+ * `pdf-upload`, the format of its bytes.
+ */
+export function collectionAppProperties(title: string, input: { sha256?: string; pages?: number }): Record<string, string> {
+  return {
+    mfKind: 'collection', mfFormat: 'pdf-upload', mfTitle: fitAppPropertyValue('mfTitle', title),
+    ...(input.sha256 ? { mfSha256: input.sha256 } : {}),
+    ...(Number.isInteger(input.pages) && input.pages! > 0 ? { mfPages: String(input.pages) } : {}),
+  };
+}
+
+/** The tags of the contents file beside a PDF with many songs; `mfCollectionOf` is that PDF's Drive file id. */
+export function contentsAppProperties(collectionId: string): Record<string, string> {
+  return { mfKind: 'collectionContents', mfCollectionOf: collectionId };
+}
+
+export function contentsFileName(title: string): string {
+  return `${safeName(title)}.contents.json`;
+}
+
+/** A PDF with many songs, minus what lives in its contents file; null for any other file. */
+export function metaToCollectionHead(meta: DriveFileMeta): Omit<StoredCollection, 'contentsId' | 'entries' | 'nextEntry'> | null {
+  const p = meta.appProperties ?? {};
+  if (p.mfKind !== 'collection') return null;
+  return {
+    id: meta.id,
+    title: p.mfTitle || stripExt(meta.name),
+    ...(p.mfSha256 ? { sha256: p.mfSha256 } : {}),
+    ...(p.mfPages && /^[1-9]\d*$/.test(p.mfPages) ? { pages: Number(p.mfPages) } : {}),
+    updatedAt: meta.modifiedTime ?? '',
+    createdAt: meta.createdTime ?? '',
+  };
+}
+
+/** A contents file and the PDF it belongs to; null for any other file. */
+export function contentsOf(meta: DriveFileMeta): { id: string; collectionId: string; updatedAt: string } | null {
+  const p = meta.appProperties ?? {};
+  if (p.mfKind !== 'collectionContents' || !p.mfCollectionOf) return null;
+  return { id: meta.id, collectionId: p.mfCollectionOf, updatedAt: meta.modifiedTime ?? '' };
 }
 
 export function draftAppProperties(title: string, status: StoredCatalogStatus): Record<string, string> {

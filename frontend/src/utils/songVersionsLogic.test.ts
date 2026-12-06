@@ -202,10 +202,27 @@ describe('versionLine', () => {
   });
 });
 
+describe('versionLine of one song of a PDF with many songs', () => {
+  const entry = row({ ...pdfBb, song_id: 'drv:b#p7-12', pdf_pages: { first: 7, last: 12 }, collection_id: 'b' });
+  it('ends with the pages, after the key and whose word', () => {
+    expect(versionLine(entry, byId('piano'), me)).toBe('PDF · G Minor · B♭ part · Yours · pp. 7–12');
+    expect(versionLine(row({ ...entry, pdf_pages: { first: 7, last: 7 } }), byId('piano'), me)).toBe('PDF · G Minor · B♭ part · Yours · p. 7');
+  });
+  it('leaves a plain PDF row\'s line as it was', () => {
+    expect(versionLine(pdfBb, byId('piano'), me)).toBe('PDF · G Minor · B♭ part · Yours');
+  });
+});
+
 describe('searchVersionText', () => {
   it('names the kind, the key text and whose', () => {
     expect(searchVersionText(pdfBb, me)).toBe('PDF · Gm · B♭ part · Yours');
     expect(searchVersionText(eric, me)).toBe('Score · Gm · Catalog');
+  });
+  it('ends with the pages for one song of a PDF with many songs, so two songs of one title read apart', () => {
+    const entry = row({ ...pdfBb, song_id: 'drv:b#p7-12', pdf_pages: { first: 7, last: 12 }, collection_id: 'b' });
+    expect(searchVersionText(entry, me)).toBe('PDF · Gm · B♭ part · Yours · pp. 7–12');
+    expect(searchVersionText(row({ ...entry, song_id: 'drv:b#p3-3', pdf_pages: { first: 3, last: 3 } }), me))
+      .toBe('PDF · Gm · B♭ part · Yours · p. 3');
   });
 });
 

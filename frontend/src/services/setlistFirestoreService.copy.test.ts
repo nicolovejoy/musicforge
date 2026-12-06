@@ -154,7 +154,7 @@ describe('copySetlist (review item 11)', () => {
     expect(items[1]).not.toHaveProperty('songID');
   });
 
-  it('keeps a PDF row\'s file hash (chart import Phase 3, Part B)', async () => {
+  it('keeps a PDF row\'s file hash, and a song\'s page range of a PDF with many songs (chart import Phase 3, Part B)', async () => {
     h.getDoc.mockResolvedValueOnce({
       id: 'src',
       exists: () => true,
@@ -163,7 +163,7 @@ describe('copySetlist (review item 11)', () => {
         ownerId: 'someone-else',
         shares: [],
         items: [
-          { id: 'i1', songTitle: 'Wave', songID: 'drv:p1', pdfSha256: 'x', pdfKey: 'gm', position: 0, notes: null, rendition: { concertKey: 'f' } },
+          { id: 'i1', songTitle: 'Wave', songID: 'drv:p1#p7-12', pdfSha256: 'x', pdfKey: 'gm', pdfPages: '7-12', position: 0, notes: null, rendition: { concertKey: 'f' } },
           { id: 'i2', songTitle: 'Blue', songID: 'drv:f1', position: 1, notes: null, rendition: { concertKey: 'g' } },
         ],
         updatedAt: { toDate: () => SOURCE_UPDATED },
@@ -174,8 +174,9 @@ describe('copySetlist (review item 11)', () => {
 
     const [, data] = h.setDoc.mock.calls[0] as unknown as [unknown, Record<string, unknown>];
     const items = data.items as Array<Record<string, unknown>>;
-    expect(items[0]).toMatchObject({ songTitle: 'Wave', songID: 'drv:p1', pdfSha256: 'x', pdfKey: 'gm' });
+    expect(items[0]).toMatchObject({ songTitle: 'Wave', songID: 'drv:p1#p7-12', pdfSha256: 'x', pdfKey: 'gm', pdfPages: '7-12' });
     expect(items[1]).not.toHaveProperty('pdfSha256');
+    expect(items[1]).not.toHaveProperty('pdfPages');
     expect(items[1]).not.toHaveProperty('pdfKey');
   });
 });

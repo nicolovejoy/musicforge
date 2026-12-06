@@ -273,6 +273,35 @@ describe('buildSetlistBundle', () => {
     expect((await store.listCharts()).find((c) => c.id === fresh.id)?.chartId).toBe('nico/blue-3');
   });
 
+  it('never mints an id a song of a PDF with many songs holds, on the shelf or only in the store', async () => {
+    const store = new InMemoryChartStore();
+    const fresh = await store.saveBarstockChart('Wave', 'Title: Wave');
+    const col = await store.saveCollection({
+      title: 'Fake Book', file: new Blob(['%PDF']), sha256: 'fb', pages: 20, writtenFor: 'C',
+      entries: [{ title: 'Wave', first: 7, last: 8 }], publisherSlug: 'nico',
+    });
+    expect(col.entries[0].chartId).toBe('nico/wave');
+    const sl = setlist('Gig', [item({ songTitle: 'Wave', songID: `drv:${fresh.id}` })]);
+
+    // On the shelf: the entry's row carries its chart id.
+    const shelf = mergeCatalog([], await store.listCharts(), 'u1', { collections: await store.listCollections() });
+    const out = await buildSetlistBundle(sl, { store, publisher: NICO, now: NOW, interchange: { catalog: shelf } });
+    if (!('zip' in out)) throw new Error('expected a zip');
+    expect(unpackBundle(out.zip).manifest.charts.map((c) => c.id)).toEqual(['nico/wave-2']);
+
+    // Not on the shelf (its listing failed): the store's own collections still count.
+    const store2 = new InMemoryChartStore();
+    const fresh2 = await store2.saveBarstockChart('Wave', 'Title: Wave');
+    await store2.saveCollection({
+      title: 'Fake Book', file: new Blob(['%PDF']), sha256: 'fb', pages: 20, writtenFor: 'C',
+      entries: [{ title: 'Wave', first: 7, last: 8 }], publisherSlug: 'nico',
+    });
+    const sl2 = setlist('Gig', [item({ songTitle: 'Wave', songID: `drv:${fresh2.id}` })]);
+    const out2 = await buildSetlistBundle(sl2, { store: store2, publisher: NICO, now: NOW });
+    if (!('zip' in out2)) throw new Error('expected a zip');
+    expect(unpackBundle(out2.zip).manifest.charts.map((c) => c.id)).toEqual(['nico/wave-2']);
+  });
+
   it('a failed id write-back does not stop the export', async () => {
     const store = new InMemoryChartStore();
     const chart = await store.saveBarstockChart('Blue', 'Title: Blue');
@@ -452,6 +481,39 @@ describe('setlistNeedsPublisher', () => {
     await expect(buildSetlistBundle(held, { store, publisher: null, now: NOW })).rejects.toThrow(NO_PUBLISHER_MESSAGE);
     expect(setlistNeedsPublisher(unheld.items, [], isHeld)).toBe(false);
     expect('zip' in await buildSetlistBundle(unheld, { store, publisher: null, now: NOW })).toBe(true);
+  });
+});
+
+describe('a song of a PDF with many songs is left out of a bundle\'s charts', () => {
+  const waveEntry = {
+    title: 'Wave', song_id: 'drv:abc#p7-12', format: 'pdf-upload', pdf_file_id: 'abc', default_key: '', chart_id: 'nico/wave',
+    chart_sha256: 'h', pdf_pages: { first: 7, last: 12 }, collection_id: 'abc',
+  } as SongSummary;
+  const plainPdf = { title: 'Scan', song_id: 'drv:p1', format: 'pdf-upload', pdf_file_id: 'p1', default_key: '' } as SongSummary;
+  const all = () => true;
+
+  it('rowDriveFileId is null for a row naming an entry, resolved or not; a plain PDF still names its file', () => {
+    expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave' }, [waveEntry, plainPdf])).toBeNull();
+    expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12' }, [])).toBeNull();
+    expect(rowDriveFileId({ songTitle: 'Scan', songID: 'drv:p1' }, [waveEntry, plainPdf])).toBe('p1');
+  });
+
+  it('a setlist of entries only needs no publisher, and still exports as a bundle so its drv: ids are stripped', () => {
+    const items = [item({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfPages: '7-12' })];
+    expect(setlistNeedsPublisher(items, [waveEntry], all)).toBe(false);
+    expect(setlistNeedsPublisher(items, [], all)).toBe(false);
+    expect(setlistNeedsBundle(items, [waveEntry])).toBe(true);
+  });
+
+  it('the export carries the entry as a title-only row, with no chart, no chart id and no drv: id', async () => {
+    const store = new InMemoryChartStore();
+    const sl = setlist('Entries', [item({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfPages: '7-12' })]);
+    const out = await buildSetlistBundle(sl, { store, publisher: null, now: NOW, interchange: { catalog: [waveEntry] } });
+    expect('json' in out).toBe(true);
+    const json = (out as { json: string }).json;
+    expect(json).not.toContain('drv:');
+    expect(json).not.toContain('nico/wave');
+    expect(json).toContain('Wave');
   });
 });
 

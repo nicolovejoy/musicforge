@@ -110,7 +110,8 @@ export function isUserHeldSong(song: SharedSong | null | undefined): boolean {
  * rows can share a chart id and differ by title; two different charts can
  * share a title. Every "is this the same song" question asks this, never the
  * title alone. Null for no song. An uploaded PDF with no chart id also
- * carries the hash of its bytes.
+ * carries the hash of its bytes; one song of a PDF with many songs also its
+ * page range.
  */
 export function sharedSongIdentity(song: SharedSong | null | undefined): string | null {
   if (!song) return null;
@@ -119,8 +120,10 @@ export function sharedSongIdentity(song: SharedSong | null | undefined): string 
   // another PDF of the same title, so it adds the hash of its bytes (its wire
   // `version`): two same-titled PDFs are two songs. Every other share keeps
   // the identity it always had.
-  if (!song.chartId && song.source === 'pdf' && song.version) return `${base}\u0000${song.version}`;
-  return base;
+  const withBytes = !song.chartId && song.source === 'pdf' && song.version ? `${base}\u0000${song.version}` : base;
+  // One song of a PDF with many songs: the songs share the bytes (and may share a title), so the page range
+  // tells them apart, chart id or not. A share without pages keeps the identity above unchanged.
+  return song.pages ? `${withBytes}\u0000p${song.pages}` : withBytes;
 }
 
 /** Same song by `sharedSongIdentity`. No song on either side is never the same song. */
@@ -404,6 +407,7 @@ export function sharedSongEqual(a: SharedSong | null, b: SharedSong | null): boo
     (a.chartId ?? null) === (b.chartId ?? null) &&
     (a.version ?? null) === (b.version ?? null) &&
     (a.userHeld ?? null) === (b.userHeld ?? null) &&
+    (a.pages ?? null) === (b.pages ?? null) &&
     (a.view ?? null) === (b.view ?? null) &&
     (a.songSeq ?? null) === (b.songSeq ?? null) &&
     paramsEqual(a.params, b.params)

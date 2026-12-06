@@ -18,6 +18,7 @@ import { leaderTimeoutPhase } from '@/utils/grooveSyncSessionEndLogic';
 import { IGNORED_SESSION_DOC_ID, compareSessions, sessionDocIdForLeader } from '@/utils/grooveSyncMultiLeader';
 import { PLACEHOLDER_ORIGIN } from '@/utils/grooveSyncLeaderPlayhead';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
+import { formatPageRange, parsePageRange } from '@/types/chartRef';
 import type { ChartLayout } from '@/utils/chartLayout';
 import type { LeaderWrite } from '@/utils/grooveSyncLeaderWriterLogic';
 
@@ -63,6 +64,10 @@ export interface SharedSong {
   version?: string;
   /** The leader's copy is in their own Drive: there is no hosted copy to fall back to. */
   userHeld?: true;
+  /** One song of a PDF with many songs: its pages in that PDF (`formatPageRange` form, `7-12`), so a follower with
+   *  the same bytes (`version`) opens that song and no other. Written for a PDF share only; part of song identity.
+   *  An older follower ignores it and matches the bytes alone. */
+  pages?: string;
   /** The leader shows the chords view of this chart, projected from its form file (#1087). Absent: the chart itself,
    *  or an older leader. Not a rendition field and not part of song identity. */
   view?: 'chords';
@@ -171,6 +176,7 @@ interface SessionData {
     chartId?: unknown;
     version?: unknown;
     userHeld?: unknown;
+    pages?: unknown;
     view?: unknown;
     songSeq?: unknown;
   } | null;
@@ -278,6 +284,9 @@ export function parseSharedSong(raw: SessionData['currentSong'] | undefined): Sh
   if (typeof raw.chartId === 'string' && raw.chartId.length > 0) song.chartId = raw.chartId;
   if (typeof raw.version === 'string' && raw.version.length > 0) song.version = raw.version;
   if (raw.userHeld === true) song.userHeld = true;
+  // Tolerant read: only two whole page numbers in order, on a PDF share, count; written back in one form.
+  const pages = song.source === 'pdf' && typeof raw.pages === 'string' ? parsePageRange(raw.pages) : null;
+  if (pages) song.pages = formatPageRange(pages);
   // Tolerant read (#1087): only the literal 'chords' counts.
   if (raw.view === 'chords') song.view = 'chords';
   // Tolerant read (#1073): only a positive integer counts.
@@ -565,6 +574,7 @@ export function serializeSharedSong(song: SharedSong): Record<string, unknown> {
   if (song.chartId !== undefined) out.chartId = song.chartId;
   if (song.version !== undefined) out.version = song.version;
   if (song.userHeld !== undefined) out.userHeld = song.userHeld;
+  if (song.pages !== undefined) out.pages = song.pages;
   if (song.view !== undefined) out.view = song.view;
   if (song.songSeq !== undefined) out.songSeq = song.songSeq;
   return out;

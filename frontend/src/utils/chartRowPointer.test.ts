@@ -145,6 +145,44 @@ describe('pdfKey: a setlist PDF row stores its file\'s own key, so a score stand
   });
 });
 
+describe('pdfPages: a setlist row of one song in a PDF with many songs stores its page range', () => {
+  const waveEntry = s({
+    title: 'Wave', song_id: 'drv:abc#p7-12', format: 'pdf-upload', pdf_file_id: 'abc', chart_id: 'nico/wave',
+    chart_sha256: 'h', default_key: 'd', pdf_pages: { first: 7, last: 12 }, collection_id: 'abc',
+  });
+  const plainPdf = s({ title: 'Scan', song_id: 'drv:p1', format: 'pdf-upload', pdf_file_id: 'p1', chart_sha256: 'x', default_key: '' });
+  it('rowPointer keeps it when given and writes no empty one', () => {
+    expect(rowPointer({ songTitle: 'Wave', pdfPages: '7-12' })).toEqual({ songTitle: 'Wave', pdfPages: '7-12' });
+    expect(rowPointer({ songTitle: 'Wave', pdfPages: '' })).toEqual({ songTitle: 'Wave' });
+    expect(rowPointer({ songTitle: 'Wave', pdfPages: null })).toEqual({ songTitle: 'Wave' });
+  });
+  it('rowPointerForEntry writes it for an entry, and not for a plain PDF', () => {
+    expect(rowPointerForEntry(waveEntry)).toEqual({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfKey: 'd', pdfPages: '7-12' });
+    expect(rowPointerForEntry(plainPdf)).not.toHaveProperty('pdfPages');
+  });
+  it('rowPointerForOpenChart writes it from the entry the songID names', () => {
+    expect(rowPointerForOpenChart({ songTitle: 'Wave', songID: 'drv:abc#p7-12' }, [plainPdf, waveEntry])).toMatchObject({ pdfSha256: 'h', pdfPages: '7-12' });
+    expect(rowPointerForOpenChart({ songTitle: 'Scan', songID: 'drv:p1' }, [plainPdf, waveEntry])).not.toHaveProperty('pdfPages');
+  });
+
+  describe('two songs on one page share a song id: the second song writes its own chart id', () => {
+    const page5 = (title: string, entryId: string) => s({
+      title, song_id: 'drv:abc#p5-5', format: 'pdf-upload', pdf_file_id: 'abc', chart_id: `nico/${title.toLowerCase()}`,
+      chart_sha256: 'h', default_key: '', pdf_pages: { first: 5, last: 5 }, collection_id: 'abc', collection_entry_id: entryId,
+    });
+    const shelf = [page5('First', 'e1'), page5('Second', 'e2')];
+    it('by entry id, or by title with none', () => {
+      expect(rowPointerForOpenChart({ songTitle: 'Second', songID: 'drv:abc#p5-5', collectionId: 'abc', collectionEntryId: 'e2' }, shelf).chartId).toBe('nico/second');
+      expect(rowPointerForOpenChart({ songTitle: 'Second', songID: 'drv:abc#p5-5' }, shelf).chartId).toBe('nico/second');
+      expect(chartVersionOfOpenChart({ songTitle: 'Second', songID: 'drv:abc#p5-5', collectionId: 'abc', collectionEntryId: 'e2' }, shelf)).toBe('h');
+    });
+    it('an entry gone from the shelf lends no other song its chart id', () => {
+      expect(rowPointerForOpenChart({ songTitle: 'First', songID: 'drv:abc#p5-5', collectionId: 'abc', collectionEntryId: 'e1' }, [shelf[1]]))
+        .toEqual({ songTitle: 'First', songID: 'drv:abc#p5-5' });
+    });
+  });
+});
+
 describe('WrittenRowPointer: the single-writer rule as a type', () => {
   const needsWritten = (p: WrittenRowPointer) => p;
   it('accepts rowPointer output and rejects a plain object', () => {

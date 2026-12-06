@@ -2,7 +2,7 @@ import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog'
 import copy from '@/content/pdfDetails.json';
 import { foldForMatch, normalizeForSearch } from '@/utils/textNormalize';
 import { CATALOG_ADDRESS } from '@/utils/catalogAddress';
-import { driveFileIdOf, type RowPointer } from '@/types/chartRef';
+import { driveFileIdOf, pageRangeOfSongId, type RowPointer } from '@/types/chartRef';
 
 export type SearchContext = 'browse' | 'setlist' | 'songforge' | 'other';
 
@@ -59,8 +59,34 @@ export function resolveSetlistSearchAccess(
 
 type AddSetlistItem = (
   setlistId: string,
-  item: { songTitle: string; songID: string | null; chartId?: string; pdfSha256?: string; pdfKey?: string },
+  item: { songTitle: string; songID: string | null; chartId?: string; pdfSha256?: string; pdfKey?: string; pdfPages?: string },
 ) => Promise<unknown>;
+
+/** The fields of a row pointer the search write takes, each present only when the pointer has it. */
+export interface SetlistSearchAddFields {
+  songTitle: string;
+  songID: string | null;
+  chartId?: string;
+  pdfSha256?: string;
+  pdfKey?: string;
+  pdfPages?: string;
+}
+
+/**
+ * A row pointer (`rowPointerForEntry`) as `performSetlistSearchAdd`'s fields,
+ * so App's search and the setlist's own catalog add hand on every field the
+ * pointer has, the page range of a song of a PDF with many songs included.
+ */
+export function searchAddFields(pointer: RowPointer): SetlistSearchAddFields {
+  return {
+    songTitle: pointer.songTitle,
+    songID: pointer.songID ?? null,
+    ...(pointer.chartId ? { chartId: pointer.chartId } : {}),
+    ...(pointer.pdfSha256 ? { pdfSha256: pointer.pdfSha256 } : {}),
+    ...(pointer.pdfKey ? { pdfKey: pointer.pdfKey } : {}),
+    ...(pointer.pdfPages ? { pdfPages: pointer.pdfPages } : {}),
+  };
+}
 
 export type SetlistSearchAddResult =
   | { status: 'added' }
@@ -78,6 +104,8 @@ export async function performSetlistSearchAdd(input: {
   pdfSha256?: string;
   /** An uploaded PDF's own key, API form. */
   pdfKey?: string;
+  /** A song's pages of a PDF with many songs (`7-12`). */
+  pdfPages?: string;
   addItem: AddSetlistItem;
 }): Promise<SetlistSearchAddResult> {
   if (!input.canWrite || !input.setlistId) {
@@ -90,6 +118,7 @@ export async function performSetlistSearchAdd(input: {
       ...(input.chartId ? { chartId: input.chartId } : {}),
       ...(input.pdfSha256 ? { pdfSha256: input.pdfSha256 } : {}),
       ...(input.pdfKey ? { pdfKey: input.pdfKey } : {}),
+      ...(input.pdfPages ? { pdfPages: input.pdfPages } : {}),
     });
     return { status: 'added' };
   } catch {
@@ -211,19 +240,24 @@ export function compileSetlistMembership(
   catalog: readonly SongSummary[],
 ): SetlistMembership | null {
   if (items.length === 0) return null;
+  // The Drive file an id names, matched by file so a legacy `drv:<file>#<title>`
+  // id still finds its row. One song of a PDF with many songs is matched by its
+  // full song id only: every song of that PDF shares the file.
+  const fileOf = (songID: string | null | undefined): string | null =>
+    pageRangeOfSongId(songID) === null ? driveFileIdOf(songID) : null;
   const songIds = new Set<string>();
   const chartIds = new Set<string>();
   const driveFiles = new Set<string>();
   for (const item of items) {
     if (item.songID) {
       songIds.add(item.songID);
-      const file = driveFileIdOf(item.songID);
+      const file = fileOf(item.songID);
       if (file !== null) driveFiles.add(file);
     }
     if (item.chartId) chartIds.add(item.chartId);
   }
   const namesRow = (song: SongSummary): boolean => {
-    const file = driveFileIdOf(song.song_id);
+    const file = fileOf(song.song_id);
     return (!!song.song_id && songIds.has(song.song_id))
       || (!!song.hosted_twin?.song_id && songIds.has(song.hosted_twin.song_id))
       || (!!song.chart_id && chartIds.has(song.chart_id))
@@ -239,13 +273,13 @@ export function compileSetlistMembership(
     if (row.song_id) foundSongIds.add(row.song_id);
     if (row.hosted_twin?.song_id) foundSongIds.add(row.hosted_twin.song_id);
     if (row.chart_id) foundChartIds.add(row.chart_id);
-    const file = driveFileIdOf(row.song_id);
+    const file = fileOf(row.song_id);
     if (file !== null) foundFiles.add(file);
   }
   const titles = new Set<string>();
   for (const item of items) {
     const hasId = !!item.songID || !!item.chartId;
-    const file = driveFileIdOf(item.songID);
+    const file = fileOf(item.songID);
     const found = (!!item.songID && foundSongIds.has(item.songID))
       || (!!item.chartId && foundChartIds.has(item.chartId))
       || (file !== null && foundFiles.has(file));

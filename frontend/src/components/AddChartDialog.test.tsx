@@ -40,6 +40,13 @@ function renderDialog(props: Partial<React.ComponentProps<typeof AddChartDialog>
   );
 }
 
+const addButton = () => screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement;
+/** Add, once the file's read has settled (a picked PDF waits for its outline). */
+async function clickAdd() {
+  await waitFor(() => expect(addButton().disabled).toBe(false));
+  fireEvent.click(addButton());
+}
+
 function pickBlueBossa() {
   pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Blue_Bossa.pdf', { type: 'application/pdf' }));
 }
@@ -66,7 +73,7 @@ describe('AddChartDialog', () => {
     expect((screen.getByLabelText('B♭ instruments') as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText('Key, as written on the page') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Not set');
     expect((screen.getByLabelText('Composer') as HTMLInputElement).value).toBe('');
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await clickAdd();
     await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalledWith(
       'Blue Bossa', expect.any(File),
       { writtenFor: 'Bb', sha256: 'a'.repeat(64), pages: 2, publisherSlug: 'nico', takenChartIds: T },
@@ -81,7 +88,7 @@ describe('AddChartDialog', () => {
     fireEvent.change(screen.getByLabelText('Composer'), { target: { value: 'Jobim' } });
     fireEvent.change(screen.getByLabelText('Key, as written on the page'), { target: { value: 'g' } });
     expect(screen.getByRole('option', { name: 'G Major' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await clickAdd();
     await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
     expect(storage.store.uploadPdf.mock.calls[0][2]).toMatchObject({ composer: 'Jobim', key: 'f', writtenFor: 'Bb' });
   });
@@ -90,7 +97,7 @@ describe('AddChartDialog', () => {
     publisherState.value = { publisher: null, loading: false, error: null };
     renderDialog();
     pickBlueBossa();
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await clickAdd();
     await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
     expect(storage.store.uploadPdf.mock.calls[0][2]).not.toHaveProperty('publisherSlug');
   });
@@ -99,7 +106,7 @@ describe('AddChartDialog', () => {
     publisherState.value = { publisher: null, loading: true, error: null };
     renderDialog();
     pickBlueBossa();
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await clickAdd();
     await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
     expect(storage.store.uploadPdf.mock.calls[0][2]).not.toHaveProperty('publisherSlug');
   });
@@ -108,7 +115,7 @@ describe('AddChartDialog', () => {
     facts.readPdfFacts.mockResolvedValue({ sha256: null, pages: null });
     renderDialog();
     pickBlueBossa();
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await clickAdd();
     await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
     const input = storage.store.uploadPdf.mock.calls[0][2];
     expect(input).not.toHaveProperty('sha256');
@@ -125,7 +132,7 @@ describe('AddChartDialog', () => {
     const onClose = vi.fn();
     renderDialog({ onClose });
     pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Blue Bossa.pdf', { type: 'application/pdf' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await clickAdd();
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You already have Blue Bossa with this key and written for. Change one of them.'));
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -134,7 +141,7 @@ describe('AddChartDialog', () => {
     storage.store.uploadPdf.mockRejectedValueOnce(new DuplicateTitleError('Wave', true));
     renderDialog();
     pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Wave.pdf', { type: 'application/pdf' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await clickAdd();
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You already have Wave with this key and written for. Change one of them.'));
   });
 
@@ -142,7 +149,7 @@ describe('AddChartDialog', () => {
     storage.store.uploadPdf.mockRejectedValueOnce(new DuplicateTitleError('Wave'));
     renderDialog();
     pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Wave.pdf', { type: 'application/pdf' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await clickAdd();
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You already have Wave with this key and written for. Change one of them.'));
   });
 
@@ -321,11 +328,39 @@ describe('AddChartDialog', () => {
       });
     });
 
-    it('Add does not wait for the read', async () => {
-      gatedRead();
+    it('Add waits for the read, with the reading line beside it', async () => {
+      const gate = gatedRead();
       renderDialog();
       pickFile(screen.getByLabelText('PDF file'), stLouis());
-      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect(addButton().disabled).toBe(true);
+      expect(screen.getByText('Reading…')).toBeTruthy();
+      await act(async () => { gate.resolve(READ_ST_LOUIS); });
+      expect(addButton().disabled).toBe(false);
+      expect(screen.queryByText('Reading…')).toBeNull();
+    });
+
+    it('a read that fails frees Add', async () => {
+      reading.readAndGuess.mockRejectedValue(new Error('unreadable'));
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), stLouis());
+      await waitFor(() => expect(addButton().disabled).toBe(false));
+    });
+
+    it('a read still pending after five seconds frees Add, which uploads the file as one chart', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        gatedRead();
+        renderDialog();
+        pickFile(screen.getByLabelText('PDF file'), stLouis());
+        act(() => { vi.advanceTimersByTime(4999); });
+        expect(addButton().disabled).toBe(true);
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(addButton().disabled).toBe(false);
+        expect(screen.queryByText('Reading…')).toBeNull();
+        fireEvent.click(addButton());
+      } finally {
+        vi.useRealTimers();
+      }
       await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalledWith(
         'St Louis Blues', expect.any(File), expect.objectContaining({ writtenFor: 'Bb' }),
       ));
@@ -383,6 +418,120 @@ describe('AddChartDialog', () => {
       expect(title().value).toBe('');
       await act(async () => {});
       expect(reading.readAndGuess).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('one PDF that holds many songs', () => {
+    const MANY: ReadResult = {
+      pages: 12, hasText: false, guess: {}, sha256: null,
+      outline: [
+        { title: 'All of Me - C', page: 2, children: [] },
+        { title: 'Blue Bossa', page: 4, children: [] },
+        { title: 'Wave', page: 7, children: [] },
+      ],
+    };
+    const standards = () => new File(['%PDF'], 'Standards Vol 1.pdf', { type: 'application/pdf' });
+
+    it('a picked PDF whose outline gives two or more songs goes to the import list, read once', async () => {
+      reading.readAndGuess.mockResolvedValue(MANY);
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      const file = standards();
+      pickFile(screen.getByLabelText('PDF file'), file);
+      await waitFor(() => expect(onPickedMany).toHaveBeenCalledWith([file]));
+      expect(onPickedMany).toHaveBeenCalledTimes(1);
+      expect(reading.readAndGuess).toHaveBeenCalledTimes(1);
+    });
+
+    it('a picked PDF with one song in its outline, or none, keeps the one-file dialog', async () => {
+      reading.readAndGuess.mockResolvedValue({ ...MANY, outline: [{ title: 'Wave', page: 1, children: [] }] });
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      pickFile(screen.getByLabelText('PDF file'), standards());
+      await waitFor(() => expect(screen.getByText(/12 pages/)).toBeTruthy());
+      expect(onPickedMany).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
+    });
+
+    it('a dropped PDF that holds many songs goes to the import list; one without stays', async () => {
+      reading.readAndGuess.mockResolvedValue(MANY);
+      const onPickedMany = vi.fn();
+      const file = standards();
+      renderDialog({ onPickedMany, initialFile: file });
+      await waitFor(() => expect(onPickedMany).toHaveBeenCalledWith([file]));
+      cleanup();
+
+      reading.readAndGuess.mockResolvedValue({ ...MANY, outline: null });
+      const onPickedOne = vi.fn();
+      renderDialog({ onPickedMany: onPickedOne, initialFile: standards() });
+      await waitFor(() => expect(screen.getByText(/12 pages/)).toBeTruthy());
+      expect(onPickedOne).not.toHaveBeenCalled();
+    });
+
+    it('Add stays off until the outline is read, so the songs are offered first', async () => {
+      let land!: (r: ReadResult) => void;
+      reading.readAndGuess.mockReturnValue(new Promise<ReadResult>((r) => { land = r; }));
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      const file = standards();
+      pickFile(screen.getByLabelText('PDF file'), file);
+      expect(addButton().disabled).toBe(true);
+      fireEvent.click(addButton());
+      await act(async () => { land(MANY); });
+      expect(onPickedMany).toHaveBeenCalledWith([file]);
+      expect(storage.store.uploadPdf).not.toHaveBeenCalled();
+    });
+
+    /** Picks Standards Vol 1, waits out the five seconds, and presses Add with the read still pending. */
+    async function addAfterWait(onPickedMany: () => void) {
+      let land!: (r: ReadResult) => void;
+      reading.readAndGuess.mockReturnValue(new Promise<ReadResult>((r) => { land = r; }));
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        renderDialog({ onPickedMany });
+        pickFile(screen.getByLabelText('PDF file'), standards());
+        act(() => { vi.advanceTimersByTime(5000); });
+        fireEvent.click(addButton());
+      } finally {
+        vi.useRealTimers();
+      }
+      return (r: ReadResult) => land(r);
+    }
+
+    it('a read that lands while Add is uploading waits; a successful upload closes the dialog with no hand-off', async () => {
+      let finish!: () => void;
+      facts.readPdfFacts.mockReturnValue(new Promise((r) => { finish = () => r({ sha256: null, pages: 12 }); }));
+      const onPickedMany = vi.fn();
+      const land = await addAfterWait(onPickedMany);
+      await act(async () => { land(MANY); });
+      expect(onPickedMany).not.toHaveBeenCalled();
+      await act(async () => { finish(); });
+      await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
+      expect(onPickedMany).not.toHaveBeenCalled();
+    });
+
+    it('an upload that fails after the outline landed hands the file over then, so a second Add cannot upload it', async () => {
+      let fail!: () => void;
+      facts.readPdfFacts.mockReturnValue(new Promise((_r, reject) => { fail = () => reject(new Error('offline')); }));
+      const onPickedMany = vi.fn();
+      const land = await addAfterWait(onPickedMany);
+      await act(async () => { land(MANY); });
+      expect(onPickedMany).not.toHaveBeenCalled();
+      await act(async () => { fail(); });
+      expect(onPickedMany).toHaveBeenCalledTimes(1);
+      expect(onPickedMany.mock.calls[0][0][0].name).toBe('Standards Vol 1.pdf');
+      expect(storage.store.uploadPdf).not.toHaveBeenCalled();
+    });
+
+    it('an upload that fails on a PDF of one song keeps the dialog, as before', async () => {
+      let fail!: () => void;
+      facts.readPdfFacts.mockReturnValue(new Promise((_r, reject) => { fail = () => reject(new Error('offline')); }));
+      const onPickedMany = vi.fn();
+      const land = await addAfterWait(onPickedMany);
+      await act(async () => { land({ ...MANY, outline: null }); });
+      await act(async () => { fail(); });
+      expect(onPickedMany).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert').textContent).toBe('Upload failed. Check your connection and try again.');
     });
   });
 });

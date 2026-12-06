@@ -3,6 +3,7 @@
 import { sha256HexOfBlob } from '@/utils/bundleHash';
 import type { PdfInfo } from '@/utils/importGuessLogic';
 import type { FirstPageText, PageTextItem } from '@/utils/pageTextGuessLogic';
+import type { OutlineNode } from '@/utils/pdfOutlineLogic';
 
 export interface PdfReading {
   pages: number | null;
@@ -10,6 +11,15 @@ export interface PdfReading {
   firstPage: FirstPageText | null;
   /** Hex SHA-256 of the file's bytes; null when it cannot be computed. */
   sha256: string | null;
+  /** The PDF's bookmarks, pages resolved; null when it has none or they could not be read. */
+  outline: OutlineNode[] | null;
+}
+
+/** One bookmark as pdfjs hands it over: `dest` is a named destination, an explicit one, or null. */
+export interface RawOutlineItem {
+  title: string;
+  dest: string | unknown[] | null;
+  items: RawOutlineItem[];
 }
 
 export interface ImportPdfPage {
@@ -20,6 +30,9 @@ export interface ImportPdfDoc {
   numPages: number;
   getMetadata(): Promise<{ info: unknown }>;
   getPage(n: number): Promise<ImportPdfPage>;
+  getOutline?(): Promise<RawOutlineItem[] | null>;
+  getDestination?(id: string): Promise<unknown[] | null>;
+  getPageIndex?(ref: unknown): Promise<number>;
 }
 export type ImportGetDocument = (src: { data: Uint8Array }) => {
   promise: Promise<ImportPdfDoc>;
@@ -27,6 +40,8 @@ export type ImportGetDocument = (src: { data: Uint8Array }) => {
 };
 
 const DEFAULT_TIMEOUT_MS = 15000;
+/** An outline is read to this many nodes; the rest are left out. */
+const MAX_OUTLINE_NODES = 2000;
 
 async function defaultGetDocument(): Promise<ImportGetDocument> {
   const pdfjs = await import('pdfjs-dist');
@@ -80,7 +95,49 @@ async function readPage(doc: ImportPdfDoc): Promise<FirstPageText | null> {
   }
 }
 
-/** Page count, Title and Author, and page 1's text runs. Never rejects: what cannot be read is null or empty. The
+/** The 1-based page a destination points at; null when it cannot be resolved. Never rejects. */
+async function pageOfDestination(doc: ImportPdfDoc, dest: unknown): Promise<number | null> {
+  try {
+    let explicit: unknown = dest;
+    if (typeof dest === 'string') explicit = doc.getDestination ? await doc.getDestination(dest) : null;
+    if (!Array.isArray(explicit) || explicit.length === 0) return null;
+    const target: unknown = explicit[0];
+    if (typeof target === 'number') return Number.isInteger(target) && target >= 0 ? target + 1 : null;
+    if (target === null || typeof target !== 'object' || !doc.getPageIndex) return null;
+    const index = await doc.getPageIndex(target);
+    return Number.isInteger(index) && index >= 0 ? index + 1 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The bookmarks of a document, pages resolved, at most MAX_OUTLINE_NODES of them in outline order. Never rejects:
+ *  a document without the methods, with no bookmarks or whose outline cannot be read gives null. */
+async function readOutline(doc: ImportPdfDoc): Promise<OutlineNode[] | null> {
+  if (!doc.getOutline || !doc.getDestination || !doc.getPageIndex) return null;
+  try {
+    const raw = await doc.getOutline();
+    if (!raw || raw.length === 0) return null;
+    let budget = MAX_OUTLINE_NODES;
+    const convert = async (items: readonly RawOutlineItem[]): Promise<OutlineNode[]> => {
+      const nodes: OutlineNode[] = [];
+      for (const item of items) {
+        if (budget <= 0) break;
+        budget -= 1;
+        const page = await pageOfDestination(doc, item.dest);
+        const children = await convert(item.items ?? []);
+        nodes.push({ title: typeof item.title === 'string' ? item.title : '', page, children });
+      }
+      return nodes;
+    };
+    const nodes = await convert(raw);
+    return nodes.length > 0 ? nodes : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Page count, Title and Author, page 1's text runs and the outline. Never rejects: what cannot be read is null or empty. The
  *  whole read, loading pdfjs included, has `timeoutMs`; past it the file counts as unreadable, keeping its page count
  *  when that was read, and its hash when that is ready. The document is destroyed, never waited on. */
 export async function readPdfForImport(
@@ -98,6 +155,9 @@ export async function readPdfForImport(
     () => (hashed = null),
   );
   let pages: number | null = null;
+  // Set together once page 1 is read, so a timeout in the outline read keeps both.
+  let readInfo: PdfInfo = {};
+  let readFirstPage: FirstPageText | null = null;
   let task: ReturnType<ImportGetDocument> | null = null;
   let over = false;
 
@@ -114,9 +174,12 @@ export async function readPdfForImport(
         () => ({}) as PdfInfo,
       );
       const firstPage = await readPage(doc);
-      return { pages, info, firstPage, sha256: await sha256 };
+      readInfo = info;
+      readFirstPage = firstPage;
+      const outline = await readOutline(doc);
+      return { pages, info, firstPage, sha256: await sha256, outline };
     } catch {
-      return { pages: null, info: {}, firstPage: null, sha256: await sha256 };
+      return { pages: null, info: {}, firstPage: null, sha256: await sha256, outline: null };
     }
   };
 
@@ -126,5 +189,5 @@ export async function readPdfForImport(
   const opened = task as ReturnType<ImportGetDocument> | null;
   if (opened) void opened.destroy().catch(() => undefined);
   if (result !== 'timedOut') return result;
-  return { pages, info: {}, firstPage: null, sha256: hashed ?? null };
+  return { pages, info: readInfo, firstPage: readFirstPage, sha256: hashed ?? null, outline: null };
 }
