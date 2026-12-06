@@ -119,6 +119,19 @@ describe('a PDF with many songs in the import list', () => {
     expect(rowNotes(state, [sameTitle], EMPTY).get('row-0')).toEqual([]);
   });
 
+  it('a blank file title blocks with its own line, and keeps it out of the queue', () => {
+    const cleared = reviewReducer(collectionState(), { type: 'EDIT', id: 'row-0', field: 'title', value: '   ' });
+    const notes = notesOf(cleared);
+    expect(notes.get('row-0')).toEqual([{ kind: 'noCollectionTitle' }]);
+    expect(isBlockingNote({ kind: 'noCollectionTitle' })).toBe(true);
+    expect(noteLine({ kind: 'noCollectionTitle' })).toBe(copy.notes.noFileTitle);
+    expect(summaryOf(cleared).canImport).toBe(false);
+    expect(importItemsOf(cleared, notes)).toEqual([]);
+    // Turned back into one chart, the ordinary title rule applies instead.
+    const asOne = reviewReducer(cleared, { type: 'AS_ONE', id: 'row-0', asOne: true });
+    expect(notesOf(asOne).get('row-0')?.map((n) => n.kind)).not.toContain('noCollectionTitle');
+  });
+
   it('gives same bytes as a held song of a PDF with many songs as alreadyHeld', () => {
     const shelf: SongSummary[] = [
       {

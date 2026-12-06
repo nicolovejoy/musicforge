@@ -19,6 +19,7 @@
   "notes": {
     "noTitle": "Give this song a title",
     "badPages": "Pages must be between 1 and {pages}, first before last",
-    "noEntries": "Include at least one song, or import it as one chart"
+    "noEntries": "Include at least one song, or import it as one chart",
+    "noFileTitle": "Give this PDF a title"
   }
 }

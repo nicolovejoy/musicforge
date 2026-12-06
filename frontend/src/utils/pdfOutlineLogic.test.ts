@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COLLECTION_MIN_ENTRIES,
   entriesFromOutline,
+  holdsManySongs,
   splitBookmarkKey,
   type OutlineNode,
 } from './pdfOutlineLogic';
@@ -66,5 +67,17 @@ describe('splitBookmarkKey', () => {
 describe('COLLECTION_MIN_ENTRIES', () => {
   it('is two', () => {
     expect(COLLECTION_MIN_ENTRIES).toBe(2);
+  });
+});
+
+describe('holdsManySongs', () => {
+  it('is true when the outline gives at least two songs on a file of known length', () => {
+    expect(holdsManySongs([leaf('One', 1), leaf('Two', 3)], 4)).toBe(true);
+  });
+  it('is false for one song, no outline, or an unknown page count', () => {
+    expect(holdsManySongs([leaf('One', 1), leaf('Gone', null)], 4)).toBe(false);
+    expect(holdsManySongs(null, 4)).toBe(false);
+    expect(holdsManySongs(undefined, 4)).toBe(false);
+    expect(holdsManySongs([leaf('One', 1), leaf('Two', 3)], null)).toBe(false);
   });
 });

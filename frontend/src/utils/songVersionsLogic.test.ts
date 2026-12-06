@@ -218,6 +218,12 @@ describe('searchVersionText', () => {
     expect(searchVersionText(pdfBb, me)).toBe('PDF · Gm · B♭ part · Yours');
     expect(searchVersionText(eric, me)).toBe('Score · Gm · Catalog');
   });
+  it('ends with the pages for one song of a PDF with many songs, so two songs of one title read apart', () => {
+    const entry = row({ ...pdfBb, song_id: 'drv:b#p7-12', pdf_pages: { first: 7, last: 12 }, collection_id: 'b' });
+    expect(searchVersionText(entry, me)).toBe('PDF · Gm · B♭ part · Yours · pp. 7–12');
+    expect(searchVersionText(row({ ...entry, song_id: 'drv:b#p3-3', pdf_pages: { first: 3, last: 3 } }), me))
+      .toBe('PDF · Gm · B♭ part · Yours · p. 3');
+  });
 });
 
 describe('versionsLabel', () => {

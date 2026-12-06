@@ -8,6 +8,9 @@
 // came from (mergeGuess, shared with the import list). Add does not wait for
 // the read. MusicXML import: the input takes .musicxml, .xml and .mxl too, and a
 // MusicXML file always goes to the import list, which makes it a chord chart.
+// A PDF with many songs: when the one read finds two or more songs in the file's
+// outline (holdsManySongs), the file goes to the import list too, unless Add has
+// already started.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
@@ -19,6 +22,7 @@ import { readPdfFacts } from '@/services/pdfFacts';
 import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import { guessFromFileName } from '@/utils/importGuessLogic';
+import { holdsManySongs } from '@/utils/pdfOutlineLogic';
 import {
   catalogTitleIndex,
   fileSizeLabel,
@@ -69,7 +73,8 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
   hostedRows: readonly SongSummary[];
   /** A file dropped on the page: the dialog starts with it, as if picked. */
   initialFile?: File;
-  /** Two or more files picked, or any MusicXML file: App closes this dialog and opens the import list with them. */
+  /** Two or more files picked, any MusicXML file, or one PDF whose outline holds many songs: App closes this dialog
+   *  and opens the import list with them. */
   onPickedMany: (files: File[]) => void;
 }) {
   const { mutate } = useStorage();
@@ -97,13 +102,25 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
     catalogRef.current = catalog;
   }, [catalog]);
 
-  // Read the dialog's file; a read that lands after another file was picked is dropped.
+  // The read's hand-off to the import list goes through refs, so a new callback or an upload in flight never re-reads.
+  const onPickedManyRef = useRef(onPickedMany);
+  useEffect(() => {
+    onPickedManyRef.current = onPickedMany;
+  }, [onPickedMany]);
+  const busyRef = useRef(false);
+
+  // Read the dialog's file; a read that lands after another file was picked is dropped. A PDF whose outline holds many
+  // songs goes to the import list (its own reader makes the songs' rows).
   useEffect(() => {
     if (!file) return;
     let current = true;
     readAndGuess(file, { catalog: catalogRef.current }).then(
       (result) => {
         if (!current) return;
+        if (!busyRef.current && holdsManySongs(result.outline, result.pages)) {
+          onPickedManyRef.current([file]);
+          return;
+        }
         setMarked((m) => ({ ...m, ...mergeGuess(m, result.guess) }));
         setRead({ file, pages: result.pages });
       },
@@ -149,6 +166,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
 
   const add = async () => {
     if (!file) return;
+    busyRef.current = true;
     setBusy(true); setError(null);
     try {
       const details = detailsFromDraft(draft);
@@ -171,7 +189,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
       setError(err.name !== 'DuplicateTitleError'
         ? 'Upload failed. Check your connection and try again.'
         : copy.import.duplicateSameLabels.replace('{title}', named));
-    } finally { setBusy(false); }
+    } finally { busyRef.current = false; setBusy(false); }
   };
 
   return (

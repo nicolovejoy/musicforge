@@ -65,3 +65,9 @@ export function entriesFromOutline(
   });
   return { entries, dropped };
 }
+
+/** Whether a PDF of `numPages` pages with this outline is offered as a collection: at least COLLECTION_MIN_ENTRIES songs. */
+export function holdsManySongs(nodes: readonly OutlineNode[] | null | undefined, numPages: number | null): boolean {
+  if (!nodes || numPages === null) return false;
+  return entriesFromOutline(nodes, numPages).entries.length >= COLLECTION_MIN_ENTRIES;
+}

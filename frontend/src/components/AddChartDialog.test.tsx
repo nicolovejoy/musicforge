@@ -385,4 +385,66 @@ describe('AddChartDialog', () => {
       expect(reading.readAndGuess).not.toHaveBeenCalled();
     });
   });
+
+  describe('one PDF that holds many songs', () => {
+    const MANY: ReadResult = {
+      pages: 12, hasText: false, guess: {}, sha256: null,
+      outline: [
+        { title: 'All of Me - C', page: 2, children: [] },
+        { title: 'Blue Bossa', page: 4, children: [] },
+        { title: 'Wave', page: 7, children: [] },
+      ],
+    };
+    const standards = () => new File(['%PDF'], 'Standards Vol 1.pdf', { type: 'application/pdf' });
+
+    it('a picked PDF whose outline gives two or more songs goes to the import list, read once', async () => {
+      reading.readAndGuess.mockResolvedValue(MANY);
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      const file = standards();
+      pickFile(screen.getByLabelText('PDF file'), file);
+      await waitFor(() => expect(onPickedMany).toHaveBeenCalledWith([file]));
+      expect(onPickedMany).toHaveBeenCalledTimes(1);
+      expect(reading.readAndGuess).toHaveBeenCalledTimes(1);
+    });
+
+    it('a picked PDF with one song in its outline, or none, keeps the one-file dialog', async () => {
+      reading.readAndGuess.mockResolvedValue({ ...MANY, outline: [{ title: 'Wave', page: 1, children: [] }] });
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      pickFile(screen.getByLabelText('PDF file'), standards());
+      await waitFor(() => expect(screen.getByText(/12 pages/)).toBeTruthy());
+      expect(onPickedMany).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
+    });
+
+    it('a dropped PDF that holds many songs goes to the import list; one without stays', async () => {
+      reading.readAndGuess.mockResolvedValue(MANY);
+      const onPickedMany = vi.fn();
+      const file = standards();
+      renderDialog({ onPickedMany, initialFile: file });
+      await waitFor(() => expect(onPickedMany).toHaveBeenCalledWith([file]));
+      cleanup();
+
+      reading.readAndGuess.mockResolvedValue({ ...MANY, outline: null });
+      const onPickedOne = vi.fn();
+      renderDialog({ onPickedMany: onPickedOne, initialFile: standards() });
+      await waitFor(() => expect(screen.getByText(/12 pages/)).toBeTruthy());
+      expect(onPickedOne).not.toHaveBeenCalled();
+    });
+
+    it('a read that lands while Add is uploading does not hand the file over', async () => {
+      let land!: (r: ReadResult) => void;
+      reading.readAndGuess.mockReturnValue(new Promise<ReadResult>((r) => { land = r; }));
+      let finish!: () => void;
+      facts.readPdfFacts.mockReturnValue(new Promise((r) => { finish = () => r({ sha256: null, pages: 12 }); }));
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      pickFile(screen.getByLabelText('PDF file'), standards());
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      await act(async () => { land(MANY); });
+      expect(onPickedMany).not.toHaveBeenCalled();
+      await act(async () => { finish(); });
+    });
+  });
 });

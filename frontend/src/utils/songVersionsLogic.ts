@@ -143,9 +143,12 @@ function pagesWord(row: SongSummary): string | null {
   return line.replace('{first}', String(r.first)).replace('{last}', String(r.last));
 }
 
-/** The search overlay's text for a version of a song with two or more: "Score · G · Catalog", "PDF · F · B♭ part · Yours". */
+/** The search overlay's text for a version of a song with two or more: "Score · G · Catalog", "PDF · F · B♭ part · Yours";
+ *  one song of a PDF with many songs ends with its pages, as versionLine does. */
 export function searchVersionText(row: SongSummary, reader: Reader): string {
-  return [copy.kind[versionKind(row)], searchRowKeyText(row), whoseWord(row, reader)].filter((p): p is string => p !== null).join(' · ');
+  return [copy.kind[versionKind(row)], searchRowKeyText(row), whoseWord(row, reader), pagesWord(row)]
+    .filter((p): p is string => p !== null)
+    .join(' · ');
 }
 
 /** "1 version", "3 versions". */

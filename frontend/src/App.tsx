@@ -82,6 +82,9 @@ import { useAuth } from './contexts/AuthContext';
 import { setlistWriteNoticeText } from './utils/setlistWriteNotice';
 import { useUserProfile } from './contexts/UserProfileContext';
 import { useStorage } from './contexts/StorageContext';
+import { useSetlists } from './contexts/SetlistContext';
+import { setlistItemsOfCollection } from './utils/collectionSetlistLogic';
+import type { StoredCollection } from './storage/driveTypes';
 import { useScoreMirror } from './contexts/MirrorContext';
 import { useIncludeStamp, useReleaseSeed } from './hooks/useIncludeFill';
 import { useDeviceLibrary } from './hooks/useDeviceLibrary';
@@ -283,6 +286,7 @@ function App() {
   const { user, loading: authLoading, signOut, emailVerified, needsEmailConfirmation, confirmationSentThisLoad, resendVerification } = useAuth();
   const { profile, loading: profileLoading, updateProfile, getPreferredKey, setPreferredKey, recordConsent, setDeviceRenderNoticeSeen, setBarstockDefaults } = useUserProfile();
   const storage = useStorage();
+  const { createSetlistFromItems } = useSetlists();
   const driveOAuthResult = useDriveOAuthResult();
   const {
     isFollowing, activeSessions, startFollowing, leadingGroupId,
@@ -315,6 +319,12 @@ function App() {
     () => new Set(catalog.flatMap((s) => (s.chart_id ? [s.chart_id] : []))),
     [catalog],
   );
+  // The import list's setlist of a PDF with many songs: named for the PDF, its songs in page order. Rejects when it
+  // could not be made, so the list can say so.
+  const makeCollectionSetlist = useCallback(async (c: StoredCollection) => {
+    if (!user) throw new Error('Not signed in');
+    await createSetlistFromItems(c.title, setlistItemsOfCollection(c, user.uid));
+  }, [user, createSetlistFromItems]);
   // #580: the uid that agreed at the consent gate. The gate never traps a
   // person: it closes for the session first, and the write follows. Held as a
   // uid, not a flag: a sign-out and sign-in in this tab keeps App mounted, and
@@ -1935,6 +1945,7 @@ function App() {
           shelf={catalog}
           hostedRows={hostedRows}
           takenChartIds={shelfChartIds}
+          makeSetlist={makeCollectionSetlist}
           onClose={() => setImportFiles(null)}
         />
       )}

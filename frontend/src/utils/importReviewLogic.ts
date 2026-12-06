@@ -604,10 +604,13 @@ export type RowNote =
   /** The same source bytes are kept already, or (fileName) picked earlier in this batch. */
   | { kind: 'sourceHeld'; fileName?: string }
   /** A PDF with many songs with no song left in it. */
-  | { kind: 'noEntries' };
+  | { kind: 'noEntries' }
+  /** A PDF with many songs with a blank title: it would name the Drive file and the setlist. */
+  | { kind: 'noCollectionTitle' };
 
 const BLOCKING: ReadonlySet<RowNote['kind']> = new Set([
   'alreadyHeld', 'sameAsRow', 'sameFile', 'noTitle', 'notMusicXml', 'noChords', 'timewise', 'scoreTitleHeld', 'sourceHeld', 'noEntries',
+  'noCollectionTitle',
 ]);
 
 export function isBlockingNote(note: RowNote): boolean {
@@ -663,7 +666,10 @@ export function rowNotes(
       return;
     }
     if (isCollectionRow(row)) {
-      out.set(row.id, row.collection!.entries.some((e) => e.included) ? [] : [{ kind: 'noEntries' }]);
+      const collectionNotes: RowNote[] = [];
+      if (row.draft.title.trim() === '') collectionNotes.push({ kind: 'noCollectionTitle' });
+      if (!row.collection!.entries.some((e) => e.included)) collectionNotes.push({ kind: 'noEntries' });
+      out.set(row.id, collectionNotes);
       return;
     }
     const notes: RowNote[] = [];
@@ -789,6 +795,8 @@ export function noteLine(note: RowNote): string {
         : scoreCopy.notes.sourceHeldInBatch.replace('{file}', note.fileName);
     case 'noEntries':
       return manySongsCopy.notes.noEntries;
+    case 'noCollectionTitle':
+      return manySongsCopy.notes.noFileTitle;
     case 'notMusicXml':
     case 'noChords':
     case 'timewise':
