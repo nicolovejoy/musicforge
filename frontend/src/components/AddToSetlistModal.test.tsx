@@ -158,6 +158,14 @@ describe('AddToSetlistModal', () => {
     expect(setlistsState.addItem.mock.calls[0][1]).not.toHaveProperty('pdfSha256');
   });
 
+  it('writes a song\'s page range of a PDF with many songs onto the row when the caller knows it', async () => {
+    setlistsState.setlists = [makeSetlist()];
+    setlistsState.addItem.mockResolvedValue(undefined);
+    renderModal({ pdfSha256: 'h', pdfPages: '7-12' });
+    fireEvent.click(screen.getByText('Friday Gig'));
+    await waitFor(() => expect(setlistsState.addItem).toHaveBeenCalledWith('sl-1', expect.objectContaining({ pdfSha256: 'h', pdfPages: '7-12' })));
+  });
+
   it('writes a PDF\'s own key onto the row when the caller knows it, and no field when not', async () => {
     setlistsState.setlists = [makeSetlist()];
     setlistsState.addItem.mockResolvedValue(undefined);

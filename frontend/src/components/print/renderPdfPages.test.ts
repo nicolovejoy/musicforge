@@ -166,4 +166,27 @@ describe('renderPdfPages', () => {
     await renderPdfPages({ url: 'blob:x' }, { createCanvas: canvasFactory().create, createObjectURL, revokeObjectURL });
     for (const page of pages) expect(page.cleanup).toHaveBeenCalledTimes(1);
   });
+
+  it('draws only the pages of a page range, reporting progress over those pages', async () => {
+    const pages = [fakePage(), fakePage(), fakePage(), fakePage()];
+    const { doc } = fakeDocument(pages);
+    const onProgress = vi.fn();
+    const result = await renderPdfPages({ url: 'blob:x' }, {
+      pageRange: { first: 2, last: 3 }, onProgress, createCanvas: canvasFactory().create, createObjectURL, revokeObjectURL,
+    });
+    expect(doc.getPage.mock.calls.map(c => c[0])).toEqual([2, 3]);
+    expect(result).toHaveLength(2);
+    expect(pages[0].render).not.toHaveBeenCalled();
+    expect(pages[3].render).not.toHaveBeenCalled();
+    expect(onProgress.mock.calls).toEqual([[0, 2], [1, 2], [2, 2]]);
+  });
+
+  it('clamps a page range that runs past the end of the document', async () => {
+    const pages = [fakePage(), fakePage(), fakePage(), fakePage()];
+    const { doc } = fakeDocument(pages);
+    await renderPdfPages({ url: 'blob:x' }, {
+      pageRange: { first: 3, last: 9 }, createCanvas: canvasFactory().create, createObjectURL, revokeObjectURL,
+    });
+    expect(doc.getPage.mock.calls.map(c => c[0])).toEqual([3, 4]);
+  });
 });

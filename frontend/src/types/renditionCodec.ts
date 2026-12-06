@@ -113,6 +113,8 @@ export interface SharedSongCtx {
   version?: string;
   /** The open chart is held in the leader's own Drive. */
   userHeld?: true;
+  /** One song of a PDF with many songs: its page range (`formatPageRange` form). The caller passes it for a PDF only. */
+  pages?: string;
   /** The leader shows the chords view of the chart (#1087). */
   view?: 'chords';
   /** The leader's resolved layout (#987): the level the leader's chart is
@@ -147,6 +149,7 @@ export function encodeSharedSong(r: ChartRendition, ctx: SharedSongCtx): SharedS
   if (ctx.chartId) song.chartId = ctx.chartId;
   if (ctx.version) song.version = ctx.version;
   if (ctx.userHeld === true) song.userHeld = true;
+  if (ctx.pages) song.pages = ctx.pages;
   if (ctx.view === 'chords') song.view = 'chords';
   if (ctx.layout) song.layout = ctx.layout;
   return song;

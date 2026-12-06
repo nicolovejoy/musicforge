@@ -16,6 +16,8 @@
 import { pdfjs } from 'react-pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { PRINT_DPI, printRenderScale } from './printSurfaceLogic';
+import { docPageOf, rangePageCount } from '../pdfViewerLogic';
+import type { PageRange } from '@/types/chartRef';
 
 export interface PrintPageImage {
   /** Object URL of the page's PNG. */
@@ -33,6 +35,8 @@ export interface RenderPdfPagesOptions {
   /** Called with (0, total) once the document opens, then after every page. */
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
+  /** One song of a PDF with many songs: draw only these pages (clamped to the document's end). */
+  pageRange?: PageRange;
   /** Seams for tests. */
   createCanvas?: () => HTMLCanvasElement;
   createObjectURL?: (blob: Blob) => string;
@@ -56,6 +60,7 @@ export async function renderPdfPages(source: PdfPrintSource, options: RenderPdfP
     dpi = PRINT_DPI,
     onProgress,
     signal,
+    pageRange,
     createCanvas = () => document.createElement('canvas'),
     createObjectURL = blob => URL.createObjectURL(blob),
     revokeObjectURL = url => URL.revokeObjectURL(url),
@@ -66,11 +71,11 @@ export async function renderPdfPages(source: PdfPrintSource, options: RenderPdfP
   const owned = task !== null;
   try {
     const doc = task ? await task.promise : (source as { doc: PDFDocumentProxy }).doc;
-    const total = doc.numPages;
+    const total = rangePageCount(pageRange, doc.numPages);
     onProgress?.(0, total);
     for (let n = 1; n <= total; n++) {
       if (signal?.aborted) throw abortError();
-      const page = await doc.getPage(n);
+      const page = await doc.getPage(docPageOf(pageRange, n));
       const base = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: printRenderScale(base.width, base.height, dpi) });
       const canvas = createCanvas();

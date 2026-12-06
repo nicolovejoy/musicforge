@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap } from './toolbarVisibilityLogic';
@@ -16,12 +16,14 @@ import { PiXBold, PiCornersOutBold, PiCornersInBold, PiCaretLeftBold, PiCaretRig
 import { GiLadybug } from 'react-icons/gi';
 import pdfDetailsCopy from '@/content/pdfDetails.json';
 import versionsCopy from '@/content/songVersions.json';
+import manySongsPdfCopy from '@/content/manySongsPdf.json';
 import { KeyChipButton } from './KeyChipButton';
 import { pdfToolbarLayout, type PdfToolbarItem, TOOLBAR_BUTTON, TOOLBAR_ICON, VIEWER_CHROME_BACKDROP, VIEWER_MENU_SURFACE } from '@/utils/viewerToolbarLogic';
 import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useViewportWidth';
 import { keyChipParts, keyChipTooltip } from '@/utils/keyChipLogic';
 import type { PdfMetadata, SetlistNavigation } from '@/types/app';
 import type { ChartRendition } from '@/types/chartRendition';
+import { formatPageRange } from '@/types/chartRef';
 import type { Instrument } from '@/types/catalog';
 import { formatKey } from '@/types/catalog';
 import { downloadPdfBlob } from '@/services/pdfDownload';
@@ -108,6 +110,8 @@ interface PDFViewerProps {
   pdfSha256?: string;
   /** An uploaded PDF's own key in API form, when App knows it; written onto rows Add to Setlist creates, beside the hash. */
   pdfKey?: string;
+  /** A song's pages of a PDF with many songs (`7-12`), when App knows them; written onto rows Add to Setlist creates, beside the hash. */
+  pdfPages?: string;
   /** The open chart's version (sha256), when its holding has one; broadcast to Groove Sync with the chart id (#683). */
   chartVersion?: string;
   /** The hosted twin a Drive-won row names (render switch only): a leader shares the chart as that hosted song (Task 2.10). */
@@ -146,7 +150,7 @@ interface PDFViewerProps {
   notice?: { text: string; tone: 'ink' | 'danger' } | null;
 }
 
-export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onShowVersions, notice }: PDFViewerProps) {
+export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onShowVersions, notice }: PDFViewerProps) {
   const coveredRef = useRef(!!covered);
   coveredRef.current = !!covered;
   // Rendition propagation review, fix 1: the one rendition this viewer shows.
@@ -155,9 +159,19 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     () => rendition ?? { title: metadata?.songTitle ?? '', concertKey: metadata?.key ?? '', octaveOffset: 0 },
     [rendition, metadata?.songTitle, metadata?.key],
   );
-  const [numPages, setNumPages] = useState<number>(0);
+  // The loaded document's own page count. The viewer counts `numPages`: one
+  // song of a PDF with many songs shows only its page range, as pages 1 to n
+  // (swipe, landscape pairs, the page count toast and Groove Sync all count
+  // these), each drawn from the document page `docPageOf` names.
+  const [docPages, setDocPages] = useState<number>(0);
+  const pageRange = metadata?.pageRange;
+  const numPages = rangePageCount(pageRange, docPages);
+  // A range wholly past the PDF's end (a contents file edited by hand): said, not a blank viewer.
+  const pagesMissing = !!pageRange && docPages > 0 && numPages === 0;
+  // A song with no pages has nothing to print, add to a setlist or share.
+  const pagesActions = songPagesActions(pagesMissing);
   // #883: the URL whose document `numPages` counts. The reset effect below
-  // zeroes numPages one commit after pdfUrl changes, so the page-count toast
+  // zeroes docPages (so numPages) one commit after pdfUrl changes, so the page-count toast
   // reads the count only once it belongs to the URL on screen.
   const [countedUrl, setCountedUrl] = useState<string | null>(null);
   const [scale, setScale] = useState(1.5);
@@ -171,7 +185,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // are drawn at 200 dpi into the shared print surface, with a status toast
   // while they are drawn or when that fails. No new tab, never a blob: URL in
   // window.open; the toolbar button and its ⋯ row both call handlePrint.
-  const { handlePrint, preparing: printPreparing, status: printStatus, surface: printSurface, setDocument: setPrintDocument } = usePdfPrint(pdfUrl);
+  const { handlePrint, preparing: printPreparing, status: printStatus, surface: printSurface, setDocument: setPrintDocument } = usePdfPrint(pdfUrl, pageRange);
   // #396: tracks the key most recently applied by a pick. `metadata.key` is
   // a prop driven by the parent's async PDF-generation state — it lags a
   // pick until the new render lands — so a fast re-pick of the key that was
@@ -417,10 +431,15 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on URL change (new song/key/octave loading)
     setCurrentPage(1);
-    setNumPages(0);
+    setDocPages(0);
     setError(null);
     setRetryCount(0);
   }, [pdfUrl]);
+
+  // Another song of the same PDF on the same URL: back to its first page.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [pageRange?.first, pageRange?.last]);
 
   // Refresh-once latch (#drv refresh loop guard): onDocumentLoadError's
   // blob: fallback below calls onRefresh() to mint a fresh object URL for a
@@ -747,7 +766,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     const { numPages } = doc;
     // #753: Print draws from this document, not a re-fetch of a URL that may have expired.
     setPrintDocument(doc);
-    setNumPages(numPages);
+    setDocPages(numPages);
     setCountedUrl(pdfUrl);
     setError(null);
     // Success-path timing (docs/archive.md). Once per open:
@@ -1001,10 +1020,12 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // page on screen. The page count is the one counted for the PDF on screen
   // (countedUrl), so a new song or a re-engrave goes out with page 0 and no
   // count until its own document reports one, never with the last document's.
+  // One song of a PDF with many songs shares its range, so a follower with the same bytes opens that song.
+  const sharePages = metadata?.pageRange ? formatPageRange(metadata.pageRange) : undefined;
   const leaderSong = useMemo(() => pdfLeaderSong({
     rendition: shareRendition, source: shareSource, wire: chartWire, layout: shareLayout,
-    page: currentPage, pageCount: countedUrl === pdfUrl ? numPages : 0, broadcastPages,
-  }), [shareRendition, shareSource, chartWire, shareLayout, currentPage, countedUrl, pdfUrl, numPages, broadcastPages]);
+    page: currentPage, pageCount: countedUrl === pdfUrl ? numPages : 0, broadcastPages, pages: sharePages,
+  }), [shareRendition, shareSource, chartWire, shareLayout, currentPage, countedUrl, pdfUrl, numPages, broadcastPages, sharePages]);
 
   // The viewer says what it shows; the context's writer decides what to write
   // and when (a new song at once, a page turn or a rendition edit coalesced,
@@ -1099,8 +1120,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     present: {
       // Every chart can be shared, user-held ones included (#683; see the
       // broadcast effect). The capability gate stays; every kind passes it.
-      share: !!(metadata && viewCaps.grooveSyncShare && groups.length > 0),
-      addToSetlist: !!(metadata && viewCaps.addToSetlistFromViewer),
+      share: !!(metadata && viewCaps.grooveSyncShare && groups.length > 0) && pagesActions.share,
+      addToSetlist: !!(metadata && viewCaps.addToSetlistFromViewer) && pagesActions.addToSetlist,
       chordChart: !!onOpenChordChart,
       versions: !!onShowVersions,
       bandNote: noteAvailable,
@@ -1250,7 +1271,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
               handlePrint();
               setShowOverflowMenu(false);
             }}
-            disabled={printPreparing}
+            disabled={printPreparing || !pagesActions.print}
             aria-busy={printPreparing || undefined}
             className={`${menuRow} disabled:opacity-50`}
             aria-label="Print"
@@ -1493,7 +1514,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
             <Tooltip label="Print">
               <button
                 onClick={handlePrint}
-                disabled={printPreparing}
+                disabled={printPreparing || !pagesActions.print}
                 aria-busy={printPreparing || undefined}
                 className={`${TOOLBAR_BUTTON} disabled:opacity-50`}
                 aria-label="Print"
@@ -1536,6 +1557,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                 chartId={chartId}
                 pdfSha256={pdfSha256}
                 pdfKey={pdfKey}
+                pdfPages={pdfPages}
                 // A chart with nothing to transpose has no key: the one on an
                 // uploaded PDF's rendition is the summary's placeholder, so
                 // its row stores none.
@@ -1595,18 +1617,21 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                   <span className="text-sm">{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
                 </button>
 
-                <button
-                  onClick={() => {
-                    handleDownload();
-                    setShowOverflowMenu(false);
-                  }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-ink-strong hover:bg-black/20 transition-colors"
-                >
-                  <PiDownloadSimpleFill />
-                  {/* #252 Gap 1: this button opens a share sheet (AirDrop etc.)
-                      when Web Share exists, not a plain download — say so. */}
-                  <span className="text-sm">{'share' in navigator ? 'Share' : 'Download'}</span>
-                </button>
+                {/* One song of a PDF with many songs: no Download, it would hand over the whole PDF. */}
+                {!pageRange && (
+                  <button
+                    onClick={() => {
+                      handleDownload();
+                      setShowOverflowMenu(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 text-ink-strong hover:bg-black/20 transition-colors"
+                  >
+                    <PiDownloadSimpleFill />
+                    {/* #252 Gap 1: this button opens a share sheet (AirDrop etc.)
+                        when Web Share exists, not a plain download — say so. */}
+                    <span className="text-sm">{'share' in navigator ? 'Share' : 'Download'}</span>
+                  </button>
+                )}
 
                 {/* Chart import Phase 1: an uploaded PDF's title, composer, key
                     and written for. Menu-only, directly above Send feedback. */}
@@ -1754,6 +1779,9 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                   </div>
                 }
               >
+                {pagesMissing ? (
+                  <p role="status" className="text-ink-hover text-lg text-center max-w-md px-6">{manySongsPdfCopy.pagesMissing}</p>
+                ) : (
                 <div
                   className={`flex ${isLandscape ? 'flex-row' : 'flex-col'} items-center justify-center transition-all duration-200 ${
                     swipeDirection === 'left' ? 'animate-slide-left' : swipeDirection === 'right' ? 'animate-slide-right' : ''
@@ -1761,7 +1789,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                 >
                   <Page
                     key={`page_${currentPage}`}
-                    pageNumber={currentPage}
+                    pageNumber={docPageOf(pageRange, currentPage)}
                     scale={scale}
                     renderTextLayer={false}
                     renderAnnotationLayer={false}
@@ -1770,13 +1798,14 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                   {pagesPerView === 2 && currentPage + 1 <= numPages && (
                     <Page
                       key={`page_${currentPage + 1}`}
-                      pageNumber={currentPage + 1}
+                      pageNumber={docPageOf(pageRange, currentPage + 1)}
                       scale={scale}
                       renderTextLayer={false}
                       renderAnnotationLayer={false}
                     />
                   )}
                 </div>
+                )}
               </Document>
 
             </div>

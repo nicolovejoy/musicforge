@@ -4,9 +4,9 @@
 // here is ever written to a shared document.
 
 import type { StoredChart, StoredFormat } from '@/storage/driveTypes';
-import { isBarstockSong, isDriveLilypondSong, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
+import { isBarstockSong, isCollectionEntry, isDriveLilypondSong, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
 import {
-  chartPublisher, driveFileIdOf, driveSongId, refFromRow,
+  chartPublisher, collectionEntrySongId, driveFileIdOf, driveSongId, pageRangeOfSongId, refFromRow,
   type ChartForm, type ChartRef, type HoldingStore, type RowPointer,
 } from '@/types/chartRef';
 
@@ -83,10 +83,80 @@ export function findRowForOpenSong(
   title?: string,
 ): SongSummary | undefined {
   if (!songID) return undefined;
-  const own = shelf.find((s) => s.song_id === songID);
-  if (own) return own;
+  // Two songs of a PDF with many songs on one page share one song id: the
+  // title picks between them.
+  const own = shelf.filter((s) => s.song_id === songID);
+  if (own.length > 0) return own.find((s) => s.title === title) ?? own[0];
   const standIns = shelf.filter((s) => s.hosted_twin?.song_id === songID);
   return standIns.find((s) => s.title === title) ?? standIns[0];
+}
+
+/** What a viewer knows of its open song. A song of a PDF with many songs also carries its PDF's file id and its
+ *  entry id (`PdfMetadata.collectionId`, `collectionEntryId`): those name it exactly. */
+export interface OpenSongKey {
+  songID: string | null | undefined;
+  title?: string;
+  collectionId?: string;
+  collectionEntryId?: string;
+}
+
+/** The shelf row of one song of a PDF with many songs, by that PDF's file id and the song's entry id. */
+export function findCollectionEntryRow(
+  shelf: readonly SongSummary[], collectionId: string, entryId: string,
+): SongSummary | undefined {
+  return shelf.find((s) => isCollectionEntry(s) && s.collection_id === collectionId && s.collection_entry_id === entryId);
+}
+
+function entryKeyOf(open: OpenSongKey): { collectionId: string; entryId: string } | null {
+  return open.collectionId && open.collectionEntryId ? { collectionId: open.collectionId, entryId: open.collectionEntryId } : null;
+}
+
+/**
+ * The open song's row for what it reads (the chart id a setlist line or a
+ * Groove Sync share writes, its version, its hosted twin): by its entry id
+ * when the viewer has one (none when that entry has left the shelf, so no
+ * other song lends its fields), else `findRowForOpenSong`.
+ */
+export function findOpenSongRow(shelf: readonly SongSummary[], open: OpenSongKey): SongSummary | undefined {
+  const key = entryKeyOf(open);
+  if (key) return findCollectionEntryRow(shelf, key.collectionId, key.entryId);
+  return findRowForOpenSong(shelf, open.songID, open.title);
+}
+
+/**
+ * The row Edit details and Delete act on; none means neither is offered.
+ * - A song of a PDF with many songs whose viewer has its entry id: the row
+ *   with that entry id, whatever the titles (a retitle not yet re-listed), and
+ *   none once that entry has left the shelf (removed on another device).
+ * - A page-range song id with no entry id: the one row carrying the id with
+ *   the open song's title. Two songs on one page share the id, so a lone row
+ *   of another title is never taken for the open song.
+ * - Any other song id: several rows carrying it are told apart by title (one
+ *   match, else none); one row (or a hosted twin) is `findRowForOpenSong`'s.
+ */
+export function resolveOpenSongRow(shelf: readonly SongSummary[], open: OpenSongKey): SongSummary | undefined {
+  const key = entryKeyOf(open);
+  if (key) return findCollectionEntryRow(shelf, key.collectionId, key.entryId);
+  const { songID, title } = open;
+  if (!songID) return undefined;
+  const carrying = shelf.filter((s) => s.song_id === songID);
+  if (carrying.length <= 1 && !pageRangeOfSongId(songID)) return findRowForOpenSong(shelf, songID, title);
+  const named = carrying.filter((s) => s.title === title);
+  return named.length === 1 ? named[0] : undefined;
+}
+
+/**
+ * A row handed to a viewer (a route's resolved row), found again on the
+ * current shelf: a song of a PDF with many songs by its entry id, any other
+ * row by its song id with the title breaking a tie. None when it is not there.
+ */
+export function sameShelfRow(shelf: readonly SongSummary[], row: SongSummary): SongSummary | undefined {
+  if (isCollectionEntry(row) && row.collection_entry_id) {
+    return findCollectionEntryRow(shelf, row.collection_id!, row.collection_entry_id);
+  }
+  if (!row.song_id) return undefined;
+  const carrying = shelf.filter((s) => s.song_id === row.song_id);
+  return carrying.find((s) => s.title === row.title) ?? carrying[0];
 }
 
 /**
@@ -140,6 +210,16 @@ export function findShelfEntry(ref: ChartRef, shelf: readonly SongSummary[]): So
       return findRowForOpenSong(shelf, ref.songID, ref.title)
         ?? shelf.find((s) => s.title === ref.title);
     case 'drive': {
+      // One entry of a collection file: that range of that file, nothing
+      // else. Another range is another chart, so no title fallback. Two songs
+      // on one page share the id: the line's title picks between them; a lone
+      // row stands whatever its title (a retitle); none matching of several is
+      // none, never the first.
+      if (ref.pages) {
+        const songId = collectionEntrySongId(ref.fileId, ref.pages);
+        const carrying = shelf.filter((s) => s.song_id === songId);
+        return carrying.find((s) => s.title === ref.title) ?? (carrying.length === 1 ? carrying[0] : undefined);
+      }
       // One file can stand behind two rows only in an old cached catalog or
       // a saved `drv:<file>#<title>` id: the row's title picks between them,
       // else the file's own row. A tiebreak, not a lookup.

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { InMemoryChartStore, type ImportWriteOptions, type PdfUploadInput } from '@/storage/chartStore';
-import { DriveError, type StoredChart } from '@/storage/driveTypes';
+import { InMemoryChartStore, type CollectionSaveInput, type ImportWriteOptions, type PdfUploadInput } from '@/storage/chartStore';
+import { DriveError, type StoredChart, type StoredCollection } from '@/storage/driveTypes';
 import type { ImportItem } from '@/utils/importReviewLogic';
 
 // Every test hands the hook its own readFacts; the real one (and pdfjs) never loads.
@@ -54,7 +54,8 @@ function harness(items: readonly ImportItem[], over: Partial<ImportQueueDeps> = 
     return chart(`saved-${++seq}`, title);
   });
   const readFacts = vi.fn(async () => ({ sha256: SHA as string | null, pages: 2 as number | null }));
-  const deps: ImportQueueDeps = { listCharts, upload, readFacts, publisherSlug: 'nico', takenChartIds: TAKEN, ...over };
+  const listCollections = vi.fn(async (): Promise<StoredCollection[]> => []);
+  const deps: ImportQueueDeps = { listCharts, listCollections, upload, readFacts, publisherSlug: 'nico', takenChartIds: TAKEN, ...over };
   const files = filesOf(items);
   const hook = renderHook(() => useImportQueue(files, deps));
   return { hook, deps, listCharts, upload, readFacts, listedLengths, files };
@@ -163,6 +164,45 @@ describe('useImportQueue', () => {
     expect(statuses(h).map((s) => s[1])).toEqual(['saved', 'saved']);
     const held = await store.listCharts();
     expect(held.map((c) => c.chartId)).toEqual(['nico/wave', 'nico/wave-2']);
+  });
+
+  it('never mints a chart id a song of a PDF with many songs holds, though Browse has not listed it', async () => {
+    const store = new InMemoryChartStore();
+    await store.saveCollection({
+      title: 'Fake Book', file: new Blob(['%PDF']), sha256: 'fb', pages: 20, writtenFor: 'C',
+      entries: [{ title: 'Wave', first: 7, last: 8 }], publisherSlug: 'nico',
+    });
+    // The Drive store counts no collections for a save handed `listed`: an upload store holding none stands for it.
+    const uploads = new InMemoryChartStore();
+    const items = [item(0, { title: 'Wave', details: { writtenFor: 'C', key: 'f' } })];
+    const h = harness(items, {
+      listCharts: () => uploads.listCharts(),
+      listCollections: () => store.listCollections(),
+      upload: (t, f, i, o) => uploads.uploadPdf(t, f, i, o),
+      takenChartIds: new Set(), // Browse has not listed the collection yet
+    });
+    act(() => h.hook.result.current.start(items));
+    await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+    expect(statuses(h).map((s) => s[1])).toEqual(['saved']);
+    expect((await uploads.listCharts()).map((c) => c.chartId)).toEqual(['nico/wave-2']);
+  });
+
+  it('a failed listing of the PDFs with many songs fails every item and writes nothing; a retry lists again', async () => {
+    const items = [item(0), item(1)];
+    const listCollections = vi.fn(async (): Promise<StoredCollection[]> => { throw new DriveError('network', 'offline'); });
+    const h = harness(items, { listCollections });
+    act(() => h.hook.result.current.start(items));
+    await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+    expect(statuses(h)).toEqual([
+      ['row-0', 'failed', 'network'],
+      ['row-1', 'failed', 'network'],
+    ]);
+    expect(h.upload).not.toHaveBeenCalled();
+    listCollections.mockResolvedValue([]);
+    act(() => h.hook.result.current.retryAll());
+    await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+    expect(listCollections).toHaveBeenCalledTimes(2);
+    expect(h.upload).toHaveBeenCalledTimes(2);
   });
 
   it('leaves out a hash and a page count that could not be read, and never counts pages again', async () => {
@@ -345,6 +385,112 @@ describe('useImportQueue', () => {
       await waitFor(() => expect(h.hook.result.current.running).toBe(false));
       expect(statuses(h)).toEqual([['row-0', 'failed', 'other']]);
       expect(h.upload).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a PDF with many songs', () => {
+    const ENTRIES = [
+      { title: 'All of Me', first: 2, last: 3, key: 'c' },
+      { title: 'Wave', first: 4, last: 6 },
+    ];
+    const collectionItem = (n: number, over: Partial<ImportItem> = {}) =>
+      item(n, {
+        fileName: `Standards ${n}.pdf`, title: `Standards ${n}`, pageKey: '', pages: 6,
+        details: { writtenFor: 'Bb' },
+        collection: { writtenFor: 'Bb', makeSetlist: true, entries: ENTRIES },
+        ...over,
+      });
+    function savedOf(input: CollectionSaveInput): StoredCollection {
+      return {
+        id: 'col-1', title: input.title, contentsId: 'contents-1', nextEntry: 3,
+        entries: input.entries.map((e, i) => ({ id: `e${i + 1}`, title: e.title, first: e.first, last: e.last })),
+        createdAt: '2026-12-05T00:00:00Z', updatedAt: '2026-12-05T00:00:00Z',
+      };
+    }
+
+    it('saves it once through saveCollection, never as an upload, and keeps what was saved on the item', async () => {
+      const items = [collectionItem(0)];
+      const saveCollection = vi.fn(async (input: CollectionSaveInput) => savedOf(input));
+      const h = harness(items, { saveCollection });
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+
+      expect(saveCollection).toHaveBeenCalledTimes(1);
+      expect(saveCollection.mock.calls[0][0]).toEqual({
+        title: 'Standards 0',
+        file: h.files.get('row-0'),
+        sha256: SHA,
+        pages: 2,
+        writtenFor: 'Bb',
+        entries: ENTRIES,
+        publisherSlug: 'nico',
+        takenChartIds: TAKEN,
+      });
+      expect(h.readFacts).toHaveBeenCalledTimes(1);
+      expect(h.upload).not.toHaveBeenCalled();
+      expect(statuses(h)).toEqual([['row-0', 'saved', undefined]]);
+      expect(h.hook.result.current.state.items[0].savedCollection).toEqual(savedOf(saveCollection.mock.calls[0][0]));
+    });
+
+    it('a rejected save fails that item only, and the queue goes on', async () => {
+      const items = [collectionItem(0), item(1)];
+      const saveCollection = vi.fn(async () => { throw new DriveError('quota', 'full'); });
+      const h = harness(items, { saveCollection });
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+      expect(statuses(h)).toEqual([['row-0', 'failed', 'quota'], ['row-1', 'saved', undefined]]);
+      expect(h.upload).toHaveBeenCalledTimes(1);
+      expect(h.hook.result.current.state.items[0].savedCollection).toBeUndefined();
+    });
+
+    it('with no way to save it, the item fails as other', async () => {
+      const items = [collectionItem(0)];
+      const h = harness(items);
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+      expect(statuses(h)).toEqual([['row-0', 'failed', 'other']]);
+      expect(h.upload).not.toHaveBeenCalled();
+    });
+
+    it('a PDF already held as one fails as a duplicate, against the real in-memory store', async () => {
+      const store = new InMemoryChartStore();
+      await store.saveCollection({ title: 'Held', file: new Blob(['x']), sha256: SHA, writtenFor: 'C', entries: ENTRIES });
+      const items = [collectionItem(0)];
+      const h = harness(items, { listCharts: () => store.listCharts(), saveCollection: (i) => store.saveCollection(i) });
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+      expect(statuses(h)).toEqual([['row-0', 'failed', 'duplicate']]);
+      expect(await store.listCollections()).toHaveLength(1);
+    });
+
+    it('a song of it and a single PDF of the same title in one batch get different chart ids (R11)', async () => {
+      const store = new InMemoryChartStore();
+      const items = [
+        collectionItem(0, { collection: { writtenFor: 'C', makeSetlist: false, entries: [{ title: 'Wave', first: 1, last: 2 }] } }),
+        item(1, { title: 'Wave', details: { writtenFor: 'C', key: 'f' } }),
+      ];
+      const h = harness(items, {
+        listCharts: () => store.listCharts(),
+        upload: (t, f, i, o) => store.uploadPdf(t, f, i, o),
+        saveCollection: (i) => store.saveCollection(i),
+      });
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+      expect(statuses(h).map((s) => s[1])).toEqual(['saved', 'saved']);
+      const [col] = await store.listCollections();
+      const [single] = await store.listCharts();
+      expect(col.entries.map((e) => e.chartId)).toEqual(['nico/wave']);
+      expect(single.chartId).toBe('nico/wave-2');
+      expect(TAKEN).toEqual(new Set(['nico/taken'])); // the shelf's set is never changed
+    });
+
+    it('marks a saved item whose setlist was not made', async () => {
+      const items = [collectionItem(0)];
+      const h = harness(items, { saveCollection: async (input) => savedOf(input) });
+      act(() => h.hook.result.current.start(items));
+      await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+      act(() => h.hook.result.current.setlistNotMade('row-0'));
+      expect(h.hook.result.current.state.items[0]).toMatchObject({ status: 'saved', setlistNotMade: true });
     });
   });
 });

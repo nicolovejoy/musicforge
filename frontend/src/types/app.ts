@@ -1,5 +1,6 @@
 import type { CropBounds } from './pdf';
 import type { AvailableOptions, SongSummary, WrapperPreset } from './catalog';
+import type { PageRange } from './chartRef';
 
 export interface PdfMetadata {
   songTitle: string;
@@ -50,6 +51,13 @@ export interface PdfMetadata {
    * replaces the PDF.
    */
   shownAsLastSaved?: boolean;
+  /** One song of a PDF with many songs: its pages in the whole PDF. The viewer shows only these, as pages 1 to n;
+   *  a Groove Sync share carries the range so a follower with the same bytes opens this song. */
+  pageRange?: PageRange;
+  /** One song of a PDF with many songs: that PDF's Drive file id and the song's entry id in its contents file. Edit
+   *  details and Delete act on the shelf row with these ids only (two songs on one page share a song id). */
+  collectionId?: string;
+  collectionEntryId?: string;
 }
 
 export interface SetlistNavigation {

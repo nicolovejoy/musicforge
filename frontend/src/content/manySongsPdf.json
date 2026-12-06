@@ -1,0 +1,37 @@
+{
+  "versionPages": {
+    "one": "p. {first}",
+    "many": "pp. {first}–{last}"
+  },
+  "songsFound": "{count} songs found in this PDF",
+  "dropped": {
+    "one": "1 bookmark did not point at a page and is left out",
+    "many": "{count} bookmarks did not point at a page and are left out"
+  },
+  "asOne": "Import as one chart",
+  "makeSetlist": "Also make a setlist in the book's order",
+  "setlistTooMany": "A setlist holds at most {max} songs.",
+  "setlistNotMade": "Saved. The setlist could not be made.",
+  "pagesMissing": "This song's pages are not in the PDF.",
+  "removeEntryConfirm": "Remove \"{title}\" from {pdf}? The PDF stays in your Drive.",
+  "removeLastEntryConfirm": "Remove \"{title}\"? It is the last song of {pdf}, so the PDF moves to Drive Trash.",
+  "entryRemoved": "Removed \"{title}\" from {pdf}.",
+  "thisPdf": "this PDF",
+  "removeEntryFailed": "Couldn't remove the song: {reason}",
+  "driveNotConnected": "Drive is not connected.",
+  "editSameSong": "Another song on these pages of the PDF is called \"{title}\". Give this one another title.",
+  "entryColumns": {
+    "title": "Title",
+    "first": "From page",
+    "last": "To page"
+  },
+  "leaveOutEntry": "Leave this song out",
+  "includeEntry": "Include this song",
+  "notes": {
+    "noTitle": "Give this song a title",
+    "badPages": "Pages must be between 1 and {pages}, first before last",
+    "noEntries": "Include at least one song, or import it as one chart",
+    "sameSong": "A song above has this title and these pages: change one, or leave one out",
+    "noFileTitle": "Give this PDF a title"
+  }
+}

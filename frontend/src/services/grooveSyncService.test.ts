@@ -916,3 +916,31 @@ describe('writeLeaderSession (#1073)', () => {
     expect(written).not.toHaveProperty('tempoBpm');
   });
 });
+
+// One song of a PDF with many songs: its page range rides on currentSong (chart import, books).
+// An older build ignores the field; a malformed value reads as absent.
+describe('pages on the wire (a PDF with many songs)', () => {
+  type RawSong = Parameters<typeof parseSharedSong>[0];
+  const entry: SharedSong = { title: 'Wave', concertKey: 'c', source: 'pdf', version: 'h', userHeld: true, pages: '7-12' };
+
+  it('serializeSharedSong writes pages when set and parseSharedSong reads it back', () => {
+    const wire = serializeSharedSong(entry);
+    expect(wire.pages).toBe('7-12');
+    expect(parseSharedSong(wire as RawSong)).toEqual(entry);
+  });
+
+  it('serializeSharedSong leaves pages off when it is not set', () => {
+    expect(serializeSharedSong({ ...entry, pages: undefined })).not.toHaveProperty('pages');
+  });
+
+  it.each([['12-7'], [7], ['x'], [''], [null]])('parseSharedSong reads pages: %j as absent (never throws)', (value) => {
+    const song = parseSharedSong({ ...serializeSharedSong(entry), pages: value } as unknown as RawSong);
+    expect(song).not.toBeNull();
+    expect(song).not.toHaveProperty('pages');
+  });
+
+  it('a share without pages decodes as it did before the field existed', () => {
+    const raw = { title: 'Wave', concertKey: 'c', source: 'pdf', version: 'h', userHeld: true } as RawSong;
+    expect(parseSharedSong(raw)).toEqual({ title: 'Wave', concertKey: 'c', source: 'pdf', version: 'h', userHeld: true });
+  });
+});

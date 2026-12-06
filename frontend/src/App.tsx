@@ -62,6 +62,7 @@ import { SpinOverlay } from './components/SpinOverlay';
 import {
   getSearchContext,
   performSetlistSearchAdd,
+  searchAddFields,
   resolveSetlistSearchAccess,
   type LoadedSetlistSearchAccess,
   type SearchAction,
@@ -70,7 +71,7 @@ import {
 import { Toast } from './components/ui/Toast';
 import { TOAST_DOCK } from './components/ui/toastDock';
 import { holdingKindOfView } from './types/songFormat';
-import { viewerDeletePlan, deletedChartNotice, type ViewerDeletePlan } from './utils/viewerDeleteLogic';
+import { viewerDeletePlan, viewerDeletedNotice, isLastCollectionEntry, type ViewerDeletePlan } from './utils/viewerDeleteLogic';
 import { DRIVE_TRASH_LINK_LABEL } from './components/draftDeleteCopyLogic';
 import { useViewerDelete } from './hooks/useViewerDelete';
 import { SongwriterView } from './components/SongwriterView';
@@ -81,6 +82,9 @@ import { useAuth } from './contexts/AuthContext';
 import { setlistWriteNoticeText } from './utils/setlistWriteNotice';
 import { useUserProfile } from './contexts/UserProfileContext';
 import { useStorage } from './contexts/StorageContext';
+import { useSetlists } from './contexts/SetlistContext';
+import { setlistItemsOfCollection } from './utils/collectionSetlistLogic';
+import type { StoredCollection } from './storage/driveTypes';
 import { useScoreMirror } from './contexts/MirrorContext';
 import { useIncludeStamp, useReleaseSeed } from './hooks/useIncludeFill';
 import { useDeviceLibrary } from './hooks/useDeviceLibrary';
@@ -139,8 +143,8 @@ import { allowedParamsForSong } from '@/utils/paramGate';
 import { reportLilypondOpenFailure } from '@/services/lilypondOpenFailureLogic';
 import type { CatalogTempo } from '@/types/renditionCodec';
 import { resolveCatalogEntry } from '@/utils/catalogResolve';
-import { findRowForOpenSong } from '@/utils/chartHolding';
-import { rowShowsSavedDetails, withSavedDetails, type SavedPdfDetails } from '@/utils/pdfDetailsLogic';
+import { findOpenSongRow, findRowForOpenSong, resolveOpenSongRow } from '@/utils/chartHolding';
+import { rowShowsSavedDetails, savedDetailsKey, withSavedDetails, type SavedPdfDetails } from '@/utils/pdfDetailsLogic';
 import { chartVersionOfOpenChart, rowPointer, rowPointerForEntry, rowPointerForOpenChart } from '@/utils/chartRowPointer';
 import type { OpenSource } from './hooks/songViewerReducer';
 import { IS_E2E } from '@/e2e/seam';
@@ -282,6 +286,7 @@ function App() {
   const { user, loading: authLoading, signOut, emailVerified, needsEmailConfirmation, confirmationSentThisLoad, resendVerification } = useAuth();
   const { profile, loading: profileLoading, updateProfile, getPreferredKey, setPreferredKey, recordConsent, setDeviceRenderNoticeSeen, setBarstockDefaults } = useUserProfile();
   const storage = useStorage();
+  const { createSetlistFromItems } = useSetlists();
   const driveOAuthResult = useDriveOAuthResult();
   const {
     isFollowing, activeSessions, startFollowing, leadingGroupId,
@@ -314,6 +319,12 @@ function App() {
     () => new Set(catalog.flatMap((s) => (s.chart_id ? [s.chart_id] : []))),
     [catalog],
   );
+  // The import list's setlist of a PDF with many songs: named for the PDF, its songs in page order. Rejects when it
+  // could not be made, so the list can say so.
+  const makeCollectionSetlist = useCallback(async (c: StoredCollection) => {
+    if (!user) throw new Error('Not signed in');
+    await createSetlistFromItems(c.title, setlistItemsOfCollection(c, user.uid));
+  }, [user, createSetlistFromItems]);
   // #580: the uid that agreed at the consent gate. The gate never traps a
   // person: it closes for the session first, and the write follows. Held as a
   // uid, not a flag: a sign-out and sign-in in this tab keeps App mounted, and
@@ -501,6 +512,13 @@ function App() {
   // holds a setlist item's override when opened from one.
   const openSongID = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.songID : songViewer.viewer?.songID;
   const openSongTitle = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.songTitle : songViewer.viewer?.songTitle;
+  // One song of a PDF with many songs: its PDF and entry id name it exactly (two songs on one page share a song id).
+  const openCollectionId = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.collectionId : undefined;
+  const openCollectionEntryId = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.collectionEntryId : undefined;
+  const openSongKey = useMemo(
+    () => ({ songID: openSongID, title: openSongTitle, collectionId: openCollectionId, collectionEntryId: openCollectionEntryId }),
+    [openSongID, openSongTitle, openCollectionId, openCollectionEntryId],
+  );
   const openCatalogTempo = useMemo<CatalogTempo | undefined>(() => {
     if (!openSongTitle) return undefined;
     const entry = resolveCatalogEntry(catalog, { songTitle: openSongTitle, songID: openSongID });
@@ -515,18 +533,19 @@ function App() {
   // exact match, and a score standing in opens in the PDF's key (chart import
   // Phase 3, Part B).
   const openPointer = useMemo(
-    () => (openSongTitle ? rowPointerForOpenChart({ songTitle: openSongTitle, songID: openSongID }, catalog) : undefined),
-    [catalog, openSongID, openSongTitle],
+    () => (openSongTitle ? rowPointerForOpenChart({ ...openSongKey, songTitle: openSongTitle }, catalog) : undefined),
+    [catalog, openSongKey, openSongTitle],
   );
   const openChartId = openPointer?.chartId;
   const openPdfSha256 = openPointer?.pdfSha256;
   const openPdfKey = openPointer?.pdfKey;
+  const openPdfPages = openPointer?.pdfPages;
   // The open chart's version (sha256), from the same entry. A Groove Sync
   // leader broadcasts it with the id, so a follower can tell when their copy
   // differs (#683). One lookup for both viewers, so they cannot drift.
   const openChartVersion = useMemo(
-    () => (openSongTitle ? chartVersionOfOpenChart({ songTitle: openSongTitle, songID: openSongID }, catalog) : undefined),
-    [catalog, openSongID, openSongTitle],
+    () => (openSongTitle ? chartVersionOfOpenChart({ ...openSongKey, songTitle: openSongTitle }, catalog) : undefined),
+    [catalog, openSongKey, openSongTitle],
   );
 
   // #1087: the chords view of the open LilyPond chart. Its form file is fetched
@@ -554,13 +573,19 @@ function App() {
   // the same entry; a Groove Sync leader shares the chart as that hosted song.
   // Found under the hosted id too: the switch dropped that row (Task 3.4).
   const openHostedTwin = useMemo(
-    () => findRowForOpenSong(catalog, openSongID, openSongTitle)?.hosted_twin,
-    [catalog, openSongID, openSongTitle],
+    () => findOpenSongRow(catalog, openSongKey)?.hosted_twin,
+    [catalog, openSongKey],
   );
-  // Chart import Phase 1: the shelf row of the open chart; an uploaded PDF's is what Edit details edits.
+  // Chart import Phase 1: the shelf row of the open chart.
   const openEntry = useMemo(
-    () => findRowForOpenSong(catalog, openSongID, openSongTitle),
-    [catalog, openSongID, openSongTitle],
+    () => findOpenSongRow(catalog, openSongKey),
+    [catalog, openSongKey],
+  );
+  // The row Edit details and Delete act on: a song of a PDF with many songs by its entry id (none once
+  // that entry has left the shelf), else told apart by title; when it cannot be, neither action is offered.
+  const actionEntry = useMemo(
+    () => resolveOpenSongRow(catalog, openSongKey),
+    [catalog, openSongKey],
   );
 
   // #718: may the open chart be deleted, and how? One plan for both viewers;
@@ -579,12 +604,17 @@ function App() {
       uid: user?.uid ?? null,
       derived: v.kind === 'barstock' ? v.derived : false,
       following: isFollowing,
+      // One song of a PDF with many songs: Delete removes its entry, never the PDF.
+      collectionEntryId: actionEntry?.collection_entry_id ?? null,
+      collectionTitle: actionEntry?.collection_title ?? null,
+      lastEntry: isLastCollectionEntry(catalog, actionEntry),
     });
-  }, [songViewer.viewer, openSongID, openSongTitle, user?.uid, isFollowing]);
+  }, [songViewer.viewer, openSongID, openSongTitle, user?.uid, isFollowing, actionEntry, catalog]);
 
   const unpublishByTitle = useCallback((title: string) => api.unpublishSong(title), []);
-  const onChartDeleted = useCallback((plan: ViewerDeletePlan) => {
-    if (plan.kind === 'drive') showViewerNotice(deletedChartNotice());
+  const onChartDeleted = useCallback((plan: ViewerDeletePlan, outcome?: { pdfTrashed: boolean }) => {
+    const notice = viewerDeletedNotice(plan, outcome);
+    if (notice) showViewerNotice(notice);
   }, [showViewerNotice]);
   const viewerDelete = useViewerDelete({
     plan: viewerDeletePlanValue,
@@ -701,7 +731,7 @@ function App() {
   // lands seeds from it, not the stale row. Dropped once the row shows it.
   const savedPdfDetailsRef = useRef(new Map<string, SavedPdfDetails>());
   const openEditDetails = useCallback((row: SongSummary) => {
-    const id = row.song_id ?? '';
+    const id = savedDetailsKey(row);
     const saved = savedPdfDetailsRef.current.get(id);
     if (saved && rowShowsSavedDetails(row, saved)) savedPdfDetailsRef.current.delete(id);
     setEditingDetails(withSavedDetails(row, savedPdfDetailsRef.current.get(id)));
@@ -1121,11 +1151,7 @@ function App() {
       const result = await performSetlistSearchAdd({
         canWrite: currentSetlistSearchAccess.canWrite,
         setlistId: activeSetlistId,
-        songTitle: pointer.songTitle,
-        songID: pointer.songID ?? null,
-        chartId: pointer.chartId,
-        pdfSha256: pointer.pdfSha256,
-        pdfKey: pointer.pdfKey,
+        ...searchAddFields(pointer),
         addItem: addSetlistItem,
       });
       if (result.status !== 'added') {
@@ -1708,6 +1734,7 @@ function App() {
           chartId={openChartId}
           pdfSha256={openPdfSha256}
           pdfKey={openPdfKey}
+          pdfPages={openPdfPages}
           chartVersion={openChartVersion}
           hostedTwin={openHostedTwin}
           onRefresh={songViewer.handleRefresh}
@@ -1725,8 +1752,8 @@ function App() {
           onDelete={viewerDelete.onDelete}
           deleteConfirmText={viewerDelete.confirmText}
           // Chart import Phase 1: an uploaded PDF on a connected store, not while following.
-          onEditDetails={songViewer.viewer.metadata.uploaded && storage.store && !isFollowing && openEntry && isUploadedPdfSong(openEntry)
-            ? () => openEditDetails(openEntry)
+          onEditDetails={songViewer.viewer.metadata.uploaded && storage.store && !isFollowing && actionEntry && isUploadedPdfSong(actionEntry)
+            ? () => openEditDetails(actionEntry)
             : undefined}
           // Chart import Phase 3: the song's other versions, swapped in place.
           onShowVersions={offerVersions ? () => setVersionsOpen(true) : undefined}
@@ -1936,6 +1963,7 @@ function App() {
           shelf={catalog}
           hostedRows={hostedRows}
           takenChartIds={shelfChartIds}
+          makeSetlist={makeCollectionSetlist}
           onClose={() => setImportFiles(null)}
         />
       )}
@@ -1944,7 +1972,7 @@ function App() {
           chart={editingDetails}
           onClose={() => setEditingDetails(null)}
           onSaved={({ songID, title, key, details }) => {
-            savedPdfDetailsRef.current.set(songID, details);
+            savedPdfDetailsRef.current.set(savedDetailsKey(editingDetails), details);
             songViewer.applyPdfDetails(songID, title, key);
           }}
         />

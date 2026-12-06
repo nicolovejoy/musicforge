@@ -1,5 +1,6 @@
 import copy from '@/content/songVersions.json';
 import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
+import { formatPageRange } from '@/types/chartRef';
 import { holdingOf } from '@/utils/chartHolding';
 import { uploadedPdfKey } from '@/utils/chartRowPointer';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
@@ -26,14 +27,29 @@ function pdfOwnKey(entry: SongSummary): string | null {
   return uploadedPdfKey(entry) ?? null;
 }
 
+/**
+ * The reader's uploaded PDF with the wanted bytes, then the same page range:
+ * with `pages` set (`7-12`, one song of a PDF with many songs) only a row of
+ * those pages of those bytes; unset, only a row with no page range, so a
+ * whole-file match never lands on one song of a file. Of several, the one
+ * with the wanted title first, else the first in shelf order.
+ */
+export function samePdfBytes(
+  wanted: { sha256: string; title: string; pages?: string | null },
+  shelf: readonly SongSummary[],
+): SongSummary | undefined {
+  const sameBytes = shelf.filter((r) => isUploadedPdfSong(r) && r.chart_sha256 === wanted.sha256
+    && (wanted.pages ? !!r.pdf_pages && formatPageRange(r.pdf_pages) === wanted.pages : !r.pdf_pages));
+  return sameBytes.find((r) => r.title === wanted.title) ?? sameBytes[0];
+}
+
 export function standInFor(
-  wanted: { title: string; sha256?: string | null; theirKey?: string | null },
+  wanted: { title: string; sha256?: string | null; theirKey?: string | null; pages?: string | null },
   shelf: readonly SongSummary[],
   ctx: StandInContext,
 ): StandIn | null {
   if (wanted.sha256) {
-    const sameBytes = shelf.filter((r) => isUploadedPdfSong(r) && r.chart_sha256 === wanted.sha256);
-    const hit = sameBytes.find((r) => r.title === wanted.title) ?? sameBytes[0];
+    const hit = samePdfBytes({ sha256: wanted.sha256, title: wanted.title, pages: wanted.pages }, shelf);
     if (hit) return { entry: hit, via: 'hash', whose: isOwnVersion(hit, ctx) ? 'own' : 'catalog' };
   }
   const key = songGroupKey(wanted.title);

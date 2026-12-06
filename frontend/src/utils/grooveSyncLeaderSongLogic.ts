@@ -18,6 +18,9 @@ export interface PdfLeaderView {
   pageCount: number;
   /** Pages the leader would show with no panel docked (#660 ruling 4). */
   broadcastPages: number;
+  /** One song of a PDF with many songs: its range in the whole PDF (`7-12`). `page` and `pageCount` stay those of
+   *  the view, whose page 1 is the range's first page. */
+  pages?: string;
 }
 
 /** What a PDF leader shares (#1073): the page pinned as today
@@ -30,6 +33,7 @@ export function pdfLeaderSong(v: PdfLeaderView): SharedSong {
     pageCount: v.pageCount,
     visiblePageCount: v.broadcastPages,
     ...v.wire,
+    pages: v.pages,
     layout: v.layout,
   });
 }

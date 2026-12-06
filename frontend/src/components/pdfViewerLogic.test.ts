@@ -13,6 +13,9 @@ import {
   navHideDelay,
   NAV_HIDE_MS,
   NAV_INTERACT_EXTEND_MS,
+  rangePageCount,
+  songPagesActions,
+  docPageOf,
 } from './pdfViewerLogic';
 
 // ============================================================================
@@ -642,5 +645,46 @@ describe('keyboardAction when covered (#830)', () => {
     expect(keyboardAction('Escape', baseCtx).action).toBe('close');
     expect(keyboardAction(' ', baseCtx).action).toBe('toggle-metronome');
     expect(keyboardAction('ArrowRight', { ...baseCtx, covered: false }).action).toBe('next-page');
+  });
+});
+
+// ============================================================================
+// A song of a PDF with many songs: its page range within the PDF
+// ============================================================================
+
+describe('songPagesActions: a song whose pages are missing has nothing to print, add or share', () => {
+  it('turns Print, Add to setlist and the Groove Sync share off when the pages are missing', () => {
+    expect(songPagesActions(true)).toEqual({ print: false, addToSetlist: false, share: false });
+  });
+  it('leaves them on otherwise', () => {
+    expect(songPagesActions(false)).toEqual({ print: true, addToSetlist: true, share: true });
+  });
+});
+
+describe('rangePageCount', () => {
+  it('counts the whole document when there is no range', () => {
+    expect(rangePageCount(undefined, 10)).toBe(10);
+  });
+  it('counts the pages of a range inside the document', () => {
+    expect(rangePageCount({ first: 3, last: 4 }, 10)).toBe(2);
+  });
+  it('clamps a range that runs past the end to the real page count', () => {
+    expect(rangePageCount({ first: 9, last: 12 }, 10)).toBe(2);
+  });
+  it('is 0 for a range wholly past the end', () => {
+    expect(rangePageCount({ first: 11, last: 12 }, 10)).toBe(0);
+  });
+  it('is 0 before the document has loaded (0 pages)', () => {
+    expect(rangePageCount({ first: 3, last: 4 }, 0)).toBe(0);
+  });
+});
+
+describe('docPageOf', () => {
+  it('maps a page of the song to its page in the PDF', () => {
+    expect(docPageOf({ first: 3, last: 4 }, 1)).toBe(3);
+    expect(docPageOf({ first: 3, last: 4 }, 2)).toBe(4);
+  });
+  it('is the same page when there is no range', () => {
+    expect(docPageOf(undefined, 2)).toBe(2);
   });
 });

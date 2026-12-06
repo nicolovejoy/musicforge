@@ -169,3 +169,42 @@ describe('GrooveSyncFollower: a stand-in for a chart the follower does not hold 
     expect(addHistoryEntry.mock.calls[0][0]).toMatchObject({ songTitle: 'Autumn Leaves', songID: 'drv:alx', concertKey: 'gm' });
   });
 });
+
+describe('GrooveSyncFollower: one song of a PDF with many songs', () => {
+  const readUploadedPdf = vi.fn<UseSongViewerReturn['readUploadedPdf']>();
+  const entry = (first: number, last: number) => row({
+    title: 'Wave', song_id: `drv:abc#p${first}-${last}`, format: 'pdf-upload', pdf_file_id: 'abc', chart_sha256: 'h',
+    default_key: '', pdf_pages: { first, last }, collection_id: 'abc',
+  });
+  const firstSong = entry(1, 6);
+  const secondSong = entry(7, 12);
+  // One array for every render, as useCatalog keeps it: a new array would re-resolve on its own and hide the bug.
+  const shelf = [firstSong, secondSong];
+  const share = (pages: string): SharedSong => ({
+    title: 'Wave', concertKey: '', source: 'pdf', userHeld: true, version: 'h', octaveOffset: 0, currentPage: 0, pageCount: 6, pages,
+  });
+
+  beforeEach(() => {
+    readUploadedPdf.mockReset();
+    readUploadedPdf.mockImplementation(async (e) => ({ pdfUrl: `blob:${e.song_id}`, metadata: {} as never }));
+    URL.createObjectURL = vi.fn(() => 'blob:generated');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('re-resolves when only the page range changes: same title, same bytes, the second entry opens', async () => {
+    setSong(share('1-6'));
+    const { findByTestId, rerender } = render(
+      <GrooveSyncFollower catalog={shelf} shelfReady readUploadedPdf={readUploadedPdf} />,
+    );
+    expect((await findByTestId('pdf-doc')).getAttribute('data-file')).toBe('blob:drv:abc#p1-6');
+    setSong(share('7-12'));
+    rerender(<GrooveSyncFollower catalog={shelf} shelfReady readUploadedPdf={readUploadedPdf} />);
+    await waitFor(() => expect(readUploadedPdf).toHaveBeenLastCalledWith(secondSong, { report: false }));
+    await waitFor(async () => expect((await findByTestId('pdf-doc')).getAttribute('data-file')).toBe('blob:drv:abc#p7-12'));
+  });
+});

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { InMemoryChartStore, DuplicateTitleError, findPdfClash, liveSources, type TitleClashCandidate } from './chartStore';
+import {
+  InMemoryChartStore, DuplicateCollectionError, DuplicateEntryError, DuplicateTitleError, findPdfClash, liveSources, type CollectionSaveInput, type TitleClashCandidate,
+} from './chartStore';
 
 describe('InMemoryChartStore', () => {
   it('creates a new barstock chart when no existingId is given', async () => {
@@ -240,6 +242,11 @@ describe('findPdfClash (the relaxed duplicate rule)', () => {
     expect(findPdfClash([bare], { title: 'Wave', writtenFor: 'C' })).toEqual({ chart: bare, sameLabels: true });
     expect(findPdfClash([bare], { title: 'Wave', key: 'f' })).toBeUndefined();
   });
+  it('a song of a PDF with many songs is never a clash', () => {
+    const entry: TitleClashCandidate = { id: 'e1', title: 'Wave', format: 'pdf-upload', defaultKey: 'f', writtenFor: 'C', inCollection: true };
+    expect(findPdfClash([entry], { title: 'Wave', key: 'f', writtenFor: 'C' })).toBeUndefined();
+    expect(findPdfClash([entry, p1], { title: 'Wave', key: 'f', writtenFor: 'C' })).toEqual({ chart: p1, sameLabels: true });
+  });
   it('a score never clashes with a PDF, whatever the title', () => {
     const bs: TitleClashCandidate = { id: 'b1', title: 'Wave', format: 'barstock' };
     const ly: TitleClashCandidate = { id: 'l1', title: 'Wave', format: 'lilypond' };
@@ -356,5 +363,121 @@ describe('liveSources', () => {
     const src = (id: string, sourceOf: string) => ({ id, fileName: `${id}.xml`, sourceOf, sha256: 'e'.repeat(64), createdAt: 't' });
     const charts = [{ id: 'c1', title: 'A', format: 'barstock' as const, createdAt: 't', updatedAt: 't' }];
     expect(liveSources([src('s1', 'c1'), src('s2', 'gone')], charts).map((s) => s.id)).toEqual(['s1']);
+  });
+});
+
+describe('InMemoryChartStore, a PDF with many songs (collection)', () => {
+  const pdf = () => new Blob(['%PDF-many'], { type: 'application/pdf' });
+  const twoSongs = (over: Partial<CollectionSaveInput> = {}): CollectionSaveInput => ({
+    title: 'Real Book', file: pdf(), sha256: 'h-many', pages: 12, writtenFor: 'Bb', publisherSlug: 'nico',
+    entries: [{ title: 'All of Me', first: 2, last: 3, key: 'c' }, { title: 'Wave', first: 7, last: 12 }],
+    ...over,
+  });
+
+  it('saves the entries with ids, written for and minted chart ids, and lists one collection', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveCollection(twoSongs());
+    const listed = await s.listCollections();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ title: 'Real Book', sha256: 'h-many', pages: 12, nextEntry: 3 });
+    expect(listed[0].entries).toEqual([
+      { id: 'e1', title: 'All of Me', first: 2, last: 3, key: 'c', writtenFor: 'Bb', chartId: 'nico/all-of-me' },
+      { id: 'e2', title: 'Wave', first: 7, last: 12, writtenFor: 'Bb', chartId: 'nico/wave' },
+    ]);
+  });
+
+  it('two entries of one title get two chart ids', async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.saveCollection(twoSongs({ entries: [{ title: 'Wave', first: 1, last: 1 }, { title: 'Wave', first: 2, last: 2 }] }));
+    const [a, b] = c.entries.map((e) => e.chartId!);
+    expect(a).not.toBe(b);
+    expect(a.startsWith('nico/wave')).toBe(true);
+    expect(b.startsWith('nico/wave')).toBe(true);
+  });
+
+  it('does not reuse a chart id the shelf, a chart or another collection\'s entry holds', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Wave', pdf(), { publisherSlug: 'nico' });                                   // nico/wave
+    await s.saveCollection(twoSongs({ sha256: 'h-other', entries: [{ title: 'Wave', first: 1, last: 1 }] })); // nico/wave-2
+    const c = await s.saveCollection(twoSongs({
+      takenChartIds: new Set(['nico/wave-3', 'nico/all-of-me']),
+      entries: [{ title: 'Wave', first: 1, last: 1 }, { title: 'All of Me', first: 2, last: 2 }],
+    }));
+    expect(c.entries.map((e) => e.chartId)).toEqual(['nico/wave-4', 'nico/all-of-me-2']);
+  });
+
+  it('an upload or an imported score never mints a chart id an entry holds, with no shelf ids passed', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveCollection(twoSongs()); // nico/all-of-me, nico/wave
+    expect((await s.uploadPdf('Wave', pdf(), { publisherSlug: 'nico' })).chartId).toBe('nico/wave-2');
+    const { chart } = await s.saveScoreWithSource({
+      title: 'All of Me', barstock: 'Title: All of Me', publisherSlug: 'nico',
+      source: { fileName: 'a.musicxml', bytes: new Uint8Array([1]), sha256: 'x' },
+    });
+    expect(chart.chartId).toBe('nico/all-of-me-2');
+  });
+
+  it('no publisher slug: no chart ids', async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.saveCollection(twoSongs({ publisherSlug: undefined }));
+    expect(c.entries.every((e) => !('chartId' in e))).toBe(true);
+  });
+
+  it('a collection is not a chart', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveCollection(twoSongs());
+    expect(await s.listCharts()).toEqual([]);
+  });
+
+  it('the same bytes again are refused with DuplicateCollectionError and nothing is written', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveCollection(twoSongs());
+    const err = await s.saveCollection(twoSongs({ title: 'Again' })).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateCollectionError);
+    expect((err as Error).name).toBe('DuplicateCollectionError');
+    expect((await s.listCollections()).map((c) => c.title)).toEqual(['Real Book']);
+  });
+
+  it('updateCollectionEntry refuses a title that makes the entry the same song as another on its pages', async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.saveCollection(twoSongs({ entries: [{ title: 'Wave', first: 5, last: 5 }, { title: 'Blue Bossa', first: 5, last: 5 }, { title: 'Solar', first: 6, last: 6 }] }));
+    const err = await s.updateCollectionEntry(c.id, 'e2', { title: ' wave! ' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateEntryError);
+    expect((err as DuplicateEntryError).name).toBe('DuplicateEntryError');
+    expect((err as DuplicateEntryError).title).toBe('Wave');
+    expect((await s.listCollections())[0].entries[1].title).toBe('Blue Bossa');
+    // Other pages, or its own title again: allowed.
+    await expect(s.updateCollectionEntry(c.id, 'e3', { title: 'Wave' })).resolves.toBeDefined();
+    await expect(s.updateCollectionEntry(c.id, 'e1', { title: 'WAVE' })).resolves.toBeDefined();
+  });
+
+  it('updateCollectionEntry replaces that entry\'s details and keeps its pages, chart id and the other entry', async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.saveCollection(twoSongs());
+    const u = await s.updateCollectionEntry(c.id, 'e2', { title: 'Wave (Jobim)', key: 'd', composer: 'Jobim' });
+    expect(u.entries[1]).toEqual({ id: 'e2', title: 'Wave (Jobim)', first: 7, last: 12, chartId: 'nico/wave', key: 'd', composer: 'Jobim' });
+    expect(u.entries[0]).toEqual(c.entries[0]);
+    expect((await s.listCollections())[0].entries).toEqual(u.entries);
+    await expect(s.updateCollectionEntry(c.id, 'e9', { title: 'X' })).rejects.toThrow('not found');
+  });
+
+  it('removeCollectionEntry leaves the rest; removing the last returns null and the collection is gone', async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.saveCollection(twoSongs());
+    const left = await s.removeCollectionEntry(c.id, 'e1');
+    expect(left!.entries.map((e) => e.id)).toEqual(['e2']);
+    expect(left!.nextEntry).toBe(3);
+    expect(await s.removeCollectionEntry(c.id, 'e2')).toBeNull();
+    expect(await s.listCollections()).toEqual([]);
+  });
+
+  it('getPdfBlob reads the PDF; deleteCollection removes it', async () => {
+    const s = new InMemoryChartStore();
+    const file = pdf();
+    const c = await s.saveCollection(twoSongs({ file }));
+    expect(await s.getPdfBlob(c.id)).toBe(file);
+    await s.deleteCollection(c.id);
+    expect(await s.listCollections()).toEqual([]);
+    await expect(s.getPdfBlob(c.id)).rejects.toThrow('not found');
   });
 });

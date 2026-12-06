@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { mergeCatalog, storedChartToSummary } from './catalogMergeLogic';
-import type { SongSummary } from '@/types/catalog';
-import type { StoredChart } from './driveTypes';
+import { collectionEntryToSummary, mergeCatalog, storedChartToSummary } from './catalogMergeLogic';
+import { isCollectionEntry, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
+import type { CollectionEntry, StoredChart, StoredCollection } from './driveTypes';
 
 const api: SongSummary[] = [
   { title: 'Lush Life', default_key: 'af', format: 'standard' } as SongSummary,
@@ -255,5 +255,37 @@ describe('added_at, when a Drive file was created (chart import Phase 3)', () =>
     const drive: StoredChart[] = [{ id: 'l2', title: 'Wave', format: 'lilypond', chartId: 'eric/wave', createdAt: '2026-11-01T08:00:00.000Z', updatedAt: 'u' }];
     expect(mergeCatalog(hostedTwin, drive, 'u', { driveWins: true })[0])
       .toMatchObject({ song_id: 'drv:l2', added_at: '2026-11-01T08:00:00.000Z', first_published_at: '2019-05-05T10:00:00.000Z' });
+  });
+});
+
+describe('each song of a PDF with many songs is a Drive row', () => {
+  const collection: StoredCollection = {
+    id: 'abc', title: 'Standards Vol 1', sha256: 'h', contentsId: 'cc', entries: [], nextEntry: 1, createdAt: 't', updatedAt: 't2',
+  };
+  const wave: CollectionEntry = { id: 'e2', title: 'Wave', first: 7, last: 12, chartId: 'nico/wave', composer: 'Jobim', key: 'd', writtenFor: 'Bb' };
+
+  it('maps an entry to a pdf-upload row on the collection\'s file, with its pages', () => {
+    const row = collectionEntryToSummary(collection, wave, 'u1');
+    expect(row).toMatchObject({
+      title: 'Wave', song_id: 'drv:abc#p7-12', format: 'pdf-upload', pdf_file_id: 'abc', default_key: 'd', written_for: 'Bb',
+      composer: 'Jobim', chart_id: 'nico/wave', chart_sha256: 'h', added_at: 't', pdf_pages: { first: 7, last: 12 },
+      collection_id: 'abc', collection_title: 'Standards Vol 1', collection_entry_id: 'e2', owner_id: 'u1',
+    });
+    expect(isUploadedPdfSong(row)).toBe(true);
+    expect(isCollectionEntry(row)).toBe(true);
+  });
+  it('an entry with no key reads an empty default key, and a plain PDF row is no collection entry', () => {
+    expect(collectionEntryToSummary(collection, { id: 'e3', title: 'Bare', first: 1, last: 1 }, 'u1').default_key).toBe('');
+    const plain: StoredChart = { id: 'p', title: 'Plain', format: 'pdf-upload', createdAt: '', updatedAt: '' };
+    expect(isCollectionEntry(storedChartToSummary(plain, 'u1'))).toBe(false);
+  });
+  it('interleaves the entries into the API order by title, like Drive rows', () => {
+    const held = { ...collection, entries: [wave, { id: 'e1', title: 'Blue Moon', first: 1, last: 2 }] };
+    const merged = mergeCatalog(api, [], 'u', { collections: [held] });
+    expect(merged.map((s) => s.title)).toEqual(['Autumn Leaves', 'Blue Moon', 'Lush Life', 'Wave']);
+  });
+  it('with no collections and no charts, returns the api list itself', () => {
+    expect(mergeCatalog(api, [], 'u')).toBe(api);
+    expect(mergeCatalog(api, [], 'u', { collections: [] })).toBe(api);
   });
 });

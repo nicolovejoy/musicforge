@@ -213,3 +213,14 @@ describe('stripCatalogTempo (Add to Setlist, fix round 1)', () => {
     expect(stripCatalogTempo(base, {})).toEqual(base);
   });
 });
+
+describe('encodeSharedSong: the page range of one song of a PDF with many songs', () => {
+  it('rides from the context and round-trips through serialize and parse', () => {
+    const r: ChartRendition = { title: 'Wave', concertKey: '', octaveOffset: 0 };
+    const song = encodeSharedSong(r, { source: 'pdf', currentPage: 0, pageCount: 6, version: 'h', userHeld: true, pages: '7-12' });
+    expect(song.pages).toBe('7-12');
+    const parsed = parseSharedSong(serializeSharedSong(song) as Parameters<typeof parseSharedSong>[0]);
+    expect(parsed).toEqual(song);
+    expect(encodeSharedSong(r, { source: 'pdf', currentPage: 0, pageCount: 6 })).not.toHaveProperty('pages');
+  });
+});

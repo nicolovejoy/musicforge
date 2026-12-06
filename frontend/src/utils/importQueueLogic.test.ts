@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import copy from '@/content/pdfDetails.json';
-import { DuplicateTitleError } from '@/storage/chartStore';
-import { DriveError } from '@/storage/driveTypes';
+import { DuplicateCollectionError, DuplicateTitleError } from '@/storage/chartStore';
+import { DriveError, type StoredCollection } from '@/storage/driveTypes';
 import type { ImportItem } from './importReviewLogic';
 import {
   EMPTY_QUEUE,
@@ -102,6 +102,31 @@ describe('queueReducer', () => {
   });
 });
 
+describe('a PDF with many songs on the queue', () => {
+  const saved: StoredCollection = {
+    id: 'abc', title: 'Standards Vol 1', sha256: 'h', pages: 12, contentsId: 'contents-1',
+    entries: [{ id: 'e1', title: 'Wave', first: 2, last: 3 }], nextEntry: 2,
+    createdAt: '2026-12-05T00:00:00Z', updatedAt: '2026-12-05T00:00:00Z',
+  };
+
+  it('SAVED with a collection keeps it on the item as savedCollection', () => {
+    const s = queueReducer(started(2), { type: 'SAVED', rowId: 'row-1', collection: saved });
+    expect(s.items[1]).toMatchObject({ status: 'saved', savedCollection: saved });
+    expect(s.items[0]).not.toHaveProperty('savedCollection');
+    const plain = queueReducer(started(1), { type: 'SAVED', rowId: 'row-0' });
+    expect(plain.items[0]).not.toHaveProperty('savedCollection');
+  });
+
+  it('SETLIST_NOT_MADE flags a saved item only', () => {
+    let s = queueReducer(started(2), { type: 'SAVED', rowId: 'row-0', collection: saved });
+    s = queueReducer(s, { type: 'SETLIST_NOT_MADE', rowId: 'row-0' });
+    expect(s.items[0]).toMatchObject({ status: 'saved', savedCollection: saved, setlistNotMade: true });
+    const waiting = queueReducer(s, { type: 'SETLIST_NOT_MADE', rowId: 'row-1' });
+    expect(waiting).toBe(s);
+    expect(waiting.items[1]).not.toHaveProperty('setlistNotMade');
+  });
+});
+
 describe('queueProgress', () => {
   it('counts saved and failed against the total, and is active while any item waits or saves', () => {
     expect(queueProgress(EMPTY_QUEUE)).toEqual({ saved: 0, failed: 0, total: 0, active: false });
@@ -140,5 +165,11 @@ describe('importFailureOf', () => {
     expect(importFailureOf(byName)).toBe('duplicate');
     expect(copy.import.saving.failure).not.toHaveProperty('titleTaken');
     expect(copy.import.saving.failure.duplicate).toBe('Already in your charts.');
+  });
+
+  it('a PDF with many songs already held is duplicate, however the error reached us', () => {
+    expect(importFailureOf(new DuplicateCollectionError('Standards Vol 1'))).toBe('duplicate');
+    const byName = Object.assign(new Error('dup'), { name: 'DuplicateCollectionError' });
+    expect(importFailureOf(byName)).toBe('duplicate');
   });
 });

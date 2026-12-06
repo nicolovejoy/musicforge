@@ -122,6 +122,16 @@ describe('#294 close gate — a note written since the snapshot survives every i
     expect(payloadOf(again).items[0]).not.toHaveProperty('pdfKey');
   });
 
+  it('addItem writes a song\'s page range of a PDF with many songs when given, and no empty field otherwise', async () => {
+    const update = transactionOver({ items: [] });
+    await addItem('sl-1', { songTitle: 'Wave', songID: 'drv:abc#p7-12', pdfSha256: 'h', pdfPages: '7-12' });
+    expect(payloadOf(update).items[0]).toMatchObject({ songTitle: 'Wave', songID: 'drv:abc#p7-12', pdfSha256: 'h', pdfPages: '7-12' });
+
+    const again = transactionOver({ items: [] });
+    await addItem('sl-1', { songTitle: 'Wave', songID: 'drv:p1', pdfSha256: 'x', pdfPages: '' });
+    expect(payloadOf(again).items[0]).not.toHaveProperty('pdfPages');
+  });
+
   it('removeItem', async () => {
     const update = transactionOver({ items: FRESH });
     await removeItem('sl-1', 'item-1');

@@ -168,6 +168,20 @@ describe('routeRow: the reader\'s own chart of the song stands in (chart import 
     expect(standInOf({ route: 'missing', publisher: 'eric' })).toBeUndefined();
     expect(standInOf({ route: 'refuse', reason: 'not-held' })).toBeUndefined();
   });
+  it('a row of one song in a PDF with many songs opens the reader\'s copy of that song, by bytes and page range', () => {
+    const entry = (song_id: string, title: string, first: number, last: number) => s({
+      title, song_id, format: 'pdf-upload', pdf_file_id: 'mine', default_key: '', chart_sha256: 'h', owner_id: 'reader',
+      pdf_pages: { first, last }, collection_id: 'mine',
+    });
+    const mineAllOfMe = entry('drv:mine#p1-6', 'All of Me', 1, 6);
+    const mineWave = entry('drv:mine#p7-12', 'Wave', 7, 12);
+    const row = { songTitle: 'Wave', songID: 'drv:theirs#p7-12', pdfSha256: 'h', pdfPages: '7-12' };
+    const r = routeRow(row, [mineAllOfMe, mineWave], undefined, { driveListed: true, standIn });
+    expect(r).toMatchObject({ route: 'pdf', entry: mineWave, standIn: { entry: mineWave, via: 'hash' } });
+    // Titled as another song of the file, the range still decides.
+    const renamed = routeRow({ ...row, songTitle: 'All of Me' }, [mineAllOfMe, mineWave], undefined, { driveListed: true, standIn });
+    expect(renamed).toMatchObject({ route: 'pdf', entry: mineWave, standIn: { via: 'hash' } });
+  });
   it('a stand-in this caller has no opener for leaves the row as it was, never a refusal it did not have', () => {
     expect(routeRow(theirs, [ownWave], { barstock: true, render: true, pdf: false }, { driveListed: true, standIn })).toEqual({ route: 'refuse', reason: 'not-held' });
   });

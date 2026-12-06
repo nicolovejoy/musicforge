@@ -1,7 +1,8 @@
 import copy from '@/content/songVersions.json';
+import pagesCopy from '@/content/manySongsPdf.json';
 import { isUploadedPdfSong, type Instrument, type SongSummary } from '@/types/catalog';
 import { chartPublisher, isDriveSongId } from '@/types/chartRef';
-import { looseTitleKey } from '@/utils/importGuessLogic';
+import { titleGroupKey } from '@/utils/importGuessLogic';
 import { writtenForDefault } from '@/utils/pdfDetailsLogic';
 import { displayKeyWithMode, pdfRowKeyLabel } from '@/components/songListItemLogic';
 import { searchRowKeyText } from '@/components/searchOverlayLogic';
@@ -28,9 +29,9 @@ export interface VersionContext extends Reader {
 
 export type VersionKind = 'score' | 'pdf';
 
-/** looseTitleKey(title); the trimmed, lower-cased title when that is empty. */
+/** titleGroupKey(title): looseTitleKey, or the trimmed, lower-cased title when that is empty. */
 export function songGroupKey(title: string): string {
-  return looseTitleKey(title) || title.trim().toLowerCase();
+  return titleGroupKey(title);
 }
 
 function sameChart(a: SongSummary, b: SongSummary): boolean {
@@ -131,12 +132,23 @@ function whoseWord(row: SongSummary, reader: Reader): string {
 export function versionLine(row: SongSummary, instrument: Instrument, reader: Reader): string {
   const kind = versionKind(row);
   const key = kind === 'score' ? displayKeyWithMode(row.default_key || 'c', instrument) : pdfRowKeyLabel(row, instrument);
-  return [copy.kind[kind], key, whoseWord(row, reader)].filter((p): p is string => p !== null).join(' · ');
+  return [copy.kind[kind], key, whoseWord(row, reader), pagesWord(row)].filter((p): p is string => p !== null).join(' · ');
 }
 
-/** The search overlay's text for a version of a song with two or more: "Score · G · Catalog", "PDF · F · B♭ part · Yours". */
+/** "p. 7" or "pp. 7–12" for one song of a PDF with many songs; null for any other row. */
+function pagesWord(row: SongSummary): string | null {
+  const r = row.pdf_pages;
+  if (!r) return null;
+  const line = r.first === r.last ? pagesCopy.versionPages.one : pagesCopy.versionPages.many;
+  return line.replace('{first}', String(r.first)).replace('{last}', String(r.last));
+}
+
+/** The search overlay's text for a version of a song with two or more: "Score · G · Catalog", "PDF · F · B♭ part · Yours";
+ *  one song of a PDF with many songs ends with its pages, as versionLine does. */
 export function searchVersionText(row: SongSummary, reader: Reader): string {
-  return [copy.kind[versionKind(row)], searchRowKeyText(row), whoseWord(row, reader)].filter((p): p is string => p !== null).join(' · ');
+  return [copy.kind[versionKind(row)], searchRowKeyText(row), whoseWord(row, reader), pagesWord(row)]
+    .filter((p): p is string => p !== null)
+    .join(' · ');
 }
 
 /** "1 version", "3 versions". */

@@ -2,7 +2,7 @@
 // time, in list order. A failure marks its row and the queue goes on; Stop lets the current file finish and marks the
 // rest stopped; a failed row can be tried again. Decisions 11 and 12 of docs/superpowers/plans/2026-11-30-chart-import-phase-2.md.
 // useImportQueue drives it.
-import { DriveError } from '@/storage/driveTypes';
+import { DriveError, type StoredCollection } from '@/storage/driveTypes';
 import type { ImportItem } from './importReviewLogic';
 
 export type ImportFailure = 'network' | 'quota' | 'reconnect' | 'duplicate' | 'stopped' | 'other';
@@ -11,6 +11,10 @@ export interface QueueItem extends ImportItem {
   failure?: ImportFailure;
   /** A score saved without its source (ChartStore.saveScoreWithSource answered sourceKept: false). */
   sourceNotKept?: true;
+  /** A PDF with many songs as saved (ChartStore.saveCollection). */
+  savedCollection?: StoredCollection;
+  /** A PDF with many songs saved, and the setlist asked for beside it not made. */
+  setlistNotMade?: true;
 }
 export interface QueueState {
   items: readonly QueueItem[];
@@ -19,7 +23,8 @@ export interface QueueState {
 export type QueueAction =
   | { type: 'START'; items: readonly ImportItem[] }
   | { type: 'SAVING'; rowId: string }
-  | { type: 'SAVED'; rowId: string; sourceNotKept?: true }
+  | { type: 'SAVED'; rowId: string; sourceNotKept?: true; collection?: StoredCollection }
+  | { type: 'SETLIST_NOT_MADE'; rowId: string } // a saved item only
   | { type: 'FAILED'; rowId: string; failure: ImportFailure }
   | { type: 'STOP' } // stopping = true
   | { type: 'STOPPED' } // every waiting item failed 'stopped'; stopping = false
@@ -56,9 +61,13 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
       return changeItem(state, action.rowId, (i) => setStatus(i, 'saving'));
     case 'SAVED':
       return changeItem(state, action.rowId, (i) => {
-        const saved = setStatus(i, 'saved');
-        return action.sourceNotKept ? { ...saved, sourceNotKept: true } : saved;
+        const saved: QueueItem = setStatus(i, 'saved');
+        if (action.sourceNotKept) saved.sourceNotKept = true;
+        if (action.collection) saved.savedCollection = action.collection;
+        return saved;
       });
+    case 'SETLIST_NOT_MADE':
+      return changeItem(state, action.rowId, (i) => (i.status === 'saved' ? { ...i, setlistNotMade: true } : i));
     case 'FAILED':
       return changeItem(state, action.rowId, (i) => setStatus(i, 'failed', action.failure));
     case 'STOP':
@@ -96,10 +105,11 @@ export function queueProgress(state: QueueState): { saved: number; failed: numbe
 }
 
 /** What a rejected listing or upload means for the person (copy.import.saving.failure). A title clash is always
- *  'duplicate': an upload raises one only against a held PDF with the same labels. */
+ *  'duplicate': an upload raises one only against a held PDF with the same labels. So is a PDF with many songs whose
+ *  bytes are already held as one. */
 export function importFailureOf(err: unknown): ImportFailure {
   if (!(err instanceof Error)) return 'other';
-  if (err.name === 'DuplicateTitleError') return 'duplicate';
+  if (err.name === 'DuplicateTitleError' || err.name === 'DuplicateCollectionError') return 'duplicate';
   if (err instanceof DriveError || err.name === 'DriveError') {
     switch ((err as DriveError).kind) {
       case 'network':

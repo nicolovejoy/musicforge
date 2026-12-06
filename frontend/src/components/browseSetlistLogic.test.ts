@@ -115,4 +115,16 @@ describe('itemsFromBrowseRows (#943): the shown rows as setlist items', () => {
   it('is empty for no rows', () => {
     expect(itemsFromBrowseRows([])).toEqual([]);
   });
+
+  it('a song of a PDF with many songs keeps its page range; a plain PDF has none', () => {
+    const waveEntry = row('Wave', {
+      song_id: 'drv:abc#p7-12', format: 'pdf-upload', pdf_file_id: 'abc', chart_id: 'nico/wave', chart_sha256: 'h',
+      default_key: 'd', pdf_pages: { first: 7, last: 12 }, collection_id: 'abc',
+    });
+    const plain = row('Scan', { song_id: 'drv:p1', format: 'pdf-upload', pdf_file_id: 'p1', chart_sha256: 'x', default_key: '' });
+    const items = itemsFromBrowseRows([waveEntry, plain]);
+    expect(items[0].pdfPages).toBe('7-12');
+    expect(items[0]).toMatchObject({ songID: 'drv:abc#p7-12', pdfSha256: 'h', pdfKey: 'd' });
+    expect(items[1]).not.toHaveProperty('pdfPages');
+  });
 });

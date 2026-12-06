@@ -93,7 +93,7 @@ function standInRoute(
   ctx: StandInContext | undefined,
 ): OpenRoute | null {
   if (!ctx) return null;
-  const standIn = standInFor({ title: row.songTitle, sha256: row.pdfSha256 }, shelf, ctx);
+  const standIn = standInFor({ title: row.songTitle, sha256: row.pdfSha256, pages: row.pdfPages }, shelf, ctx);
   const holding = standIn ? holdingOf(standIn.entry) : null;
   if (!standIn || !holding) return null;
   const route = routeHolding(holding, can);

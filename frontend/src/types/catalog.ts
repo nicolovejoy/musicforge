@@ -1,5 +1,6 @@
 // API v2 Types
 import type { SongFormat } from './songFormat';
+import type { PageRange } from './chartRef';
 
 /**
  * Per-song chart-options spec (Eric's Customizer schema).
@@ -139,6 +140,14 @@ interface SongSummaryBase {
   owner_id?: string | null;
   /** Drive file id of an uploaded PDF (format 'pdf-upload'); slice 1 of docs/user-held-data.md. */
   pdf_file_id?: string | null;
+  /** One song of a PDF with many songs: its pages of the PDF at `pdf_file_id`. Set by the catalog merge only. */
+  pdf_pages?: PageRange;
+  /** The PDF with many songs this row is a song of (its Drive file id); set with `pdf_pages`. */
+  collection_id?: string;
+  /** That PDF's title. */
+  collection_title?: string;
+  /** The entry's id in the collection's contents file (`e1`, `e2`, ...). */
+  collection_entry_id?: string;
   /** Drive file id of a Drive-held LilyPond Core file (format 'lilypond'); bundle redesign 2026-10-03. */
   ly_file_id?: string;
   /** Canonical `publisher/song-id` of a Drive-held chart, when it has one (chart library stage 1). Set by the catalog merge, never by the API. */
@@ -183,6 +192,11 @@ export function isBarstockSong(song: SongSummary): song is BarstockSongSummary {
 /** An uploaded PDF chart held in the user's storage. Nothing to transpose. */
 export function isUploadedPdfSong(song: Pick<SongSummary, 'format' | 'pdf_file_id'>): boolean {
   return song.format === 'pdf-upload' && typeof song.pdf_file_id === 'string' && song.pdf_file_id.length > 0;
+}
+
+/** One song of a PDF with many songs, listed as its own `pdf-upload` row. */
+export function isCollectionEntry(song: Pick<SongSummary, 'pdf_pages' | 'collection_id'>): boolean {
+  return song.pdf_pages !== undefined && typeof song.collection_id === 'string' && song.collection_id.length > 0;
 }
 
 /** A Drive-held LilyPond chart (bundle redesign): rendered by the backend

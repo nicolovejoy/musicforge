@@ -51,6 +51,7 @@ export function itemsFromBrowseRows(rows: readonly SongSummary[]): SetlistItem[]
       ...(pointer.chartId ? { chartId: pointer.chartId } : {}),
       ...(pointer.pdfSha256 ? { pdfSha256: pointer.pdfSha256 } : {}),
       ...(pointer.pdfKey ? { pdfKey: pointer.pdfKey } : {}),
+      ...(pointer.pdfPages ? { pdfPages: pointer.pdfPages } : {}),
       position: index,
       notes: null,
       rendition: { title: pointer.songTitle, concertKey: '', octaveOffset: 0 },

@@ -3,6 +3,7 @@
 // Order of trust: docs/superpowers/plans/2026-11-30-chart-import-phase-2.md, "What a real collection changed", part A.
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
+import manySongsCopy from '@/content/manySongsPdf.json';
 import { validatePdfFile } from '@/components/addChartLogic';
 import {
   isMusicXmlFile,
@@ -14,8 +15,9 @@ import type { ImportResult } from '@/lib/musicXml/musicXmlOpen';
 import type { ImportedScore } from '@/lib/musicXml/musicXmlToBarstock';
 import { chartTitleKey, findDuplicateTitle, findPdfClash, type TitleClashCandidate } from '@/storage/chartStore';
 import { songGroupKey } from './songVersionsLogic';
+import { sameSongOnPages } from '@/storage/collectionLogic';
 import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
-import { formatKey, isWrittenFor, type SongSummary, type WrittenFor } from '@/types/catalog';
+import { formatKey, isCollectionEntry, isWrittenFor, type SongSummary, type WrittenFor } from '@/types/catalog';
 import { isDriveSongId } from '@/types/chartRef';
 import {
   guessFromFileName,
@@ -28,6 +30,7 @@ import {
   type PdfInfo,
 } from './importGuessLogic';
 import type { PageGuess } from './pageTextGuessLogic';
+import { COLLECTION_MIN_ENTRIES, entriesFromOutline, type OutlineNode } from './pdfOutlineLogic';
 import {
   concertKeyOfPageKey,
   detailsFromDraft,
@@ -172,6 +175,7 @@ export function heldChartsOfShelf(shelf: readonly SongSummary[]): TitleClashCand
       if (row.default_key) candidate.defaultKey = row.default_key;
       if (row.written_for) candidate.writtenFor = row.written_for;
       if (row.chart_sha256) candidate.sha256 = row.chart_sha256;
+      if (isCollectionEntry(row)) candidate.inCollection = true;
     }
     held.push(candidate);
   }
@@ -180,6 +184,26 @@ export function heldChartsOfShelf(shelf: readonly SongSummary[]): TitleClashCand
 
 /** Why a row is left out for good: a PDF that is not one or is too large, or a MusicXML file that is not imported. */
 export type InvalidReason = 'notPdf' | 'tooBig' | 'notMusicXml' | 'noChords' | 'timewise';
+
+/** One song of a PDF with many songs, as the list edits it: pages as typed (a whole number, 1 to the file's pages). */
+export interface CollectionEntryDraft {
+  key: string;
+  title: string;
+  first: string;
+  last: string;
+  /** A PAGE_KEY_CHOICES entry, or '' when the bookmark names none. Not editable in the list. */
+  pageKey: string;
+  included: boolean;
+}
+/** The review row of a PDF whose outline gives songs. `asOne` turns it back into an ordinary single-chart row; its
+ *  entries are kept meanwhile. */
+export interface CollectionDraft {
+  entries: CollectionEntryDraft[];
+  asOne: boolean;
+  makeSetlist: boolean;
+  /** Bookmarks that pointed at no page and were left out (entriesFromOutline). */
+  dropped: number;
+}
 
 export interface ReviewRow {
   id: string;
@@ -200,6 +224,8 @@ export interface ReviewRow {
   invalid: InvalidReason | null;
   /** A score row once read: what importMusicXml made of the file. Null for a PDF, or before the read. */
   score: ImportedScore | null;
+  /** A PDF with many songs once read; null for every other row (set by the row factories and READ alone). */
+  collection: CollectionDraft | null;
 }
 export interface ReviewState {
   rows: readonly ReviewRow[];
@@ -213,6 +239,11 @@ export type ReviewAction =
       guess: ImportGuess;
       sha256: string | null;
       held: readonly TitleClashCandidate[];
+      /** The PDF's bookmarks (ReadResult.outline); undefined and null alike: none. */
+      outline?: OutlineNode[] | null;
+      /** What the file alone calls itself: its properties' title, else its file name's (ReadResult.fileTitle). A PDF with
+       *  many songs is titled by it, never by page 1. */
+      fileTitle?: Guessed<string> | null;
     }
   | {
       type: 'READ_SCORE';
@@ -224,7 +255,11 @@ export type ReviewAction =
     }
   | { type: 'EDIT'; id: string; field: DraftField; value: string }
   | { type: 'SKIP'; id: string }
-  | { type: 'INCLUDE'; id: string };
+  | { type: 'INCLUDE'; id: string }
+  | { type: 'ENTRY_EDIT'; id: string; entryKey: string; field: 'title' | 'first' | 'last'; value: string }
+  | { type: 'ENTRY_SKIP' | 'ENTRY_INCLUDE'; id: string; entryKey: string }
+  | { type: 'AS_ONE'; id: string; asOne: boolean }
+  | { type: 'MAKE_SETLIST'; id: string; on: boolean };
 
 /** A draft with its marks and the fields the person changed. */
 export interface MarkedDraft {
@@ -294,6 +329,7 @@ function initialScoreRow(file: File, index: number, maxBytes: number): ReviewRow
     skipped: invalid !== null,
     invalid,
     score: null,
+    collection: null,
   };
 }
 
@@ -330,6 +366,7 @@ export function initialReview(
       skipped: invalid !== null,
       invalid,
       score: null,
+      collection: null,
     };
   });
   return { rows };
@@ -358,7 +395,57 @@ function earlierIncludedRows(rows: readonly ReviewRow[], index: number, kind: Re
 
 /** The PDF rows before `index` a PDF row's labels are compared with. A score row never clashes with a PDF. */
 function earlierIncluded(rows: readonly ReviewRow[], index: number): TitleClashCandidate[] {
-  return earlierIncludedRows(rows, index, 'pdf').map(asCandidate);
+  return earlierIncludedRows(rows, index, 'pdf').filter((r) => !isCollectionRow(r)).map(asCandidate);
+}
+
+/** A PDF with many songs that is imported as its songs (not turned back into one chart). Its title is not a chart's. */
+function isCollectionRow(row: ReviewRow): boolean {
+  return row.collection !== null && !row.collection.asOne;
+}
+
+/** The title and pages of the songs of a collection: the one place that says what is wrong with an included song.
+ *  Keyed by entry key; only included songs of a row imported as its songs are checked. */
+export function entryNotes(row: ReviewRow): ReadonlyMap<string, readonly EntryNote[]> {
+  const out = new Map<string, readonly EntryNote[]>();
+  if (!row.collection || row.collection.asOne) return out;
+  const pages = row.pages ?? 0;
+  // The included songs before this one with a title and good pages: a later song the same as one of them is sameSong.
+  const earlier: { title: string; first: number; last: number }[] = [];
+  for (const e of row.collection.entries) {
+    if (!e.included) continue;
+    const notes: EntryNote[] = [];
+    const titled = e.title.trim() !== '';
+    if (!titled) notes.push({ kind: 'noTitle' });
+    const first = wholeNumber(e.first);
+    const last = wholeNumber(e.last);
+    const goodPages = !(first === null || last === null || first < 1 || last > pages || first > last);
+    if (!goodPages) notes.push({ kind: 'badPages' });
+    if (titled && goodPages) {
+      const song = { title: e.title, first: first!, last: last! };
+      if (sameSongOnPages(earlier, song)) notes.push({ kind: 'sameSong' });
+      else earlier.push(song);
+    }
+    if (notes.length > 0) out.set(e.key, notes);
+  }
+  return out;
+}
+
+/** `sameSong`: the title and the pages of an earlier included song of the PDF; the two would be one song id and one
+ *  Browse row, so neither could be opened or removed on its own. */
+export type EntryNote = { kind: 'noTitle' } | { kind: 'badPages' } | { kind: 'sameSong' };
+
+/** A whole number typed in a page box ('  8 ' is 8); null for anything else, an empty box included. */
+function wholeNumber(text: string): number | null {
+  const t = text.trim();
+  return /^\d+$/.test(t) ? Number(t) : null;
+}
+
+/** The title this collection row takes from the file itself (R13): its properties' title or its file name's, never
+ *  page 1's. `fileTitle` is that guess; without it only a guess from those sources is used. */
+function fileLevelGuess(guess: ImportGuess, fileTitle: Guessed<string> | null | undefined): ImportGuess {
+  const { title, ...rest } = guess;
+  const own = fileTitle ?? (title && (title.source === 'properties' || title.source === 'fileName') ? title : undefined);
+  return own ? { ...rest, title: own } : rest;
 }
 
 /** Part D: the same bytes as a held PDF, or as an earlier included row (not skipped, not invalid: leaving the first
@@ -403,7 +490,10 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
   switch (action.type) {
     case 'READ': {
       if (current.kind !== 'pdf' || current.invalid !== null) return state;
-      const merged = mergeGuess(current, action.guess);
+      const built =
+        action.pages !== null && action.outline ? entriesFromOutline(action.outline, action.pages) : null;
+      const isCollection = built !== null && built.entries.length >= COLLECTION_MIN_ENTRIES;
+      const merged = mergeGuess(current, isCollection ? fileLevelGuess(action.guess, action.fileTitle) : action.guess);
       next = {
         ...current,
         ...merged,
@@ -411,13 +501,30 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         pages: action.pages,
         hasText: action.hasText,
         sha256: action.sha256,
+        collection: isCollection
+          ? {
+              entries: built.entries.map((e, i) => ({
+                key: `e${i}`,
+                title: e.title,
+                first: String(e.first),
+                last: String(e.last),
+                pageKey: e.pageKey,
+                included: true,
+              })),
+              asOne: false,
+              makeSetlist: false,
+              dropped: built.dropped,
+            }
+          : null,
       };
       const rows = state.rows.map((r, i) => (i === index ? next : r));
+      // A PDF with many songs is not one chart: only its bytes can clash.
       const pdf = rowPdf(next);
       const clashes =
         sameBytesNote(rows, index, action.held) !== null ||
-        findPdfClash(action.held, pdf) !== undefined ||
-        findPdfClash(earlierIncluded(rows, index), pdf) !== undefined;
+        (!isCollection &&
+          (findPdfClash(action.held, pdf) !== undefined ||
+            findPdfClash(earlierIncluded(rows, index), pdf) !== undefined));
       if (clashes) next = { ...next, skipped: true };
       break;
     }
@@ -457,6 +564,36 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       if (!current.skipped || current.invalid !== null) return state;
       next = { ...current, skipped: false };
       break;
+    case 'ENTRY_EDIT':
+    case 'ENTRY_SKIP':
+    case 'ENTRY_INCLUDE': {
+      const collection = current.collection;
+      const entry = collection?.entries.find((e) => e.key === action.entryKey);
+      if (!collection || !entry) return state;
+      let changed: CollectionEntryDraft;
+      if (action.type === 'ENTRY_EDIT') {
+        if (action.field !== 'title' && action.field !== 'first' && action.field !== 'last') return state;
+        if (entry[action.field] === action.value) return state;
+        changed = { ...entry, [action.field]: action.value };
+      } else {
+        const included = action.type === 'ENTRY_INCLUDE';
+        if (entry.included === included) return state;
+        changed = { ...entry, included };
+      }
+      next = {
+        ...current,
+        collection: { ...collection, entries: collection.entries.map((e) => (e === entry ? changed : e)) },
+      };
+      break;
+    }
+    case 'AS_ONE':
+      if (!current.collection || current.collection.asOne === action.asOne) return state;
+      next = { ...current, collection: { ...current.collection, asOne: action.asOne } };
+      break;
+    case 'MAKE_SETLIST':
+      if (!current.collection || current.collection.makeSetlist === action.on) return state;
+      next = { ...current, collection: { ...current.collection, makeSetlist: action.on } };
+      break;
   }
   return { rows: state.rows.map((r, i) => (i === index ? next : r)) };
 }
@@ -477,10 +614,15 @@ export type RowNote =
   /** A score of this title is held: the duplicate-title rule of every score save (findDuplicateTitle, scoresOnly). */
   | { kind: 'scoreTitleHeld' }
   /** The same source bytes are kept already, or (fileName) picked earlier in this batch. */
-  | { kind: 'sourceHeld'; fileName?: string };
+  | { kind: 'sourceHeld'; fileName?: string }
+  /** A PDF with many songs with no song left in it. */
+  | { kind: 'noEntries' }
+  /** A PDF with many songs with a blank title: it would name the Drive file and the setlist. */
+  | { kind: 'noCollectionTitle' };
 
 const BLOCKING: ReadonlySet<RowNote['kind']> = new Set([
-  'alreadyHeld', 'sameAsRow', 'sameFile', 'noTitle', 'notMusicXml', 'noChords', 'timewise', 'scoreTitleHeld', 'sourceHeld',
+  'alreadyHeld', 'sameAsRow', 'sameFile', 'noTitle', 'notMusicXml', 'noChords', 'timewise', 'scoreTitleHeld', 'sourceHeld', 'noEntries',
+  'noCollectionTitle',
 ]);
 
 export function isBlockingNote(note: RowNote): boolean {
@@ -535,6 +677,13 @@ export function rowNotes(
       out.set(row.id, [bytes]);
       return;
     }
+    if (isCollectionRow(row)) {
+      const collectionNotes: RowNote[] = [];
+      if (row.draft.title.trim() === '') collectionNotes.push({ kind: 'noCollectionTitle' });
+      if (!row.collection!.entries.some((e) => e.included)) collectionNotes.push({ kind: 'noEntries' });
+      out.set(row.id, collectionNotes);
+      return;
+    }
     const notes: RowNote[] = [];
     const pdf = rowPdf(row);
     const heldClash = findPdfClash(held, pdf);
@@ -568,7 +717,9 @@ export function reviewSummary(
   const pages = includedRows.reduce((sum, r) => sum + (r.pages ?? 0), 0);
   // A file still reading holds up the import only while it is included: leaving out a stuck file frees Import.
   const reading = includedRows.filter((r) => r.read === 'pending').length;
-  const blocked = includedRows.filter((r) => (notes.get(r.id) ?? []).some(isBlockingNote)).length;
+  const blocked = includedRows.filter(
+    (r) => (notes.get(r.id) ?? []).some(isBlockingNote) || entryNotes(r).size > 0,
+  ).length;
   return { included, pages, reading, blocked, canImport: reading === 0 && included >= 1 && blocked === 0 };
 }
 
@@ -581,13 +732,52 @@ export interface ImportItem {
   details: { composer?: string; key?: string; writtenFor: WrittenFor };
   /** A score row: the BarStock text to save, the row's title, composer and key in its header. Absent for a PDF. */
   score?: { barstock: string };
+  /** A PDF with many songs imported as its songs: `title` is the file's, `details` carries only its written for. */
+  collection?: {
+    writtenFor: WrittenFor;
+    makeSetlist: boolean;
+    entries: { title: string; first: number; last: number; key?: string }[];
+  };
 }
 
 /** Included rows with no blocking note, in file order, as the queue takes them. */
 export function importItemsOf(state: ReviewState, notes: ReadonlyMap<string, readonly RowNote[]>): ImportItem[] {
   return state.rows
-    .filter((r) => !r.skipped && !(notes.get(r.id) ?? []).some(isBlockingNote) && (r.kind === 'pdf' || r.score !== null))
+    .filter(
+      (r) =>
+        !r.skipped &&
+        !(notes.get(r.id) ?? []).some(isBlockingNote) &&
+        entryNotes(r).size === 0 &&
+        (r.kind === 'pdf' || r.score !== null),
+    )
     .map((r) => {
+      if (r.collection && !r.collection.asOne) {
+        const { collection } = r;
+        const writtenFor = r.draft.writtenFor;
+        return {
+          rowId: r.id,
+          fileName: r.fileName,
+          title: r.draft.title.trim(),
+          pageKey: '',
+          pages: r.pages,
+          details: { writtenFor },
+          collection: {
+            writtenFor,
+            makeSetlist: collection.makeSetlist,
+            entries: collection.entries
+              .filter((e) => e.included)
+              .map((e) => {
+                const key = concertKeyOfPageKey(e.pageKey, writtenFor);
+                return {
+                  title: e.title.trim(),
+                  first: Number(e.first.trim()),
+                  last: Number(e.last.trim()),
+                  ...(key ? { key } : {}),
+                };
+              }),
+          },
+        } satisfies ImportItem;
+      }
       const { title, ...details } = detailsFromDraft(r.draft);
       const item: ImportItem = { rowId: r.id, fileName: r.fileName, title, pageKey: r.draft.pageKey, pages: r.pages, details };
       if (r.score) item.score = { barstock: scoreBarstockForSave(r.score, r.draft) };
@@ -615,6 +805,10 @@ export function noteLine(note: RowNote): string {
       return note.fileName === undefined
         ? scoreCopy.notes.sourceHeld
         : scoreCopy.notes.sourceHeldInBatch.replace('{file}', note.fileName);
+    case 'noEntries':
+      return manySongsCopy.notes.noEntries;
+    case 'noCollectionTitle':
+      return manySongsCopy.notes.noFileTitle;
     case 'notMusicXml':
     case 'noChords':
     case 'timewise':
@@ -623,6 +817,16 @@ export function noteLine(note: RowNote): string {
     default:
       return copy.import.notes[note.kind];
   }
+}
+
+/** A song's note as the list shows it (manySongsPdf.json), `pages` filled in. */
+export function entryNoteLine(note: EntryNote, pages: number | null): string {
+  return manySongsCopy.notes[note.kind].replace('{pages}', String(pages ?? ''));
+}
+
+/** The line under a PDF with many songs for its bookmarks that point at no page: singular for one. */
+export function droppedLine(count: number): string {
+  return count === 1 ? manySongsCopy.dropped.one : manySongsCopy.dropped.many.replace('{count}', String(count));
 }
 
 /** '1 page', '3 pages'; '' for null. */

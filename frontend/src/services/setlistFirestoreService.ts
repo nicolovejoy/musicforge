@@ -62,6 +62,7 @@ function buildItem(args: {
     ...(pointer.chartId ? { chartId: pointer.chartId } : {}),
     ...(pointer.pdfSha256 ? { pdfSha256: pointer.pdfSha256 } : {}),
     ...(pointer.pdfKey ? { pdfKey: pointer.pdfKey } : {}),
+    ...(pointer.pdfPages ? { pdfPages: pointer.pdfPages } : {}),
     position,
     notes: notes ?? null,
     rendition,
