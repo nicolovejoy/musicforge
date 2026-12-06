@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { formatKey, type SongSummary, type WrittenFor } from '@/types/catalog';
+import { draftFromRow } from './pdfDetailsLogic';
 import { pdfKeyLabel, pdfKeyInSentence, pdfKeyOnThePage, viewedKeyText } from './pdfKeyLogic';
 
 // A PDF's key is stored in concert (`default_key`, API form) beside what it is written for (`written_for`).
@@ -22,6 +23,19 @@ describe('pdfKeyOnThePage', () => {
   });
   it('is null with no key', () => {
     expect(pdfKeyOnThePage(pdf('', 'Bb'))).toBeNull();
+  });
+  it('spells a sharp-side page key as Edit details\' key field does (flats: the 24 choices)', () => {
+    const cases: [string, WrittenFor, string][] = [
+      ['fs', 'Bb', 'af'], // concert F♯ major, B♭ part: G♯ on the page, offered as A♭
+      ['b', 'Bb', 'df'], // concert B major, B♭ part: C♯, offered as D♭
+      ['a', 'Eb', 'gf'], // concert A major, E♭ part: F♯, offered as G♭
+    ];
+    for (const [concert, writtenFor, page] of cases) {
+      expect(pdfKeyOnThePage(pdf(concert, writtenFor))).toBe(page);
+      // The label and the Edit details field agree.
+      expect(pdfKeyOnThePage(pdf(concert, writtenFor))).toBe(draftFromRow(pdf(concert, writtenFor)).pageKey);
+    }
+    expect(pdfKeyLabel(pdf('fs', 'Bb'), formatKey)).toBe('A♭ · B♭ part');
   });
 });
 
