@@ -54,7 +54,8 @@ function harness(items: readonly ImportItem[], over: Partial<ImportQueueDeps> = 
     return chart(`saved-${++seq}`, title);
   });
   const readFacts = vi.fn(async () => ({ sha256: SHA as string | null, pages: 2 as number | null }));
-  const deps: ImportQueueDeps = { listCharts, upload, readFacts, publisherSlug: 'nico', takenChartIds: TAKEN, ...over };
+  const listCollections = vi.fn(async (): Promise<StoredCollection[]> => []);
+  const deps: ImportQueueDeps = { listCharts, listCollections, upload, readFacts, publisherSlug: 'nico', takenChartIds: TAKEN, ...over };
   const files = filesOf(items);
   const hook = renderHook(() => useImportQueue(files, deps));
   return { hook, deps, listCharts, upload, readFacts, listedLengths, files };
@@ -163,6 +164,45 @@ describe('useImportQueue', () => {
     expect(statuses(h).map((s) => s[1])).toEqual(['saved', 'saved']);
     const held = await store.listCharts();
     expect(held.map((c) => c.chartId)).toEqual(['nico/wave', 'nico/wave-2']);
+  });
+
+  it('never mints a chart id a song of a PDF with many songs holds, though Browse has not listed it', async () => {
+    const store = new InMemoryChartStore();
+    await store.saveCollection({
+      title: 'Fake Book', file: new Blob(['%PDF']), sha256: 'fb', pages: 20, writtenFor: 'C',
+      entries: [{ title: 'Wave', first: 7, last: 8 }], publisherSlug: 'nico',
+    });
+    // The Drive store counts no collections for a save handed `listed`: an upload store holding none stands for it.
+    const uploads = new InMemoryChartStore();
+    const items = [item(0, { title: 'Wave', details: { writtenFor: 'C', key: 'f' } })];
+    const h = harness(items, {
+      listCharts: () => uploads.listCharts(),
+      listCollections: () => store.listCollections(),
+      upload: (t, f, i, o) => uploads.uploadPdf(t, f, i, o),
+      takenChartIds: new Set(), // Browse has not listed the collection yet
+    });
+    act(() => h.hook.result.current.start(items));
+    await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+    expect(statuses(h).map((s) => s[1])).toEqual(['saved']);
+    expect((await uploads.listCharts()).map((c) => c.chartId)).toEqual(['nico/wave-2']);
+  });
+
+  it('a failed listing of the PDFs with many songs fails every item and writes nothing; a retry lists again', async () => {
+    const items = [item(0), item(1)];
+    const listCollections = vi.fn(async (): Promise<StoredCollection[]> => { throw new DriveError('network', 'offline'); });
+    const h = harness(items, { listCollections });
+    act(() => h.hook.result.current.start(items));
+    await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+    expect(statuses(h)).toEqual([
+      ['row-0', 'failed', 'network'],
+      ['row-1', 'failed', 'network'],
+    ]);
+    expect(h.upload).not.toHaveBeenCalled();
+    listCollections.mockResolvedValue([]);
+    act(() => h.hook.result.current.retryAll());
+    await waitFor(() => expect(h.hook.result.current.running).toBe(false));
+    expect(listCollections).toHaveBeenCalledTimes(2);
+    expect(h.upload).toHaveBeenCalledTimes(2);
   });
 
   it('leaves out a hash and a page count that could not be read, and never counts pages again', async () => {

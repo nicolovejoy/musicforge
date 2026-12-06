@@ -29,6 +29,9 @@ import type { ImportItem } from '@/utils/importReviewLogic';
 
 export interface ImportQueueDeps {
   listCharts: () => Promise<StoredChart[]>;
+  /** The PDFs with many songs, listed with the charts: their songs' chart ids are never minted again, whatever
+   *  Browse has listed so far. A failed listing fails the waiting items, as a failed chart listing does. */
+  listCollections: () => Promise<StoredCollection[]>;
   upload: (title: string, file: File, input: PdfUploadInput, opts: ImportWriteOptions) => Promise<StoredChart>;
   readFacts?: typeof readPdfFacts;
   /** A score item (MusicXML import): saves the chart and keeps its source beside it. */
@@ -42,9 +45,17 @@ export interface ImportQueueDeps {
   takenChartIds: ReadonlySet<string>;
 }
 
-/** The shelf's chart ids and the ones this batch has minted so far; the shelf's own set when the batch minted none. */
-function takenWith(shelf: ReadonlySet<string>, batch: ReadonlySet<string>): ReadonlySet<string> {
-  return batch.size === 0 ? shelf : new Set([...shelf, ...batch]);
+/** The shelf's chart ids, the listed collections' song ids and the ones this batch has minted so far; the shelf's own
+ *  set when there are none of the others. */
+function takenWith(shelf: ReadonlySet<string>, listed: ReadonlySet<string>, batch: ReadonlySet<string>): ReadonlySet<string> {
+  return listed.size === 0 && batch.size === 0 ? shelf : new Set([...shelf, ...listed, ...batch]);
+}
+
+/** Every chart id a song of these PDFs with many songs holds. */
+function entryChartIds(collections: readonly StoredCollection[]): Set<string> {
+  const ids = new Set<string>();
+  for (const c of collections) for (const e of c.entries) if (e.chartId) ids.add(e.chartId);
+  return ids;
 }
 
 async function fileBytes(file: File): Promise<Uint8Array> {
@@ -72,6 +83,8 @@ export function useImportQueue(
   const loopingRef = useRef(false);
   // The listing the current loop holds; null means the next loop lists Drive again.
   const listedRef = useRef<StoredChart[] | null>(null);
+  // The chart ids of the songs of the PDFs with many songs, from the listing the current loop holds.
+  const collectionIdsRef = useRef<ReadonlySet<string>>(new Set());
   // The chart ids this batch's saves were given; emptied only by start.
   const mintedRef = useRef<Set<string>>(new Set());
   const filesRef = useRef(files);
@@ -103,7 +116,9 @@ export function useImportQueue(
       let listed = listedRef.current;
       if (!listed) {
         try {
-          listed = [...(await depsRef.current.listCharts())];
+          const [charts, collections] = await Promise.all([depsRef.current.listCharts(), depsRef.current.listCollections()]);
+          listed = [...charts];
+          collectionIdsRef.current = entryChartIds(collections);
         } catch (err) {
           const failure = importFailureOf(err);
           for (const i of stateRef.current.items) {
@@ -122,7 +137,7 @@ export function useImportQueue(
           const file = filesRef.current.get(item.rowId);
           if (!file) throw new Error('No file for this row');
           const d = depsRef.current;
-          const takenChartIds = takenWith(d.takenChartIds, mintedRef.current);
+          const takenChartIds = takenWith(d.takenChartIds, collectionIdsRef.current, mintedRef.current);
           if (item.score) {
             if (!d.saveScore) throw new Error('No way to save a score');
             const bytes = await (d.readBytes ?? fileBytes)(file);

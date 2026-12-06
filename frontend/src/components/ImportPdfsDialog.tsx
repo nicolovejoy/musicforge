@@ -174,6 +174,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   const filesByRow = useMemo(() => new Map(state.rows.map((r) => [r.id, r.file])), [state.rows]);
   const queue = useImportQueue(filesByRow, {
     listCharts: () => (store ? store.listCharts() : Promise.reject(new Error('Storage is not connected'))),
+    listCollections: () => (store ? store.listCollections() : Promise.reject(new Error('Storage is not connected'))),
     upload: (t, f, i, o) => mutate((s) => s.uploadPdf(t, f, i, o)),
     saveScore: (input, o) => mutate((s) => s.saveScoreWithSource(input, o)),
     saveCollection: (input) => mutate((s) => s.saveCollection(input)),
