@@ -1,4 +1,5 @@
 import { isWrittenFor } from '@/types/catalog';
+import { titleGroupKey } from '@/utils/importGuessLogic';
 import type { CollectionEntry, StoredCollection } from './driveTypes';
 
 /** The contents file of a PDF with many songs: the JSON that lists its songs as page ranges. */
@@ -94,4 +95,18 @@ export function entryIds(nextEntry: number, count: number): { ids: string[]; nex
     ids: Array.from({ length: count }, (_, i) => `e${nextEntry + i}`),
     nextEntry: nextEntry + count,
   };
+}
+
+/**
+ * The entry that would be the same song as `song`: another entry (not `song.id`)
+ * on the same pages whose title Browse groups with `song`'s (titleGroupKey).
+ * Two such songs share one song id and one Browse row, so one could never be
+ * opened or removed on its own: the import list and Edit details refuse it.
+ */
+export function sameSongOnPages<E extends { id?: string; title: string; first: number; last: number }>(
+  entries: readonly E[], song: { id?: string; title: string; first: number; last: number },
+): E | undefined {
+  const key = titleGroupKey(song.title);
+  return entries.find((e) => (song.id === undefined || e.id !== song.id)
+    && e.first === song.first && e.last === song.last && titleGroupKey(e.title) === key);
 }

@@ -870,6 +870,13 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
     expect(first[0].entries.map((e) => e.title)).toEqual(['Wave']);
   });
 
+  it('updateCollectionEntry refuses the title of another song on its pages and writes nothing', async () => {
+    const store = makeStore(client);
+    const c = await store.saveCollection(twoSongs({ entries: [{ title: 'Wave', first: 5, last: 5 }, { title: 'Blue Bossa', first: 5, last: 5 }] }));
+    await expect(store.updateCollectionEntry(c.id, 'e2', { title: 'Wave' })).rejects.toMatchObject({ name: 'DuplicateEntryError', title: 'Wave' });
+    expect(client.updateContent).not.toHaveBeenCalled();
+  });
+
   it('updateCollectionEntry rewrites the whole contents file and keeps pages, chart id and the other entry', async () => {
     const store = makeStore(client);
     const c = await store.saveCollection(twoSongs());

@@ -5,6 +5,7 @@
 // (never the PDF). Chrome comes from the shared Modal, as AddChartDialog's does.
 import { useId, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
+import manySongsCopy from '@/content/manySongsPdf.json';
 import { useStorage } from '@/contexts/StorageContext';
 import { isCollectionEntry, type SongSummary } from '@/types/catalog';
 import { pageRangeOfSongId } from '@/types/chartRef';
@@ -45,11 +46,14 @@ export function EditPdfDetailsDialog({ chart, onClose, onSaved }: {
       }
     } catch (e) {
       // A title clash is always the same labels (findPdfClash), so a DuplicateTitleError always names them.
+      // A DuplicateEntryError: another song on this song's pages already reads as this title.
       const err = e as { name?: string; title?: string };
       const named = err.title ?? details.title;
-      setError(err.name !== 'DuplicateTitleError'
-        ? copy.edit.failed
-        : copy.import.duplicateSameLabels.replace('{title}', named));
+      setError(err.name === 'DuplicateTitleError'
+        ? copy.import.duplicateSameLabels.replace('{title}', named)
+        : err.name === 'DuplicateEntryError'
+          ? manySongsCopy.editSameSong.replace('{title}', named)
+          : copy.edit.failed);
       setBusy(false);
       return;
     }

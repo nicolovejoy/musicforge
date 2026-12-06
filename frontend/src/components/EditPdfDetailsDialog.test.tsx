@@ -145,6 +145,21 @@ describe('EditPdfDetailsDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('a title that makes the song the same as another on its pages is refused with a line, and nothing closes', async () => {
+    const entry = {
+      ...WAVE, song_id: 'drv:abc#p7-12', pdf_file_id: 'abc',
+      pdf_pages: { first: 7, last: 12 }, collection_id: 'abc', collection_title: 'Standards Vol 1', collection_entry_id: 'e2',
+    } as SongSummary;
+    storage.store.updateCollectionEntry.mockRejectedValue(Object.assign(new Error('same song'), { name: 'DuplicateEntryError', title: 'Blue Bossa' }));
+    const { onClose, onSaved } = renderDialog({ chart: entry });
+    fireEvent.change(title(), { target: { value: 'Blue Bossa' } });
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.getByRole('alert').textContent)
+      .toBe('Another song on these pages of the PDF is called "Blue Bossa". Give this one another title.'));
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('a plain uploaded PDF never touches an entry', async () => {
     const { onClose } = renderDialog();
     fireEvent.click(save());

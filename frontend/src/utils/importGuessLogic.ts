@@ -260,3 +260,9 @@ export function looseTitleKey(title: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
+
+/** The key Browse groups a song's titles by (songGroupKey): looseTitleKey, or the trimmed, lower-cased title when
+ *  that is empty. */
+export function titleGroupKey(title: string): string {
+  return looseTitleKey(title) || title.trim().toLowerCase();
+}

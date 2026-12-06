@@ -15,6 +15,7 @@ import type { ImportResult } from '@/lib/musicXml/musicXmlOpen';
 import type { ImportedScore } from '@/lib/musicXml/musicXmlToBarstock';
 import { chartTitleKey, findDuplicateTitle, findPdfClash, type TitleClashCandidate } from '@/storage/chartStore';
 import { songGroupKey } from './songVersionsLogic';
+import { sameSongOnPages } from '@/storage/collectionLogic';
 import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
 import { formatKey, isCollectionEntry, isWrittenFor, type SongSummary, type WrittenFor } from '@/types/catalog';
 import { isDriveSongId } from '@/types/chartRef';
@@ -408,19 +409,30 @@ export function entryNotes(row: ReviewRow): ReadonlyMap<string, readonly EntryNo
   const out = new Map<string, readonly EntryNote[]>();
   if (!row.collection || row.collection.asOne) return out;
   const pages = row.pages ?? 0;
+  // The included songs before this one with a title and good pages: a later song the same as one of them is sameSong.
+  const earlier: { title: string; first: number; last: number }[] = [];
   for (const e of row.collection.entries) {
     if (!e.included) continue;
     const notes: EntryNote[] = [];
-    if (e.title.trim() === '') notes.push({ kind: 'noTitle' });
+    const titled = e.title.trim() !== '';
+    if (!titled) notes.push({ kind: 'noTitle' });
     const first = wholeNumber(e.first);
     const last = wholeNumber(e.last);
-    if (first === null || last === null || first < 1 || last > pages || first > last) notes.push({ kind: 'badPages' });
+    const goodPages = !(first === null || last === null || first < 1 || last > pages || first > last);
+    if (!goodPages) notes.push({ kind: 'badPages' });
+    if (titled && goodPages) {
+      const song = { title: e.title, first: first!, last: last! };
+      if (sameSongOnPages(earlier, song)) notes.push({ kind: 'sameSong' });
+      else earlier.push(song);
+    }
     if (notes.length > 0) out.set(e.key, notes);
   }
   return out;
 }
 
-export type EntryNote = { kind: 'noTitle' } | { kind: 'badPages' };
+/** `sameSong`: the title and the pages of an earlier included song of the PDF; the two would be one song id and one
+ *  Browse row, so neither could be opened or removed on its own. */
+export type EntryNote = { kind: 'noTitle' } | { kind: 'badPages' } | { kind: 'sameSong' };
 
 /** A whole number typed in a page box ('  8 ' is 8); null for anything else, an empty box included. */
 function wholeNumber(text: string): number | null {

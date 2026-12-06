@@ -215,6 +215,23 @@ describe('editing the songs of a PDF with many songs', () => {
     expect(summaryOf(state).canImport).toBe(false);
   });
 
+  it('a second song with the title and the pages of an earlier one is sameSong, and blocks', () => {
+    // Blue Bossa (4-6) given Autumn Leaves' pages and then its title: the second of the two is noted.
+    let state = edit(collectionState(), 'e2', 'last', '4');
+    expect(entryNotes(state.rows[0]).size).toBe(0); // one page, two titles: told apart
+    state = edit(state, 'e2', 'title', ' autumn leaves! ');
+    expect(entryNotes(state.rows[0]).get('e2')).toEqual([{ kind: 'sameSong' }]);
+    expect(entryNotes(state.rows[0]).has('e1')).toBe(false);
+    expect(summaryOf(state).canImport).toBe(false);
+    // Leaving out the first frees the second.
+    expect(entryNotes(reviewReducer(state, { type: 'ENTRY_SKIP', id: 'row-0', entryKey: 'e1' }).rows[0]).size).toBe(0);
+  });
+
+  it('the same title on other pages is not sameSong', () => {
+    const state = edit(collectionState(), 'e3', 'title', 'Autumn Leaves');
+    expect(entryNotes(state.rows[0]).size).toBe(0);
+  });
+
   it('leaving the song out frees the import, and including it blocks again', () => {
     let state = edit(collectionState(), 'e0', 'first', '0');
     state = reviewReducer(state, { type: 'ENTRY_SKIP', id: 'row-0', entryKey: 'e0' });

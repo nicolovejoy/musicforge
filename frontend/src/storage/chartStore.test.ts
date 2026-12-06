@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  InMemoryChartStore, DuplicateCollectionError, DuplicateTitleError, findPdfClash, liveSources, type CollectionSaveInput, type TitleClashCandidate,
+  InMemoryChartStore, DuplicateCollectionError, DuplicateEntryError, DuplicateTitleError, findPdfClash, liveSources, type CollectionSaveInput, type TitleClashCandidate,
 } from './chartStore';
 
 describe('InMemoryChartStore', () => {
@@ -436,6 +436,19 @@ describe('InMemoryChartStore, a PDF with many songs (collection)', () => {
     expect(err).toBeInstanceOf(DuplicateCollectionError);
     expect((err as Error).name).toBe('DuplicateCollectionError');
     expect((await s.listCollections()).map((c) => c.title)).toEqual(['Real Book']);
+  });
+
+  it('updateCollectionEntry refuses a title that makes the entry the same song as another on its pages', async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.saveCollection(twoSongs({ entries: [{ title: 'Wave', first: 5, last: 5 }, { title: 'Blue Bossa', first: 5, last: 5 }, { title: 'Solar', first: 6, last: 6 }] }));
+    const err = await s.updateCollectionEntry(c.id, 'e2', { title: ' wave! ' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateEntryError);
+    expect((err as DuplicateEntryError).name).toBe('DuplicateEntryError');
+    expect((err as DuplicateEntryError).title).toBe('Wave');
+    expect((await s.listCollections())[0].entries[1].title).toBe('Blue Bossa');
+    // Other pages, or its own title again: allowed.
+    await expect(s.updateCollectionEntry(c.id, 'e3', { title: 'Wave' })).resolves.toBeDefined();
+    await expect(s.updateCollectionEntry(c.id, 'e1', { title: 'WAVE' })).resolves.toBeDefined();
   });
 
   it('updateCollectionEntry replaces that entry\'s details and keeps its pages, chart id and the other entry', async () => {

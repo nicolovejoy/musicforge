@@ -19,6 +19,7 @@
   "thisPdf": "this PDF",
   "removeEntryFailed": "Couldn't remove the song: {reason}",
   "driveNotConnected": "Drive is not connected.",
+  "editSameSong": "Another song on these pages of the PDF is called \"{title}\". Give this one another title.",
   "entryColumns": {
     "title": "Title",
     "first": "From page",
@@ -30,6 +31,7 @@
     "noTitle": "Give this song a title",
     "badPages": "Pages must be between 1 and {pages}, first before last",
     "noEntries": "Include at least one song, or import it as one chart",
+    "sameSong": "A song above has this title and these pages: change one, or leave one out",
     "noFileTitle": "Give this PDF a title"
   }
 }

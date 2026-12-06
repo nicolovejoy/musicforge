@@ -1,7 +1,7 @@
 import type {
   ChartIdentity, CollectionEntry, PdfDetails, StoredChart, StoredCollection, StoredDraft, StoredCatalogStatus, StoredFormat, StoredSource,
 } from './driveTypes';
-import { entryIds } from './collectionLogic';
+import { entryIds, sameSongOnPages } from './collectionLogic';
 import { parseHeaderFields } from '@/lib/chartParser';
 import { extractRefrainKey } from '@/utils/lilypondRender';
 import { isCanonicalChartId, mintChartId } from '@/utils/bundleManifest';
@@ -133,15 +133,29 @@ export function findCollectionBySha(collections: readonly StoredCollection[], sh
   return sha256 ? collections.find((c) => c.sha256 === sha256) : undefined;
 }
 
+/** A title that would make one song of a PDF with many songs the same song as another on its pages (sameSongOnPages). */
+export class DuplicateEntryError extends Error {
+  /** The other song's title. */
+  readonly title: string;
+  constructor(title: string) {
+    super(`Another song on these pages is called ${title}`);
+    this.name = 'DuplicateEntryError'; this.title = title;
+  }
+}
+
 /**
  * The entries with one entry's details replaced: title, and the three details,
  * absent ones cleared (the composer trimmed). Its id, pages and chart id stay.
- * Throws 'not found' for an unknown entry.
+ * Throws 'not found' for an unknown entry, and `DuplicateEntryError` for a
+ * title another entry on the same pages already reads as (sameSongOnPages).
  */
 export function withEntryDetails(
   entries: readonly CollectionEntry[], entryId: string, details: PdfDetails & { title: string },
 ): CollectionEntry[] {
-  if (!entries.some((e) => e.id === entryId)) throw new Error('not found');
+  const own = entries.find((e) => e.id === entryId);
+  if (!own) throw new Error('not found');
+  const same = sameSongOnPages(entries, { id: entryId, title: details.title, first: own.first, last: own.last });
+  if (same) throw new DuplicateEntryError(same.title);
   const composer = details.composer?.trim();
   return entries.map((e) => (e.id !== entryId ? e : {
     id: e.id, title: details.title.trim(), first: e.first, last: e.last,

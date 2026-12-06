@@ -2,7 +2,7 @@ import copy from '@/content/songVersions.json';
 import pagesCopy from '@/content/manySongsPdf.json';
 import { isUploadedPdfSong, type Instrument, type SongSummary } from '@/types/catalog';
 import { chartPublisher, isDriveSongId } from '@/types/chartRef';
-import { looseTitleKey } from '@/utils/importGuessLogic';
+import { titleGroupKey } from '@/utils/importGuessLogic';
 import { writtenForDefault } from '@/utils/pdfDetailsLogic';
 import { displayKeyWithMode, pdfRowKeyLabel } from '@/components/songListItemLogic';
 import { searchRowKeyText } from '@/components/searchOverlayLogic';
@@ -29,9 +29,9 @@ export interface VersionContext extends Reader {
 
 export type VersionKind = 'score' | 'pdf';
 
-/** looseTitleKey(title); the trimmed, lower-cased title when that is empty. */
+/** titleGroupKey(title): looseTitleKey, or the trimmed, lower-cased title when that is empty. */
 export function songGroupKey(title: string): string {
-  return looseTitleKey(title) || title.trim().toLowerCase();
+  return titleGroupKey(title);
 }
 
 function sameChart(a: SongSummary, b: SongSummary): boolean {
