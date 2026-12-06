@@ -242,6 +242,11 @@ describe('findPdfClash (the relaxed duplicate rule)', () => {
     expect(findPdfClash([bare], { title: 'Wave', writtenFor: 'C' })).toEqual({ chart: bare, sameLabels: true });
     expect(findPdfClash([bare], { title: 'Wave', key: 'f' })).toBeUndefined();
   });
+  it('a song of a PDF with many songs is never a clash', () => {
+    const entry: TitleClashCandidate = { id: 'e1', title: 'Wave', format: 'pdf-upload', defaultKey: 'f', writtenFor: 'C', inCollection: true };
+    expect(findPdfClash([entry], { title: 'Wave', key: 'f', writtenFor: 'C' })).toBeUndefined();
+    expect(findPdfClash([entry, p1], { title: 'Wave', key: 'f', writtenFor: 'C' })).toEqual({ chart: p1, sameLabels: true });
+  });
   it('a score never clashes with a PDF, whatever the title', () => {
     const bs: TitleClashCandidate = { id: 'b1', title: 'Wave', format: 'barstock' };
     const ly: TitleClashCandidate = { id: 'l1', title: 'Wave', format: 'lilypond' };

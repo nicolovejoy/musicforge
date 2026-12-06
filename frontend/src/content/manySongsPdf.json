@@ -1,3 +1,22 @@
 {
-  "versionPages": { "one": "p. {first}", "many": "pp. {first}–{last}" }
+  "versionPages": {
+    "one": "p. {first}",
+    "many": "pp. {first}–{last}"
+  },
+  "songsFound": "{count} songs found in this PDF",
+  "dropped": "{count} bookmarks did not point at a page and are left out",
+  "asOne": "Import as one chart",
+  "makeSetlist": "Also make a setlist in the book's order",
+  "entryColumns": {
+    "title": "Title",
+    "first": "From page",
+    "last": "To page"
+  },
+  "leaveOutEntry": "Leave this song out",
+  "includeEntry": "Include this song",
+  "notes": {
+    "noTitle": "Give this song a title",
+    "badPages": "Pages must be between 1 and {pages}, first before last",
+    "noEntries": "Include at least one song, or import it as one chart"
+  }
 }

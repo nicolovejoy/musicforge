@@ -255,6 +255,8 @@ export interface TitleClashCandidate {
   writtenFor?: WrittenFor;
   /** Hex SHA-256 of a held PDF's bytes, when the shelf has it; `findPdfClash` ignores it. */
   sha256?: string;
+  /** One song of a PDF with many songs: `findPdfClash` skips it (its labels are never compared with another PDF's). */
+  inCollection?: boolean;
 }
 
 /**
@@ -273,7 +275,7 @@ export function findPdfClash(
   const key = pdf.key ? pageKeyChoice(pdf.key) : '';
   const writtenFor = pdf.writtenFor ?? 'C';
   for (const c of charts) {
-    if (c.id === exceptId || c.format !== 'pdf-upload' || chartTitleKey(c.title) !== t) continue;
+    if (c.id === exceptId || c.inCollection || c.format !== 'pdf-upload' || chartTitleKey(c.title) !== t) continue;
     if ((c.defaultKey ? pageKeyChoice(c.defaultKey) : '') === key && (c.writtenFor ?? 'C') === writtenFor) {
       return { chart: c, sameLabels: true };
     }

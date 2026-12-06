@@ -46,6 +46,7 @@ describe('readAndGuess', () => {
       sha256: 'a'.repeat(64),
       outline: null,
       guess: combineGuesses({ fileName: FILE_NAME, info: {}, page: guessFromFirstPage(PAGE_A), catalog: CATALOG }),
+      fileTitle: { value: 'St Louis Blues', source: 'fileName' },
     });
     expect(result.guess.title).toEqual({ value: 'St. Louis Blues', source: 'pageTop' });
   });
@@ -59,6 +60,7 @@ describe('readAndGuess', () => {
       sha256: null,
       outline: null,
       guess: combineGuesses({ fileName: FILE_NAME, info: {}, page: null, catalog: CATALOG }),
+      fileTitle: { value: 'St Louis Blues', source: 'fileName' },
     });
     expect(result.guess.title).toEqual({ value: 'St Louis Blues', source: 'fileName' });
   });
@@ -71,5 +73,12 @@ describe('readAndGuess', () => {
     const read = vi.fn(async (): Promise<PdfReading> => ({ pages: 12, info: {}, firstPage: null, sha256: null, outline }));
     const result = await readAndGuess(file(), { catalog: CATALOG }, { read });
     expect(result.outline).toBe(outline);
+  });
+
+  it('gives the title the file alone says, whatever page 1 says: the properties first', async () => {
+    const read = vi.fn(async (): Promise<PdfReading> => ({ pages: 12, info: { title: 'Real Book Vol 1' }, firstPage: PAGE_A, sha256: null, outline: null }));
+    const result = await readAndGuess(file(), { catalog: CATALOG }, { read });
+    expect(result.guess.title?.source).toBe('pageTop');
+    expect(result.fileTitle).toEqual({ value: 'Real Book Vol 1', source: 'properties' });
   });
 });
