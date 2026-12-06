@@ -1,7 +1,7 @@
 import type { WrittenFor } from '@/types/catalog';
 
 export type StoredFormat = 'barstock' | 'pdf-upload' | 'lilypond';
-export type StoredKind = 'chart' | 'draft';
+export type StoredKind = 'chart' | 'draft' | 'collection' | 'collectionContents';
 export type StoredCatalogStatus = 'draft' | 'saved';
 
 /**
@@ -29,6 +29,39 @@ export interface StoredChart extends ChartIdentity {
   pages?: number;           // mfPages, only a positive integer
   updatedAt: string;     // ISO 8601
   createdAt: string;     // ISO 8601
+}
+
+/**
+ * One song of a PDF with many songs: a page range of that PDF. `id` is `e1`,
+ * `e2`, ... unique in its PDF and never reused. `key` is concert, API form, as
+ * `StoredChart.defaultKey`.
+ */
+export interface CollectionEntry {
+  id: string;
+  title: string;
+  first: number;            // first page, 1-based
+  last: number;             // last page, inclusive
+  chartId?: string;
+  composer?: string;
+  key?: string;
+  writtenFor?: WrittenFor;
+}
+
+/**
+ * A PDF with many songs as listed: the PDF's own Drive file (`id`, tagged
+ * `mfKind: 'collection'`) and the contents file beside it (`contentsId`) that
+ * holds `entries`. Never a chart: no chart listing or count includes it.
+ */
+export interface StoredCollection {
+  id: string;
+  title: string;
+  sha256?: string;
+  pages?: number;
+  contentsId: string;
+  entries: CollectionEntry[];
+  nextEntry: number;        // the next `eN` to hand out
+  updatedAt: string;
+  createdAt: string;
 }
 
 /**

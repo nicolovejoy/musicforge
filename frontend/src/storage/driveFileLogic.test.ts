@@ -3,6 +3,7 @@ import {
   rootFolderQuery, kindQuery, metaToChart, metaToDraft, chartFileName, draftFileName,
   buildMultipart, chartAppProperties, draftAppProperties, pdfUploadAppProperties, pdfDetailsProperties,
   sourceQuery, sourceAppProperties, metaToSource, sourceMimeType,
+  collectionAppProperties, contentsAppProperties, contentsFileName, metaToCollectionHead, contentsOf,
 } from './driveFileLogic';
 import { isCanonicalChartId } from '@/utils/bundleManifest';
 
@@ -214,5 +215,72 @@ describe('a score\'s source (MusicXML import)', () => {
     expect(sourceMimeType('A.MusicXML')).toBe('application/vnd.recordare.musicxml+xml');
     expect(sourceMimeType('A.xml')).toBe('application/xml');
     expect(sourceMimeType('A')).toBe('application/octet-stream');
+  });
+});
+
+describe('a PDF with many songs and its contents file', () => {
+  const base = { id: 'col1', name: 'Standards Vol 1.pdf', modifiedTime: '2026-12-05T10:00:00Z', createdTime: '2026-12-01T10:00:00Z' };
+  const props = collectionAppProperties('Standards Vol 1', { sha256: 'h', pages: 12 });
+
+  it('tags the PDF as a collection', () => {
+    expect(props).toEqual({ mfKind: 'collection', mfFormat: 'pdf-upload', mfTitle: 'Standards Vol 1', mfSha256: 'h', mfPages: '12' });
+  });
+
+  it('leaves out a hash and page count it was not given', () => {
+    expect(collectionAppProperties('Vol 2', {})).toEqual({ mfKind: 'collection', mfFormat: 'pdf-upload', mfTitle: 'Vol 2' });
+    expect(collectionAppProperties('Vol 2', { pages: 0 })).toEqual({ mfKind: 'collection', mfFormat: 'pdf-upload', mfTitle: 'Vol 2' });
+  });
+
+  it('fits a long title into the tag', () => {
+    const long = 'x'.repeat(200);
+    expect(new TextEncoder().encode(`mfTitle${collectionAppProperties(long, {}).mfTitle}`).length).toBeLessThanOrEqual(124);
+  });
+
+  it('is never listed as a chart', () => {
+    expect(metaToChart({ ...base, appProperties: props })).toBeNull();
+  });
+
+  it('is read back as a collection head', () => {
+    expect(metaToCollectionHead({ ...base, appProperties: props })).toEqual({
+      id: 'col1', title: 'Standards Vol 1', sha256: 'h', pages: 12,
+      updatedAt: '2026-12-05T10:00:00Z', createdAt: '2026-12-01T10:00:00Z',
+    });
+  });
+
+  it('reads a head with no hash or page count, and takes the title from the file name', () => {
+    expect(metaToCollectionHead({ ...base, appProperties: { mfKind: 'collection', mfFormat: 'pdf-upload' } })).toEqual({
+      id: 'col1', title: 'Standards Vol 1', updatedAt: '2026-12-05T10:00:00Z', createdAt: '2026-12-01T10:00:00Z',
+    });
+  });
+
+  it('is not a head when the file is a chart, a source or a contents file', () => {
+    expect(metaToCollectionHead({ ...base, appProperties: chartAppProperties('All of Me', 'pdf-upload') })).toBeNull();
+    expect(metaToCollectionHead({ ...base, appProperties: sourceAppProperties('x', 'h') })).toBeNull();
+    expect(metaToCollectionHead({ ...base, appProperties: contentsAppProperties('col1') })).toBeNull();
+    expect(metaToCollectionHead(base)).toBeNull();
+  });
+
+  it('tags a contents file with the PDF it belongs to', () => {
+    expect(contentsAppProperties('col1')).toEqual({ mfKind: 'collectionContents', mfCollectionOf: 'col1' });
+  });
+
+  it('reads a contents file back', () => {
+    const meta = { id: 'ct1', name: 'Standards Vol 1.contents.json', modifiedTime: '2026-12-05T11:00:00Z', appProperties: contentsAppProperties('col1') };
+    expect(contentsOf(meta)).toEqual({ id: 'ct1', collectionId: 'col1', updatedAt: '2026-12-05T11:00:00Z' });
+  });
+
+  it('does not read another file as a contents file', () => {
+    expect(contentsOf({ ...base, appProperties: props })).toBeNull();
+    expect(contentsOf({ ...base, appProperties: { mfKind: 'collectionContents' } })).toBeNull();
+  });
+
+  it('names the contents file after the title, with a slash made safe', () => {
+    expect(contentsFileName('A/B')).toBe('A-B.contents.json');
+    expect(contentsFileName('  ')).toBe('Untitled.contents.json');
+  });
+
+  it('is found by kindQuery for its two kinds', () => {
+    expect(kindQuery('F1', 'collection')).toBe("'F1' in parents and appProperties has { key='mfKind' and value='collection' } and trashed = false");
+    expect(kindQuery('F1', 'collectionContents')).toBe("'F1' in parents and appProperties has { key='mfKind' and value='collectionContents' } and trashed = false");
   });
 });
