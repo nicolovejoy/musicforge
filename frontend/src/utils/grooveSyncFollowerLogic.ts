@@ -14,7 +14,7 @@ import { capabilitiesOf, holdingKind, type HoldingKind } from '@/types/songForma
 import { holdingOf, resolveChart, type ShelfHolding } from './chartHolding';
 import { chordsViewChart, isChordsViewAvailable, isChordsViewForm } from './chordsViewLogic';
 import { normalizeKeyToApi } from './keyConvert';
-import { standInFor, type StandIn, type StandInContext } from './standInLogic';
+import { samePdfBytes, standInFor, type StandIn, type StandInContext } from './standInLogic';
 import {
   buildFollowerSongKey,
   derivedChartAsBarstockSong,
@@ -182,11 +182,12 @@ export function followerChartAfterForm(
 
 /** The follower's uploaded PDF with the leader's bytes (Decision 10): a `source: 'pdf'` share with a `version`,
  *  matched against Drive PDF rows' chart_sha256 — the one with the leader's title first, else the first in shelf
- *  order. Null when the share is not a PDF, has no version, or nothing matches. */
-export function pdfByHash(song: Pick<SharedSong, 'source' | 'version' | 'title'>, shelf: readonly SongSummary[]): FollowerChart | null {
+ *  order. A share with `pages` (one song of a PDF with many songs) matches only the entry of that range; one
+ *  without matches only a whole PDF (`samePdfBytes`). Null when the share is not a PDF, has no version, or nothing
+ *  matches. */
+export function pdfByHash(song: Pick<SharedSong, 'source' | 'version' | 'title' | 'pages'>, shelf: readonly SongSummary[]): FollowerChart | null {
   if (song.source !== 'pdf' || !song.version) return null;
-  const sameBytes = shelf.filter((s) => isUploadedPdfSong(s) && s.chart_sha256 === song.version);
-  const entry = sameBytes.find((s) => s.title === song.title) ?? sameBytes[0];
+  const entry = samePdfBytes({ sha256: song.version, title: song.title, pages: song.pages }, shelf);
   const holding = entry ? holdingOf(entry) : null;
   if (!holding) return null;
   // The same bytes, so never "differs" (rule 5 would say the same: both versions known and equal).

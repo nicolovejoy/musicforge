@@ -69,3 +69,14 @@ describe('barstockLeaderSong (#1073)', () => {
     expect(barstockLeaderSong(rendition, { chartId: 'neonscribe/x', version: 'a'.repeat(64) })).not.toHaveProperty('view');
   });
 });
+
+describe('pdfLeaderSong: one song of a PDF with many songs', () => {
+  it('carries the page range; the page numbers it sends are those of the view', () => {
+    const withPages = pdfLeaderSong(view({ source: 'pdf', page: 2, pageCount: 6, pages: '7-12' }));
+    const without = pdfLeaderSong(view({ source: 'pdf', page: 2, pageCount: 6 }));
+    expect(withPages.pages).toBe('7-12');
+    expect(withPages).toMatchObject({ currentPage: 1, pageCount: 6 });
+    expect({ ...withPages, pages: undefined }).toEqual({ ...without, pages: undefined });
+    expect(without).not.toHaveProperty('pages');
+  });
+});

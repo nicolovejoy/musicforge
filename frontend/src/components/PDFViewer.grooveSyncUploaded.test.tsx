@@ -227,6 +227,13 @@ describe('Groove Sync broadcasts every chart, with its reference (#683)', () => 
     expect(lastShare()).not.toHaveProperty('chartId');
     expect(lastShare().version).toBe('sha-up');
     expect(lastShare().userHeld).toBe(true);
+    expect(lastShare()).not.toHaveProperty('pages');
+  });
+
+  it('one song of a PDF with many songs sends its page range with the hash', async () => {
+    render(<PDFViewer pdfUrl="blob:test" metadata={{ ...UPLOADED_METADATA, pageRange: { first: 7, last: 12 } }} chartVersion="sha-up" onClose={vi.fn()} />);
+    await waitFor(() => expect(grooveSync.shareSong).toHaveBeenCalledTimes(1));
+    expect(lastShare()).toMatchObject({ source: 'pdf', version: 'sha-up', userHeld: true, pages: '7-12' });
   });
 
   it('any other chart sends no version without an id', async () => {

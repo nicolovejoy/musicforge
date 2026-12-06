@@ -22,6 +22,7 @@ import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useV
 import { keyChipParts, keyChipTooltip } from '@/utils/keyChipLogic';
 import type { PdfMetadata, SetlistNavigation } from '@/types/app';
 import type { ChartRendition } from '@/types/chartRendition';
+import { formatPageRange } from '@/types/chartRef';
 import type { Instrument } from '@/types/catalog';
 import { formatKey } from '@/types/catalog';
 import { downloadPdfBlob } from '@/services/pdfDownload';
@@ -1003,10 +1004,12 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // page on screen. The page count is the one counted for the PDF on screen
   // (countedUrl), so a new song or a re-engrave goes out with page 0 and no
   // count until its own document reports one, never with the last document's.
+  // One song of a PDF with many songs shares its range, so a follower with the same bytes opens that song.
+  const sharePages = metadata?.pageRange ? formatPageRange(metadata.pageRange) : undefined;
   const leaderSong = useMemo(() => pdfLeaderSong({
     rendition: shareRendition, source: shareSource, wire: chartWire, layout: shareLayout,
-    page: currentPage, pageCount: countedUrl === pdfUrl ? numPages : 0, broadcastPages,
-  }), [shareRendition, shareSource, chartWire, shareLayout, currentPage, countedUrl, pdfUrl, numPages, broadcastPages]);
+    page: currentPage, pageCount: countedUrl === pdfUrl ? numPages : 0, broadcastPages, pages: sharePages,
+  }), [shareRendition, shareSource, chartWire, shareLayout, currentPage, countedUrl, pdfUrl, numPages, broadcastPages, sharePages]);
 
   // The viewer says what it shows; the context's writer decides what to write
   // and when (a new song at once, a page turn or a rendition edit coalesced,
