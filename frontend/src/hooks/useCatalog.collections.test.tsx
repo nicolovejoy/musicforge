@@ -56,4 +56,45 @@ describe('useCatalog with a PDF with many songs', () => {
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('a failed re-list keeps the songs of the last listing, as charts are kept', async () => {
+    const { store } = await storeWithChartAndCollection();
+    storage.store = store;
+    const { result, rerender } = renderHook(() => useCatalog(instrument));
+    await waitFor(() => expect(result.current.catalog).toHaveLength(3));
+    const list = vi.spyOn(store, 'listCollections').mockRejectedValue(new Error('boom'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    storage.version = 1;
+    rerender();
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(result.current.catalog.map((s) => s.title).sort()).toEqual(['Alfie', 'Solo Chart', 'Wave']);
+    warn.mockRestore();
+  });
+
+  it('the charts show before a slow collections listing lands, and its songs join when it does', async () => {
+    const { store } = await storeWithChartAndCollection();
+    let land!: () => void;
+    const real = store.listCollections.bind(store);
+    vi.spyOn(store, 'listCollections').mockImplementation(() => new Promise((resolve) => { land = () => { void real().then(resolve); }; }));
+    storage.store = store;
+    const { result } = renderHook(() => useCatalog(instrument));
+    await waitFor(() => expect(result.current.catalog.map((s) => s.title)).toEqual(['Solo Chart']));
+    // Not yet listed: a setlist line of one of its songs is not judged missing meanwhile.
+    expect(result.current.driveListed).toBe(false);
+    land();
+    await waitFor(() => expect(result.current.catalog).toHaveLength(3));
+    expect(result.current.driveListed).toBe(true);
+  });
+
+  it('a failed charts listing does not hold back the songs of a PDF with many songs', async () => {
+    const { store } = await storeWithChartAndCollection();
+    vi.spyOn(store, 'listCharts').mockRejectedValue(new Error('boom'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    storage.store = store;
+    const { result } = renderHook(() => useCatalog(instrument));
+    await waitFor(() => expect(result.current.catalog.map((s) => s.title).sort()).toEqual(['Alfie', 'Wave']));
+    expect(result.current.driveListError).toBe('boom');
+    error.mockRestore();
+  });
 });

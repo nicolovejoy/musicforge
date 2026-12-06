@@ -848,6 +848,23 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
     warn.mockRestore();
   });
 
+  it('a contents file whose read fails leaves that collection out, with a warning, and lists the other', async () => {
+    const store = makeStore(client);
+    const good = await store.saveCollection(twoSongs());
+    const bad = await store.saveCollection(twoSongs({ title: 'Unread', sha256: 'h-unread' }));
+    client.files.find((f) => f.id === bad.contentsId)!.modifiedTime = 't2';
+    const getText = client.getText.getMockImplementation()!;
+    vi.mocked(client.getText).mockImplementation(async (id: string) => {
+      if (id === bad.contentsId) throw new Error('Drive 500');
+      return getText(id);
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const listed = await store.listCollections();
+    expect(listed.map((c) => c.id)).toEqual([good.id]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('a PDF with no contents file is left out', async () => {
     client.files.push({
       id: 'lone', name: 'Lone.pdf', parents: ['folder-1'], appProperties: collectionAppProperties('Lone', {}), modifiedTime: 't', createdTime: 't',

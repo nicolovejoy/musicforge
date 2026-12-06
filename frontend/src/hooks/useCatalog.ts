@@ -104,13 +104,8 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     // This uid's signal, taken now: a list that answers after a sign-out
     // syncs under the aborted signal, so it fetches nothing.
     const signal = mirrorSyncAbort.current?.signal;
-    // A failed collections list costs only those rows: the charts still show, with no banner.
-    const collections = store.listCollections().catch((err: unknown) => {
-      console.warn('Failed to list Drive collections:', err);
-      return [] as StoredCollection[];
-    });
-    Promise.all([store.listCharts(), collections])
-      .then(([charts, held]) => { if (!cancelled) { setDriveCharts(charts); setDriveCollections(held); setDriveListError(null); setListedStore(store); if (mirror) {
+    store.listCharts()
+      .then((charts) => { if (!cancelled) { setDriveCharts(charts); setDriveListError(null); setListedStore(store); if (mirror) {
         // The keys go into the log even when this listing was replaced
         // meanwhile: the mirror holds those scores and no later sync fetches
         // them again. They are dropped only when the mirror itself is no
@@ -141,11 +136,28 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     return () => { cancelled = true; };
   }, [store, version, storageStatus, driveAttempt, mirror, seedMirror]);
 
+  // The PDFs with many songs, listed on their own: the charts never wait on
+  // them (each reads a contents file), and a failure there costs only their
+  // rows, with no banner. A failed re-list keeps the last-known list, as the
+  // charts do. The store whose listing has settled (listed or failed) is what
+  // `driveListed` waits on, so a setlist line of one of their songs is not
+  // judged missing before the first answer.
+  const [collectionsSettledStore, setCollectionsSettledStore] = useState<typeof store>(null);
+  useEffect(() => {
+    if (!store) return;
+    let cancelled = false;
+    store.listCollections()
+      .then((held) => { if (!cancelled) setDriveCollections(held); })
+      .catch((err: unknown) => { console.warn('Failed to list Drive collections; the last list stays:', err); })
+      .finally(() => { if (!cancelled) setCollectionsSettledStore(store); });
+    return () => { cancelled = true; };
+  }, [store, version, driveAttempt]);
+
   // Disconnected or unconfigured: no store will ever list, so there is
   // nothing to wait for. Any other status with no store ('error',
   // 'connecting') is transient, and the list is not known.
   const driveListed = storageStatus === 'disconnected' || storageStatus === 'unconfigured'
-    || (!!store && listedStore === store);
+    || (!!store && listedStore === store && collectionsSettledStore === store);
 
   const catalog = useMemo(
     // On the render-on-device switch, a Drive score wins over the hosted row for the same chart id.

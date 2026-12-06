@@ -166,9 +166,13 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
   /**
    * Every PDF with many songs joined to its contents file. A PDF with no
    * contents file is left out (one may be mid-save); one whose contents file
-   * does not parse is left out with a warning, and the rest still list.
+   * does not parse is left out with a warning, and the rest still list. One
+   * whose contents file cannot be fetched is left out the same way when
+   * `skipUnfetched` (the listing for the shelf and a mint); else the fetch's
+   * error is thrown (a write that needs every collection: the duplicate check
+   * of a save, the entry an edit or a remove changes).
    */
-  async function listCollectionsNow(): Promise<StoredCollection[]> {
+  async function listCollectionsNow(opts: { skipUnfetched?: boolean } = {}): Promise<StoredCollection[]> {
     const ids = await readRoots();
     const [pdfMetas, contents] = await Promise.all([client.list(kindQuery(ids, 'collection')), listContentsMetas(ids)]);
     const heads = dropTombstoned(pdfMetas.map(metaToCollectionHead).filter((h): h is NonNullable<typeof h> => h !== null));
@@ -176,7 +180,14 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
     const listed = await Promise.all(heads.map(async (head): Promise<StoredCollection | null> => {
       const file = contentsByPdf.get(head.id);
       if (!file) return null;
-      const parsed = parseContents(await contentsText(file));
+      let text: string;
+      try { text = await contentsText(file); } catch (e) {
+        if (!opts.skipUnfetched) throw e;
+        // One unfetched contents file costs only that PDF's songs.
+        console.warn('A PDF with many songs was skipped: its contents file could not be fetched.', head.id, e);
+        return null;
+      }
+      const parsed = parseContents(text);
       if (!parsed) {
         console.warn('A PDF with many songs was skipped: its contents file could not be read.', head.id);
         return null;
@@ -196,7 +207,7 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
    *  counts none. Either way the shelf's ids (`takenChartIds`) hold every song the shelf lists. */
   async function collectionsForMint(input: Pick<PdfUploadInput, 'publisherSlug'> | undefined): Promise<StoredCollection[]> {
     if (!mintsUploadChartId(input)) return [];
-    try { return await listCollectionsNow(); } catch (e) {
+    try { return await listCollectionsNow({ skipUnfetched: true }); } catch (e) {
       console.warn('The PDFs with many songs could not be listed; a new chart id is checked against the shelf only:', e);
       return [];
     }
@@ -240,7 +251,7 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
       return Promise.all(charts.map(async (c) => (c.format === 'barstock' ? { ...c, content: await textFor(c) } : c)));
     },
 
-    listCollections: () => listCollectionsNow(),
+    listCollections: () => listCollectionsNow({ skipUnfetched: true }),
 
     async saveCollection(input) {
       const [charts, collections] = await Promise.all([listChartMetas(), listCollectionsNow()]);
