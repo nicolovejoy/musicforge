@@ -773,7 +773,7 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
 
   it('a failed collections listing does not stop an upload; the shelf\'s ids still count', async () => {
     const store = makeStore(client);
-    const list = client.list.getMockImplementation()!;
+    const list = vi.mocked(client.list).getMockImplementation()!;
     vi.mocked(client.list).mockImplementation(async (query: string) => {
       if (query.includes("value='collection'")) throw new Error('Drive 500');
       return list(query);
@@ -853,7 +853,7 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
     const good = await store.saveCollection(twoSongs());
     const bad = await store.saveCollection(twoSongs({ title: 'Unread', sha256: 'h-unread' }));
     client.files.find((f) => f.id === bad.contentsId)!.modifiedTime = 't2';
-    const getText = client.getText.getMockImplementation()!;
+    const getText = vi.mocked(client.getText).getMockImplementation()!;
     vi.mocked(client.getText).mockImplementation(async (id: string) => {
       if (id === bad.contentsId) throw new Error('Drive 500');
       return getText(id);
