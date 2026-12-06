@@ -128,10 +128,11 @@ function whoseWord(row: SongSummary, reader: Reader): string {
   return isOwnVersion(row, reader) ? copy.whose.own : copy.whose.catalog;
 }
 
-/** "Score · G Minor · Catalog", "PDF · A Minor · B♭ part · Yours", "PDF · Yours" (the chooser's line). */
+/** "Score · G Minor · Catalog", "PDF · A Minor · B♭ part · Yours", "PDF · Yours" (the chooser's line). A score's key is
+ *  in the reader's pitch; a PDF's is the key on its page, for every reader. */
 export function versionLine(row: SongSummary, instrument: Instrument, reader: Reader): string {
   const kind = versionKind(row);
-  const key = kind === 'score' ? displayKeyWithMode(row.default_key || 'c', instrument) : pdfRowKeyLabel(row, instrument);
+  const key = kind === 'score' ? displayKeyWithMode(row.default_key || 'c', instrument) : pdfRowKeyLabel(row);
   return [copy.kind[kind], key, whoseWord(row, reader), pagesWord(row)].filter((p): p is string => p !== null).join(' · ');
 }
 
@@ -143,7 +144,7 @@ function pagesWord(row: SongSummary): string | null {
   return line.replace('{first}', String(r.first)).replace('{last}', String(r.last));
 }
 
-/** The search overlay's text for a version of a song with two or more: "Score · G · Catalog", "PDF · F · B♭ part · Yours";
+/** The search overlay's text for a version of a song with two or more: "Score · G · Catalog", "PDF · G · B♭ part · Yours";
  *  one song of a PDF with many songs ends with its pages, as versionLine does. */
 export function searchVersionText(row: SongSummary, reader: Reader): string {
   return [copy.kind[versionKind(row)], searchRowKeyText(row), whoseWord(row, reader), pagesWord(row)]

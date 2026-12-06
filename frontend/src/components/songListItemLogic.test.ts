@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { storedChartToSummary } from '@/storage/catalogMergeLogic';
 import type { StoredChart } from '@/storage/driveTypes';
 import type { Instrument, WrittenFor } from '@/types/catalog';
-import { displayKeyWithMode, pdfRowKeyLabel } from './songListItemLogic';
+import { displayKeyWithMode, keyWithMode, pdfRowKeyLabel } from './songListItemLogic';
 
 const PIANO: Instrument = { id: 'piano', label: 'Piano', transposition: 'C', clef: 'treble' };
 const TRUMPET: Instrument = { id: 'trumpet', label: 'Trumpet', transposition: 'Bb', clef: 'treble' };
@@ -24,21 +24,30 @@ describe('displayKeyWithMode', () => {
   });
 });
 
+describe('keyWithMode', () => {
+  it('writes a key as it is, with its mode', () => {
+    expect(keyWithMode('ef')).toBe('E♭ Major');
+    expect(keyWithMode('am')).toBe('A Minor');
+  });
+});
+
 describe('pdfRowKeyLabel', () => {
   it('is null with no key and no written-for', () => {
-    expect(pdfRowKeyLabel(pdfRow(), PIANO)).toBeNull();
-    expect(pdfRowKeyLabel(pdfRow(''), PIANO)).toBeNull();
+    expect(pdfRowKeyLabel(pdfRow())).toBeNull();
+    expect(pdfRowKeyLabel(pdfRow(''))).toBeNull();
   });
   it('shows the key alone when it is concert or unset', () => {
-    expect(pdfRowKeyLabel(pdfRow('ef'), PIANO)).toBe('E♭ Major');
-    expect(pdfRowKeyLabel(pdfRow('gm'), PIANO)).toBe('G Minor');
-    expect(pdfRowKeyLabel(pdfRow('c', 'C'), PIANO)).toBe('C Major');
+    expect(pdfRowKeyLabel(pdfRow('ef'))).toBe('E♭ Major');
+    expect(pdfRowKeyLabel(pdfRow('gm'))).toBe('G Minor');
+    expect(pdfRowKeyLabel(pdfRow('c', 'C'))).toBe('C Major');
   });
-  it('adds what the PDF is written for, after the key in the reader\'s pitch', () => {
-    expect(pdfRowKeyLabel(pdfRow('f', 'Bb'), TRUMPET)).toBe('G Major · B♭ part');
-    expect(pdfRowKeyLabel(pdfRow('f', 'Bb'), PIANO)).toBe('F Major · B♭ part');
+  it('shows the key on the page, then what the PDF is written for (ruled 2026-12-05)', () => {
+    // Stored concert F, written for B♭: the page says G.
+    expect(pdfRowKeyLabel(pdfRow('f', 'Bb'))).toBe('G Major · B♭ part');
+    expect(pdfRowKeyLabel(pdfRow('gm', 'Bb'))).toBe('A Minor · B♭ part');
+    expect(pdfRowKeyLabel(pdfRow('ef', 'Eb'))).toBe('C Major · E♭ part');
   });
   it('shows the written-for label alone when there is no key', () => {
-    expect(pdfRowKeyLabel(pdfRow('', 'bass'), PIANO)).toBe('Bass clef');
+    expect(pdfRowKeyLabel(pdfRow('', 'bass'))).toBe('Bass clef');
   });
 });
