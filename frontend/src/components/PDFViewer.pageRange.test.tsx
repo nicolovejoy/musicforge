@@ -187,6 +187,24 @@ describe('PDFViewer: one song of a PDF with many songs', () => {
     expect(screen.queryByTestId('page-indicator')).toBeNull();
   });
 
+  it('with the pages missing, Print is disabled and Add to Setlist is not offered, in the pill or the menu', async () => {
+    renderViewer({ ...METADATA, songID: 'drv:col1#p11-12', pageRange: { first: 11, last: 12 } });
+    expect(await screen.findByText(manySongsPdf.pagesMissing)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('More options'));
+    const prints = screen.getAllByLabelText('Print') as HTMLButtonElement[];
+    expect(prints.length).toBeGreaterThan(0);
+    expect(prints.every((b) => b.disabled)).toBe(true);
+    expect(screen.queryByLabelText('Add to Setlist')).toBeNull();
+  });
+
+  it('with the pages there, Print is enabled and Add to Setlist is offered', async () => {
+    renderViewer();
+    await waitFor(() => expect(screen.getByTestId('page-indicator')).toBeTruthy());
+    fireEvent.click(screen.getByLabelText('More options'));
+    expect((screen.getAllByLabelText('Print') as HTMLButtonElement[]).every((b) => !b.disabled)).toBe(true);
+    expect(screen.getAllByLabelText('Add to Setlist').length).toBeGreaterThan(0);
+  });
+
   it('a range that runs past the end shows the pages that exist', async () => {
     renderViewer({ ...METADATA, songID: 'drv:col1#p9-12', pageRange: { first: 9, last: 12 } });
     await waitFor(() => expect(screen.getByTestId('page-indicator').textContent).toBe('(page 1 of 2)'));

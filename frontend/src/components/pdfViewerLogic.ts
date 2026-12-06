@@ -162,6 +162,16 @@ export function rangePageCount(range: PageRange | undefined, docPages: number): 
   return Math.max(0, Math.min(range.last, docPages) - range.first + 1);
 }
 
+/**
+ * What the viewer offers for one song of a PDF with many songs whose pages are
+ * missing (its range lies wholly past the PDF's end): nothing to print, to add
+ * to a setlist or to share with a band. All on otherwise; each control's own
+ * gate still applies.
+ */
+export function songPagesActions(pagesMissing: boolean): { print: boolean; addToSetlist: boolean; share: boolean } {
+  return { print: !pagesMissing, addToSetlist: !pagesMissing, share: !pagesMissing };
+}
+
 /** The document's page number for the viewer's page `viewPage` (1-based within the song). */
 export function docPageOf(range: PageRange | undefined, viewPage: number): number {
   return range ? range.first + viewPage - 1 : viewPage;

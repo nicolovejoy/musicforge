@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap } from './toolbarVisibilityLogic';
@@ -168,6 +168,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const numPages = rangePageCount(pageRange, docPages);
   // A range wholly past the PDF's end (a contents file edited by hand): said, not a blank viewer.
   const pagesMissing = !!pageRange && docPages > 0 && numPages === 0;
+  // A song with no pages has nothing to print, add to a setlist or share.
+  const pagesActions = songPagesActions(pagesMissing);
   // #883: the URL whose document `numPages` counts. The reset effect below
   // zeroes docPages (so numPages) one commit after pdfUrl changes, so the page-count toast
   // reads the count only once it belongs to the URL on screen.
@@ -1118,8 +1120,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     present: {
       // Every chart can be shared, user-held ones included (#683; see the
       // broadcast effect). The capability gate stays; every kind passes it.
-      share: !!(metadata && viewCaps.grooveSyncShare && groups.length > 0),
-      addToSetlist: !!(metadata && viewCaps.addToSetlistFromViewer),
+      share: !!(metadata && viewCaps.grooveSyncShare && groups.length > 0) && pagesActions.share,
+      addToSetlist: !!(metadata && viewCaps.addToSetlistFromViewer) && pagesActions.addToSetlist,
       chordChart: !!onOpenChordChart,
       versions: !!onShowVersions,
       bandNote: noteAvailable,
@@ -1269,7 +1271,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
               handlePrint();
               setShowOverflowMenu(false);
             }}
-            disabled={printPreparing}
+            disabled={printPreparing || !pagesActions.print}
             aria-busy={printPreparing || undefined}
             className={`${menuRow} disabled:opacity-50`}
             aria-label="Print"
@@ -1512,7 +1514,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
             <Tooltip label="Print">
               <button
                 onClick={handlePrint}
-                disabled={printPreparing}
+                disabled={printPreparing || !pagesActions.print}
                 aria-busy={printPreparing || undefined}
                 className={`${TOOLBAR_BUTTON} disabled:opacity-50`}
                 aria-label="Print"

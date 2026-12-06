@@ -14,6 +14,7 @@ import {
   NAV_HIDE_MS,
   NAV_INTERACT_EXTEND_MS,
   rangePageCount,
+  songPagesActions,
   docPageOf,
 } from './pdfViewerLogic';
 
@@ -650,6 +651,15 @@ describe('keyboardAction when covered (#830)', () => {
 // ============================================================================
 // A song of a PDF with many songs: its page range within the PDF
 // ============================================================================
+
+describe('songPagesActions: a song whose pages are missing has nothing to print, add or share', () => {
+  it('turns Print, Add to setlist and the Groove Sync share off when the pages are missing', () => {
+    expect(songPagesActions(true)).toEqual({ print: false, addToSetlist: false, share: false });
+  });
+  it('leaves them on otherwise', () => {
+    expect(songPagesActions(false)).toEqual({ print: true, addToSetlist: true, share: true });
+  });
+});
 
 describe('rangePageCount', () => {
   it('counts the whole document when there is no range', () => {
