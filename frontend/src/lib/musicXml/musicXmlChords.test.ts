@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordFromText, chordQuality, concertFifths, keyName, pitchName, transposePitch } from './musicXmlChords';
+import { chordFromText, chordQuality, concertFifths, inversionBass, keyName, pitchName, transposePitch } from './musicXmlChords';
 
 describe('chordQuality', () => {
   it('names the plain kinds', () => {
@@ -62,6 +62,83 @@ describe('chordFromText', () => {
     expect(chordFromText('C7alt?')).toBeNull();
     expect(chordFromText('Hm7')).toBeNull();
     expect(chordFromText('')).toBeNull();
+  });
+});
+
+describe('inversionBass', () => {
+  const bass = (root: string, quality: string, inversion: number) => {
+    const alter = root.endsWith('#') ? 1 : root.length > 1 ? -1 : 0;
+    const tone = inversionBass(root[0], alter, quality, inversion);
+    return tone && pitchName(tone.step, tone.alter);
+  };
+
+  it('names the third of a triad in first inversion, spelled by the interval', () => {
+    expect(bass('C', '', 1)).toBe('E');
+    expect(bass('C', 'm', 1)).toBe('Eb');
+    expect(bass('Bb', '', 1)).toBe('D');
+    expect(bass('Db', '', 1)).toBe('F');
+    expect(bass('D#', 'm', 1)).toBe('F#');
+    expect(bass('F#', '', 1)).toBe('A#');
+  });
+
+  it('names the fifth in second inversion and the seventh in third', () => {
+    expect(bass('C', '', 2)).toBe('G');
+    expect(bass('F#', 'm7', 3)).toBe('E');
+    expect(bass('C', 'maj7', 3)).toBe('B');
+    expect(bass('A', 'mM7', 3)).toBe('G#');
+  });
+
+  it('reads a diminished and an augmented triad', () => {
+    expect([1, 2].map((n) => bass('C', 'dim', n))).toEqual(['Eb', 'Gb']);
+    expect([1, 2].map((n) => bass('C', 'aug', n))).toEqual(['E', 'G#']);
+    expect([1, 2].map((n) => bass('B', 'dim', n))).toEqual(['D', 'F']);
+  });
+
+  it('reads a dominant seventh in each inversion', () => {
+    expect([1, 2, 3].map((n) => bass('G', '7', n))).toEqual(['B', 'D', 'F']);
+    expect([1, 2, 3].map((n) => bass('Bb', '7', n))).toEqual(['D', 'F', 'Ab']);
+  });
+
+  it('follows an altered fifth, and the seventh of a longer chord', () => {
+    expect(bass('B', 'm7b5', 2)).toBe('F');
+    expect(bass('C', '7#5', 2)).toBe('G#');
+    expect(bass('C', '7b5', 2)).toBe('Gb');
+    expect(bass('D', 'm9', 3)).toBe('C');
+    expect(bass('F', 'maj9', 3)).toBe('E');
+    expect(bass('C', '13b9', 3)).toBe('Bb');
+  });
+
+  it('takes the sixth of a sixth chord as its fourth note', () => {
+    expect(bass('C', '6', 3)).toBe('A');
+    expect(bass('C', 'm6', 3)).toBe('A');
+    expect(bass('C', '6/9', 1)).toBe('E');
+  });
+
+  it('gives a doubled accidental as the interval has it, for the writer to respell', () => {
+    expect(inversionBass('C', 0, 'dim7', 3)).toEqual({ step: 'B', alter: -2 });
+    expect(inversionBass('C', 1, 'aug', 2)).toEqual({ step: 'G', alter: 2 });
+  });
+
+  it('names nothing where the chord has no such note', () => {
+    expect(bass('C', '', 3)).toBeNull();
+    expect(bass('C', 'm', 3)).toBeNull();
+    expect(bass('C', 'add9', 3)).toBeNull();
+    expect(bass('C', '7', 4)).toBeNull();
+    expect(bass('C', '9', 4)).toBeNull();
+  });
+
+  it('names nothing for a suspended or a power chord, in any inversion', () => {
+    for (const quality of ['sus4', 'sus2', '7sus4', '9sus4', '13sus4', '5']) {
+      expect([1, 2, 3].map((n) => bass('C', quality, n))).toEqual([null, null, null]);
+    }
+  });
+
+  it('names nothing for an inversion that is no whole number from 1', () => {
+    expect(bass('C', '', 0)).toBeNull();
+    expect(bass('C', '', -1)).toBeNull();
+    expect(bass('C', '', 1.5)).toBeNull();
+    expect(bass('C', '', Number.NaN)).toBeNull();
+    expect(inversionBass('H', 0, '', 1)).toBeNull();
   });
 });
 

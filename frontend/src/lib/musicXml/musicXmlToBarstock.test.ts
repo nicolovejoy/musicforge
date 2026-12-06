@@ -546,6 +546,120 @@ describe('musicXmlToBarstock', () => {
     expect(out.barstock).toContain('| C Em |');
   });
 
+  describe('a chord with an inversion and no bass', () => {
+    it('is written over its third, fifth or seventh', () => {
+      const out = convert({
+        title: 'Inversions',
+        bars: [
+          { chords: [{ root: 'C', inversion: 1 }, { root: 'C', kind: 'minor', inversion: 1, beat: 2 }] },
+          { chords: [{ root: 'F#', kind: 'minor-seventh', inversion: 3 }, { root: 'Bb', inversion: 1, beat: 2 }] },
+          { chords: [{ root: 'Db', inversion: 1 }, { root: 'D#', kind: 'minor', inversion: 1, beat: 2 }] },
+          { chords: [{ root: 'C', inversion: 2 }, { root: 'C', inversion: 0, beat: 2 }] },
+        ],
+      });
+      expect(out.barstock).toContain('| C/E Cm/Eb | F#m7/E Bb/D | Db/F D#m/F# | C/G C |');
+      expect(out.notes).toEqual([]);
+    });
+
+    it('reads a diminished and an augmented triad, and a dominant seventh in each inversion', () => {
+      const out = convert({
+        title: 'Inversions',
+        bars: [
+          { chords: [{ root: 'C', kind: 'diminished', inversion: 1 }, { root: 'C', kind: 'diminished', inversion: 2, beat: 2 }] },
+          { chords: [{ root: 'C', kind: 'augmented', inversion: 1 }, { root: 'C', kind: 'augmented', inversion: 2, beat: 2 }] },
+          { chords: [{ root: 'G', kind: 'dominant', inversion: 1 }, { root: 'G', kind: 'dominant', inversion: 2, beat: 2 }] },
+          { chords: [{ root: 'G', kind: 'dominant', inversion: 3 }, { root: 'G', kind: 'dominant', degrees: [[5, -1]], inversion: 2, beat: 2 }] },
+        ],
+      });
+      expect(out.barstock).toContain('| Cdim/Eb Cdim/Gb | Caug/E Caug/G# | G7/B G7/D | G7/F G7b5/Db |');
+      expect(out.notes).toEqual([]);
+    });
+
+    it('a bass note wins over the inversion', () => {
+      const out = convert({ title: 'Bass Wins', bars: [{ chords: [{ root: 'C', bass: 'G', inversion: 1 }] }] });
+      expect(out.barstock).toContain('| C/G |');
+      expect(out.notes).toEqual([]);
+    });
+
+    it('moves the bass to concert with the root', () => {
+      const out = convert({
+        title: 'Clarinet Part',
+        fifths: 2,
+        transpose: { chromatic: -2, diatonic: -1 },
+        bars: [{ chords: [{ root: 'D', inversion: 1 }, { root: 'A', kind: 'dominant', inversion: 3, beat: 2 }] }],
+      });
+      expect(out.barstock).toContain('| C/E G7/F |');
+    });
+
+    it('respells a bass the interval gives a doubled accidental', () => {
+      const out = convert({
+        title: 'Doubled',
+        bars: [{ chords: [{ root: 'C', kind: 'diminished-seventh', inversion: 3 }, { root: 'C#', kind: 'augmented', inversion: 2, beat: 2 }] }],
+      });
+      expect(out.barstock).toContain('| Cdim7/A C#aug/A |');
+      expect(out.notes).toEqual([]);
+    });
+
+    it('keeps the root position and says so where the chord has no such note', () => {
+      const out = convert({
+        title: 'Not Named',
+        bars: [
+          { chords: [{ root: 'C', inversion: 3 }] },
+          { chords: [{ root: 'D', kind: 'suspended-fourth', inversion: 1 }] },
+          { chords: [{ root: 'E', kind: 'power', inversion: 1 }] },
+          { chords: [{ root: 'F', kind: 'dominant', inversion: 4 }] },
+          { chords: [{ root: 'G', kind: 'minor', inversion: 'first' }] },
+          { chords: [{ root: 'A', kind: 'minor', inversion: -1 }] },
+        ],
+      });
+      expect(out.barstock).toContain('| C | Dsus4 | E5 | F7 |\n| Gm | Am |');
+      expect(out.notes).toEqual([
+        { kind: 'inversionNotRead', bar: 1, chord: 'C' },
+        { kind: 'inversionNotRead', bar: 2, chord: 'Dsus4' },
+        { kind: 'inversionNotRead', bar: 3, chord: 'E5' },
+        { kind: 'inversionNotRead', bar: 4, chord: 'F7' },
+        { kind: 'inversionNotRead', bar: 5, chord: 'Gm' },
+        { kind: 'inversionNotRead', bar: 6, chord: 'Am' },
+      ]);
+    });
+
+    it('does not guess the bass of a chord it wrote more simply: an unknown kind, degrees with no name', () => {
+      const out = convert({
+        title: 'Simplified',
+        bars: [
+          { chords: [{ root: 'C', kind: 'Tristan', inversion: 1 }] },
+          { chords: [{ root: 'D', kind: 'dominant', degrees: [[5, -1], [13, -1]], inversion: 2 }] },
+        ],
+      });
+      expect(out.barstock).toContain('| C | D7 |');
+      expect(out.notes).toEqual([
+        { kind: 'chordSimplified', bar: 1, chord: 'C' },
+        { kind: 'inversionNotRead', bar: 1, chord: 'C' },
+        { kind: 'chordSimplified', bar: 2, chord: 'D7' },
+        { kind: 'inversionNotRead', bar: 2, chord: 'D7' },
+      ]);
+    });
+
+    it('reads the inversion of a chord written as text', () => {
+      const out = convert({
+        title: 'As Text',
+        bars: [
+          { chords: [{ root: 'F', kind: '', kindText: '-7', inversion: 1 }] },
+          { chords: [{ root: null, text: 'G7', inversion: 3 }] },
+          { chords: [{ root: null, text: 'C/E', inversion: 2 }] },
+        ],
+      });
+      expect(out.barstock).toContain('| Fm7/Ab | G7/F | C/E |');
+      expect(out.notes).toEqual([]);
+    });
+
+    it('writes a chart the BarStock parser reads back', () => {
+      const out = convert({ title: 'Read Back', bars: [{ chords: [{ root: 'C', kind: 'minor', inversion: 1 }] }] });
+      const chart = parseChartTs(out.barstock);
+      expect(JSON.stringify(chart.sections)).toContain('Eb');
+    });
+  });
+
   it('writes a chart the BarStock parser reads back: headers, sections and bars', () => {
     const out = convert({
       title: 'Round Trip',

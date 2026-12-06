@@ -243,6 +243,56 @@ describe('readMusicXml', () => {
     expect(bpm('<beat-unit>quarter</beat-unit>', 96)).toBe(96);
   });
 
+  it('reads an inversion on a chord with no bass', () => {
+    const [bar] = read({
+      bars: [{ chords: [
+        { root: 'C', inversion: 1 },
+        { root: 'G', kind: 'dominant', inversion: 3, beat: 1 },
+        { root: 'F', beat: 2 },
+      ] }],
+    }).measures;
+    expect(bar.harmonies.map((h) => h.inversion)).toEqual([1, 3, undefined]);
+  });
+
+  it('reads it where MusicXML puts it, between the kind and the degrees', () => {
+    const xml = [
+      '<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Lead</part-name></score-part></part-list>',
+      '<part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>',
+      '<harmony><root><root-step>B</root-step><root-alter>-1</root-alter></root><kind>dominant</kind>',
+      '<inversion>2</inversion><degree><degree-value>9</degree-value><degree-alter>-1</degree-alter><degree-type>add</degree-type></degree></harmony>',
+      '<note><rest/><duration>4</duration></note></measure></part></score-partwise>',
+    ].join('');
+    const result = parse(xml);
+    expect(result.ok && result.measures[0].harmonies[0]).toMatchObject({ step: 'B', alter: -1, kind: 'dominant', inversion: 2, bass: null });
+  });
+
+  it('a bass note wins: the inversion beside it is not read', () => {
+    const [bar] = read({ bars: [{ chords: [{ root: 'C', bass: 'G', inversion: 1 }] }] }).measures;
+    expect(bar.harmonies[0].bass).toEqual({ step: 'G', alter: 0 });
+    expect(bar.harmonies[0].inversion).toBeUndefined();
+  });
+
+  it('inversion 0 is root position; one that is no whole number from 1 is kept as unreadable', () => {
+    const [bar] = read({
+      bars: [{ chords: [
+        { root: 'C', inversion: 0 },
+        { root: 'D', inversion: 'first', beat: 1 },
+        { root: 'E', inversion: -1, beat: 2 },
+        { root: 'F', inversion: 1.5, beat: 3 },
+      ] }],
+    }).measures;
+    expect(bar.harmonies.map((h) => h.inversion)).toEqual([undefined, null, null, null]);
+  });
+
+  it("reads the upper chord's inversion in a polychord, not the lower chord's", () => {
+    const xml = musicXmlFixture({ bars: [{ chords: [{ root: 'D', under: { root: 'C' } }] }] }).replace(
+      '</harmony>',
+      '<inversion>1</inversion></harmony>',
+    );
+    const result = parse(xml);
+    expect(result.ok && result.measures[0].harmonies[0].inversion).toBeUndefined();
+  });
+
   it('reads the first part that has chords', () => {
     const xml = musicXmlFixture({ bars: [{ chords: [{ root: 'G' }] }] }).replace(
       '<part id="P1">',

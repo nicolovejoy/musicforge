@@ -182,7 +182,44 @@ export function transposePitch(
     : spell(STEP_SEMITONES.indexOf(mod(semitone - 1, 12)), 1);
 }
 
-const MAJOR_BY_FIFTHS = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
+/**
+ * The bass note of a chord in an inversion: its third (1), its fifth (2), or its seventh
+ * (3; a sixth chord's sixth), read from the BarStock quality the chord is written with and
+ * spelled by the interval, so it may carry a doubled accidental (the seventh of Cdim7 is
+ * B double flat). Null when the chord has no such note, when the quality is a suspended
+ * or a power chord (which note an inversion of one counts is not agreed), or when the
+ * inversion is no whole number from 1 to 3.
+ */
+export function inversionBass(
+  step: string,
+  alter: number,
+  quality: string,
+  inversion: number,
+): { step: string; alter: number } | null {
+  const from = STEPS.indexOf(step.toUpperCase());
+  if (from < 0 || !Number.isInteger(inversion) || inversion < 1 || inversion > 3) return null;
+  if (quality.includes('sus') || quality === '5') return null;
+  // Each note as letters and semitones above the root.
+  const third = /^(m(?!aj)|dim)/.test(quality) ? 3 : 4;
+  const fifth = /^dim|b5/.test(quality) ? 6 : /^aug|#5/.test(quality) ? 8 : 7;
+  const fourth: [number, number] | null = quality.startsWith('dim7')
+    ? [6, 9]
+    : /^(maj|mM)(7|9|11|13)/.test(quality)
+      ? [6, 11]
+      : /^m?6/.test(quality)
+        ? [5, 9]
+        : /^m?(7|9|11|13)/.test(quality)
+          ? [6, 10]
+          : null;
+  const tone = ([[2, third], [4, fifth], fourth] as ([number, number] | null)[])[inversion - 1];
+  if (!tone) return null;
+  const to = mod(from + tone[0], 7);
+  let shift = mod(STEP_SEMITONES[from] + alter + tone[1] - STEP_SEMITONES[to], 12);
+  if (shift > 6) shift -= 12;
+  return { step: STEPS[to], alter: shift };
+}
+
+const MAJOR_BY_FIFTHS =['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
 const MINOR_BY_FIFTHS = ['Abm', 'Ebm', 'Bbm', 'Fm', 'Cm', 'Gm', 'Dm', 'Am', 'Em', 'Bm', 'F#m', 'C#m', 'G#m', 'D#m', 'A#m'];
 
 /** A key signature's name: 2 sharps is "D", or "Bm" in minor. */
