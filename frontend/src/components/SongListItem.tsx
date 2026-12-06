@@ -35,7 +35,7 @@ export function SongListItem({ song, instrument, onOpenSong, isHighlighted, card
   const preferredKey = getPreferredKey(songRef, standardKey);
   const hasPreference = preferredKey !== standardKey;
 
-  const pdfKeyLabel = isUploadedPdfSong(song) ? pdfRowKeyLabel(song, instrument) : null;
+  const pdfKeyLabel = isUploadedPdfSong(song) ? pdfRowKeyLabel(song) : null;
 
   const handleCardClick = () => {
     onOpenSong(song);

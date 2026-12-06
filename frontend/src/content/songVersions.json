@@ -9,7 +9,8 @@
     "catalog": "The catalog's chart of {title}",
     "rowOwn": "Your own chart",
     "rowOwnKeys": "Your own chart, in {own}; the setlist has {theirs}",
-    "rowCatalog": "The catalog's chart"
+    "rowCatalog": "The catalog's chart",
+    "concertKey": "concert {key}"
   },
   "menuRow": "Versions",
   "opening": "Opening this version…",
