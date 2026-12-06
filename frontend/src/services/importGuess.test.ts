@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { catalogTitleIndex, combineGuesses } from '@/utils/importReviewLogic';
 import { guessFromFirstPage, type FirstPageText, type PageTextItem } from '@/utils/pageTextGuessLogic';
 import type { SongSummary } from '@/types/catalog';
+import type { OutlineNode } from '@/utils/pdfOutlineLogic';
 import type { PdfReading } from './pdfImportReading';
 import { readAndGuess } from './importGuess';
 
@@ -34,7 +35,7 @@ const file = () => new File(['%PDF'], FILE_NAME, { type: 'application/pdf' });
 
 describe('readAndGuess', () => {
   it('reads the file and combines its guesses', async () => {
-    const reading: PdfReading = { pages: 2, info: {}, firstPage: PAGE_A, sha256: 'a'.repeat(64) };
+    const reading: PdfReading = { pages: 2, info: {}, firstPage: PAGE_A, sha256: 'a'.repeat(64), outline: null };
     const read = vi.fn(async () => reading);
     const f = file();
     const result = await readAndGuess(f, { catalog: CATALOG }, { read });
@@ -43,20 +44,32 @@ describe('readAndGuess', () => {
       pages: 2,
       hasText: true,
       sha256: 'a'.repeat(64),
+      outline: null,
       guess: combineGuesses({ fileName: FILE_NAME, info: {}, page: guessFromFirstPage(PAGE_A), catalog: CATALOG }),
     });
     expect(result.guess.title).toEqual({ value: 'St. Louis Blues', source: 'pageTop' });
   });
 
   it('with no first page, has no text and guesses from the file name', async () => {
-    const read = vi.fn(async (): Promise<PdfReading> => ({ pages: null, info: {}, firstPage: null, sha256: null }));
+    const read = vi.fn(async (): Promise<PdfReading> => ({ pages: null, info: {}, firstPage: null, sha256: null, outline: null }));
     const result = await readAndGuess(file(), { catalog: CATALOG }, { read });
     expect(result).toEqual({
       pages: null,
       hasText: false,
       sha256: null,
+      outline: null,
       guess: combineGuesses({ fileName: FILE_NAME, info: {}, page: null, catalog: CATALOG }),
     });
     expect(result.guess.title).toEqual({ value: 'St Louis Blues', source: 'fileName' });
+  });
+
+  it("passes the reader's outline through unchanged", async () => {
+    const outline: OutlineNode[] = [
+      { title: 'All of Me - C', page: 2, children: [] },
+      { title: 'Wave', page: null, children: [{ title: 'Wave (alt)', page: 7, children: [] }] },
+    ];
+    const read = vi.fn(async (): Promise<PdfReading> => ({ pages: 12, info: {}, firstPage: null, sha256: null, outline }));
+    const result = await readAndGuess(file(), { catalog: CATALOG }, { read });
+    expect(result.outline).toBe(outline);
   });
 });

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { guessFromFirstPage, pageHasText } from '@/utils/pageTextGuessLogic';
 import { IMPORT_FIXTURES } from '@/test/importPdfFixtures';
-import { readPdfForImport, type ImportGetDocument, type ImportPdfDoc } from './pdfImportReading';
+import { readPdfForImport, type ImportGetDocument, type ImportPdfDoc, type RawOutlineItem } from './pdfImportReading';
 
 async function legacyGetDocument(): Promise<ImportGetDocument> {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -84,14 +84,14 @@ describe('readPdfForImport', () => {
   it('gives nothing for a file that is not a PDF, but still its hash', async () => {
     const getDocument = await legacyGetDocument();
     const reading = await readPdfForImport(new Blob(['not a pdf']), { getDocument });
-    expect(reading).toEqual({ pages: null, info: {}, firstPage: null, sha256: expect.stringMatching(HEX64) });
+    expect(reading).toEqual({ pages: null, info: {}, firstPage: null, sha256: expect.stringMatching(HEX64), outline: null });
   });
 
   it('gives up on a document that never opens, and destroys it', async () => {
     const destroy = vi.fn(() => Promise.resolve());
     const getDocument: ImportGetDocument = () => ({ promise: new Promise<ImportPdfDoc>(() => {}), destroy });
     const reading = await readPdfForImport(new Blob(['x']), { getDocument, timeoutMs: 20 });
-    expect(reading).toEqual({ pages: null, info: {}, firstPage: null, sha256: expect.stringMatching(HEX64) });
+    expect(reading).toEqual({ pages: null, info: {}, firstPage: null, sha256: expect.stringMatching(HEX64), outline: null });
     expect(destroy).toHaveBeenCalled();
   });
 
@@ -153,5 +153,148 @@ describe('readPdfForImport', () => {
     expect(reading.info).toEqual({});
     expect(reading.firstPage).toEqual({ width: 612, height: 792, items: [] });
     expect(destroy).toHaveBeenCalled();
+  });
+
+  describe('outline', () => {
+    const PAGE_STUB = {
+      view: [0, 0, 612, 792],
+      getTextContent: () => Promise.resolve({ items: [] }),
+    };
+
+    function fakeDoc(extra: Partial<ImportPdfDoc>): { getDocument: ImportGetDocument; destroy: () => Promise<void> } {
+      const destroy = vi.fn(() => Promise.resolve());
+      const doc: ImportPdfDoc = {
+        numPages: 12,
+        getMetadata: () => Promise.resolve({ info: {} }),
+        getPage: () => Promise.resolve(PAGE_STUB),
+        ...extra,
+      };
+      return { getDocument: () => ({ promise: Promise.resolve(doc), destroy }), destroy };
+    }
+
+    it('reads the outline of a PDF with many songs, pages resolved', async () => {
+      const reading = await read('manySongs');
+      expect(reading.pages).toBe(12);
+      expect(reading.outline).toEqual([
+        {
+          title: 'A',
+          page: 2,
+          children: [
+            { title: 'All of Me - C', page: 2, children: [] },
+            { title: 'Autumn Leaves - Gm', page: 4, children: [] },
+          ],
+        },
+        { title: 'Blue Bossa', page: 4, children: [] },
+        { title: 'Wave', page: 7, children: [] },
+      ]);
+    });
+
+    it('a PDF with no outline reads null', async () => {
+      expect((await read('stLouisBlues')).outline).toBeNull();
+    });
+
+    it('resolves a named destination and leaves an unresolvable one null', async () => {
+      const getPageIndex = vi.fn((ref: unknown) =>
+        (ref as { num: number }).num === 5 ? Promise.resolve(2) : Promise.reject(new Error('bad ref')),
+      );
+      const { getDocument } = fakeDoc({
+        getOutline: () =>
+          Promise.resolve([
+            { title: 'Named', dest: 'd1', items: [] },
+            { title: 'Broken', dest: [{ num: 9 }], items: [] },
+          ]),
+        getDestination: (id) => Promise.resolve(id === 'd1' ? [{ num: 5 }] : null),
+        getPageIndex,
+      });
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument });
+      expect(reading.outline).toEqual([
+        { title: 'Named', page: 3, children: [] },
+        { title: 'Broken', page: null, children: [] },
+      ]);
+    });
+
+    it('takes a number in a destination as a 0-based page index', async () => {
+      const { getDocument } = fakeDoc({
+        getOutline: () => Promise.resolve([{ title: 'Third', dest: [2, { name: 'Fit' }], items: [] }]),
+        getDestination: () => Promise.resolve(null),
+        getPageIndex: () => Promise.reject(new Error('not called')),
+      });
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument });
+      expect(reading.outline).toEqual([{ title: 'Third', page: 3, children: [] }]);
+    });
+
+    it('leaves a node with no destination, or a name that does not resolve, at page null', async () => {
+      const { getDocument } = fakeDoc({
+        getOutline: () =>
+          Promise.resolve([
+            { title: 'None', dest: null, items: [] },
+            { title: 'Lost', dest: 'gone', items: [] },
+          ]),
+        getDestination: () => Promise.resolve(null),
+        getPageIndex: () => Promise.resolve(0),
+      });
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument });
+      expect(reading.outline).toEqual([
+        { title: 'None', page: null, children: [] },
+        { title: 'Lost', page: null, children: [] },
+      ]);
+    });
+
+    it('a doc without getOutline reads null', async () => {
+      const { getDocument } = fakeDoc({});
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument });
+      expect(reading.pages).toBe(12);
+      expect(reading.outline).toBeNull();
+    });
+
+    it('an empty outline, or one that cannot be read, reads null', async () => {
+      const empty = fakeDoc({ getOutline: () => Promise.resolve([]), getDestination: () => Promise.resolve(null), getPageIndex: () => Promise.resolve(0) });
+      expect((await readPdfForImport(new Blob(['x']), { getDocument: empty.getDocument })).outline).toBeNull();
+      const none = fakeDoc({ getOutline: () => Promise.resolve(null), getDestination: () => Promise.resolve(null), getPageIndex: () => Promise.resolve(0) });
+      expect((await readPdfForImport(new Blob(['x']), { getDocument: none.getDocument })).outline).toBeNull();
+      const broken = fakeDoc({ getOutline: () => Promise.reject(new Error('bad outline')), getDestination: () => Promise.resolve(null), getPageIndex: () => Promise.resolve(0) });
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument: broken.getDocument });
+      expect(reading.pages).toBe(12);
+      expect(reading.outline).toBeNull();
+    });
+
+    it('a timed-out read reads null', async () => {
+      const { getDocument, destroy } = fakeDoc({
+        getOutline: () => new Promise<RawOutlineItem[] | null>(() => {}),
+        getDestination: () => Promise.resolve(null),
+        getPageIndex: () => Promise.resolve(0),
+      });
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument, timeoutMs: 50 });
+      expect(reading.pages).toBe(12);
+      expect(reading.outline).toBeNull();
+      expect(destroy).toHaveBeenCalled();
+    });
+
+    it('reads at most 2000 nodes and leaves the rest out', async () => {
+      const items: RawOutlineItem[] = Array.from({ length: 2500 }, (_, i) => ({ title: `T${i}`, dest: [i % 12], items: [] }));
+      const { getDocument } = fakeDoc({
+        getOutline: () => Promise.resolve(items),
+        getDestination: () => Promise.resolve(null),
+        getPageIndex: () => Promise.resolve(0),
+      });
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument });
+      expect(reading.outline).toHaveLength(2000);
+      expect(reading.outline![1999].title).toBe('T1999');
+    });
+
+    it('counts children toward the 2000 nodes', async () => {
+      const items: RawOutlineItem[] = [
+        { title: 'Parent', dest: [0], items: Array.from({ length: 2500 }, (_, i) => ({ title: `C${i}`, dest: [0], items: [] })) },
+        { title: 'After', dest: [1], items: [] },
+      ];
+      const { getDocument } = fakeDoc({
+        getOutline: () => Promise.resolve(items),
+        getDestination: () => Promise.resolve(null),
+        getPageIndex: () => Promise.resolve(0),
+      });
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument });
+      expect(reading.outline).toHaveLength(1);
+      expect(reading.outline![0].children).toHaveLength(1999);
+    });
   });
 });

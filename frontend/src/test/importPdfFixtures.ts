@@ -14,6 +14,13 @@ const PAGE_WIDTH = 612;
 const PAGE_HEIGHT = 792;
 const FIRST_PAGE_OBJECT = 8;
 
+/** One bookmark of a fixture's outline: `page` is 1-based. */
+export interface FixtureOutlineItem {
+  title: string;
+  page: number;
+  children?: readonly FixtureOutlineItem[];
+}
+
 /** ASCII only; ( ) and \ escaped for a literal string. */
 function escapeText(text: string): string {
   return text.replace(/[\\()]/g, (c) => `\\${c}`);
@@ -23,14 +30,47 @@ function ascii(text: string): Uint8Array {
   return Uint8Array.from(text, (c) => c.charCodeAt(0) & 0xff);
 }
 
+/** The /Outlines root at `rootNumber` and one item object per node, numbered after it in reading order. */
+function addOutlineObjects(
+  objects: Map<number, string>,
+  outline: readonly FixtureOutlineItem[],
+  rootNumber: number,
+): void {
+  let next = rootNumber + 1;
+  let total = 0;
+  const addLevel = (items: readonly FixtureOutlineItem[], parent: number): { first: number; last: number } => {
+    const numbers = items.map(() => next++);
+    items.forEach((item, i) => {
+      total += 1;
+      const number = numbers[i];
+      const kids = item.children ?? [];
+      const level = kids.length > 0 ? addLevel(kids, number) : null;
+      const entries = [
+        `/Title (${escapeText(item.title)})`,
+        `/Parent ${parent} 0 R`,
+        i > 0 ? `/Prev ${numbers[i - 1]} 0 R` : '',
+        i < items.length - 1 ? `/Next ${numbers[i + 1]} 0 R` : '',
+        level ? `/First ${level.first} 0 R /Last ${level.last} 0 R /Count ${kids.length}` : '',
+        `/Dest [ ${FIRST_PAGE_OBJECT + item.page - 1} 0 R /Fit ]`,
+      ].filter((e) => e !== '');
+      objects.set(number, `<< ${entries.join(' ')} >>`);
+    });
+    return { first: numbers[0], last: numbers[numbers.length - 1] };
+  };
+  const top = addLevel(outline, rootNumber);
+  objects.set(rootNumber, `<< /Type /Outlines /First ${top.first} 0 R /Last ${top.last} 0 R /Count ${total} >>`);
+}
+
 /**
  * A PDF 1.4 file, 612 x 792 points, `pages` pages (default 1), the lines on page 1 (y from the bottom), F1
- * Helvetica-Bold, F2 Helvetica, F3 Times-Roman, an /Info dictionary when given. Plain cross-reference table.
+ * Helvetica-Bold, F2 Helvetica, F3 Times-Roman, an /Info dictionary when given, an /Outlines tree when `outline` is
+ * given (titles ASCII only). Plain cross-reference table.
  */
 export function fixturePdf(opts: {
   info?: { Title?: string; Author?: string };
   pages?: number;
   lines?: readonly FixtureLine[];
+  outline?: readonly FixtureOutlineItem[];
 }): Uint8Array {
   const pages = Math.max(1, opts.pages ?? 1);
   const lines = opts.lines ?? [];
@@ -39,7 +79,12 @@ export function fixturePdf(opts: {
     .join('\n');
 
   const objects = new Map<number, string>();
-  objects.set(1, `<< /Type /Catalog /Pages 2 0 R >>`);
+  const outline = opts.outline ?? [];
+  const outlinesObject = FIRST_PAGE_OBJECT + pages;
+  objects.set(
+    1,
+    `<< /Type /Catalog /Pages 2 0 R${outline.length > 0 ? ` /Outlines ${outlinesObject} 0 R` : ''} >>`,
+  );
   const kids = Array.from({ length: pages }, (_, i) => `${FIRST_PAGE_OBJECT + i} 0 R`).join(' ');
   objects.set(2, `<< /Type /Pages /Kids [ ${kids} ] /Count ${pages} >>`);
   // WinAnsiEncoding keeps a typed ' as ' (the standard encoding reads byte 39 as a curly quote).
@@ -62,7 +107,9 @@ export function fixturePdf(opts: {
     );
   }
 
-  const size = FIRST_PAGE_OBJECT + pages;
+  if (outline.length > 0) addOutlineObjects(objects, outline, outlinesObject);
+
+  const size = Math.max(...objects.keys()) + 1;
   const offsets = new Map<number, number>();
   let body = '%PDF-1.4\n';
   for (const [number, text] of [...objects].sort((a, b) => a[0] - b[0])) {
@@ -93,7 +140,7 @@ function chordLines(chords: readonly (readonly [string, number, number])[]): Fix
 }
 
 export const IMPORT_FIXTURES: Record<
-  'stLouisBlues' | 'afterYouveGone' | 'avalon' | 'scan' | 'wordExport',
+  'stLouisBlues' | 'afterYouveGone' | 'avalon' | 'scan' | 'wordExport' | 'manySongs',
   { fileName: string; bytes: () => Uint8Array }
 > = {
   stLouisBlues: {
@@ -147,6 +194,25 @@ export const IMPORT_FIXTURES: Record<
       fixturePdf({
         info: { Title: 'Microsoft Word - careless love.docx', Author: 'Administrator' },
         lines: [line('CARELESS LOVE', 220, 732, 20, 'F1'), line('Traditional', 470, 700, 11, 'F2')],
+      }),
+  },
+  manySongs: {
+    fileName: 'Standards Vol 1.pdf',
+    bytes: () =>
+      fixturePdf({
+        pages: 12,
+        outline: [
+          {
+            title: 'A',
+            page: 2,
+            children: [
+              { title: 'All of Me - C', page: 2 },
+              { title: 'Autumn Leaves - Gm', page: 4 },
+            ],
+          },
+          { title: 'Blue Bossa', page: 4 },
+          { title: 'Wave', page: 7 },
+        ],
       }),
   },
 };
