@@ -878,4 +878,36 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
     client.settleIndex();
     expect(await store.listCollections()).toEqual([]);
   });
+
+  it('a contents listing that fails trashes nothing and fails the delete', async () => {
+    const store = makeStore(client, { storage: fakeStorage() });
+    const c = await store.saveCollection(twoSongs());
+    const realList = client.list;
+    client.list = vi.fn(async (query: string, fields?: string) => {
+      if (query.includes("value='collectionContents'")) throw new Error('offline');
+      return realList(query, fields);
+    }) as DriveClient['list'];
+    await expect(store.deleteCollection(c.id)).rejects.toThrow('offline');
+    expect(client.trash).not.toHaveBeenCalled();
+  });
+
+  it('a contents file that cannot be trashed does not fail the delete once the PDF is trashed', async () => {
+    const store = makeStore(client, { storage: fakeStorage() });
+    const c = await store.saveCollection(twoSongs());
+    vi.mocked(client.trash).mockImplementation(async (id: string) => { if (id === c.contentsId) throw new Error('offline'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(store.deleteCollection(c.id)).resolves.toBeUndefined();
+    expect(client.trash).toHaveBeenCalledWith(c.id);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('deleting one collection leaves another collection\'s contents file alone', async () => {
+    const store = makeStore(client, { storage: fakeStorage() });
+    const gone = await store.saveCollection(twoSongs());
+    const kept = await store.saveCollection(twoSongs({ title: 'Other', sha256: 'h-kept' }));
+    await store.deleteCollection(gone.id);
+    expect(vi.mocked(client.trash).mock.calls.map(([id]) => id)).toEqual([gone.id, gone.contentsId]);
+    expect((await store.listCollections()).map((x) => x.id)).toEqual([kept.id]);
+  });
 });

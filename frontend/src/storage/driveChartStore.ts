@@ -205,10 +205,21 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
     return next;
   }
 
+  /**
+   * The contents files are found before anything is trashed, so a failed
+   * listing leaves the collection whole. Once the PDF is trashed the delete has
+   * happened: a contents file that fails to go is warned about, not thrown
+   * (it is invisible without its PDF), as `trashSourcesOf` treats sources.
+   */
   async function deleteCollectionNow(collectionId: string): Promise<void> {
-    await trash(collectionId);
     const contents = (await listContentsMetas(await readRoots())).filter((c) => c.collectionId === collectionId);
-    for (const c of contents) { contentsCache.delete(c.id); await trash(c.id); }
+    await trash(collectionId);
+    for (const c of contents) {
+      contentsCache.delete(c.id);
+      try { await trash(c.id); } catch (e) {
+        console.warn('A deleted PDF with many songs\' contents file could not be trashed:', e);
+      }
+    }
   }
 
   return {
