@@ -812,6 +812,11 @@ export function entryNoteLine(note: EntryNote, pages: number | null): string {
   return manySongsCopy.notes[note.kind].replace('{pages}', String(pages ?? ''));
 }
 
+/** The line under a PDF with many songs for its bookmarks that point at no page: singular for one. */
+export function droppedLine(count: number): string {
+  return count === 1 ? manySongsCopy.dropped.one : manySongsCopy.dropped.many.replace('{count}', String(count));
+}
+
 /** '1 page', '3 pages'; '' for null. */
 export function pagesLabel(pages: number | null): string {
   if (pages === null) return '';

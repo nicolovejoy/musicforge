@@ -205,6 +205,14 @@ describe('ImportPdfsDialog: a PDF with many songs', () => {
     reading.results.set(FILE, { ...READ, outline: [...MANY_SONGS, { title: 'Gone', page: null, children: [] }] });
     renderDialog();
     await readDone();
-    expect(within(row()).getByText('1 bookmarks did not point at a page and are left out')).toBeTruthy();
+    expect(within(row()).getByText('1 bookmark did not point at a page and is left out')).toBeTruthy();
+  });
+
+  it('says it in the plural for two', async () => {
+    const gone = { title: 'Gone', page: null, children: [] };
+    reading.results.set(FILE, { ...READ, outline: [...MANY_SONGS, gone, { ...gone, title: 'Also gone' }] });
+    renderDialog();
+    await readDone();
+    expect(within(row()).getByText('2 bookmarks did not point at a page and are left out')).toBeTruthy();
   });
 });

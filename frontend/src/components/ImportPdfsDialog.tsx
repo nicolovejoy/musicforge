@@ -28,6 +28,7 @@ import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
 import {
   catalogTitleIndex,
   entryNoteLine,
+  droppedLine,
   entryNotes,
   heldChartsOfShelf,
   importItemsOf,
@@ -534,7 +535,7 @@ function CollectionView({ row, idBase, handlers }: { row: ReviewRow; idBase: str
             {manySongsCopy.songsFound.replace('{count}', String(c.entries.length))}
           </p>
           {c.dropped > 0 && (
-            <p className="text-ink-muted">{manySongsCopy.dropped.replace('{count}', String(c.dropped))}</p>
+            <p className="text-ink-muted">{droppedLine(c.dropped)}</p>
           )}
           <label className="flex items-center gap-2 min-h-11 text-ink-strong">
             <input type="checkbox" checked={c.makeSetlist && offer.available} disabled={!offer.available}
