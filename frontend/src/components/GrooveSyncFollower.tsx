@@ -60,7 +60,9 @@ import { EndForEveryoneControl } from './EndForEveryoneControl';
 import { useCoreForm } from '@/hooks/useCoreForm';
 import { resolveChordsViewLyrics } from '@/utils/chordsViewLogic';
 import { allowedParamsForSong } from '@/utils/paramGate';
-import { calculateOptimalScale as calcScale, pageIndicatorText } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, pageIndicatorText, rangePageCount, docPageOf } from './pdfViewerLogic';
+import type { PageRange } from '@/types/chartRef';
+import manySongsPdfCopy from '@/content/manySongsPdf.json';
 import { resolveBarstockKeys } from '@/hooks/useSongViewerHelpers';
 import { parseChart } from '@/lib/chartParser';
 import { countInBeatsRemaining } from '@/utils/grooveSyncPlayhead';
@@ -190,6 +192,9 @@ export function GrooveSyncFollower({
   // the page indicator hides, so the previous document's count never clamps
   // or labels the new one (#683).
   const [loadedPages, setLoadedPages] = useState<{ url: string; count: number } | null>(null);
+  // One song of a PDF with many songs (the follower's own entry of it): its pages in that PDF, kept with the URL it
+  // was opened under, as the count is. Any other document (a hosted PDF, a stand-in with no range) has none.
+  const [docRange, setDocRange] = useState<{ url: string; range: PageRange } | null>(null);
   const [scale, setScale] = useState(1.5);
   const [isLandscape, setIsLandscape] = useState(
     window.innerWidth > window.innerHeight
@@ -350,7 +355,12 @@ export function GrooveSyncFollower({
       ? songKey
       : null;
   const view = followerLoadView(load, wantedKey);
-  const numPages = loadedPages && loadedPages.url === view.docUrl ? loadedPages.count : 0;
+  const docPages = loadedPages && loadedPages.url === view.docUrl ? loadedPages.count : 0;
+  const pageRange = docRange && docRange.url === view.docUrl ? docRange.range : undefined;
+  // The follower counts the song's pages, as the leader does (page 1 is the song's first page of the PDF); each is
+  // drawn from the document page `docPageOf` names. A range wholly past the PDF's end shows a line, not a blank page.
+  const numPages = rangePageCount(pageRange, docPages);
+  const pagesMissing = !!pageRange && docPages > 0 && numPages === 0;
 
   // Calculate display page from leader's page, honoring the leader's spread
   // width (visiblePages is 2 when the leader is in landscape) — #343. Then
@@ -937,7 +947,7 @@ export function GrooveSyncFollower({
     // generate timing entry to alias or discard.
     const loadDriveCopy = async (resolution: Extract<FollowerChart, { kind: 'render' | 'drive-pdf' }>) => {
       try {
-        let opened: { pdfUrl: string };
+        let opened: { pdfUrl: string; metadata?: { pageRange?: PageRange } };
         if (resolution.kind === 'render') {
           const renderChart = renderLilypondChartRef.current;
           if (!renderChart) throw new Error('Failed to load PDF');
@@ -962,6 +972,8 @@ export function GrooveSyncFollower({
         }
 
         settle();
+        const range = opened.metadata?.pageRange;
+        if (range) setDocRange({ url: opened.pdfUrl, range });
         showPdf(opened.pdfUrl);
       } catch (err) {
         if (superseded()) {
@@ -1371,22 +1383,26 @@ export function GrooveSyncFollower({
             onLoadError={(err) => dispatchLoad({ type: 'docFailed', url: docUrl, text: err.message })}
             loading={null}
           >
+            {pagesMissing ? (
+              <p role="status" className="text-ink-hover text-lg text-center max-w-md px-6">{manySongsPdfCopy.pagesMissing}</p>
+            ) : (
             <div className={`flex ${isLandscape ? 'flex-row' : 'flex-col'} items-center justify-center`}>
               <Page
-                pageNumber={currentPage}
+                pageNumber={docPageOf(pageRange, currentPage)}
                 scale={scale}
                 renderTextLayer={false}
                 renderAnnotationLayer={false}
               />
               {isLandscape && currentPage + 1 <= numPages && (
                 <Page
-                  pageNumber={currentPage + 1}
+                  pageNumber={docPageOf(pageRange, currentPage + 1)}
                   scale={scale}
                   renderTextLayer={false}
                   renderAnnotationLayer={false}
                 />
               )}
             </div>
+            )}
           </Document>
         )}
 

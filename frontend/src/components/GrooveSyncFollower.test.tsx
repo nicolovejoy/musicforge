@@ -17,6 +17,7 @@ import { OWN_LILYPOND_NOT_AVAILABLE_YET } from '@/services/renderChartCopy';
 import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
 import canthelp from '@/lib/__fixtures__/coreForms/canthelp.json';
 import { InMemoryScoreMirror, type ScoreMirror } from '@/storage/scoreMirror';
+import manySongsPdf from '@/content/manySongsPdf.json';
 
 // --- Mocks ---
 
@@ -2286,6 +2287,68 @@ describe('GrooveSyncFollower: page clamp, differs note, no key for a PDF, tempo 
     await findByText('Page 3 / 3');
     expect(readUploadedPdf).toHaveBeenCalledWith(driveScan, { report: false });
     expect(mockedGeneratePDF).not.toHaveBeenCalled();
+  });
+
+  // One song of a PDF with many songs: the follower holds the same collection, so its chart is the PDF's pages 7-12.
+  // Leader and follower count pages within the song (plan call 15).
+  const driveEntry: SongSummary = {
+    title: 'Second Song', default_key: 'c', format: 'pdf-upload', song_id: 'drv:col1#p7-12', pdf_file_id: 'col1',
+    chart_id: 'nico/second-song', chart_sha256: 'v-col', pdf_pages: { first: 7, last: 12 }, collection_id: 'col1',
+  } as SongSummary;
+  const entrySession = (overrides: SongOverrides = {}) => makeSession({
+    currentSong: {
+      title: 'Second Song', concertKey: 'c', source: 'pdf', octaveOffset: 0, currentPage: 0, pageCount: 6,
+      chartId: 'nico/second-song', userHeld: true, pages: '7-12', ...overrides,
+    },
+  });
+  const openedEntry = (pageRange: { first: number; last: number }) =>
+    ({ pdfUrl: 'blob:col', metadata: { pageRange } as never });
+
+  it("a song of a PDF with many songs: the leader's page 1 draws the song's first page of the PDF, counted within the song", async () => {
+    mockNumPages.current = 20;
+    readUploadedPdf.mockResolvedValue(openedEntry({ first: 7, last: 12 }));
+    setSession(entrySession());
+    const { container, findByText } = render(
+      <GrooveSyncFollower catalog={[driveEntry]} shelfReady readUploadedPdf={readUploadedPdf} />,
+    );
+    // Page 7 first; in landscape its pair is the song's page 2 (PDF page 8).
+    await waitFor(() => expect(pagesShown(container)[0]).toBe('7'));
+    expect(pagesShown(container).every((pg) => ['7', '8'].includes(pg!))).toBe(true);
+    await findByText('Page 1 / 6');
+    expect(readUploadedPdf).toHaveBeenCalledWith(driveEntry, { report: false });
+  });
+
+  it("a song of a PDF with many songs: the leader on the song's last page draws its last page, never the next song's", async () => {
+    mockNumPages.current = 20;
+    readUploadedPdf.mockResolvedValue(openedEntry({ first: 7, last: 12 }));
+    setSession(entrySession({ currentPage: 5 }));
+    const { container, findByText } = render(
+      <GrooveSyncFollower catalog={[driveEntry]} shelfReady readUploadedPdf={readUploadedPdf} />,
+    );
+    await waitFor(() => expect(pagesShown(container)).toEqual(['12']));
+    await findByText('Page 6 / 6');
+  });
+
+  it('a song whose pages lie wholly past the end of the PDF says so, and draws no page', async () => {
+    mockNumPages.current = 10;
+    readUploadedPdf.mockResolvedValue(openedEntry({ first: 11, last: 12 }));
+    setSession(entrySession({ pages: '11-12', pageCount: 2 }));
+    const { container, findByText } = render(
+      <GrooveSyncFollower catalog={[{ ...driveEntry, song_id: 'drv:col1#p11-12', pdf_pages: { first: 11, last: 12 } }]} shelfReady readUploadedPdf={readUploadedPdf} />,
+    );
+    await findByText(manySongsPdf.pagesMissing);
+    expect(pagesShown(container)).toEqual([]);
+    expect(container.textContent).not.toMatch(/Page \d+ \//);
+  });
+
+  it("a follower chart with no page range (a stand-in for the leader's song) is drawn as before, from its own page 1", async () => {
+    mockNumPages.current = 3;
+    setSession(entrySession({ chartId: 'nico/scan', title: 'Scan', pageCount: 6 }));
+    const { container, findByText } = render(
+      <GrooveSyncFollower catalog={[driveScan]} shelfReady readUploadedPdf={readUploadedPdf} />,
+    );
+    await waitFor(() => expect(pagesShown(container)[0]).toBe('1'));
+    await findByText('Page 1 / 3');
   });
 
   it.each([
