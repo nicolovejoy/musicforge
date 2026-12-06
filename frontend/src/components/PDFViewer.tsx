@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap } from './toolbarVisibilityLogic';
@@ -16,6 +16,7 @@ import { PiXBold, PiCornersOutBold, PiCornersInBold, PiCaretLeftBold, PiCaretRig
 import { GiLadybug } from 'react-icons/gi';
 import pdfDetailsCopy from '@/content/pdfDetails.json';
 import versionsCopy from '@/content/songVersions.json';
+import manySongsPdfCopy from '@/content/manySongsPdf.json';
 import { KeyChipButton } from './KeyChipButton';
 import { pdfToolbarLayout, type PdfToolbarItem, TOOLBAR_BUTTON, TOOLBAR_ICON, VIEWER_CHROME_BACKDROP, VIEWER_MENU_SURFACE } from '@/utils/viewerToolbarLogic';
 import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useViewportWidth';
@@ -158,9 +159,17 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     () => rendition ?? { title: metadata?.songTitle ?? '', concertKey: metadata?.key ?? '', octaveOffset: 0 },
     [rendition, metadata?.songTitle, metadata?.key],
   );
-  const [numPages, setNumPages] = useState<number>(0);
+  // The loaded document's own page count. The viewer counts `numPages`: one
+  // song of a PDF with many songs shows only its page range, as pages 1 to n
+  // (swipe, landscape pairs, the page count toast and Groove Sync all count
+  // these), each drawn from the document page `docPageOf` names.
+  const [docPages, setDocPages] = useState<number>(0);
+  const pageRange = metadata?.pageRange;
+  const numPages = rangePageCount(pageRange, docPages);
+  // A range wholly past the PDF's end (a contents file edited by hand): said, not a blank viewer.
+  const pagesMissing = !!pageRange && docPages > 0 && numPages === 0;
   // #883: the URL whose document `numPages` counts. The reset effect below
-  // zeroes numPages one commit after pdfUrl changes, so the page-count toast
+  // zeroes docPages (so numPages) one commit after pdfUrl changes, so the page-count toast
   // reads the count only once it belongs to the URL on screen.
   const [countedUrl, setCountedUrl] = useState<string | null>(null);
   const [scale, setScale] = useState(1.5);
@@ -174,7 +183,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // are drawn at 200 dpi into the shared print surface, with a status toast
   // while they are drawn or when that fails. No new tab, never a blob: URL in
   // window.open; the toolbar button and its ⋯ row both call handlePrint.
-  const { handlePrint, preparing: printPreparing, status: printStatus, surface: printSurface, setDocument: setPrintDocument } = usePdfPrint(pdfUrl);
+  const { handlePrint, preparing: printPreparing, status: printStatus, surface: printSurface, setDocument: setPrintDocument } = usePdfPrint(pdfUrl, pageRange);
   // #396: tracks the key most recently applied by a pick. `metadata.key` is
   // a prop driven by the parent's async PDF-generation state — it lags a
   // pick until the new render lands — so a fast re-pick of the key that was
@@ -420,10 +429,15 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on URL change (new song/key/octave loading)
     setCurrentPage(1);
-    setNumPages(0);
+    setDocPages(0);
     setError(null);
     setRetryCount(0);
   }, [pdfUrl]);
+
+  // Another song of the same PDF on the same URL: back to its first page.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [pageRange?.first, pageRange?.last]);
 
   // Refresh-once latch (#drv refresh loop guard): onDocumentLoadError's
   // blob: fallback below calls onRefresh() to mint a fresh object URL for a
@@ -750,7 +764,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     const { numPages } = doc;
     // #753: Print draws from this document, not a re-fetch of a URL that may have expired.
     setPrintDocument(doc);
-    setNumPages(numPages);
+    setDocPages(numPages);
     setCountedUrl(pdfUrl);
     setError(null);
     // Success-path timing (docs/archive.md). Once per open:
@@ -1601,18 +1615,21 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                   <span className="text-sm">{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
                 </button>
 
-                <button
-                  onClick={() => {
-                    handleDownload();
-                    setShowOverflowMenu(false);
-                  }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-ink-strong hover:bg-black/20 transition-colors"
-                >
-                  <PiDownloadSimpleFill />
-                  {/* #252 Gap 1: this button opens a share sheet (AirDrop etc.)
-                      when Web Share exists, not a plain download — say so. */}
-                  <span className="text-sm">{'share' in navigator ? 'Share' : 'Download'}</span>
-                </button>
+                {/* One song of a PDF with many songs: no Download, it would hand over the whole PDF. */}
+                {!pageRange && (
+                  <button
+                    onClick={() => {
+                      handleDownload();
+                      setShowOverflowMenu(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 text-ink-strong hover:bg-black/20 transition-colors"
+                  >
+                    <PiDownloadSimpleFill />
+                    {/* #252 Gap 1: this button opens a share sheet (AirDrop etc.)
+                        when Web Share exists, not a plain download — say so. */}
+                    <span className="text-sm">{'share' in navigator ? 'Share' : 'Download'}</span>
+                  </button>
+                )}
 
                 {/* Chart import Phase 1: an uploaded PDF's title, composer, key
                     and written for. Menu-only, directly above Send feedback. */}
@@ -1760,6 +1777,9 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                   </div>
                 }
               >
+                {pagesMissing ? (
+                  <p role="status" className="text-ink-hover text-lg text-center max-w-md px-6">{manySongsPdfCopy.pagesMissing}</p>
+                ) : (
                 <div
                   className={`flex ${isLandscape ? 'flex-row' : 'flex-col'} items-center justify-center transition-all duration-200 ${
                     swipeDirection === 'left' ? 'animate-slide-left' : swipeDirection === 'right' ? 'animate-slide-right' : ''
@@ -1767,7 +1787,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                 >
                   <Page
                     key={`page_${currentPage}`}
-                    pageNumber={currentPage}
+                    pageNumber={docPageOf(pageRange, currentPage)}
                     scale={scale}
                     renderTextLayer={false}
                     renderAnnotationLayer={false}
@@ -1776,13 +1796,14 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                   {pagesPerView === 2 && currentPage + 1 <= numPages && (
                     <Page
                       key={`page_${currentPage + 1}`}
-                      pageNumber={currentPage + 1}
+                      pageNumber={docPageOf(pageRange, currentPage + 1)}
                       scale={scale}
                       renderTextLayer={false}
                       renderAnnotationLayer={false}
                     />
                   )}
                 </div>
+                )}
               </Document>
 
             </div>

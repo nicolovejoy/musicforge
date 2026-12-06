@@ -19,6 +19,7 @@ import { usePrintJob } from './usePrintJob';
 import { PrintImagePages } from './PrintSurface';
 import { renderPdfPages, type PdfPrintSource } from './renderPdfPages';
 import { PRINT_DPI, type PrintStatus } from './printSurfaceLogic';
+import type { PageRange } from '@/types/chartRef';
 
 /** The PDF viewer's print status: the shared shape (BarStock's Print shows the same, #856). */
 export type PdfPrintStatus = PrintStatus;
@@ -35,12 +36,16 @@ export interface UsePdfPrint {
   setDocument: (doc: PDFDocumentProxy | null) => void;
 }
 
-export function usePdfPrint(pdfUrl: string): UsePdfPrint {
+/** `pageRange`: one song of a PDF with many songs prints only its own pages. */
+export function usePdfPrint(pdfUrl: string, pageRange?: PageRange): UsePdfPrint {
   const { surface, print, release } = usePrintSurface();
   const { run, abort, preparing, status } = usePrintJob({ print, release });
   /** The viewer's document, tagged with the URL it was loaded from. */
   const docRef = useRef<{ url: string; doc: PDFDocumentProxy } | null>(null);
   const pdfUrlRef = useRef(pdfUrl);
+  // Read at the tap, like the URL.
+  const pageRangeRef = useRef(pageRange);
+  useEffect(() => { pageRangeRef.current = pageRange; }, [pageRange]);
 
   // A new chart: the drawing in flight belongs to the old one (whose document
   // react-pdf is about to destroy), so stop it.
@@ -60,7 +65,7 @@ export function usePdfPrint(pdfUrl: string): UsePdfPrint {
         const url = pdfUrlRef.current;
         const held = docRef.current?.url === url ? docRef.current.doc : null;
         const source: PdfPrintSource = held ? { doc: held } : { url };
-        return renderPdfPages(source, { dpi: PRINT_DPI, signal, onProgress });
+        return renderPdfPages(source, { dpi: PRINT_DPI, signal, onProgress, pageRange: pageRangeRef.current });
       },
       pages => <PrintImagePages pages={pages} />,
     );

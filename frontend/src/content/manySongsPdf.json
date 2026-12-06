@@ -9,6 +9,7 @@
   "makeSetlist": "Also make a setlist in the book's order",
   "setlistTooMany": "A setlist holds at most {max} songs.",
   "setlistNotMade": "Saved. The setlist could not be made.",
+  "pagesMissing": "This song's pages are not in the PDF.",
   "entryColumns": {
     "title": "Title",
     "first": "From page",

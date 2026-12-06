@@ -81,6 +81,8 @@ export async function openUploadedPdfAction(
     cached: true,
     generationTimeMs: 0,
     uploaded: true,
+    // One song of a PDF with many songs: the bytes are the whole PDF's, the viewer shows these pages only.
+    ...(song.pdf_pages ? { pageRange: { first: song.pdf_pages.first, last: song.pdf_pages.last } } : {}),
   };
   return {
     type: 'OPEN_PDF',

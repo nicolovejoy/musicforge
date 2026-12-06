@@ -1,5 +1,7 @@
 // Pure logic extracted from PDFViewer.tsx for testability
 
+import type { PageRange } from '@/types/chartRef';
+
 // ============================================================================
 // Toolbar auto-hide
 // ============================================================================
@@ -142,6 +144,27 @@ export function pageOnReturnToPortrait(
 export function pageIndicatorText(currentPage: number, numPages: number): string {
   if (numPages <= 1) return '(1 page)';
   return `(page ${currentPage} of ${numPages})`;
+}
+
+// ============================================================================
+// One song of a PDF with many songs: the viewer shows its page range only
+// ============================================================================
+
+/**
+ * How many pages the viewer shows: the whole document with no range, else the
+ * range's pages that the document really has. A contents file can name pages
+ * past the PDF's end (it can be edited by hand): those are dropped, and a range
+ * wholly past the end counts 0, which the viewer shows as a failed state. 0
+ * while no document has loaded.
+ */
+export function rangePageCount(range: PageRange | undefined, docPages: number): number {
+  if (!range) return docPages;
+  return Math.max(0, Math.min(range.last, docPages) - range.first + 1);
+}
+
+/** The document's page number for the viewer's page `viewPage` (1-based within the song). */
+export function docPageOf(range: PageRange | undefined, viewPage: number): number {
+  return range ? range.first + viewPage - 1 : viewPage;
 }
 
 /**

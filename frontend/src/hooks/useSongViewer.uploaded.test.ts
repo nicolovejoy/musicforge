@@ -59,6 +59,24 @@ describe('openUploadedPdfAction', () => {
     });
   });
 
+  it('an entry of a PDF with many songs opens that PDF with its page range on the metadata', async () => {
+    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const song = {
+      title: 'Second Song', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'col1', song_id: 'drv:col1#p7-12',
+      pdf_pages: { first: 7, last: 12 }, collection_id: 'col1',
+    } as never;
+    const action = await openUploadedPdfAction(song, getPdfBlob, { from: 'catalog', catalogIndex: 0 });
+    expect(getPdfBlob).toHaveBeenCalledWith('col1');
+    expect(action.metadata.pageRange).toEqual({ first: 7, last: 12 });
+  });
+
+  it('a plain uploaded PDF opens with no page range', async () => {
+    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as never;
+    const action = await openUploadedPdfAction(song, getPdfBlob, { from: 'catalog', catalogIndex: 0 });
+    expect(action.metadata).not.toHaveProperty('pageRange');
+  });
+
   // Regression coverage for a real bug: every call site originally passed
   // `s.getPdfBlob` (the bare method reference) into this builder. That works
   // against a hand-written test fake (a plain function has no `this`), but
