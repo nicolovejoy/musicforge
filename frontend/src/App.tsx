@@ -62,6 +62,7 @@ import { SpinOverlay } from './components/SpinOverlay';
 import {
   getSearchContext,
   performSetlistSearchAdd,
+  searchAddFields,
   resolveSetlistSearchAccess,
   type LoadedSetlistSearchAccess,
   type SearchAction,
@@ -521,6 +522,7 @@ function App() {
   const openChartId = openPointer?.chartId;
   const openPdfSha256 = openPointer?.pdfSha256;
   const openPdfKey = openPointer?.pdfKey;
+  const openPdfPages = openPointer?.pdfPages;
   // The open chart's version (sha256), from the same entry. A Groove Sync
   // leader broadcasts it with the id, so a follower can tell when their copy
   // differs (#683). One lookup for both viewers, so they cannot drift.
@@ -1121,11 +1123,7 @@ function App() {
       const result = await performSetlistSearchAdd({
         canWrite: currentSetlistSearchAccess.canWrite,
         setlistId: activeSetlistId,
-        songTitle: pointer.songTitle,
-        songID: pointer.songID ?? null,
-        chartId: pointer.chartId,
-        pdfSha256: pointer.pdfSha256,
-        pdfKey: pointer.pdfKey,
+        ...searchAddFields(pointer),
         addItem: addSetlistItem,
       });
       if (result.status !== 'added') {
@@ -1708,6 +1706,7 @@ function App() {
           chartId={openChartId}
           pdfSha256={openPdfSha256}
           pdfKey={openPdfKey}
+          pdfPages={openPdfPages}
           chartVersion={openChartVersion}
           hostedTwin={openHostedTwin}
           onRefresh={songViewer.handleRefresh}

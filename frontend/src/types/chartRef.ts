@@ -84,6 +84,8 @@ export interface RowPointer {
   pdfSha256?: string;
   /** An uploaded PDF row's own key in API form, so a score standing in opens in it. Not part of the ChartRef. */
   pdfKey?: string;
+  /** One song of a PDF with many songs: its pages (`formatPageRange` form, `7-12`), so a reader holding the same bytes opens the same song. Written with `pdfSha256`; only the stand-in step reads it. */
+  pdfPages?: string;
 }
 
 declare const writtenRowPointer: unique symbol;

@@ -14,13 +14,13 @@ import type { ChartStore } from '@/storage/chartStore';
 import type { StoredChart } from '@/storage/driveTypes';
 import type { Setlist, SetlistItem } from '@/types/setlist';
 import type { SongMetronomeSettings } from '@/types/userProfile';
-import type { SongSummary } from '@/types/catalog';
+import { isCollectionEntry, type SongSummary } from '@/types/catalog';
 import { buildBundleManifest } from './bundle';
 import { isCanonicalChartId, mintChartId, unusedChartId } from './bundleManifest';
 import { bundleFileName, packBundle } from './bundleZip';
 import { sha256Hex } from './bundleHash';
 import { setlistExportJson, setlistJsonFileName } from './setlistInterchange';
-import { driveFileIdOf, driveSongId, isDriveSongId, refFromRow, type RowPointer } from '@/types/chartRef';
+import { driveFileIdOf, driveSongId, isDriveSongId, pageRangeOfSongId, refFromRow, type RowPointer } from '@/types/chartRef';
 import { capabilitiesOf, holdingKind } from '@/types/songFormat';
 import { holdingOf, resolveChart } from './chartHolding';
 import { DriveError } from '@/storage/driveTypes';
@@ -95,15 +95,20 @@ async function chartBytes(store: NonNullable<SetlistBundleDeps['store']>, chart:
  * holding whose bytes travel names that file, whatever the row's own fields
  * say (a legacy title-only row included). A row the shelf does not resolve but
  * whose songID is `drv:` still names that file: the shelf may be empty or
- * stale, and the store's own list decides whether it is held.
+ * stale, and the store's own list decides whether it is held. A row naming
+ * one song of a PDF with many songs, resolved or not, names no file: such
+ * songs are left out of a bundle's charts.
  */
 export function rowDriveFileId(row: RowPointer, shelf: readonly SongSummary[]): string | null {
   const res = resolveChart(refFromRow(row), shelf);
   if (res.held) {
     const { holding } = res;
+    // One song of a PDF with many songs: its file holds every song of it, so
+    // it does not travel as this row's chart.
+    if (isCollectionEntry(holding.entry)) return null;
     return holding.store === 'drive' && capabilitiesOf(holdingKind(holding)).bundleBytes ? holding.fileId ?? null : null;
   }
-  return driveFileIdOf(row.songID);
+  return pageRangeOfSongId(row.songID) === null ? driveFileIdOf(row.songID) : null;
 }
 
 /** A row naming a chart by canonical id that nothing on this shelf, and no Drive file, stands behind. */

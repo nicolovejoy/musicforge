@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveAddedSetlist } from './addToSetlistLogic';
+import { addToSetlistInput, resolveAddedSetlist } from './addToSetlistLogic';
 import type { Setlist } from '@/types/setlist';
 
 function makeSetlist(id: string, name: string): Setlist {
@@ -29,5 +29,26 @@ describe('resolveAddedSetlist (#548)', () => {
   });
   it('returns null when the setlist is neither just created nor in the snapshot', () => {
     expect(resolveAddedSetlist('sl-x', [])).toBeNull();
+  });
+});
+
+describe('addToSetlistInput: the item Add to Setlist writes', () => {
+  const rendition = { title: 'Wave', concertKey: '', octaveOffset: 0, tempoBpm: 120 };
+  it('carries every pointer field it is given, the page range included', () => {
+    const input = addToSetlistInput({
+      songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfKey: 'd', pdfPages: '7-12',
+      rendition, catalogTempo: { tempoBpm: 120 },
+    });
+    expect(input).toMatchObject({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfKey: 'd', pdfPages: '7-12' });
+    expect(input.rendition).not.toHaveProperty('tempoBpm');
+  });
+  it('writes no empty pointer field, and a null song id when there is none', () => {
+    const input = addToSetlistInput({ songTitle: 'My Tune', rendition: { ...rendition, title: 'x' } });
+    expect(Object.keys(input).sort()).toEqual(['rendition', 'songID', 'songTitle']);
+    expect(input.songID).toBeNull();
+    expect(input.rendition?.title).toBe('My Tune');
+  });
+  it('normalizes a chart-form key to API form', () => {
+    expect(addToSetlistInput({ songTitle: 'Wave', rendition: { ...rendition, concertKey: 'B♭' } }).rendition?.concertKey).toBe('bf');
   });
 });

@@ -61,7 +61,7 @@ import { reportPdfLoadOk, trackPdfLoadFailed } from '@/services/telemetry';
 import { aliasPdfLoadTiming } from '@/utils/pdfLoadTiming';
 import { downloadPdfBlob } from '@/services/pdfDownload';
 import { catalogMatchesOutsideSetlist, filterSetlistEntries, SETLIST_FILTER_MIN_SONGS } from '@/lib/setlistFilterLogic';
-import { performSetlistSearchAdd } from './searchOverlayLogic';
+import { performSetlistSearchAdd, searchAddFields } from './searchOverlayLogic';
 import { rowPointerForEntry } from '@/utils/chartRowPointer';
 import { isTextEntryElement } from '@/utils/textEntry';
 import { hasCommandModifier } from '@/utils/keyModifiers';
@@ -623,11 +623,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     const result = await performSetlistSearchAdd({
       canWrite: canAddFromCatalog,
       setlistId: sourceSetlistId,
-      songTitle: pointer.songTitle,
-      songID: pointer.songID ?? null,
-      chartId: pointer.chartId,
-      pdfSha256: pointer.pdfSha256,
-      pdfKey: pointer.pdfKey,
+      ...searchAddFields(pointer),
       addItem,
     });
     if (!mountedRef.current || activeSetlistIdRef.current !== sourceSetlistId) return;

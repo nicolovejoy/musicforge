@@ -37,6 +37,13 @@ export interface SetlistItem {
    * JSON and bundle import never set it.
    */
   pdfKey?: string;
+  /**
+   * One song of a PDF with many songs: its pages of that PDF, `formatPageRange`
+   * form (`7-12`). Written with `pdfSha256`, so a reader holding the same bytes
+   * under another file id opens the same song, never another song of the file.
+   * JSON and bundle import never set it.
+   */
+  pdfPages?: string;
   position: number;
   notes: string | null;
   isSetBreak?: boolean;
@@ -234,6 +241,8 @@ export interface AddSetlistItemInput {
   pdfSha256?: string;
   /** An uploaded PDF's own key in API form, when the row is built from a PDF shelf entry that has one. */
   pdfKey?: string;
+  /** A song's pages of a PDF with many songs (`7-12`), when the row is built from such an entry. */
+  pdfPages?: string;
   concertKey?: string | null; // DEPRECATED — use params.whatKey
   octaveOffset?: number;
   notes?: string | null;

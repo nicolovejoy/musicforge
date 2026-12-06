@@ -455,6 +455,39 @@ describe('setlistNeedsPublisher', () => {
   });
 });
 
+describe('a song of a PDF with many songs is left out of a bundle\'s charts', () => {
+  const waveEntry = {
+    title: 'Wave', song_id: 'drv:abc#p7-12', format: 'pdf-upload', pdf_file_id: 'abc', default_key: '', chart_id: 'nico/wave',
+    chart_sha256: 'h', pdf_pages: { first: 7, last: 12 }, collection_id: 'abc',
+  } as SongSummary;
+  const plainPdf = { title: 'Scan', song_id: 'drv:p1', format: 'pdf-upload', pdf_file_id: 'p1', default_key: '' } as SongSummary;
+  const all = () => true;
+
+  it('rowDriveFileId is null for a row naming an entry, resolved or not; a plain PDF still names its file', () => {
+    expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave' }, [waveEntry, plainPdf])).toBeNull();
+    expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12' }, [])).toBeNull();
+    expect(rowDriveFileId({ songTitle: 'Scan', songID: 'drv:p1' }, [waveEntry, plainPdf])).toBe('p1');
+  });
+
+  it('a setlist of entries only needs no publisher, and still exports as a bundle so its drv: ids are stripped', () => {
+    const items = [item({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfPages: '7-12' })];
+    expect(setlistNeedsPublisher(items, [waveEntry], all)).toBe(false);
+    expect(setlistNeedsPublisher(items, [], all)).toBe(false);
+    expect(setlistNeedsBundle(items, [waveEntry])).toBe(true);
+  });
+
+  it('the export carries the entry as a title-only row, with no chart, no chart id and no drv: id', async () => {
+    const store = new InMemoryChartStore();
+    const sl = setlist('Entries', [item({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave', pdfSha256: 'h', pdfPages: '7-12' })]);
+    const out = await buildSetlistBundle(sl, { store, publisher: null, now: NOW, interchange: { catalog: [waveEntry] } });
+    expect('json' in out).toBe(true);
+    const json = (out as { json: string }).json;
+    expect(json).not.toContain('drv:');
+    expect(json).not.toContain('nico/wave');
+    expect(json).toContain('Wave');
+  });
+});
+
 describe('shelfHoldsDriveFile', () => {
   it('holds the files behind the shelf\'s Drive rows, and no others', async () => {
     const store = new InMemoryChartStore();

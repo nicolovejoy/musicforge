@@ -8,18 +8,19 @@
 // Stage 1 ruling 4: a row for a Drive chart still writes `songID: drv:<file id>`,
 // plus `chartId` when the holding already has one. Ids are minted at export.
 
-import { isUploadedPdfSong, type SongSummary } from '@/types/catalog';
-import type { WrittenRowPointer } from '@/types/chartRef';
+import { isCollectionEntry, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
+import { formatPageRange, type WrittenRowPointer } from '@/types/chartRef';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
 import { findRowForOpenSong } from './chartHolding';
 
-export function rowPointer(fields: { songTitle: string; songID?: string | null; chartId?: string | null; pdfSha256?: string | null; pdfKey?: string | null }): WrittenRowPointer {
+export function rowPointer(fields: { songTitle: string; songID?: string | null; chartId?: string | null; pdfSha256?: string | null; pdfKey?: string | null; pdfPages?: string | null }): WrittenRowPointer {
   return {
     songTitle: fields.songTitle,
     ...(fields.songID ? { songID: fields.songID } : {}),
     ...(fields.chartId ? { chartId: fields.chartId } : {}),
     ...(fields.pdfSha256 ? { pdfSha256: fields.pdfSha256 } : {}),
     ...(fields.pdfKey ? { pdfKey: fields.pdfKey } : {}),
+    ...(fields.pdfPages ? { pdfPages: fields.pdfPages } : {}),
   } as WrittenRowPointer;
 }
 
@@ -37,9 +38,14 @@ function pdfSha256Of(entry: SongSummary | undefined): string | undefined {
   return entry && isUploadedPdfSong(entry) ? entry.chart_sha256 || undefined : undefined;
 }
 
+/** One song of a PDF with many songs: its pages in `formatPageRange` form, stored beside its file hash. Undefined for every other entry. */
+function pdfPagesOf(entry: SongSummary | undefined): string | undefined {
+  return entry && isCollectionEntry(entry) && entry.pdf_pages ? formatPageRange(entry.pdf_pages) : undefined;
+}
+
 /** From a shelf entry (search inside a setlist). `songTitle` defaults to the entry's own. */
 export function rowPointerForEntry(entry: SongSummary, songTitle: string = entry.title): WrittenRowPointer {
-  return rowPointer({ songTitle, songID: entry.song_id, chartId: entry.chart_id, pdfSha256: pdfSha256Of(entry), pdfKey: uploadedPdfKey(entry) });
+  return rowPointer({ songTitle, songID: entry.song_id, chartId: entry.chart_id, pdfSha256: pdfSha256Of(entry), pdfKey: uploadedPdfKey(entry), pdfPages: pdfPagesOf(entry) });
 }
 
 /**
@@ -53,7 +59,7 @@ export function rowPointerForOpenChart(
   shelf: readonly SongSummary[],
 ): WrittenRowPointer {
   const entry = findRowForOpenSong(shelf, open.songID, open.songTitle);
-  return rowPointer({ songTitle: open.songTitle, songID: open.songID, chartId: entry?.chart_id, pdfSha256: pdfSha256Of(entry), pdfKey: uploadedPdfKey(entry) });
+  return rowPointer({ songTitle: open.songTitle, songID: open.songID, chartId: entry?.chart_id, pdfSha256: pdfSha256Of(entry), pdfKey: uploadedPdfKey(entry), pdfPages: pdfPagesOf(entry) });
 }
 
 /**

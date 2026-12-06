@@ -108,6 +108,8 @@ interface PDFViewerProps {
   pdfSha256?: string;
   /** An uploaded PDF's own key in API form, when App knows it; written onto rows Add to Setlist creates, beside the hash. */
   pdfKey?: string;
+  /** A song's pages of a PDF with many songs (`7-12`), when App knows them; written onto rows Add to Setlist creates, beside the hash. */
+  pdfPages?: string;
   /** The open chart's version (sha256), when its holding has one; broadcast to Groove Sync with the chart id (#683). */
   chartVersion?: string;
   /** The hosted twin a Drive-won row names (render switch only): a leader shares the chart as that hosted song (Task 2.10). */
@@ -146,7 +148,7 @@ interface PDFViewerProps {
   notice?: { text: string; tone: 'ink' | 'danger' } | null;
 }
 
-export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onShowVersions, notice }: PDFViewerProps) {
+export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onShowVersions, notice }: PDFViewerProps) {
   const coveredRef = useRef(!!covered);
   coveredRef.current = !!covered;
   // Rendition propagation review, fix 1: the one rendition this viewer shows.
@@ -1536,6 +1538,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                 chartId={chartId}
                 pdfSha256={pdfSha256}
                 pdfKey={pdfKey}
+                pdfPages={pdfPages}
                 // A chart with nothing to transpose has no key: the one on an
                 // uploaded PDF's rendition is the summary's placeholder, so
                 // its row stores none.
