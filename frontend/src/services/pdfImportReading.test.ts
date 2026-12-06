@@ -270,6 +270,20 @@ describe('readPdfForImport', () => {
       expect(destroy).toHaveBeenCalled();
     });
 
+    it('a timeout during the outline read keeps the properties and the first page', async () => {
+      const { getDocument } = fakeDoc({
+        getMetadata: () => Promise.resolve({ info: { Title: 'Wave', Author: 'Eddie' } }),
+        getOutline: () => new Promise<RawOutlineItem[] | null>(() => {}),
+        getDestination: () => Promise.resolve(null),
+        getPageIndex: () => Promise.resolve(0),
+      });
+      const reading = await readPdfForImport(new Blob(['x']), { getDocument, timeoutMs: 50 });
+      expect(reading.pages).toBe(12);
+      expect(reading.info).toEqual({ title: 'Wave', author: 'Eddie' });
+      expect(reading.firstPage).toEqual({ width: 612, height: 792, items: [] });
+      expect(reading.outline).toBeNull();
+    });
+
     it('reads at most 2000 nodes and leaves the rest out', async () => {
       const items: RawOutlineItem[] = Array.from({ length: 2500 }, (_, i) => ({ title: `T${i}`, dest: [i % 12], items: [] }));
       const { getDocument } = fakeDoc({

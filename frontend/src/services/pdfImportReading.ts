@@ -155,6 +155,9 @@ export async function readPdfForImport(
     () => (hashed = null),
   );
   let pages: number | null = null;
+  // Set together once page 1 is read, so a timeout in the outline read keeps both.
+  let readInfo: PdfInfo = {};
+  let readFirstPage: FirstPageText | null = null;
   let task: ReturnType<ImportGetDocument> | null = null;
   let over = false;
 
@@ -171,6 +174,8 @@ export async function readPdfForImport(
         () => ({}) as PdfInfo,
       );
       const firstPage = await readPage(doc);
+      readInfo = info;
+      readFirstPage = firstPage;
       const outline = await readOutline(doc);
       return { pages, info, firstPage, sha256: await sha256, outline };
     } catch {
@@ -184,5 +189,5 @@ export async function readPdfForImport(
   const opened = task as ReturnType<ImportGetDocument> | null;
   if (opened) void opened.destroy().catch(() => undefined);
   if (result !== 'timedOut') return result;
-  return { pages, info: {}, firstPage: null, sha256: hashed ?? null, outline: null };
+  return { pages, info: readInfo, firstPage: readFirstPage, sha256: hashed ?? null, outline: null };
 }
