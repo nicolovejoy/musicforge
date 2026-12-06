@@ -48,7 +48,7 @@ export const EXPORT_READ_TIMEOUT_MS = 300_000;
 
 export interface SetlistBundleDeps {
   /** The user's Drive chart store; null when Drive is not connected. Needed only when the setlist has Drive items. */
-  store: Pick<ChartStore, 'listCharts' | 'getChartText' | 'getPdfBlob' | 'setChartIdentity'> | null;
+  store: (Pick<ChartStore, 'listCharts' | 'getChartText' | 'getPdfBlob' | 'setChartIdentity'> & Partial<Pick<ChartStore, 'listCollections'>>) | null;
   /** The exporter's claimed publisher name; null until they claim one. */
   publisher: { slug: string; displayName?: string } | null;
   now?: () => string;
@@ -262,12 +262,18 @@ export async function buildSetlistBundle(setlist: Setlist, deps: SetlistBundleDe
   // (read from the shelf already in hand, never refetched): a freshly minted
   // id must not collide with one, or the write-back below would give two
   // charts one id. A hosted `nico/blue` (the exporter's own Songwriter chart)
-  // makes their Drive "Blue" mint `nico/blue-2`.
+  // makes their Drive "Blue" mint `nico/blue-2`. Every shelf row counts, the
+  // songs of a PDF with many songs included, and so does every such song the
+  // store lists (the shelf may lack them when their listing failed).
   const heldChartIds = new Set<string>();
   for (const c of heldById.values()) if (c.chartId) heldChartIds.add(c.chartId);
-  for (const entry of shelf) {
-    const h = holdingOf(entry);
-    if (h?.store === 'hosted' && h.chartId) heldChartIds.add(h.chartId);
+  for (const entry of shelf) if (entry.chart_id) heldChartIds.add(entry.chart_id);
+  if (heldIds.length > 0 && deps.store?.listCollections) {
+    const collections = await deps.store.listCollections().catch((err: unknown) => {
+      console.warn('Export could not list the PDFs with many songs; their songs\' ids are taken from the shelf only:', err);
+      return [];
+    });
+    for (const c of collections) for (const e of c.entries) if (e.chartId) heldChartIds.add(e.chartId);
   }
 
   // Items whose Drive chart is not held here (deleted, or another person's

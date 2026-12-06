@@ -760,6 +760,31 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
     expect(c.entries.map((e) => e.chartId)).toEqual(['nico/wave-4', 'nico/all-of-me-2']);
   });
 
+  it('an upload or an imported score never mints a chart id an entry holds, with no shelf ids passed', async () => {
+    const store = makeStore(client);
+    await store.saveCollection(twoSongs()); // nico/all-of-me, nico/wave
+    expect((await store.uploadPdf('Wave', pdf(), { publisherSlug: 'nico' })).chartId).toBe('nico/wave-2');
+    const { chart } = await store.saveScoreWithSource({
+      title: 'All of Me', barstock: 'Title: All of Me', publisherSlug: 'nico',
+      source: { fileName: 'a.musicxml', bytes: new Uint8Array([1]), sha256: 'x' },
+    });
+    expect(chart.chartId).toBe('nico/all-of-me-2');
+  });
+
+  it('a failed collections listing does not stop an upload; the shelf\'s ids still count', async () => {
+    const store = makeStore(client);
+    const list = client.list.getMockImplementation()!;
+    vi.mocked(client.list).mockImplementation(async (query: string) => {
+      if (query.includes("value='collection'")) throw new Error('Drive 500');
+      return list(query);
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const saved = await store.uploadPdf('Wave', pdf(), { publisherSlug: 'nico', takenChartIds: new Set(['nico/wave']) });
+    expect(saved.chartId).toBe('nico/wave-2');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('no publisher slug: no chart ids', async () => {
     const store = makeStore(client);
     const c = await store.saveCollection(twoSongs({ publisherSlug: undefined }));

@@ -406,6 +406,17 @@ describe('InMemoryChartStore, a PDF with many songs (collection)', () => {
     expect(c.entries.map((e) => e.chartId)).toEqual(['nico/wave-4', 'nico/all-of-me-2']);
   });
 
+  it('an upload or an imported score never mints a chart id an entry holds, with no shelf ids passed', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveCollection(twoSongs()); // nico/all-of-me, nico/wave
+    expect((await s.uploadPdf('Wave', pdf(), { publisherSlug: 'nico' })).chartId).toBe('nico/wave-2');
+    const { chart } = await s.saveScoreWithSource({
+      title: 'All of Me', barstock: 'Title: All of Me', publisherSlug: 'nico',
+      source: { fileName: 'a.musicxml', bytes: new Uint8Array([1]), sha256: 'x' },
+    });
+    expect(chart.chartId).toBe('nico/all-of-me-2');
+  });
+
   it('no publisher slug: no chart ids', async () => {
     const s = new InMemoryChartStore();
     const c = await s.saveCollection(twoSongs({ publisherSlug: undefined }));

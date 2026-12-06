@@ -7,7 +7,8 @@ import {
 } from './driveFileLogic';
 import {
   chartTitleKey, DuplicateCollectionError, DuplicateTitleError, findCollectionBySha, findDuplicateTitle, findPdfClash, importedDefaultKey,
-  liveSources, mintUploadChartId, newCollectionEntries, withEntryDetails, withoutEntry, type ChartStore,
+  liveSources, mintsUploadChartId, mintUploadChartId, newCollectionEntries, withEntryDetails, withoutEntry, type ChartStore,
+  type PdfUploadInput,
 } from './chartStore';
 import { parseContents, serializeContents } from './collectionLogic';
 import { parseHeaderFields } from '@/lib/chartParser';
@@ -190,6 +191,17 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
     return listed.filter((c): c is StoredCollection => c !== null);
   }
 
+  /** The collections whose songs' chart ids a new upload must not take: listed only when one is minted, and never
+   *  for a save handed `listed` (a batch makes no list request per file). A failed listing is warned about and
+   *  counts none. Either way the shelf's ids (`takenChartIds`) hold every song the shelf lists. */
+  async function collectionsForMint(input: Pick<PdfUploadInput, 'publisherSlug'> | undefined): Promise<StoredCollection[]> {
+    if (!mintsUploadChartId(input)) return [];
+    try { return await listCollectionsNow(); } catch (e) {
+      console.warn('The PDFs with many songs could not be listed; a new chart id is checked against the shelf only:', e);
+      return [];
+    }
+  }
+
   async function findCollection(id: string): Promise<StoredCollection> {
     const c = (await listCollectionsNow()).find((x) => x.id === id);
     if (!c) throw new Error('not found');
@@ -294,7 +306,7 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
 
     async saveScoreWithSource(input, opts) {
       const listed = opts?.listed ?? await listChartMetas();
-      const chartId = mintUploadChartId(input.title, input, listed);
+      const chartId = mintUploadChartId(input.title, input, listed, opts?.listed ? [] : await collectionsForMint(input));
       const chart = await createBarstock(listed, input.title, input.barstock, chartId);
       const { fileName, bytes, sha256 } = input.source;
       try {
@@ -320,7 +332,7 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
       const charts = opts?.listed ?? await listChartMetas();
       const clash = findPdfClash(charts, { title, key: input?.key, writtenFor: input?.writtenFor });
       if (clash) throw new DuplicateTitleError(title, clash.sameLabels);
-      const chartId = mintUploadChartId(title, input, charts);
+      const chartId = mintUploadChartId(title, input, charts, opts?.listed ? [] : await collectionsForMint(input));
       const meta = await client.createFile(
         { name: chartFileName(title, 'pdf-upload'), parents: [await folder()], appProperties: pdfUploadAppProperties(title, input ?? {}, chartId) },
         file, PDF,

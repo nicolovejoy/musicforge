@@ -34,13 +34,22 @@ export interface PdfUploadInput extends PdfDetails {
   takenChartIds?: ReadonlySet<string>;   // ids the shelf shows; the store adds its own listing's
 }
 
-/** The chart id a new upload gets: minted when the slug is valid, else none. */
-export function mintUploadChartId(title: string, input: PdfUploadInput | undefined, listed: readonly StoredChart[]): string | undefined {
+/** Whether a new upload will be given a chart id: a publisher slug that makes a valid one. */
+export function mintsUploadChartId(input: Pick<PdfUploadInput, 'publisherSlug'> | undefined): boolean {
   const slug = input?.publisherSlug;
-  if (!slug || !isCanonicalChartId(`${slug}/x`)) return undefined;
+  return !!slug && isCanonicalChartId(`${slug}/x`);
+}
+
+/** The chart id a new upload gets: minted when the slug is valid, else none. It is never one the shelf's ids,
+ *  a listed chart or a song of a listed PDF with many songs holds. */
+export function mintUploadChartId(
+  title: string, input: PdfUploadInput | undefined, listed: readonly StoredChart[], collections: readonly StoredCollection[] = [],
+): string | undefined {
+  if (!input || !mintsUploadChartId(input)) return undefined;
   const taken = new Set<string>(input.takenChartIds);
   for (const c of listed) if (c.chartId) taken.add(c.chartId);
-  return mintChartId(slug, title, taken);
+  for (const col of collections) for (const e of col.entries) if (e.chartId) taken.add(e.chartId);
+  return mintChartId(input.publisherSlug!, title, taken);
 }
 
 /** The picked file a score was imported from (MusicXML import), kept as it came. */
@@ -358,7 +367,7 @@ export class InMemoryChartStore implements ChartStore {
   }
   async saveScoreWithSource(input: ScoreWithSourceInput, opts?: ImportWriteOptions) {
     const listed = opts?.listed ?? this.charts;
-    const chartId = mintUploadChartId(input.title, input, listed);
+    const chartId = mintUploadChartId(input.title, input, listed, this.collections);
     const chart = this.createBarstock(listed, input.title, input.barstock, chartId);
     if (this.sourceSaveFails) {
       this.sourceSaveFails = false;
@@ -387,7 +396,7 @@ export class InMemoryChartStore implements ChartStore {
     const charts = opts?.listed ?? this.charts;
     const clash = findPdfClash(charts, { title, key: input?.key, writtenFor: input?.writtenFor });
     if (clash) throw new DuplicateTitleError(title, clash.sameLabels);
-    const chartId = mintUploadChartId(title, input, charts);
+    const chartId = mintUploadChartId(title, input, charts, this.collections);
     const composer = input?.composer?.trim();
     const chart: StoredChart = {
       id: this.nextId(), title, format: 'pdf-upload',

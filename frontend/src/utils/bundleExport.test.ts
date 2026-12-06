@@ -273,6 +273,35 @@ describe('buildSetlistBundle', () => {
     expect((await store.listCharts()).find((c) => c.id === fresh.id)?.chartId).toBe('nico/blue-3');
   });
 
+  it('never mints an id a song of a PDF with many songs holds, on the shelf or only in the store', async () => {
+    const store = new InMemoryChartStore();
+    const fresh = await store.saveBarstockChart('Wave', 'Title: Wave');
+    const col = await store.saveCollection({
+      title: 'Fake Book', file: new Blob(['%PDF']), sha256: 'fb', pages: 20, writtenFor: 'C',
+      entries: [{ title: 'Wave', first: 7, last: 8 }], publisherSlug: 'nico',
+    });
+    expect(col.entries[0].chartId).toBe('nico/wave');
+    const sl = setlist('Gig', [item({ songTitle: 'Wave', songID: `drv:${fresh.id}` })]);
+
+    // On the shelf: the entry's row carries its chart id.
+    const shelf = mergeCatalog([], await store.listCharts(), 'u1', { collections: await store.listCollections() });
+    const out = await buildSetlistBundle(sl, { store, publisher: NICO, now: NOW, interchange: { catalog: shelf } });
+    if (!('zip' in out)) throw new Error('expected a zip');
+    expect(unpackBundle(out.zip).manifest.charts.map((c) => c.id)).toEqual(['nico/wave-2']);
+
+    // Not on the shelf (its listing failed): the store's own collections still count.
+    const store2 = new InMemoryChartStore();
+    const fresh2 = await store2.saveBarstockChart('Wave', 'Title: Wave');
+    await store2.saveCollection({
+      title: 'Fake Book', file: new Blob(['%PDF']), sha256: 'fb', pages: 20, writtenFor: 'C',
+      entries: [{ title: 'Wave', first: 7, last: 8 }], publisherSlug: 'nico',
+    });
+    const sl2 = setlist('Gig', [item({ songTitle: 'Wave', songID: `drv:${fresh2.id}` })]);
+    const out2 = await buildSetlistBundle(sl2, { store: store2, publisher: NICO, now: NOW });
+    if (!('zip' in out2)) throw new Error('expected a zip');
+    expect(unpackBundle(out2.zip).manifest.charts.map((c) => c.id)).toEqual(['nico/wave-2']);
+  });
+
   it('a failed id write-back does not stop the export', async () => {
     const store = new InMemoryChartStore();
     const chart = await store.saveBarstockChart('Blue', 'Title: Blue');
