@@ -478,12 +478,12 @@
 .sb-square .sb-interlude-row .sb-chord-static {
   margin-left: 0;
 }
-/* A chords-only bar is a beat grid: its chords take equal shares of the bar,
-   so the second of two chords stands at the half and lines up with the third
-   of four in the bar above or below. The barline (or its unseen room) stays
-   outside the grid. Equal `fr` columns size to the widest chord when the bar
-   is measured at max-content (the natural pass), so a bar's measured width is
-   its chord count times its widest chord, and the fit counts that. */
+/* A bar is a beat grid: its chords take equal shares of the bar whenever each
+   fits its share, so the second of two chords stands at the half and lines up
+   with the third of four in the bar above or below. A chord wider than its
+   share takes its own width and the others share what is left, so a crowded
+   bar keeps its chords in order, apart, and off the next bar. The barline (or
+   its unseen room) stays outside the grid. */
 .sb-square .sb-interlude-row .sb-square-measure {
   display: flex;
   align-items: flex-end;
@@ -493,11 +493,17 @@
   min-width: 0;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(max-content, 1fr);
+}
+/* The natural pass measures a bar as the sum of its chords, each with the gap
+   after it (2026-12-05). Equal shares measured there made a bar its beat count
+   times its widest chord: B7 / B♭7♯5 B♭7 measured 194.6px for about 122px of
+   chords, and a phone drew such a chart two bars a row. */
+.sb-square .sb-square-natural .sb-square-beats {
+  grid-auto-columns: max-content;
 }
 /* In a beat grid the column, not the margin, spaces the chords: a smaller gap
-   after each chord, since every column is as wide as the bar's widest chord
-   and the gap is paid once per beat. */
+   after each chord, paid once per beat. */
 .sb-square .sb-square-beats .sb-chord-static {
   margin-right: 0.3em;
 }

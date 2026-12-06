@@ -55,12 +55,15 @@ const FIT_SHOTS = process.env.CHORDS_FIT_SHOTS;
 const MAIN_LYRICS_OFF_FIRST_CHORD_FONT_PX = 14.688;
 
 /**
- * This chart's bars a row on the portrait pages: the values from before the
- * 2026-12-05 landscape change, which that change must leave as they were.
+ * This chart's bars a row on the portrait pages. The tablet's are the values
+ * from before the 2026-12-05 landscape change, which that change left as they
+ * were. The phone's were two until a beat grid was measured by its chords
+ * (2026-12-05): a bar of four beats (B7 / B♭7♯5 B♭7) measured four times its
+ * widest chord, 194.6px, against the 126px a phone's four bars allow.
  */
-const PORTRAIT_BEFORE_LANDSCAPE_CHANGE: Record<string, { on: number; off: number }> = {
+const PORTRAIT_BARS: Record<string, { on: number; off: number }> = {
   '768x1024': { on: 4, off: 2 },
-  '390x844': { on: 2, off: 2 },
+  '390x844': { on: 4, off: 4 },
 };
 
 const TITLE = "Can't Help Lovin' Dat Man";
@@ -184,8 +187,12 @@ interface FitReport {
   rowsOutsideStage: string[];
   /** Tracks whose bars' first chords do not start the same distance into the bar. */
   misalignedTracks: string[];
-  /** Chords-only bars: chords not standing at their equal share of the bar (chord i of n at i/n). */
+  /** Beat grids whose every chord fits an equal share: chords not standing at
+   *  that share (chord i of n at i/n). A bar too narrow for equal shares gives
+   *  its wider chords their own width and is not checked here. */
   offBeatChords: string[];
+  /** Beat grids: a chord that starts before the chord ahead of it ends. */
+  overlappingChords: string[];
   /** How many chords-only bars (beat grids) the page holds. */
   beatGrids: number;
   /** The font family the square measuring passes resolve, and the sheet's. */
@@ -216,6 +223,7 @@ async function readFit(page: Page): Promise<FitReport> {
       rowsOutsideStage: [] as string[],
       misalignedTracks: [] as string[],
       offBeatChords: [] as string[],
+      overlappingChords: [] as string[],
       beatGrids: sheet.querySelectorAll('.sb-square-beats').length,
       passFont: getComputedStyle(document.querySelector('.sb-square-pass .sb-line, .sb-square-pass .sb-interlude-row')!).fontFamily,
       sheetFont: getComputedStyle(rows[0]).fontFamily,
@@ -255,9 +263,20 @@ async function readFit(page: Page): Promise<FitReport> {
         if (beats) {
           const gb = beats.getBoundingClientRect();
           const cells = Array.from(beats.querySelectorAll<HTMLElement>(':scope > .sb-cell'));
-          cells.forEach((c, i) => {
-            const want = gb.left + (gb.width * i) / cells.length;
-            if (Math.abs(c.getBoundingClientRect().left - want) > 1) report.offBeatChords.push(`${id} bar ${b} chord ${i} of ${cells.length}`);
+          const chords = cells.map((c) => c.querySelector<HTMLElement>('.sb-chord')!);
+          // What each chord needs: its own width and the gap after it.
+          const needs = chords.map((ch) => ch.getBoundingClientRect().width + (parseFloat(getComputedStyle(ch).marginRight) || 0));
+          const share = gb.width / cells.length;
+          if (needs.every((w) => w <= share + 0.5)) {
+            cells.forEach((c, i) => {
+              const want = gb.left + share * i;
+              if (Math.abs(c.getBoundingClientRect().left - want) > 1) report.offBeatChords.push(`${id} bar ${b} chord ${i} of ${cells.length}`);
+            });
+          }
+          chords.forEach((ch, i) => {
+            if (i > 0 && ch.getBoundingClientRect().left < chords[i - 1].getBoundingClientRect().right - 0.5) {
+              report.overlappingChords.push(`${id} bar ${b} chord ${i} of ${cells.length}`);
+            }
           });
         }
         if (r < 2) report.firstTwoRowsBarWidths.push(bb.width);
@@ -292,6 +311,7 @@ function expectSquare(fit: FitReport) {
   expect(fit.rowsOutsideStage).toEqual([]);
   expect(fit.misalignedTracks).toEqual([]);
   expect(fit.offBeatChords).toEqual([]);
+  expect(fit.overlappingChords).toEqual([]);
   expect(fit.wordsOutsideRow).toEqual([]);
   // The hidden passes measure in the font the sheet draws with.
   expect(fit.passFont).toBe(fit.sheetFont);
@@ -394,9 +414,9 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
     { width: 390, height: 844, name: '390x844' },
     { width: 844, height: 390, name: '844x390' },
   ]) {
-    /** Four bars a row on a landscape page; a portrait page as it was. */
+    /** Four bars a row on a landscape page; a portrait page as PORTRAIT_BARS says. */
     const expectBars = (fit: FitReport, lyrics: 'on' | 'off') => {
-      const before = PORTRAIT_BEFORE_LANDSCAPE_CHANGE[vp.name];
+      const before = PORTRAIT_BARS[vp.name];
       if (!before) {
         expect(fit.barsPerRow).toBe(4);
         return;
@@ -488,6 +508,43 @@ test.describe('the chords view of a LilyPond chart (#1087)', () => {
     expect(chordsOnly.barsPerRow).toBe(4);
     expect(errors).toEqual([]);
   });
+
+  // 2026-12-05: a beat grid is measured by its own chords, not its beats times
+  // its widest chord. The Man I Love ([Cm Cm/B♭ Am7♭5 /], 197.3px) and How
+  // Long Has This Been Going On ([Cmaj7 / C♯m7♭5 F♯7], 221.6px) drew two bars
+  // a row on a phone before; they now draw four, lyrics on and off. Only the
+  // form served changes; the catalog row is Can't Help Lovin' Dat Man's.
+  for (const name of ['manilove', 'howlong']) {
+    test(`at 390x844 ${name} draws four bars a row, lyrics on and off`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await installMocks(page, 'present', formFixture(name));
+      await openSheet(page);
+      await tapChordChart(page);
+      const sheet = page.locator('.sbv-page').first();
+      await expect(sheet).toBeVisible({ timeout: 20_000 });
+      await expect(sheet).toHaveClass(/\bsb-square\b/);
+      await settle(page);
+      const withWords = await readFit(page);
+      expectSquare(withWords);
+      expect(withWords.wordLines).toBeGreaterThan(0);
+      expect(withWords.barsPerRow).toBe(4);
+      await page.mouse.move(1, 843);
+      await fitShot(page, `${name}-lyrics-on-390x844.png`);
+
+      await switchLyrics(page);
+      await expect.poll(async () => (await sheet.boundingBox())?.width ?? 0).toBeGreaterThan(390 * 0.9);
+      await settle(page);
+      const chordsOnly = await readFit(page);
+      expectSquare(chordsOnly);
+      expect(chordsOnly.wordLines).toBe(0);
+      expect(chordsOnly.barsPerRow).toBe(4);
+      await page.mouse.move(1, 843);
+      await fitShot(page, `${name}-lyrics-off-390x844.png`);
+      expect(errors).toEqual([]);
+    });
+  }
 
   // #1087, final review: a dense bar the page holds, and a bar too wide for
   // any legible size (the fallback: fewer columns, then fewer bars a row,
