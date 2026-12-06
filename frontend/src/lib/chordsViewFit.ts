@@ -11,8 +11,12 @@
  * half gives a scale more than CHORDS_FIT_HALF_ROW_GAIN times B's: four bars
  * to a row is the look, so it wins a near tie, and clearly larger type wins
  * otherwise (a portrait page with lyrics, 2026-11-29); `preferFullRows` (the
- * phone page) keeps B whenever it fits. When only one fits,
- * it is taken; when neither does, the fallback at the end pages the chart.
+ * phone page and any landscape page, 2026-12-05) keeps B whenever it fits one
+ * page at a legible size, however much larger the half's type, and when the
+ * chart pages it tries B at every column count before the half. When only
+ * one fits one page, it is taken, so the half row is still taken where only
+ * it fits one page (one page beats a page turn); when neither does, the
+ * fallback at the end pages the chart.
  */
 import { paginateBlocks } from './printPagination';
 import { COLUMN_GAP_BASE } from './songbookGeometry';
@@ -46,10 +50,13 @@ export interface ChordsFitInput {
   columnBudget: number;
   /** geometry.columns. */
   maxColumns: number;
-  /** The phone page (Nico, 2026-12-03): the widest row's bar count is kept
-   *  whenever it fits one page at a legible size, however much larger the
-   *  half row's type would be. A row's words run under it, so a bar needs
-   *  only its chords' width, and the bars do not move when Lyrics is switched. */
+  /** The phone page and any landscape page (Nico, 2026-12-03; 2026-12-05): the
+   *  widest row's bar count is kept whenever it fits one page at a legible
+   *  size, however much larger the half row's type would be, and when the chart
+   *  pages it comes before the half row at any column count. Where only the
+   *  half row fits one page, the half row is taken. A row's words run
+   *  under it, so a bar needs only its chords' width, and the bars do not move
+   *  when Lyrics is switched. */
   preferFullRows?: boolean;
 }
 export interface ChordsFit { columns: number; barsPerRow: number; scale: number; onePage: boolean }
@@ -149,8 +156,15 @@ export function chooseChordsFit(raw: ChordsFitInput): ChordsFit {
     scale: floor3(Math.min(1, widthScale(input, columns, barsPerRow)) * CHORDS_FIT_SAFETY),
     onePage: false,
   });
-  for (let columns = columnsTried; columns >= 1; columns--) {
-    for (const barsPerRow of barCandidates) if (legible(columns, barsPerRow)) return paged(columns, barsPerRow);
+  if (raw.preferFullRows) {
+    // The widest row at any column count before the half row at any.
+    for (const barsPerRow of barCandidates) {
+      for (let columns = columnsTried; columns >= 1; columns--) if (legible(columns, barsPerRow)) return paged(columns, barsPerRow);
+    }
+  } else {
+    for (let columns = columnsTried; columns >= 1; columns--) {
+      for (const barsPerRow of barCandidates) if (legible(columns, barsPerRow)) return paged(columns, barsPerRow);
+    }
   }
   // One column: fewer bars a row, halving down to one.
   for (let barsPerRow = Math.ceil(half / 2); barsPerRow < half; barsPerRow = Math.ceil(barsPerRow / 2)) {

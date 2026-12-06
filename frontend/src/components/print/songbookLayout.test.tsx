@@ -9,7 +9,14 @@ import { formatKey } from '@/types/catalog';
 import { buildPrintChart, type PrintChart } from '@/lib/printChartModel';
 import { LETTER_GEOMETRY, type SongbookGeometry } from '@/lib/songbookGeometry';
 import { barlinesShown, type BarlineStyle } from '@/lib/songbookBarlines';
+import { chooseChordsFit } from '@/lib/chordsViewFit';
 import { SongbookSheet, useSongbookLayout, type SongbookLayout } from './songbookLayout';
+
+// A pass-through spy, so a test can read the arguments the hook passes.
+vi.mock('@/lib/chordsViewFit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/chordsViewFit')>();
+  return { ...actual, chooseChordsFit: vi.fn(actual.chooseChordsFit) };
+});
 
 function build(content: string): PrintChart {
   return buildPrintChart(parseChart(content), {
@@ -935,6 +942,30 @@ describe('the square fit (#1087)', () => {
     // Never outside square rows.
     render(<Harness chart={chart} barlineStyle="full" />);
     expect(document.querySelectorAll('.sb-square-lead')).toHaveLength(0);
+  });
+
+  describe('full rows preferred: the phone page and any landscape page', () => {
+    const LANDSCAPE: SongbookGeometry = { pageWidth: 1088, pageHeight: 816, columns: 2 };
+    const PORTRAIT: SongbookGeometry = { pageWidth: 816, pageHeight: 1056, columns: 1 };
+
+    function preferFullRowsFor(geometry: SongbookGeometry, ladder: boolean): boolean | undefined {
+      squareStub(80);
+      vi.mocked(chooseChordsFit).mockClear();
+      render(<Harness chart={longChart(8)} geometry={geometry} ladder={ladder} squareFit />);
+      return vi.mocked(chooseChordsFit).mock.lastCall?.[0].preferFullRows;
+    }
+
+    it('a landscape full-size page prefers full rows', () => {
+      expect(preferFullRowsFor(LANDSCAPE, true)).toBe(true);
+    });
+
+    it('a portrait full-size page does not', () => {
+      expect(preferFullRowsFor(PORTRAIT, true)).toBe(false);
+    });
+
+    it('the phone page (ladder off) does, as before', () => {
+      expect(preferFullRowsFor(PORTRAIT, false)).toBe(true);
+    });
   });
 
   describe('a re-fit on the same mounted hook', () => {

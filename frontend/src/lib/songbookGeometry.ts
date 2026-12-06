@@ -62,6 +62,12 @@ export function contentWidth(g: SongbookGeometry): number {
   return g.pageWidth - pageInset(g).side * 2;
 }
 
+/** A page wider than tall. A square page, or one not measured (not a finite size above zero), is not. */
+export function isLandscapePage(g: SongbookGeometry): boolean {
+  const { pageWidth: w, pageHeight: h } = g;
+  return Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 && w > h;
+}
+
 export function columnWidth(g: SongbookGeometry, scale: number): number {
   return (contentWidth(g) - COLUMN_GAP_BASE * scale * (g.columns - 1)) / g.columns;
 }

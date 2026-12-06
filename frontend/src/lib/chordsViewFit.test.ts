@@ -433,3 +433,35 @@ describe('barSqueezes', () => {
     expect(factors!.slice(0, 19).every((f) => f === 1)).toBe(true);
   });
 });
+
+describe('chooseChordsFit, preferFullRows when the chart pages', () => {
+  // A landscape phone: two columns allowed, 20 four-bar rows never fit one page.
+  const land = { blocks: rows(20, 4, 60), contentWidth: 857.7, columnBudget: 300, maxColumns: 2 };
+
+  it('without it, wide bars take two columns of two bars', () => {
+    expect(chooseChordsFit({ ...land, measureWidth: 200 })).toEqual({ columns: 2, barsPerRow: 2, scale: 0.97, onePage: false });
+  });
+
+  it('with it, wide bars take one column of four bars', () => {
+    expect(chooseChordsFit({ ...land, measureWidth: 200, preferFullRows: true })).toEqual({ columns: 1, barsPerRow: 4, scale: 0.97, onePage: false });
+  });
+
+  it('with it, narrow bars still take two columns of four bars', () => {
+    expect(chooseChordsFit({ ...land, measureWidth: 120, preferFullRows: true })).toEqual({ columns: 2, barsPerRow: 4, scale: 0.835, onePage: false });
+  });
+
+  it('with it, bars too wide for four a row at the floor take the half row', () => {
+    expect(chooseChordsFit({ ...land, measureWidth: 320, preferFullRows: true })).toEqual({ columns: 1, barsPerRow: 2, scale: 0.97, onePage: false });
+  });
+
+  // A landscape tablet page, three columns allowed: four bars a row page this
+  // chart at a legible size, three columns of two fit it on one page. One page
+  // beats a page turn (2026-12-05), so the half row is kept.
+  it('with it, a chart that fits one page only at the half row keeps the one page', () => {
+    const fit = chooseChordsFit({ blocks: rows(16, 4, 60), measureWidth: 180, contentWidth: 1003.1, columnBudget: 630, maxColumns: 3, preferFullRows: true });
+    expect(fit.columns).toBe(3);
+    expect(fit.barsPerRow).toBe(2);
+    expect(fit.onePage).toBe(true);
+    expect(fit.scale).toBeCloseTo(0.844, 2);
+  });
+});

@@ -3,7 +3,7 @@ import {
   LETTER_GEOMETRY, MIN_PAGE_HEIGHT_RATIO, PHONE_PAGE_INSET, SONGBOOK_UNIT_PX, columnWidth, columnsForWidth, contentWidth, otherOrientationViewport,
   PAGE_INDICATOR_BAND_PX, PAGE_INDICATOR_BOTTOM_PX, PAGE_INDICATOR_MAX_HEIGHT_PX, PAGE_INDICATOR_PILL,
   letterboxBelowPage, pageInset, phoneColumns, phoneViewerGeometry, viewerGeometry, withPageIndicatorBand,
-  PRINT_PAGE_INSET, printGeometry, printOrientation,
+  PRINT_PAGE_INSET, printGeometry, printOrientation, isLandscapePage,
 } from './songbookGeometry';
 
 describe('songbookGeometry', () => {
@@ -359,5 +359,15 @@ describe('letterboxBelowPage (#710)', () => {
   it('never goes negative and is zero without a body height', () => {
     expect(letterboxBelowPage(viewerGeometry(834, 1194), 100)).toBe(0);
     expect(letterboxBelowPage(viewerGeometry(834, 1194), undefined)).toBe(0);
+  });
+});
+
+describe('isLandscapePage', () => {
+  it('is true only for a page wider than tall', () => {
+    expect(isLandscapePage({ pageWidth: 1088, pageHeight: 816, columns: 2 })).toBe(true);
+    expect(isLandscapePage({ pageWidth: 816, pageHeight: 1056, columns: 1 })).toBe(false);
+    expect(isLandscapePage({ pageWidth: 800, pageHeight: 800, columns: 1 })).toBe(false);
+    expect(isLandscapePage({ pageWidth: NaN, pageHeight: 800, columns: 1 })).toBe(false);
+    expect(isLandscapePage({ pageWidth: 800, pageHeight: 0, columns: 1 })).toBe(false);
   });
 });
