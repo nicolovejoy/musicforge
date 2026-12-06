@@ -246,7 +246,7 @@ export function GrooveSyncFollower({
   // songKey comment below).
   const resolvedChart = useMemo(
     () => resolveFollowerChart(currentSong, catalog, shelfReady, { pick, uid, publisher }),
-    [currentSong?.title, currentSong?.chartId, currentSong?.version, currentSong?.userHeld, currentSong?.source, currentSong?.view, currentSong?.concertKey, catalog, shelfReady, pick, uid, publisher] // eslint-disable-line react-hooks/exhaustive-deps
+    [currentSong?.title, currentSong?.chartId, currentSong?.version, currentSong?.userHeld, currentSong?.source, currentSong?.view, currentSong?.concertKey, currentSong?.pages, catalog, shelfReady, pick, uid, publisher] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const { form: chordsForm, pending: chordsPending } = useCoreForm(
     resolvedChart?.kind === 'chords' ? resolvedChart.sha256 : null,
