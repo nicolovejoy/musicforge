@@ -38,7 +38,7 @@ describe('SearchOverlay: two uploaded PDFs with one title', () => {
     );
     expect(screen.getAllByText('Wave')).toHaveLength(2);
     expect(screen.getByText('PDF · F · Yours')).toBeTruthy();
-    const second = screen.getByText('PDF · F · B♭ part · Yours');
+    const second = screen.getByText('PDF · G · B♭ part · Yours');
     expect(second).toBeTruthy();
     const duplicateKeyCalls = errors.mock.calls.filter((args) => /same key|unique "key"/i.test(String(args[0])));
     expect(duplicateKeyCalls).toHaveLength(0);

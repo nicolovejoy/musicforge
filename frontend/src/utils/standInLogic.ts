@@ -3,6 +3,7 @@ import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog'
 import { holdingOf } from '@/utils/chartHolding';
 import { uploadedPdfKey } from '@/utils/chartRowPointer';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
+import { pdfKeyInSentence } from '@/utils/pdfKeyLogic';
 import { groupSongs, isOwnVersion, songGroupKey, type Reader, type SongGroup } from '@/utils/songVersionsLogic';
 
 /** The reader's own chart of a song, standing in for a chart they do not hold. Chart import Phase 3, Part B. */
@@ -12,7 +13,8 @@ export interface StandIn {
   via: 'hash' | 'song';
   /** isOwnVersion: 'catalog' for a publisher's chart, a Drive copy of one included. */
   whose: 'own' | 'catalog';
-  /** Concert keys, API form, set only when the stand-in is a PDF with a key, `theirKey` is set, and they differ. */
+  /** Concert keys, API form, set only when the stand-in is a PDF with a key, `theirKey` is set, and they differ.
+   *  Compared in concert; a line names the stand-in by the key on its page (`pdfKeyInSentence`). */
   keys?: { own: string; theirs: string };
 }
 
@@ -51,14 +53,20 @@ export function standInFor(
   return standIn;
 }
 
-/** The follower's line, or null for a hash match. */
+/** The reader's PDF in a line: the key on its page and its part (ruled 2026-12-05); its concert key if that fails. */
+function ownKeyText(entry: SongSummary, concertKey: string): string {
+  return pdfKeyInSentence(entry) ?? formatKey(concertKey);
+}
+
+/** The follower's line, or null for a hash match. Keys are compared in concert; the reader's own PDF is named by the
+ *  key on its page, the leader's key as sent. */
 export function standInLine(s: StandIn, title: string): string | null {
   if (s.via === 'hash') return null;
   if (s.whose === 'catalog') return copy.standIn.catalog.replace('{title}', title);
   if (!s.keys) return copy.standIn.own.replace('{title}', title);
   return copy.standIn.ownKeys
     .replace('{title}', title)
-    .replace('{own}', formatKey(s.keys.own))
+    .replace('{own}', ownKeyText(s.entry, s.keys.own))
     .replace('{theirs}', formatKey(s.keys.theirs));
 }
 
@@ -74,7 +82,7 @@ export function standInRowLine(s: StandIn, itemKey: string | null, rowPdfKey?: s
   const own = pdfOwnKey(s.entry);
   const theirs = itemKey || rowPdfKey;
   if (own && theirs && normalizeKeyToApi(theirs) !== own) {
-    return copy.standIn.rowOwnKeys.replace('{own}', formatKey(own)).replace('{theirs}', formatKey(normalizeKeyToApi(theirs)));
+    return copy.standIn.rowOwnKeys.replace('{own}', ownKeyText(s.entry, own)).replace('{theirs}', formatKey(normalizeKeyToApi(theirs)));
   }
   return copy.standIn.rowOwn;
 }

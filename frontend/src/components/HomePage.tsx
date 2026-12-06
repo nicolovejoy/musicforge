@@ -6,6 +6,7 @@ import type { Setlist } from '@/types/setlist';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 import type { CatalogChanges } from '@/hooks/whatsNewLogic';
 import { formatKey } from '@/types/catalog';
+import { viewedKeyText } from '@/utils/pdfKeyLogic';
 import { isBookBound } from '@/types/setlist';
 import { CatalogSection, type CatalogSectionProps } from './CatalogSection';
 import { useWideLayout } from '@/hooks/useWideLayout';
@@ -398,7 +399,7 @@ export function HomePage({
                     )}
                   </span>
                   <span className="shrink-0 text-[14px] text-ink-muted">
-                    {formatKey(entry.concertKey)}
+                    {viewedKeyText(entry.concertKey, song)}
                     {entry.octaveOffset !== 0 && (
                       <span className="ml-1.5 text-pref">
                         {entry.octaveOffset > 0 ? '+' : ''}

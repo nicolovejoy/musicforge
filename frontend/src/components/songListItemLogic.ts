@@ -1,6 +1,13 @@
 import { formatKey, type SongSummary, type Instrument } from '@/types/catalog';
 import { writtenKey } from '@/utils/writtenKey';
-import copy from '@/content/pdfDetails.json';
+import { pdfKeyLabel } from '@/utils/pdfKeyLogic';
+
+/** "E♭ Major" / "A Minor": a key as it is, with its mode in this list's wording. */
+export function keyWithMode(key: string): string {
+  const isMinor = key.endsWith('m');
+  const base = formatKey(isMinor ? key.slice(0, -1) : key);
+  return isMinor ? `${base} Minor` : `${base} Major`;
+}
 
 // Format key for display based on instrument transposition.
 // #397: writtenKey carries the mode itself, so the split/re-append is only
@@ -13,12 +20,8 @@ export function displayKeyWithMode(concertKey: string, instrument: Instrument): 
   return isMinor ? `${displayBase} Minor` : `${displayBase} Major`;
 }
 
-/** An uploaded PDF's key text for its row: the key (if any) then the written-for label (if not concert),
- *  joined by " · "; null when there is neither. Only for uploaded PDF rows. */
-export function pdfRowKeyLabel(song: SongSummary, instrument: Instrument): string | null {
-  const parts: string[] = [];
-  if (song.default_key) parts.push(displayKeyWithMode(song.default_key, instrument));
-  const writtenFor = song.written_for;
-  if (writtenFor && writtenFor !== 'C') parts.push(copy.rowLabel[writtenFor]);
-  return parts.length > 0 ? parts.join(' · ') : null;
+/** An uploaded PDF's key text for its row: the key on the page (if any), for every reader, then the written-for
+ *  label (if not concert), joined by " · "; null when there is neither. Only for uploaded PDF rows. */
+export function pdfRowKeyLabel(song: SongSummary): string | null {
+  return pdfKeyLabel(song, keyWithMode);
 }
