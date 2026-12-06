@@ -3,7 +3,7 @@ import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog'
 import { holdingOf } from '@/utils/chartHolding';
 import { uploadedPdfKey } from '@/utils/chartRowPointer';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
-import { pdfKeyInSentence } from '@/utils/pdfKeyLogic';
+import { pdfIsTransposingPart, pdfKeyInSentence } from '@/utils/pdfKeyLogic';
 import { groupSongs, isOwnVersion, songGroupKey, type Reader, type SongGroup } from '@/utils/songVersionsLogic';
 
 /** The reader's own chart of a song, standing in for a chart they do not hold. Chart import Phase 3, Part B. */
@@ -58,8 +58,15 @@ function ownKeyText(entry: SongSummary, concertKey: string): string {
   return pdfKeyInSentence(entry) ?? formatKey(concertKey);
 }
 
+/** The other chart's concert key in a line: marked "concert" when the reader's own PDF is a B♭ or E♭ part, so the
+ *  two keys are not read on one base; bare when it is in concert or bass clef. */
+function theirKeyText(entry: SongSummary, concertKey: string): string {
+  const key = formatKey(concertKey);
+  return pdfIsTransposingPart(entry) ? copy.standIn.concertKey.replace('{key}', key) : key;
+}
+
 /** The follower's line, or null for a hash match. Keys are compared in concert; the reader's own PDF is named by the
- *  key on its page, the leader's key as sent. */
+ *  key on its page, the leader's key as sent (marked concert beside a transposing part). */
 export function standInLine(s: StandIn, title: string): string | null {
   if (s.via === 'hash') return null;
   if (s.whose === 'catalog') return copy.standIn.catalog.replace('{title}', title);
@@ -67,7 +74,7 @@ export function standInLine(s: StandIn, title: string): string | null {
   return copy.standIn.ownKeys
     .replace('{title}', title)
     .replace('{own}', ownKeyText(s.entry, s.keys.own))
-    .replace('{theirs}', formatKey(s.keys.theirs));
+    .replace('{theirs}', theirKeyText(s.entry, s.keys.theirs));
 }
 
 /**
@@ -82,7 +89,7 @@ export function standInRowLine(s: StandIn, itemKey: string | null, rowPdfKey?: s
   const own = pdfOwnKey(s.entry);
   const theirs = itemKey || rowPdfKey;
   if (own && theirs && normalizeKeyToApi(theirs) !== own) {
-    return copy.standIn.rowOwnKeys.replace('{own}', ownKeyText(s.entry, own)).replace('{theirs}', formatKey(normalizeKeyToApi(theirs)));
+    return copy.standIn.rowOwnKeys.replace('{own}', ownKeyText(s.entry, own)).replace('{theirs}', theirKeyText(s.entry, normalizeKeyToApi(theirs)));
   }
   return copy.standIn.rowOwn;
 }

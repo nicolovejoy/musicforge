@@ -16,8 +16,7 @@ export function keyWithMode(key: string): string {
 export function displayKeyWithMode(concertKey: string, instrument: Instrument): string {
   const isMinor = concertKey.endsWith('m');
   const baseKey = isMinor ? concertKey.slice(0, -1) : concertKey;
-  const displayBase = formatKey(writtenKey(baseKey, instrument.transposition));
-  return isMinor ? `${displayBase} Minor` : `${displayBase} Major`;
+  return keyWithMode(writtenKey(baseKey, instrument.transposition) + (isMinor ? 'm' : ''));
 }
 
 /** An uploaded PDF's key text for its row: the key on the page (if any), for every reader, then the written-for

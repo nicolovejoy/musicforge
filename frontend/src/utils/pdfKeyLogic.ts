@@ -10,7 +10,7 @@
 
 import copy from '@/content/pdfDetails.json';
 import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
-import { pageKeyOfConcertKey } from './pdfDetailsLogic';
+import { pageKeyOfConcertKey, writtenForParts } from './pdfDetailsLogic';
 
 type PdfKeyRow = Pick<SongSummary, 'default_key' | 'written_for'>;
 
@@ -32,6 +32,11 @@ export function pdfKeyLabel(row: PdfKeyRow, format: (apiKey: string) => string):
   const key = pdfKeyOnThePage(row);
   const parts = [key ? format(key) : null, partLabel(row)].filter((p): p is string => p !== null);
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** Whether the PDF is a B♭ or E♭ part, so the key on its page is not its concert key. Bass clef is concert pitch. */
+export function pdfIsTransposingPart(row: PdfKeyRow): boolean {
+  return writtenForParts(row.written_for).transposition !== 'C';
 }
 
 /** The key on the page inside a sentence: "Am", "Am (B♭ part)"; null when it has no key. */
