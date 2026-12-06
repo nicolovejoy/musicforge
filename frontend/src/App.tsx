@@ -143,7 +143,7 @@ import { allowedParamsForSong } from '@/utils/paramGate';
 import { reportLilypondOpenFailure } from '@/services/lilypondOpenFailureLogic';
 import type { CatalogTempo } from '@/types/renditionCodec';
 import { resolveCatalogEntry } from '@/utils/catalogResolve';
-import { findRowForOpenSong, resolveOpenSongRow } from '@/utils/chartHolding';
+import { findOpenSongRow, findRowForOpenSong, resolveOpenSongRow } from '@/utils/chartHolding';
 import { rowShowsSavedDetails, savedDetailsKey, withSavedDetails, type SavedPdfDetails } from '@/utils/pdfDetailsLogic';
 import { chartVersionOfOpenChart, rowPointer, rowPointerForEntry, rowPointerForOpenChart } from '@/utils/chartRowPointer';
 import type { OpenSource } from './hooks/songViewerReducer';
@@ -512,6 +512,13 @@ function App() {
   // holds a setlist item's override when opened from one.
   const openSongID = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.songID : songViewer.viewer?.songID;
   const openSongTitle = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.songTitle : songViewer.viewer?.songTitle;
+  // One song of a PDF with many songs: its PDF and entry id name it exactly (two songs on one page share a song id).
+  const openCollectionId = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.collectionId : undefined;
+  const openCollectionEntryId = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.collectionEntryId : undefined;
+  const openSongKey = useMemo(
+    () => ({ songID: openSongID, title: openSongTitle, collectionId: openCollectionId, collectionEntryId: openCollectionEntryId }),
+    [openSongID, openSongTitle, openCollectionId, openCollectionEntryId],
+  );
   const openCatalogTempo = useMemo<CatalogTempo | undefined>(() => {
     if (!openSongTitle) return undefined;
     const entry = resolveCatalogEntry(catalog, { songTitle: openSongTitle, songID: openSongID });
@@ -526,8 +533,8 @@ function App() {
   // exact match, and a score standing in opens in the PDF's key (chart import
   // Phase 3, Part B).
   const openPointer = useMemo(
-    () => (openSongTitle ? rowPointerForOpenChart({ songTitle: openSongTitle, songID: openSongID }, catalog) : undefined),
-    [catalog, openSongID, openSongTitle],
+    () => (openSongTitle ? rowPointerForOpenChart({ ...openSongKey, songTitle: openSongTitle }, catalog) : undefined),
+    [catalog, openSongKey, openSongTitle],
   );
   const openChartId = openPointer?.chartId;
   const openPdfSha256 = openPointer?.pdfSha256;
@@ -537,8 +544,8 @@ function App() {
   // leader broadcasts it with the id, so a follower can tell when their copy
   // differs (#683). One lookup for both viewers, so they cannot drift.
   const openChartVersion = useMemo(
-    () => (openSongTitle ? chartVersionOfOpenChart({ songTitle: openSongTitle, songID: openSongID }, catalog) : undefined),
-    [catalog, openSongID, openSongTitle],
+    () => (openSongTitle ? chartVersionOfOpenChart({ ...openSongKey, songTitle: openSongTitle }, catalog) : undefined),
+    [catalog, openSongKey, openSongTitle],
   );
 
   // #1087: the chords view of the open LilyPond chart. Its form file is fetched
@@ -566,19 +573,19 @@ function App() {
   // the same entry; a Groove Sync leader shares the chart as that hosted song.
   // Found under the hosted id too: the switch dropped that row (Task 3.4).
   const openHostedTwin = useMemo(
-    () => findRowForOpenSong(catalog, openSongID, openSongTitle)?.hosted_twin,
-    [catalog, openSongID, openSongTitle],
+    () => findOpenSongRow(catalog, openSongKey)?.hosted_twin,
+    [catalog, openSongKey],
   );
-  // Chart import Phase 1: the shelf row of the open chart; an uploaded PDF's is what Edit details edits.
+  // Chart import Phase 1: the shelf row of the open chart.
   const openEntry = useMemo(
-    () => findRowForOpenSong(catalog, openSongID, openSongTitle),
-    [catalog, openSongID, openSongTitle],
+    () => findOpenSongRow(catalog, openSongKey),
+    [catalog, openSongKey],
   );
-  // The row Edit details and Delete act on: two songs of a PDF on one page share a song id, so
-  // they are told apart by title; when they cannot be, neither action is offered.
+  // The row Edit details and Delete act on: a song of a PDF with many songs by its entry id (none once
+  // that entry has left the shelf), else told apart by title; when it cannot be, neither action is offered.
   const actionEntry = useMemo(
-    () => resolveOpenSongRow(catalog, openSongID, openSongTitle),
-    [catalog, openSongID, openSongTitle],
+    () => resolveOpenSongRow(catalog, openSongKey),
+    [catalog, openSongKey],
   );
 
   // #718: may the open chart be deleted, and how? One plan for both viewers;

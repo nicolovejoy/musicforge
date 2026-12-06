@@ -337,3 +337,55 @@ describe('App: two songs of a PDF on one page', () => {
     expect((screen.getByLabelText('Composer') as HTMLInputElement).value).toBe('');
   });
 });
+
+// Review fix F3/F4: the open song is found by its PDF and entry id (carried in its PdfMetadata), never by song id alone.
+describe('App: the open song of a PDF with many songs is found by its entry id', () => {
+  const FIRST = { ...ENTRY_ROW, title: 'First', song_id: 'drv:abc#p5-5', pdf_pages: { first: 5, last: 5 }, collection_entry_id: 'e1', chart_id: 'nico/first' } as SongSummary;
+  const SECOND = { ...FIRST, title: 'Second', collection_entry_id: 'e2', chart_id: 'nico/second' } as SongSummary;
+  const onEntry = (title: string, entryId?: string) => ({
+    ...uploadedViewer({ songID: 'drv:abc#p5-5', songTitle: title, ...(entryId ? { collectionId: 'abc', collectionEntryId: entryId } : {}) }),
+    rendition: { title, concertKey: 'f', octaveOffset: 0 },
+  });
+  const pdfChartId = () => (h.pdfProps as { chartId?: string }).chartId;
+  beforeEach(() => {
+    h.catalog = [FIRST, SECOND];
+    h.store = {
+      updatePdfDetails: vi.fn(async () => ({ id: 'abc', title: 'x', format: 'pdf-upload' })),
+      updateCollectionEntry: vi.fn(async () => ({ id: 'abc', title: 'Standards Vol 1', entries: [] })),
+    };
+  });
+
+  it('open on the first song, removed on another device: the second song alone on the page is never offered for Delete or Edit details', () => {
+    h.catalog = [SECOND];
+    h.viewer = onEntry('First', 'e1');
+    render(ui());
+    expect(h.deleteArgs!.plan).toBeNull();
+    expect(pdf().onEditDetails).toBeUndefined();
+    expect(pdfChartId()).toBeUndefined();
+  });
+
+  it('the same with no entry id in the metadata: the title does not match, so nothing is offered', () => {
+    h.catalog = [SECOND];
+    h.viewer = onEntry('First');
+    render(ui());
+    expect(h.deleteArgs!.plan).toBeNull();
+    expect(pdf().onEditDetails).toBeUndefined();
+  });
+
+  it('the second song\'s Add to setlist and Groove Sync share carry the second song\'s chart id, by entry id or by title', () => {
+    h.viewer = onEntry('Second', 'e2');
+    const { unmount } = render(ui());
+    expect(pdfChartId()).toBe('nico/second');
+    unmount();
+    h.viewer = onEntry('Second');
+    render(ui());
+    expect(pdfChartId()).toBe('nico/second');
+  });
+
+  it('after a retitle, before the Drive re-list: Delete and Edit details still act on the song\'s entry', () => {
+    h.viewer = onEntry('Second (live)', 'e2');
+    render(ui());
+    expect(h.deleteArgs!.plan).toMatchObject({ kind: 'collectionEntry', collectionId: 'abc', entryId: 'e2' });
+    expect(pdf().onEditDetails).toBeDefined();
+  });
+});

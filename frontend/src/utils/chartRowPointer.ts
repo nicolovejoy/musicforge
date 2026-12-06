@@ -11,7 +11,7 @@
 import { isCollectionEntry, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
 import { formatPageRange, type WrittenRowPointer } from '@/types/chartRef';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
-import { findRowForOpenSong } from './chartHolding';
+import { findOpenSongRow } from './chartHolding';
 
 export function rowPointer(fields: { songTitle: string; songID?: string | null; chartId?: string | null; pdfSha256?: string | null; pdfKey?: string | null; pdfPages?: string | null }): WrittenRowPointer {
   return {
@@ -48,17 +48,33 @@ export function rowPointerForEntry(entry: SongSummary, songTitle: string = entry
   return rowPointer({ songTitle, songID: entry.song_id, chartId: entry.chart_id, pdfSha256: pdfSha256Of(entry), pdfKey: uploadedPdfKey(entry), pdfPages: pdfPagesOf(entry) });
 }
 
+/** What a viewer knows of its open chart. A song of a PDF with many songs also knows its PDF and entry id. */
+export interface OpenChart {
+  songTitle: string;
+  songID?: string | null;
+  collectionId?: string;
+  collectionEntryId?: string;
+}
+
+function openEntry(open: OpenChart, shelf: readonly SongSummary[]): SongSummary | undefined {
+  return findOpenSongRow(shelf, {
+    songID: open.songID, title: open.songTitle, collectionId: open.collectionId, collectionEntryId: open.collectionEntryId,
+  });
+}
+
 /**
  * From a chart open in a viewer, which knows its title and songID but not the
  * shelf. The chart id comes only from the entry that songID names, never from
  * a same-titled one; on the render switch that is the Drive row standing in
- * for a dropped hosted row (findRowForOpenSong).
+ * for a dropped hosted row (findRowForOpenSong). A song of a PDF with many
+ * songs takes it from its own entry (findOpenSongRow): two songs on one page
+ * share a song id, and one gone from the shelf lends no other its fields.
  */
 export function rowPointerForOpenChart(
-  open: { songTitle: string; songID?: string | null },
+  open: OpenChart,
   shelf: readonly SongSummary[],
 ): WrittenRowPointer {
-  const entry = findRowForOpenSong(shelf, open.songID, open.songTitle);
+  const entry = openEntry(open, shelf);
   return rowPointer({ songTitle: open.songTitle, songID: open.songID, chartId: entry?.chart_id, pdfSha256: pdfSha256Of(entry), pdfKey: uploadedPdfKey(entry), pdfPages: pdfPagesOf(entry) });
 }
 
@@ -69,9 +85,9 @@ export function rowPointerForOpenChart(
  * chart id (#683). Undefined with no songID, no entry or no version.
  */
 export function chartVersionOfOpenChart(
-  open: { songTitle: string; songID?: string | null },
+  open: OpenChart,
   shelf: readonly SongSummary[],
 ): string | undefined {
-  const entry = findRowForOpenSong(shelf, open.songID, open.songTitle);
+  const entry = openEntry(open, shelf);
   return entry?.chart_sha256 || undefined;
 }

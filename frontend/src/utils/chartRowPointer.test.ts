@@ -164,6 +164,23 @@ describe('pdfPages: a setlist row of one song in a PDF with many songs stores it
     expect(rowPointerForOpenChart({ songTitle: 'Wave', songID: 'drv:abc#p7-12' }, [plainPdf, waveEntry])).toMatchObject({ pdfSha256: 'h', pdfPages: '7-12' });
     expect(rowPointerForOpenChart({ songTitle: 'Scan', songID: 'drv:p1' }, [plainPdf, waveEntry])).not.toHaveProperty('pdfPages');
   });
+
+  describe('two songs on one page share a song id: the second song writes its own chart id', () => {
+    const page5 = (title: string, entryId: string) => s({
+      title, song_id: 'drv:abc#p5-5', format: 'pdf-upload', pdf_file_id: 'abc', chart_id: `nico/${title.toLowerCase()}`,
+      chart_sha256: 'h', default_key: '', pdf_pages: { first: 5, last: 5 }, collection_id: 'abc', collection_entry_id: entryId,
+    });
+    const shelf = [page5('First', 'e1'), page5('Second', 'e2')];
+    it('by entry id, or by title with none', () => {
+      expect(rowPointerForOpenChart({ songTitle: 'Second', songID: 'drv:abc#p5-5', collectionId: 'abc', collectionEntryId: 'e2' }, shelf).chartId).toBe('nico/second');
+      expect(rowPointerForOpenChart({ songTitle: 'Second', songID: 'drv:abc#p5-5' }, shelf).chartId).toBe('nico/second');
+      expect(chartVersionOfOpenChart({ songTitle: 'Second', songID: 'drv:abc#p5-5', collectionId: 'abc', collectionEntryId: 'e2' }, shelf)).toBe('h');
+    });
+    it('an entry gone from the shelf lends no other song its chart id', () => {
+      expect(rowPointerForOpenChart({ songTitle: 'First', songID: 'drv:abc#p5-5', collectionId: 'abc', collectionEntryId: 'e1' }, [shelf[1]]))
+        .toEqual({ songTitle: 'First', songID: 'drv:abc#p5-5' });
+    });
+  });
 });
 
 describe('WrittenRowPointer: the single-writer rule as a type', () => {
