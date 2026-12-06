@@ -35,6 +35,39 @@ export function driveSongId(fileId: string): string {
   return `${DRIVE_SONG_ID_PREFIX}${fileId}`;
 }
 
+/** Pages of one PDF, 1-based and inclusive (`first <= last`). One song of a collection file is one range. */
+export interface PageRange { first: number; last: number }
+
+/** `{ first: 12, last: 13 }` → `12-13`. */
+export function formatPageRange(r: PageRange): string {
+  return `${r.first}-${r.last}`;
+}
+
+/** `12-13` → a range; anything that is not two whole page numbers in order → null. */
+export function parsePageRange(text: string | null | undefined): PageRange | null {
+  if (typeof text !== 'string') return null;
+  const m = /^([1-9]\d*)-([1-9]\d*)$/.exec(text);
+  if (!m) return null;
+  const first = Number(m[1]);
+  const last = Number(m[2]);
+  return first <= last ? { first, last } : null;
+}
+
+/** The song id of one entry of a collection file: `drv:<file id>#p<first>-<last>`. */
+export function collectionEntrySongId(fileId: string, r: PageRange): string {
+  return `${driveSongId(fileId)}${DRIVE_RENDITION_SEPARATOR}p${formatPageRange(r)}`;
+}
+
+/** `drv:abc#p3-5` → its range. A bare file id, a rendition id (`drv:abc#Wave`) or anything else → null. */
+export function pageRangeOfSongId(songID: string | null | undefined): PageRange | null {
+  if (!isDriveSongId(songID)) return null;
+  const rest = songID.slice(DRIVE_SONG_ID_PREFIX.length);
+  const at = rest.indexOf(DRIVE_RENDITION_SEPARATOR);
+  if (at < 0) return null;
+  const suffix = rest.slice(at + 1);
+  return suffix.startsWith('p') ? parsePageRange(suffix.slice(1)) : null;
+}
+
 /** `eric/all-of-me` → `eric`. */
 export function chartPublisher(chartId: string): string {
   const slash = chartId.indexOf('/');
@@ -66,8 +99,8 @@ export type ChartRef =
   | { kind: 'chart'; chartId: string; title: string; songID?: string }
   /** A hosted catalog chart, by catalog id. */
   | { kind: 'catalog'; songID: string; title: string }
-  /** A file in the row writer's Drive. Held only by whoever has that file. */
-  | { kind: 'drive'; fileId: string; title: string }
+  /** A file in the row writer's Drive. Held only by whoever has that file. `pages` names one song of a collection file. */
+  | { kind: 'drive'; fileId: string; title: string; pages?: PageRange }
   /** Title only: rows written before ids, compositions. */
   | { kind: 'title'; title: string };
 
@@ -76,7 +109,10 @@ export function refFromRow(row: RowPointer): ChartRef {
   const songID = row.songID || undefined;
   if (row.chartId) return { kind: 'chart', chartId: row.chartId, title, ...(songID ? { songID } : {}) };
   const fileId = driveFileIdOf(songID);
-  if (fileId !== null) return { kind: 'drive', fileId, title };
+  if (fileId !== null) {
+    const pages = pageRangeOfSongId(songID);
+    return { kind: 'drive', fileId, title, ...(pages ? { pages } : {}) };
+  }
   if (songID) return { kind: 'catalog', songID, title };
   return { kind: 'title', title };
 }

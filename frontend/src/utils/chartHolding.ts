@@ -6,7 +6,7 @@
 import type { StoredChart, StoredFormat } from '@/storage/driveTypes';
 import { isBarstockSong, isDriveLilypondSong, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
 import {
-  chartPublisher, driveFileIdOf, driveSongId, refFromRow,
+  chartPublisher, collectionEntrySongId, driveFileIdOf, driveSongId, refFromRow,
   type ChartForm, type ChartRef, type HoldingStore, type RowPointer,
 } from '@/types/chartRef';
 
@@ -140,6 +140,12 @@ export function findShelfEntry(ref: ChartRef, shelf: readonly SongSummary[]): So
       return findRowForOpenSong(shelf, ref.songID, ref.title)
         ?? shelf.find((s) => s.title === ref.title);
     case 'drive': {
+      // One entry of a collection file: that range of that file, nothing
+      // else. Another range is another chart, so no title fallback.
+      if (ref.pages) {
+        const entryId = collectionEntrySongId(ref.fileId, ref.pages);
+        return shelf.find((s) => s.song_id === entryId);
+      }
       // One file can stand behind two rows only in an old cached catalog or
       // a saved `drv:<file>#<title>` id: the row's title picks between them,
       // else the file's own row. A tiebreak, not a lookup.

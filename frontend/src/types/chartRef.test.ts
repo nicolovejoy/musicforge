@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chartPublisher, driveFileIdOf, driveSongId, isDriveSongId, refFromRow } from './chartRef';
+import { chartPublisher, collectionEntrySongId, driveFileIdOf, driveSongId, formatPageRange, isDriveSongId, pageRangeOfSongId, parsePageRange, refFromRow } from './chartRef';
 
 describe('drv: song ids', () => {
   it('recognises, builds and parses a Drive song id', () => {
@@ -59,5 +59,24 @@ describe('refFromRow: the first shape that matches', () => {
   });
   it('a bare "drv:" is a Drive ref with an empty file id (it can never match a file)', () => {
     expect(refFromRow({ songTitle: 'Blue', songID: 'drv:' })).toEqual({ kind: 'drive', fileId: '', title: 'Blue' });
+  });
+});
+
+describe('page ranges', () => {
+  it('formats and parses', () => {
+    expect(formatPageRange({ first: 12, last: 13 })).toBe('12-13');
+    expect(parsePageRange('12-13')).toEqual({ first: 12, last: 13 });
+    expect(parsePageRange('7-7')).toEqual({ first: 7, last: 7 });
+    for (const bad of ['13-12', '0-3', 'p1-2', '1-', '', null, undefined, '1.5-2']) expect(parsePageRange(bad)).toBeNull();
+  });
+  it('builds and reads an entry song id', () => {
+    expect(collectionEntrySongId('abc', { first: 3, last: 5 })).toBe('drv:abc#p3-5');
+    expect(pageRangeOfSongId('drv:abc#p3-5')).toEqual({ first: 3, last: 5 });
+    expect(driveFileIdOf('drv:abc#p3-5')).toBe('abc');
+    for (const id of ['drv:abc#Wave', 'drv:abc', 'id-1', 'drv:abc#p3-5x', 'drv:abc#p5-3', null]) expect(pageRangeOfSongId(id)).toBeNull();
+  });
+  it('a row naming an entry gives a drive ref with its pages; a legacy rendition id does not', () => {
+    expect(refFromRow({ songTitle: 'Wave', songID: 'drv:abc#p3-5' })).toEqual({ kind: 'drive', fileId: 'abc', title: 'Wave', pages: { first: 3, last: 5 } });
+    expect(refFromRow({ songTitle: 'Wave', songID: 'drv:abc#Wave' })).toEqual({ kind: 'drive', fileId: 'abc', title: 'Wave' });
   });
 });

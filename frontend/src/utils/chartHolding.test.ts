@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SongSummary } from '@/types/catalog';
-import { refFromRow } from '@/types/chartRef';
+import { collectionEntrySongId, refFromRow } from '@/types/chartRef';
 import { findRowForOpenSong, findShelfEntry, formOfStoredFormat, holdingOf, holdingOfStoredChart, resolveChart, resolveRow } from './chartHolding';
 import type { StoredChart } from '@/storage/driveTypes';
 import { mergeCatalog } from '@/storage/catalogMergeLogic';
@@ -236,5 +236,16 @@ describe('one Core hosted as two rows (saved items from before the catalog made 
       expect(findShelfEntry(refFromRow(chartItem), offSwitch)).toBe(driveF);
       expect(findShelfEntry(refFromRow({ songTitle: 'My renamed copy', songID: 'drv:f1' }), offSwitch)).toBe(driveF);
     });
+  });
+});
+
+describe('a collection file: one PDF, several page-range entries', () => {
+  const entry = (title: string, first: number, last: number) =>
+    s({ title, song_id: collectionEntrySongId('abc', { first, last }), format: 'pdf-upload', pdf_file_id: 'abc' });
+  const collectionShelf = [entry('Autumn Leaves', 1, 2), entry('Wave', 3, 5), entry('Wave', 6, 6)];
+
+  it('a drive ref with pages finds that entry and no other', () => {
+    expect(findShelfEntry({ kind: 'drive', fileId: 'abc', title: 'Wave', pages: { first: 6, last: 6 } }, collectionShelf)?.song_id).toBe('drv:abc#p6-6');
+    expect(findShelfEntry({ kind: 'drive', fileId: 'abc', title: 'Wave', pages: { first: 7, last: 8 } }, collectionShelf)).toBeUndefined();
   });
 });
