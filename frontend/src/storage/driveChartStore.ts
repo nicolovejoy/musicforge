@@ -1,18 +1,22 @@
 import type { DriveClient } from './driveClient';
-import { MF_FOLDER_NAME, type StoredChart, type StoredDraft, type StoredSource } from './driveTypes';
+import { MF_FOLDER_NAME, type CollectionEntry, type StoredChart, type StoredCollection, type StoredDraft, type StoredSource } from './driveTypes';
 import {
   rootFolderQuery, kindQuery, metaToChart, metaToDraft, chartFileName, draftFileName, chartAppProperties, draftAppProperties,
   fitAppPropertyValue, pdfUploadAppProperties, pdfDetailsProperties, sourceQuery, sourceAppProperties, metaToSource, sourceMimeType,
+  collectionAppProperties, contentsAppProperties, contentsFileName, contentsOf, metaToCollectionHead,
 } from './driveFileLogic';
 import {
-  chartTitleKey, DuplicateTitleError, findDuplicateTitle, findPdfClash, importedDefaultKey, liveSources, mintUploadChartId, type ChartStore,
+  chartTitleKey, DuplicateCollectionError, DuplicateTitleError, findCollectionBySha, findDuplicateTitle, findPdfClash, importedDefaultKey,
+  liveSources, mintUploadChartId, newCollectionEntries, withEntryDetails, withoutEntry, type ChartStore,
 } from './chartStore';
+import { parseContents, serializeContents } from './collectionLogic';
 import { parseHeaderFields } from '@/lib/chartParser';
 import { addTombstone, filterTombstoned, pruneTombstones, readTombstones, writeTombstones, type Tombstones } from './driveTombstoneLogic';
 import { mergeRoots, pickWriteRoot, readRootIds } from './driveRootLogic';
 
 const TEXT = 'text/plain; charset=UTF-8';
 const PDF = 'application/pdf';
+const JSON_TYPE = 'application/json';
 
 /** #556: how long to wait before a second root lookup. Drive's index lags a create by seconds. */
 const ROOT_RETRY_MS = 1200;
@@ -142,11 +146,121 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
     }
   }
 
+  // Contents files are cached as chart text is (#476): by (id, modifiedTime).
+  const contentsCache = new Map<string, { updatedAt: string; text: string }>();
+
+  async function contentsText(c: { id: string; updatedAt: string }): Promise<string> {
+    const hit = contentsCache.get(c.id);
+    if (hit && c.updatedAt && hit.updatedAt === c.updatedAt) return hit.text;
+    const text = await client.getText(c.id);
+    contentsCache.set(c.id, { updatedAt: c.updatedAt, text });
+    return text;
+  }
+
+  async function listContentsMetas(ids: readonly string[]) {
+    const metas = await client.list(kindQuery(ids, 'collectionContents'));
+    return dropTombstoned(metas.map(contentsOf).filter((c): c is NonNullable<ReturnType<typeof contentsOf>> => c !== null));
+  }
+
+  /**
+   * Every PDF with many songs joined to its contents file. A PDF with no
+   * contents file is left out (one may be mid-save); one whose contents file
+   * does not parse is left out with a warning, and the rest still list.
+   */
+  async function listCollectionsNow(): Promise<StoredCollection[]> {
+    const ids = await readRoots();
+    const [pdfMetas, contents] = await Promise.all([client.list(kindQuery(ids, 'collection')), listContentsMetas(ids)]);
+    const heads = dropTombstoned(pdfMetas.map(metaToCollectionHead).filter((h): h is NonNullable<typeof h> => h !== null));
+    const contentsByPdf = new Map(contents.map((c) => [c.collectionId, c]));
+    const listed = await Promise.all(heads.map(async (head): Promise<StoredCollection | null> => {
+      const file = contentsByPdf.get(head.id);
+      if (!file) return null;
+      const parsed = parseContents(await contentsText(file));
+      if (!parsed) {
+        console.warn('A PDF with many songs was skipped: its contents file could not be read.', head.id);
+        return null;
+      }
+      return {
+        ...head,
+        ...(!head.sha256 && parsed.sha256 ? { sha256: parsed.sha256 } : {}),
+        ...(!head.pages && parsed.pages ? { pages: parsed.pages } : {}),
+        contentsId: file.id, entries: parsed.entries, nextEntry: parsed.nextEntry,
+      };
+    }));
+    return listed.filter((c): c is StoredCollection => c !== null);
+  }
+
+  async function findCollection(id: string): Promise<StoredCollection> {
+    const c = (await listCollectionsNow()).find((x) => x.id === id);
+    if (!c) throw new Error('not found');
+    return c;
+  }
+
+  /** Writes the whole contents file with these entries, and keeps the cache in step. */
+  async function writeEntries(c: StoredCollection, entries: CollectionEntry[]): Promise<StoredCollection> {
+    const next = { ...c, entries };
+    const text = serializeContents(next);
+    const meta = await client.updateContent(c.contentsId, text, JSON_TYPE);
+    contentsCache.set(c.contentsId, { updatedAt: meta.modifiedTime ?? '', text });
+    return next;
+  }
+
+  async function deleteCollectionNow(collectionId: string): Promise<void> {
+    await trash(collectionId);
+    const contents = (await listContentsMetas(await readRoots())).filter((c) => c.collectionId === collectionId);
+    for (const c of contents) { contentsCache.delete(c.id); await trash(c.id); }
+  }
+
   return {
     async listCharts() {
       const charts = await listChartMetas();
       return Promise.all(charts.map(async (c) => (c.format === 'barstock' ? { ...c, content: await textFor(c) } : c)));
     },
+
+    listCollections: () => listCollectionsNow(),
+
+    async saveCollection(input) {
+      const [charts, collections] = await Promise.all([listChartMetas(), listCollectionsNow()]);
+      const held = findCollectionBySha(collections, input.sha256);
+      if (held) throw new DuplicateCollectionError(held.title);
+      const { entries, nextEntry } = newCollectionEntries(input, charts, collections);
+      const parent = await folder();
+      const pdfMeta = await client.createFile(
+        { name: chartFileName(input.title, 'pdf-upload'), parents: [parent], appProperties: collectionAppProperties(input.title, input) },
+        input.file, PDF,
+      );
+      const head = metaToCollectionHead(pdfMeta)!;
+      const text = serializeContents({ sha256: head.sha256, pages: head.pages, entries, nextEntry });
+      let contentsMeta;
+      try {
+        contentsMeta = await client.createFile(
+          { name: contentsFileName(input.title), parents: [parent], appProperties: contentsAppProperties(pdfMeta.id) },
+          text, JSON_TYPE,
+        );
+      } catch (e) {
+        // Nothing half-saved: a PDF with no contents file is not left behind.
+        try { await trash(pdfMeta.id); } catch (trashErr) {
+          console.warn('A PDF with many songs whose contents file failed could not be trashed:', trashErr);
+        }
+        throw e;
+      }
+      contentsCache.set(contentsMeta.id, { updatedAt: contentsMeta.modifiedTime ?? '', text });
+      return { ...head, contentsId: contentsMeta.id, entries, nextEntry };
+    },
+
+    async updateCollectionEntry(collectionId, entryId, details) {
+      const c = await findCollection(collectionId);
+      return writeEntries(c, withEntryDetails(c.entries, entryId, details));
+    },
+
+    async removeCollectionEntry(collectionId, entryId) {
+      const c = await findCollection(collectionId);
+      const entries = withoutEntry(c.entries, entryId);
+      if (entries.length === 0) { await deleteCollectionNow(collectionId); return null; }
+      return writeEntries(c, entries);
+    },
+
+    deleteCollection: (collectionId) => deleteCollectionNow(collectionId),
 
     async saveBarstockChart(title, content, existingId) {
       const charts = await listChartMetas();

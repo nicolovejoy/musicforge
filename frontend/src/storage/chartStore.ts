@@ -1,4 +1,7 @@
-import type { ChartIdentity, PdfDetails, StoredChart, StoredDraft, StoredCatalogStatus, StoredFormat, StoredSource } from './driveTypes';
+import type {
+  ChartIdentity, CollectionEntry, PdfDetails, StoredChart, StoredCollection, StoredDraft, StoredCatalogStatus, StoredFormat, StoredSource,
+} from './driveTypes';
+import { entryIds } from './collectionLogic';
 import { parseHeaderFields } from '@/lib/chartParser';
 import { extractRefrainKey } from '@/utils/lilypondRender';
 import { isCanonicalChartId, mintChartId } from '@/utils/bundleManifest';
@@ -68,8 +71,100 @@ export function liveSources(sources: readonly StoredSource[], charts: readonly S
   return sources.filter((s) => ids.has(s.sourceOf));
 }
 
+/** A PDF with many songs to save: the PDF's bytes and the songs it holds as page ranges. */
+export interface CollectionSaveInput {
+  title: string;
+  file: Blob;
+  sha256?: string;                       // of the PDF's bytes; a second save of the same hash is refused
+  pages?: number;
+  writtenFor: WrittenFor;                // every entry takes it
+  entries: readonly { title: string; first: number; last: number; key?: string }[]; // key: concert, API form
+  publisherSlug?: string;                // chart ids are minted when present and valid
+  takenChartIds?: ReadonlySet<string>;   // ids the shelf shows; the store adds its own listing's
+}
+
+/** A second save of a PDF with many songs whose bytes (sha256) are already held as one. */
+export class DuplicateCollectionError extends Error {
+  readonly title: string;
+  constructor(title: string) {
+    super(`You already have this PDF: ${title}`);
+    this.name = 'DuplicateCollectionError'; this.title = title;
+  }
+}
+
+/**
+ * The entries of a new collection, ids `e1`, `e2`, ... in order. A chart id is
+ * minted per entry when the slug is valid, past `takenChartIds`, the listed
+ * charts' ids, every listed collection's entry ids and the entries before it.
+ */
+export function newCollectionEntries(
+  input: CollectionSaveInput, charts: readonly StoredChart[], collections: readonly StoredCollection[],
+): Pick<StoredCollection, 'entries' | 'nextEntry'> {
+  const slug = input.publisherSlug;
+  const minting = !!slug && isCanonicalChartId(`${slug}/x`);
+  const taken = new Set<string>(input.takenChartIds);
+  for (const c of charts) if (c.chartId) taken.add(c.chartId);
+  for (const col of collections) for (const e of col.entries) if (e.chartId) taken.add(e.chartId);
+  const { ids, nextEntry } = entryIds(1, input.entries.length);
+  const entries = input.entries.map((e, i): CollectionEntry => {
+    const chartId = minting ? mintChartId(slug!, e.title, taken) : undefined;
+    if (chartId) taken.add(chartId);
+    return {
+      id: ids[i], title: e.title.trim(), first: e.first, last: e.last, // trimmed, as parseContents reads it back
+      ...(chartId ? { chartId } : {}),
+      ...(e.key ? { key: e.key } : {}),
+      writtenFor: input.writtenFor,
+    };
+  });
+  return { entries, nextEntry };
+}
+
+/** The held collection with these bytes, if any (none without a hash). */
+export function findCollectionBySha(collections: readonly StoredCollection[], sha256: string | undefined): StoredCollection | undefined {
+  return sha256 ? collections.find((c) => c.sha256 === sha256) : undefined;
+}
+
+/**
+ * The entries with one entry's details replaced: title, and the three details,
+ * absent ones cleared (the composer trimmed). Its id, pages and chart id stay.
+ * Throws 'not found' for an unknown entry.
+ */
+export function withEntryDetails(
+  entries: readonly CollectionEntry[], entryId: string, details: PdfDetails & { title: string },
+): CollectionEntry[] {
+  if (!entries.some((e) => e.id === entryId)) throw new Error('not found');
+  const composer = details.composer?.trim();
+  return entries.map((e) => (e.id !== entryId ? e : {
+    id: e.id, title: details.title.trim(), first: e.first, last: e.last,
+    ...(e.chartId ? { chartId: e.chartId } : {}),
+    ...(composer ? { composer } : {}),
+    ...(details.key ? { key: details.key } : {}),
+    ...(details.writtenFor ? { writtenFor: details.writtenFor } : {}),
+  }));
+}
+
+/** The entries without one. Throws 'not found' for an unknown entry. */
+export function withoutEntry(entries: readonly CollectionEntry[], entryId: string): CollectionEntry[] {
+  if (!entries.some((e) => e.id === entryId)) throw new Error('not found');
+  return entries.filter((e) => e.id !== entryId);
+}
+
 export interface ChartStore {
   listCharts(): Promise<StoredChart[]>;
+  /** Every PDF with many songs, with its entries. Never in `listCharts`. */
+  listCollections(): Promise<StoredCollection[]>;
+  /**
+   * Save a PDF with many songs and its contents file. A hash already held as a
+   * collection is refused with `DuplicateCollectionError`, writing nothing. If
+   * the contents file cannot be saved the PDF is removed and the save fails.
+   */
+  saveCollection(input: CollectionSaveInput): Promise<StoredCollection>;
+  /** Replace one entry's title and details (absent ones cleared); its pages and chart id stay. */
+  updateCollectionEntry(collectionId: string, entryId: string, details: PdfDetails & { title: string }): Promise<StoredCollection>;
+  /** Remove one entry. Null: that was the last entry, and the PDF and its contents file are gone. */
+  removeCollectionEntry(collectionId: string, entryId: string): Promise<StoredCollection | null>;
+  /** Remove the PDF, then its contents file. */
+  deleteCollection(collectionId: string): Promise<void>;
   saveBarstockChart(title: string, content: string, existingId?: string): Promise<StoredChart>;
   /**
    * Save an imported score as a new BarStock chart, under `saveBarstockChart`'s
@@ -201,6 +296,7 @@ export class InMemoryChartStore implements ChartStore {
   private blobs = new Map<string, Blob>();
   private bytes = new Map<string, Uint8Array>();
   private sources: StoredSource[] = []; // metadata only: nothing reads a source's bytes back
+  private collections: StoredCollection[] = []; // a collection's PDF is in `blobs` under its id
   private sourceSaveFails = false;
   private seq = 0;
   constructor(seed?: { charts?: StoredChart[]; drafts?: StoredDraft[] }) {
@@ -210,6 +306,45 @@ export class InMemoryChartStore implements ChartStore {
   private nextId() { return `mem-${++this.seq}`; }
   private now() { return new Date().toISOString(); }
   async listCharts() { return [...this.charts]; }
+  private copyCollection(c: StoredCollection): StoredCollection {
+    return { ...c, entries: c.entries.map((e) => ({ ...e })) };
+  }
+  private findCollection(id: string): StoredCollection {
+    const c = this.collections.find((x) => x.id === id);
+    if (!c) throw new Error('not found');
+    return c;
+  }
+  async listCollections() { return this.collections.map((c) => this.copyCollection(c)); }
+  async saveCollection(input: CollectionSaveInput) {
+    const held = findCollectionBySha(this.collections, input.sha256);
+    if (held) throw new DuplicateCollectionError(held.title);
+    const { entries, nextEntry } = newCollectionEntries(input, this.charts, this.collections);
+    const collection: StoredCollection = {
+      id: this.nextId(), title: input.title,
+      ...(input.sha256 ? { sha256: input.sha256 } : {}),
+      ...(input.pages !== undefined && Number.isInteger(input.pages) && input.pages > 0 ? { pages: input.pages } : {}),
+      contentsId: this.nextId(), entries, nextEntry, createdAt: this.now(), updatedAt: this.now(),
+    };
+    this.collections.push(collection); this.blobs.set(collection.id, input.file);
+    return this.copyCollection(collection);
+  }
+  async updateCollectionEntry(collectionId: string, entryId: string, details: PdfDetails & { title: string }) {
+    const c = this.findCollection(collectionId);
+    c.entries = withEntryDetails(c.entries, entryId, details);
+    return this.copyCollection(c);
+  }
+  async removeCollectionEntry(collectionId: string, entryId: string) {
+    const c = this.findCollection(collectionId);
+    const entries = withoutEntry(c.entries, entryId);
+    if (entries.length === 0) { await this.deleteCollection(collectionId); return null; }
+    c.entries = entries;
+    return this.copyCollection(c);
+  }
+  async deleteCollection(collectionId: string) {
+    this.findCollection(collectionId);
+    this.collections = this.collections.filter((c) => c.id !== collectionId);
+    this.blobs.delete(collectionId);
+  }
   /** A new BarStock chart, under the duplicate-title rule every score save shares. */
   private createBarstock(listed: readonly StoredChart[], title: string, content: string, chartId?: string): StoredChart {
     if (findDuplicateTitle(listed, title, undefined, { scoresOnly: true })) throw new DuplicateTitleError(title);

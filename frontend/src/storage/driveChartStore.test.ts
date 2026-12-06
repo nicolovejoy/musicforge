@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createDriveChartStore } from './driveChartStore';
-import { DuplicateTitleError } from './chartStore';
-import { pdfUploadAppProperties } from './driveFileLogic';
+import { DuplicateCollectionError, DuplicateTitleError, type CollectionSaveInput } from './chartStore';
+import { collectionAppProperties, contentsAppProperties, pdfUploadAppProperties } from './driveFileLogic';
+import { parseContents, serializeContents } from './collectionLogic';
 import { TOMBSTONE_TTL_MS } from './driveTombstoneLogic';
 import type { DriveClient } from './driveClient';
 import type { DriveFileMeta } from './driveTypes';
@@ -708,5 +709,173 @@ describe('createDriveChartStore', () => {
       await store.deleteChart(c.id);
       expect(client.trash).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('createDriveChartStore, a PDF with many songs (collection)', () => {
+  let client: ReturnType<typeof fakeClient>;
+  beforeEach(() => { client = fakeClient(); });
+  const pdf = () => new Blob(['%PDF-many'], { type: 'application/pdf' });
+  const twoSongs = (over: Partial<CollectionSaveInput> = {}): CollectionSaveInput => ({
+    title: 'Real Book', file: pdf(), sha256: 'h-many', pages: 12, writtenFor: 'Bb', publisherSlug: 'nico',
+    entries: [{ title: 'All of Me', first: 2, last: 3, key: 'c' }, { title: 'Wave', first: 7, last: 12 }],
+    ...over,
+  });
+
+  it('saves the PDF tagged as a collection and its contents file beside it, and lists one collection', async () => {
+    const store = makeStore(client);
+    const saved = await store.saveCollection(twoSongs());
+    expect(client.createFile).toHaveBeenNthCalledWith(1,
+      expect.objectContaining({ name: 'Real Book.pdf', parents: ['folder-1'], appProperties: collectionAppProperties('Real Book', { sha256: 'h-many', pages: 12 }) }),
+      expect.any(Blob), 'application/pdf');
+    expect(client.createFile).toHaveBeenNthCalledWith(2,
+      { name: 'Real Book.contents.json', parents: ['folder-1'], appProperties: contentsAppProperties(saved.id) },
+      expect.any(String), 'application/json');
+    const listed = await store.listCollections();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: saved.id, contentsId: saved.contentsId, title: 'Real Book', sha256: 'h-many', pages: 12, nextEntry: 3 });
+    expect(listed[0].entries).toEqual([
+      { id: 'e1', title: 'All of Me', first: 2, last: 3, key: 'c', writtenFor: 'Bb', chartId: 'nico/all-of-me' },
+      { id: 'e2', title: 'Wave', first: 7, last: 12, writtenFor: 'Bb', chartId: 'nico/wave' },
+    ]);
+  });
+
+  it('two entries of one title get two chart ids', async () => {
+    const store = makeStore(client);
+    const c = await store.saveCollection(twoSongs({ entries: [{ title: 'Wave', first: 1, last: 1 }, { title: 'Wave', first: 2, last: 2 }] }));
+    const [a, b] = c.entries.map((e) => e.chartId!);
+    expect(a).not.toBe(b);
+    expect(a.startsWith('nico/wave')).toBe(true);
+    expect(b.startsWith('nico/wave')).toBe(true);
+  });
+
+  it('does not reuse a chart id the shelf, a chart or another collection\'s entry holds', async () => {
+    const store = makeStore(client);
+    await store.uploadPdf('Wave', pdf(), { publisherSlug: 'nico' });
+    await store.saveCollection(twoSongs({ sha256: 'h-other', entries: [{ title: 'Wave', first: 1, last: 1 }] }));
+    const c = await store.saveCollection(twoSongs({
+      takenChartIds: new Set(['nico/wave-3', 'nico/all-of-me']),
+      entries: [{ title: 'Wave', first: 1, last: 1 }, { title: 'All of Me', first: 2, last: 2 }],
+    }));
+    expect(c.entries.map((e) => e.chartId)).toEqual(['nico/wave-4', 'nico/all-of-me-2']);
+  });
+
+  it('no publisher slug: no chart ids', async () => {
+    const store = makeStore(client);
+    const c = await store.saveCollection(twoSongs({ publisherSlug: undefined }));
+    expect(c.entries.every((e) => !('chartId' in e))).toBe(true);
+  });
+
+  it('a collection is not a chart', async () => {
+    const store = makeStore(client);
+    await store.saveCollection(twoSongs());
+    expect(await store.listCharts()).toEqual([]);
+  });
+
+  it('the same bytes again are refused with DuplicateCollectionError and nothing is written', async () => {
+    const store = makeStore(client);
+    await store.saveCollection(twoSongs());
+    vi.mocked(client.createFile).mockClear();
+    await expect(store.saveCollection(twoSongs({ title: 'Again' }))).rejects.toBeInstanceOf(DuplicateCollectionError);
+    expect(client.createFile).not.toHaveBeenCalled();
+  });
+
+  it('a contents file that cannot be saved trashes the PDF and fails the save', async () => {
+    const store = makeStore(client, { storage: fakeStorage() });
+    const realCreate = client.createFile;
+    const refused = new Error('quota');
+    client.createFile = vi.fn(async (meta: Parameters<DriveClient['createFile']>[0], content: string | Blob, type: string) => {
+      if (meta.appProperties.mfKind === 'collectionContents') throw refused;
+      return realCreate(meta, content, type);
+    }) as DriveClient['createFile'];
+    await expect(store.saveCollection(twoSongs())).rejects.toBe(refused);
+    const pdfFile = client.files.find((f) => f.appProperties?.mfKind === 'collection')!;
+    expect(client.trash).toHaveBeenCalledWith(pdfFile.id);
+    expect(await store.listCollections()).toEqual([]);
+  });
+
+  it('a PDF trash that fails too still rejects with the contents error', async () => {
+    const store = makeStore(client, { storage: fakeStorage() });
+    const realCreate = client.createFile;
+    const refused = new Error('quota');
+    client.createFile = vi.fn(async (meta: Parameters<DriveClient['createFile']>[0], content: string | Blob, type: string) => {
+      if (meta.appProperties.mfKind === 'collectionContents') throw refused;
+      return realCreate(meta, content, type);
+    }) as DriveClient['createFile'];
+    vi.mocked(client.trash).mockRejectedValueOnce(new Error('offline'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(store.saveCollection(twoSongs())).rejects.toBe(refused);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('a contents file that does not parse leaves that collection out, with a warning, and lists the other', async () => {
+    const store = makeStore(client);
+    const good = await store.saveCollection(twoSongs());
+    const bad = await store.saveCollection(twoSongs({ title: 'Broken', sha256: 'h-broken' }));
+    const badContents = client.files.find((f) => f.id === bad.contentsId)!;
+    badContents.modifiedTime = 't2';
+    client.texts.set(bad.contentsId, '{not json');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const listed = await store.listCollections();
+    expect(listed.map((c) => c.id)).toEqual([good.id]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('a PDF with no contents file is left out', async () => {
+    client.files.push({
+      id: 'lone', name: 'Lone.pdf', parents: ['folder-1'], appProperties: collectionAppProperties('Lone', {}), modifiedTime: 't', createdTime: 't',
+    });
+    const store = makeStore(client);
+    expect(await store.listCollections()).toEqual([]);
+  });
+
+  it('an unchanged contents file is not downloaded again', async () => {
+    client.files.push(
+      { id: 'pdf-x', name: 'X.pdf', parents: ['folder-1'], appProperties: collectionAppProperties('X', {}), modifiedTime: 't', createdTime: 't' },
+      { id: 'cx', name: 'X.contents.json', parents: ['folder-1'], appProperties: contentsAppProperties('pdf-x'), modifiedTime: 'm1', createdTime: 't' },
+    );
+    client.texts.set('cx', serializeContents({ entries: [{ id: 'e1', title: 'Wave', first: 1, last: 2 }], nextEntry: 2 }));
+    const store = makeStore(client);
+    const first = await store.listCollections();
+    const second = await store.listCollections();
+    expect(client.getText).toHaveBeenCalledTimes(1);
+    expect(second).toEqual(first);
+    expect(first[0].entries.map((e) => e.title)).toEqual(['Wave']);
+  });
+
+  it('updateCollectionEntry rewrites the whole contents file and keeps pages, chart id and the other entry', async () => {
+    const store = makeStore(client);
+    const c = await store.saveCollection(twoSongs());
+    const u = await store.updateCollectionEntry(c.id, 'e2', { title: 'Wave (Jobim)', key: 'd', composer: 'Jobim' });
+    expect(u.entries[1]).toEqual({ id: 'e2', title: 'Wave (Jobim)', first: 7, last: 12, chartId: 'nico/wave', key: 'd', composer: 'Jobim' });
+    expect(u.entries[0]).toEqual(c.entries[0]);
+    expect(client.updateContent).toHaveBeenCalledWith(c.contentsId, expect.any(String), 'application/json');
+    expect(parseContents(client.texts.get(c.contentsId)!)!.entries).toEqual(u.entries);
+    expect((await store.listCollections())[0].entries).toEqual(u.entries);
+  });
+
+  it('removeCollectionEntry leaves the rest; removing the last trashes both files and returns null', async () => {
+    const store = makeStore(client, { storage: fakeStorage() });
+    const c = await store.saveCollection(twoSongs());
+    const left = await store.removeCollectionEntry(c.id, 'e1');
+    expect(left!.entries.map((e) => e.id)).toEqual(['e2']);
+    expect(parseContents(client.texts.get(c.contentsId)!)!.nextEntry).toBe(3);
+    expect(await store.removeCollectionEntry(c.id, 'e2')).toBeNull();
+    expect(client.trash).toHaveBeenCalledWith(c.id);
+    expect(client.trash).toHaveBeenCalledWith(c.contentsId);
+    expect(await store.listCollections()).toEqual([]);
+  });
+
+  it('getPdfBlob reads the PDF; deleteCollection trashes the PDF then its contents, and stays gone before the index catches up', async () => {
+    const store = makeStore(client, { storage: fakeStorage() });
+    const c = await store.saveCollection(twoSongs());
+    expect(await (await store.getPdfBlob(c.id)).text()).toBe('%PDF');
+    await store.deleteCollection(c.id);
+    expect(vi.mocked(client.trash).mock.calls.map(([id]) => id)).toEqual([c.id, c.contentsId]);
+    expect(await store.listCollections()).toEqual([]);
+    client.settleIndex();
+    expect(await store.listCollections()).toEqual([]);
   });
 });
