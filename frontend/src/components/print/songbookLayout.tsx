@@ -338,9 +338,11 @@ function SongbookLine({ row, showBarlines, interaction, square, squeeze, barsPer
           barline's room, unseen, so its chords start where every other
           bar's do: the bars of one track line up when a row wraps. */}
       {showBarlines && !bar.some(c => c.barBefore) && <span className="sb-square-lead" aria-hidden="true" />}
-      {/* Every chord takes an equal share of the bar, so a chord on beat 3
-          stands under the beat 3 of the bar above (`.sb-square-beats`).
-          The barline stays outside the grid, as the bar's first child. */}
+      {/* Every chord takes an equal share of the bar where it fits one, so a
+          chord on beat 3 stands under the beat 3 of the bar above; a wider
+          chord takes its own width, and the natural pass measures the bar as
+          the sum of its chords (`.sb-square-beats`). The barline stays
+          outside the grid, as the bar's first child. */}
       {showBarlines && bar.some(c => c.barBefore) && <span className="sb-bar" aria-hidden="true" />}
       <span className="sb-square-beats" data-beats={bar.filter(c => c.chord).length}>
         {bar.map((cell, j) => cell.chord && (
