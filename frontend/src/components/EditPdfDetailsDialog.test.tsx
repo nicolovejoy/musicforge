@@ -6,7 +6,7 @@ import type { SongSummary } from '@/types/catalog';
 
 const storage = vi.hoisted(() => ({
   status: 'connected', version: 0, error: null, connect: vi.fn(), disconnect: vi.fn(),
-  store: { updatePdfDetails: vi.fn() },
+  store: { updatePdfDetails: vi.fn(), updateCollectionEntry: vi.fn() },
   mutate: vi.fn(async (fn: (s: unknown) => Promise<unknown>) => fn(storage.store)),
 }));
 vi.mock('@/contexts/StorageContext', () => ({ useStorage: () => storage }));
@@ -31,6 +31,8 @@ describe('EditPdfDetailsDialog', () => {
   beforeEach(() => {
     storage.store.updatePdfDetails.mockReset();
     storage.store.updatePdfDetails.mockResolvedValue({ id: 'f1', title: 'Wave 2', format: 'pdf-upload' });
+    storage.store.updateCollectionEntry.mockReset();
+    storage.store.updateCollectionEntry.mockResolvedValue({ id: 'abc', title: 'Standards Vol 1', entries: [] });
   });
   afterEach(() => { cleanup(); });
 
@@ -113,5 +115,30 @@ describe('EditPdfDetailsDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalled();
     expect(storage.store.updatePdfDetails).not.toHaveBeenCalled();
+  });
+
+  it('a song of a PDF with many songs saves through its entry, never the PDF', async () => {
+    const entry = {
+      ...WAVE, song_id: 'drv:abc#p7-12', pdf_file_id: 'abc',
+      pdf_pages: { first: 7, last: 12 }, collection_id: 'abc', collection_title: 'Standards Vol 1', collection_entry_id: 'e2',
+    } as SongSummary;
+    const { onClose, onSaved } = renderDialog({ chart: entry });
+    fireEvent.change(title(), { target: { value: 'Wave 2' } });
+    fireEvent.click(save());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(storage.store.updateCollectionEntry).toHaveBeenCalledWith('abc', 'e2', { title: 'Wave 2', composer: 'Jobim', key: 'f', writtenFor: 'Bb' });
+    expect(storage.store.updatePdfDetails).not.toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalledWith({
+      songID: 'drv:abc#p7-12', title: 'Wave 2', key: 'f',
+      details: { title: 'Wave 2', composer: 'Jobim', key: 'f', writtenFor: 'Bb' },
+    });
+  });
+
+  it('a plain uploaded PDF never touches an entry', async () => {
+    const { onClose } = renderDialog();
+    fireEvent.click(save());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(storage.store.updatePdfDetails).toHaveBeenCalledTimes(1);
+    expect(storage.store.updateCollectionEntry).not.toHaveBeenCalled();
   });
 });

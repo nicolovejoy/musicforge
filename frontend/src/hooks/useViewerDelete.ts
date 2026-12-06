@@ -8,6 +8,7 @@ import type { ScoreMirror } from '@/storage/scoreMirror';
 import { driveFailureReason } from '@/storage/driveFailureReason';
 import { draftsSavedTo, type ViewerDeletePlan } from '@/utils/viewerDeleteLogic';
 import type { SongwriterDraft } from '@/types/songwriter';
+import manySongsCopy from '@/content/manySongsPdf.json';
 
 type Mutate = <T>(fn: (store: ChartStore) => Promise<T>) => Promise<T>;
 
@@ -24,7 +25,8 @@ export function useViewerDelete(args: {
   drafts: readonly Pick<SongwriterDraft, 'id' | 'source' | 'catalogStatus' | 'catalogChartId'>[];
   unpublish: (title: string) => Promise<unknown>;
   close: () => void;
-  onDeleted: (plan: ViewerDeletePlan) => void;
+  /** `outcome` comes only with a song of a PDF with many songs: whether removing it trashed the PDF (the last song). */
+  onDeleted: (plan: ViewerDeletePlan, outcome?: { pdfTrashed: boolean }) => void;
   onError: (message: string) => void;
   /** The device's kept copies (Decision 9): a trashed PDF's copy goes with it. Null while the render switch is off. */
   mirror?: Pick<ScoreMirror, 'deletePdf'> | null;
@@ -37,6 +39,29 @@ export function useViewerDelete(args: {
 
   const run = useCallback(async () => {
     if (!plan) return;
+    if (plan.kind === 'collectionEntry') {
+      // One song of a PDF with many songs: only its entry leaves the contents
+      // file. The store trashes the PDF and its contents file itself when this
+      // was the last entry (it answers null); nothing here trashes a file.
+      const failed = (reason: string) => onError(manySongsCopy.removeEntryFailed.replace('{reason}', reason));
+      if (!mutate) { failed(manySongsCopy.driveNotConnected); return; }
+      let pdfTrashed: boolean;
+      try {
+        const left = await mutate((s) => s.removeCollectionEntry(plan.collectionId, plan.entryId));
+        pdfTrashed = left === null;
+      } catch (err) {
+        console.error('Remove failed:', err);
+        failed(driveFailureReason(err));
+        return;
+      }
+      if (pdfTrashed) {
+        void mirror?.deletePdf(plan.collectionId).catch((e: unknown) =>
+          console.warn(`PDF trashed, but dropping its kept copy ${plan.collectionId} failed:`, e));
+      }
+      close();
+      onDeleted(plan, { pdfTrashed });
+      return;
+    }
     if (plan.kind === 'drive') {
       if (!mutate) {
         onError("Couldn't move the chart to Drive Trash: Drive is not connected.");

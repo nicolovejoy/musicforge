@@ -71,7 +71,7 @@ import {
 import { Toast } from './components/ui/Toast';
 import { TOAST_DOCK } from './components/ui/toastDock';
 import { holdingKindOfView } from './types/songFormat';
-import { viewerDeletePlan, deletedChartNotice, type ViewerDeletePlan } from './utils/viewerDeleteLogic';
+import { viewerDeletePlan, viewerDeletedNotice, isLastCollectionEntry, type ViewerDeletePlan } from './utils/viewerDeleteLogic';
 import { DRIVE_TRASH_LINK_LABEL } from './components/draftDeleteCopyLogic';
 import { useViewerDelete } from './hooks/useViewerDelete';
 import { SongwriterView } from './components/SongwriterView';
@@ -591,12 +591,17 @@ function App() {
       uid: user?.uid ?? null,
       derived: v.kind === 'barstock' ? v.derived : false,
       following: isFollowing,
+      // One song of a PDF with many songs: Delete removes its entry, never the PDF.
+      collectionEntryId: openEntry?.collection_entry_id ?? null,
+      collectionTitle: openEntry?.collection_title ?? null,
+      lastEntry: isLastCollectionEntry(catalog, openEntry),
     });
-  }, [songViewer.viewer, openSongID, openSongTitle, user?.uid, isFollowing]);
+  }, [songViewer.viewer, openSongID, openSongTitle, user?.uid, isFollowing, openEntry, catalog]);
 
   const unpublishByTitle = useCallback((title: string) => api.unpublishSong(title), []);
-  const onChartDeleted = useCallback((plan: ViewerDeletePlan) => {
-    if (plan.kind === 'drive') showViewerNotice(deletedChartNotice());
+  const onChartDeleted = useCallback((plan: ViewerDeletePlan, outcome?: { pdfTrashed: boolean }) => {
+    const notice = viewerDeletedNotice(plan, outcome);
+    if (notice) showViewerNotice(notice);
   }, [showViewerNotice]);
   const viewerDelete = useViewerDelete({
     plan: viewerDeletePlanValue,
