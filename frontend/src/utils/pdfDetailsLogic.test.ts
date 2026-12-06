@@ -5,6 +5,7 @@ import {
   WRITTEN_FOR_VALUES,
   concertKeyOfPageKey,
   detailsFromDraft,
+  savedDetailsKey,
   draftFromRow,
   pageKeyChoice,
   pageKeyOfConcertKey,
@@ -143,5 +144,17 @@ describe('withSavedDetails and rowShowsSavedDetails', () => {
     expect(rowShowsSavedDetails(plain, { title: 'Wave', writtenFor: 'Eb' })).toBe(false);
     expect(withSavedDetails({ ...row, composer: 'Jobim' }, { title: 'Wave', writtenFor: 'C' }))
       .toMatchObject({ composer: null, default_key: '', written_for: 'C' });
+  });
+});
+
+describe('savedDetailsKey', () => {
+  it('a song of a PDF with many songs is keyed by its entry, so two songs on one page do not share a key', () => {
+    const one = { song_id: 'drv:abc#p5-5', collection_id: 'abc', collection_entry_id: 'e1' };
+    expect(savedDetailsKey(one)).toBe('abc/e1');
+    expect(savedDetailsKey({ ...one, collection_entry_id: 'e2' })).toBe('abc/e2');
+  });
+  it('any other row by its song id', () => {
+    expect(savedDetailsKey({ song_id: 'drv:f1' })).toBe('drv:f1');
+    expect(savedDetailsKey({})).toBe('');
   });
 });

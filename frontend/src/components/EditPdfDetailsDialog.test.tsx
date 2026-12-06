@@ -134,6 +134,17 @@ describe('EditPdfDetailsDialog', () => {
     });
   });
 
+  it('a row whose song id carries a page range never saves to the whole file, whatever its other fields', async () => {
+    const stray = { ...WAVE, song_id: 'drv:abc#p7-12', pdf_file_id: 'abc' } as SongSummary;
+    const { onClose, onSaved } = renderDialog({ chart: stray });
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe("Couldn't save the details. Check your connection and try again."));
+    expect(storage.store.updatePdfDetails).not.toHaveBeenCalled();
+    expect(storage.store.updateCollectionEntry).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('a plain uploaded PDF never touches an entry', async () => {
     const { onClose } = renderDialog();
     fireEvent.click(save());

@@ -100,6 +100,13 @@ export type SavedPdfDetails = ReturnType<typeof detailsFromDraft>;
 
 type DetailsRow = Pick<SongSummary, 'title' | 'composer' | 'default_key' | 'written_for'>;
 
+/** The key Edit details' last save is held under: a song of a PDF with many songs by its
+ *  entry (two songs on one page share a song id), any other row by its song id. */
+export function savedDetailsKey(row: Pick<SongSummary, 'song_id' | 'collection_id' | 'collection_entry_id'>): string {
+  if (row.collection_id && row.collection_entry_id) return `${row.collection_id}/${row.collection_entry_id}`;
+  return row.song_id ?? '';
+}
+
 /** True when a listed row already shows these saved details (the re-list has landed). */
 export function rowShowsSavedDetails(row: DetailsRow, saved: SavedPdfDetails): boolean {
   return row.title === saved.title

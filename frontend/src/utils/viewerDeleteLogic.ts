@@ -96,13 +96,13 @@ export function deletedChartNotice(): { text: string; href: string } {
   return notice as { text: string; href: string };
 }
 
-/** No other row on the shelf is a song of the same PDF with many songs. False for a row that is not one. */
-export function isLastCollectionEntry(
-  shelf: readonly Pick<SongSummary, 'song_id' | 'collection_id' | 'pdf_pages'>[],
-  row: Pick<SongSummary, 'song_id' | 'collection_id' | 'pdf_pages'> | undefined,
-): boolean {
+type EntryRow = Pick<SongSummary, 'collection_id' | 'collection_entry_id' | 'pdf_pages'>;
+
+/** No other entry of the same PDF with many songs is on the shelf, counted by entry id (two songs
+ *  on one page share a song id). False for a row that is not one. */
+export function isLastCollectionEntry(shelf: readonly EntryRow[], row: EntryRow | undefined): boolean {
   if (!row || !isCollectionEntry(row)) return false;
-  return !shelf.some((r) => r.collection_id === row.collection_id && r.song_id !== row.song_id);
+  return !shelf.some((r) => isCollectionEntry(r) && r.collection_id === row.collection_id && r.collection_entry_id !== row.collection_entry_id);
 }
 
 /**

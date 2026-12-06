@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { SongSummary } from '@/types/catalog';
 import { collectionEntrySongId, refFromRow } from '@/types/chartRef';
-import { findRowForOpenSong, findShelfEntry, formOfStoredFormat, holdingOf, holdingOfStoredChart, resolveChart, resolveRow } from './chartHolding';
+import { findRowForOpenSong, resolveOpenSongRow, findShelfEntry, formOfStoredFormat, holdingOf, holdingOfStoredChart, resolveChart, resolveRow } from './chartHolding';
 import type { StoredChart } from '@/storage/driveTypes';
 import { mergeCatalog } from '@/storage/catalogMergeLogic';
 
@@ -247,5 +247,32 @@ describe('a collection file: one PDF, several page-range entries', () => {
   it('a drive ref with pages finds that entry and no other', () => {
     expect(findShelfEntry({ kind: 'drive', fileId: 'abc', title: 'Wave', pages: { first: 6, last: 6 } }, collectionShelf)?.song_id).toBe('drv:abc#p6-6');
     expect(findShelfEntry({ kind: 'drive', fileId: 'abc', title: 'Wave', pages: { first: 7, last: 8 } }, collectionShelf)).toBeUndefined();
+  });
+});
+
+describe('resolveOpenSongRow: two songs of a PDF on one page share a song id', () => {
+  const entry = (title: string, entryId: string) => s({
+    title, song_id: 'drv:abc#p5-5', format: 'pdf-upload', pdf_file_id: 'abc',
+    pdf_pages: { first: 5, last: 5 }, collection_id: 'abc', collection_title: 'Vol 1', collection_entry_id: entryId,
+  });
+  const FIRST = entry('First', 'e1');
+  const SECOND = entry('Second', 'e2');
+
+  it('the row whose title is the open song\'s, when several rows carry the id', () => {
+    expect(resolveOpenSongRow([FIRST, SECOND], 'drv:abc#p5-5', 'Second')).toBe(SECOND);
+    expect(resolveOpenSongRow([FIRST, SECOND], 'drv:abc#p5-5', 'First')).toBe(FIRST);
+  });
+
+  it('none when no row or more than one row has that title', () => {
+    expect(resolveOpenSongRow([FIRST, SECOND], 'drv:abc#p5-5', 'Third')).toBeUndefined();
+    expect(resolveOpenSongRow([FIRST, entry('First', 'e2')], 'drv:abc#p5-5', 'First')).toBeUndefined();
+    expect(resolveOpenSongRow([FIRST, SECOND], 'drv:abc#p5-5')).toBeUndefined();
+  });
+
+  it('one row with the id: that row, as findRowForOpenSong finds it, whatever the title', () => {
+    expect(resolveOpenSongRow([FIRST], 'drv:abc#p5-5', 'Renamed')).toBe(FIRST);
+    const twin = s({ title: 'All of Me', song_id: 'drv:f1', hosted_twin: { song_id: 'h1' } as SongSummary['hosted_twin'] });
+    expect(resolveOpenSongRow([twin], 'h1', 'All of Me')).toBe(findRowForOpenSong([twin], 'h1', 'All of Me'));
+    expect(resolveOpenSongRow([FIRST], null, 'First')).toBeUndefined();
   });
 });

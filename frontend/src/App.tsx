@@ -143,8 +143,8 @@ import { allowedParamsForSong } from '@/utils/paramGate';
 import { reportLilypondOpenFailure } from '@/services/lilypondOpenFailureLogic';
 import type { CatalogTempo } from '@/types/renditionCodec';
 import { resolveCatalogEntry } from '@/utils/catalogResolve';
-import { findRowForOpenSong } from '@/utils/chartHolding';
-import { rowShowsSavedDetails, withSavedDetails, type SavedPdfDetails } from '@/utils/pdfDetailsLogic';
+import { findRowForOpenSong, resolveOpenSongRow } from '@/utils/chartHolding';
+import { rowShowsSavedDetails, savedDetailsKey, withSavedDetails, type SavedPdfDetails } from '@/utils/pdfDetailsLogic';
 import { chartVersionOfOpenChart, rowPointer, rowPointerForEntry, rowPointerForOpenChart } from '@/utils/chartRowPointer';
 import type { OpenSource } from './hooks/songViewerReducer';
 import { IS_E2E } from '@/e2e/seam';
@@ -574,6 +574,12 @@ function App() {
     () => findRowForOpenSong(catalog, openSongID, openSongTitle),
     [catalog, openSongID, openSongTitle],
   );
+  // The row Edit details and Delete act on: two songs of a PDF on one page share a song id, so
+  // they are told apart by title; when they cannot be, neither action is offered.
+  const actionEntry = useMemo(
+    () => resolveOpenSongRow(catalog, openSongID, openSongTitle),
+    [catalog, openSongID, openSongTitle],
+  );
 
   // #718: may the open chart be deleted, and how? One plan for both viewers;
   // each shows Delete only when handed `onDelete`, and asks with `confirmText`.
@@ -592,11 +598,11 @@ function App() {
       derived: v.kind === 'barstock' ? v.derived : false,
       following: isFollowing,
       // One song of a PDF with many songs: Delete removes its entry, never the PDF.
-      collectionEntryId: openEntry?.collection_entry_id ?? null,
-      collectionTitle: openEntry?.collection_title ?? null,
-      lastEntry: isLastCollectionEntry(catalog, openEntry),
+      collectionEntryId: actionEntry?.collection_entry_id ?? null,
+      collectionTitle: actionEntry?.collection_title ?? null,
+      lastEntry: isLastCollectionEntry(catalog, actionEntry),
     });
-  }, [songViewer.viewer, openSongID, openSongTitle, user?.uid, isFollowing, openEntry, catalog]);
+  }, [songViewer.viewer, openSongID, openSongTitle, user?.uid, isFollowing, actionEntry, catalog]);
 
   const unpublishByTitle = useCallback((title: string) => api.unpublishSong(title), []);
   const onChartDeleted = useCallback((plan: ViewerDeletePlan, outcome?: { pdfTrashed: boolean }) => {
@@ -718,7 +724,7 @@ function App() {
   // lands seeds from it, not the stale row. Dropped once the row shows it.
   const savedPdfDetailsRef = useRef(new Map<string, SavedPdfDetails>());
   const openEditDetails = useCallback((row: SongSummary) => {
-    const id = row.song_id ?? '';
+    const id = savedDetailsKey(row);
     const saved = savedPdfDetailsRef.current.get(id);
     if (saved && rowShowsSavedDetails(row, saved)) savedPdfDetailsRef.current.delete(id);
     setEditingDetails(withSavedDetails(row, savedPdfDetailsRef.current.get(id)));
@@ -1739,8 +1745,8 @@ function App() {
           onDelete={viewerDelete.onDelete}
           deleteConfirmText={viewerDelete.confirmText}
           // Chart import Phase 1: an uploaded PDF on a connected store, not while following.
-          onEditDetails={songViewer.viewer.metadata.uploaded && storage.store && !isFollowing && openEntry && isUploadedPdfSong(openEntry)
-            ? () => openEditDetails(openEntry)
+          onEditDetails={songViewer.viewer.metadata.uploaded && storage.store && !isFollowing && actionEntry && isUploadedPdfSong(actionEntry)
+            ? () => openEditDetails(actionEntry)
             : undefined}
           // Chart import Phase 3: the song's other versions, swapped in place.
           onShowVersions={offerVersions ? () => setVersionsOpen(true) : undefined}
@@ -1959,7 +1965,7 @@ function App() {
           chart={editingDetails}
           onClose={() => setEditingDetails(null)}
           onSaved={({ songID, title, key, details }) => {
-            savedPdfDetailsRef.current.set(songID, details);
+            savedPdfDetailsRef.current.set(savedDetailsKey(editingDetails), details);
             songViewer.applyPdfDetails(songID, title, key);
           }}
         />

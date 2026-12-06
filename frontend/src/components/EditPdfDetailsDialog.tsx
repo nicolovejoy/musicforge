@@ -7,6 +7,7 @@ import { useId, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
 import { useStorage } from '@/contexts/StorageContext';
 import { isCollectionEntry, type SongSummary } from '@/types/catalog';
+import { pageRangeOfSongId } from '@/types/chartRef';
 import { detailsFromDraft, draftFromRow, type PdfDetailsDraft, type SavedPdfDetails } from '@/utils/pdfDetailsLogic';
 import { Modal } from './Modal';
 import { PdfDetailsFields } from './PdfDetailsFields';
@@ -38,6 +39,8 @@ export function EditPdfDetailsDialog({ chart, onClose, onSaved }: {
         const { collection_id, collection_entry_id } = chart;
         await mutate((s) => s.updateCollectionEntry(collection_id!, collection_entry_id, details));
       } else {
+        // A page-range song id is one song of a PDF with many songs: never retitle the whole file for it.
+        if (pageRangeOfSongId(chart.song_id)) throw new Error('a song of a PDF with many songs, with no entry');
         await mutate((s) => s.updatePdfDetails(chart.pdf_file_id!, details));
       }
     } catch (e) {

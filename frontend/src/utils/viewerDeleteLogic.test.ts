@@ -104,11 +104,17 @@ describe('viewerDeletePlan: one song of a PDF with many songs', () => {
 });
 
 describe('isLastCollectionEntry', () => {
-  const row = (id: string, collection_id?: string) => ({ song_id: id, collection_id, ...(collection_id ? { pdf_pages: { first: 1, last: 2 } } : {}) });
+  const row = (id: string, collection_id?: string) => ({ song_id: id, collection_id, ...(collection_id ? { pdf_pages: { first: 1, last: 2 }, collection_entry_id: `e-${id}` } : {}) });
   it('true only when no other shelf row is a song of the same PDF', () => {
     const a = row('drv:abc#p1-2', 'abc');
     expect(isLastCollectionEntry([a, row('drv:other'), row('drv:xyz#p1-1', 'xyz')], a)).toBe(true);
     expect(isLastCollectionEntry([a, row('drv:abc#p3-4', 'abc')], a)).toBe(false);
+  });
+  it('two songs on one page (one song id) are two entries: removing one is not the last', () => {
+    const one = { song_id: 'drv:abc#p5-5', collection_id: 'abc', collection_entry_id: 'e1', pdf_pages: { first: 5, last: 5 } };
+    const two = { ...one, collection_entry_id: 'e2' };
+    expect(isLastCollectionEntry([one, two], one)).toBe(false);
+    expect(isLastCollectionEntry([one], one)).toBe(true);
   });
   it('false for a row that is not an entry', () => {
     expect(isLastCollectionEntry([row('drv:p9')], row('drv:p9'))).toBe(false);

@@ -90,6 +90,25 @@ export function findRowForOpenSong(
 }
 
 /**
+ * The row Edit details and Delete act on. Two songs of a PDF with many songs
+ * on one page share one song id (`drv:<file>#p5-5`), so when several rows carry
+ * the id, the one with the open song's title is it; none, or more than one
+ * with that title, gives none, and neither action is offered. One row with
+ * the id (or none) is `findRowForOpenSong`'s answer, whatever the title.
+ */
+export function resolveOpenSongRow(
+  shelf: readonly SongSummary[],
+  songID: string | null | undefined,
+  title?: string,
+): SongSummary | undefined {
+  if (!songID) return undefined;
+  const carrying = shelf.filter((s) => s.song_id === songID);
+  if (carrying.length <= 1) return findRowForOpenSong(shelf, songID, title);
+  const named = carrying.filter((s) => s.title === title);
+  return named.length === 1 ? named[0] : undefined;
+}
+
+/**
  * The shelf entry a ref names, whether or not it is usable as a holding.
  * - chart: by chart id (the copies the row's own songID names first; among
  *   those, the row's title picks the rendering), then by that songID. Never

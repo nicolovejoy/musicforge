@@ -280,3 +280,60 @@ describe('App: Edit details and Delete on a song of a PDF with many songs', () =
     expect(await screen.findByText('Moved to your Google Drive Trash. Restorable there for 30 days.')).toBeTruthy();
   });
 });
+
+// Two songs on one page: one song id, told apart by title (review fix, Task 13).
+describe('App: two songs of a PDF on one page', () => {
+  const FIRST = { ...ENTRY_ROW, title: 'First', song_id: 'drv:abc#p5-5', pdf_pages: { first: 5, last: 5 }, collection_entry_id: 'e1' } as SongSummary;
+  const SECOND = { ...FIRST, title: 'Second', collection_entry_id: 'e2' } as SongSummary;
+  const onPage5 = (title: string) => ({
+    ...uploadedViewer({ songID: 'drv:abc#p5-5', songTitle: title }),
+    rendition: { title, concertKey: 'f', octaveOffset: 0 },
+  });
+  beforeEach(() => {
+    h.catalog = [FIRST, SECOND];
+    h.store = {
+      updatePdfDetails: vi.fn(async () => ({ id: 'abc', title: 'x', format: 'pdf-upload' })),
+      updateCollectionEntry: vi.fn(async () => ({ id: 'abc', title: 'Standards Vol 1', entries: [] })),
+    };
+  });
+
+  it('Delete on the second song removes the second song\'s entry, and is not the last', () => {
+    h.viewer = onPage5('Second');
+    render(ui());
+    expect(h.deleteArgs!.plan).toEqual({
+      kind: 'collectionEntry', collectionId: 'abc', entryId: 'e2', title: 'Second', collectionTitle: 'Standards Vol 1',
+      confirmText: 'Remove "Second" from Standards Vol 1? The PDF stays in your Drive.',
+    });
+  });
+
+  it('Edit details on the second song seeds and saves the second song\'s entry', async () => {
+    h.viewer = onPage5('Second');
+    render(ui());
+    act(() => { pdf().onEditDetails!(); });
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Second');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.store!.updateCollectionEntry).toHaveBeenCalled());
+    expect(h.store!.updateCollectionEntry).toHaveBeenCalledWith('abc', 'e2', { title: 'Second', key: 'f', writtenFor: 'C' });
+  });
+
+  it('two songs of one title on one page: neither Delete nor Edit details is offered', () => {
+    h.catalog = [FIRST, { ...SECOND, title: 'First' }];
+    h.viewer = onPage5('First');
+    render(ui());
+    expect(h.deleteArgs!.plan).toBeNull();
+    expect(pdf().onEditDetails).toBeUndefined();
+  });
+
+  it('a saved Edit details on one song does not seed the other song on the same page', async () => {
+    h.viewer = onPage5('First');
+    const { rerender } = render(ui());
+    act(() => { pdf().onEditDetails!(); });
+    fireEvent.change(screen.getByLabelText('Composer'), { target: { value: 'Jobim' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit details' })).toBeNull());
+    h.viewer = onPage5('Second');
+    rerender(ui());
+    act(() => { pdf().onEditDetails!(); });
+    expect((screen.getByLabelText('Composer') as HTMLInputElement).value).toBe('');
+  });
+});
