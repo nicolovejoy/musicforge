@@ -53,11 +53,16 @@ describe('SongListItem key text', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
-  it('an uploaded PDF shows its key and what it is written for as plain text', () => {
+  it('an uploaded PDF shows the key on its page and what it is written for as plain text, for every reader', () => {
+    // Stored concert F, written for B\u266d: the page says G (ruled 2026-12-05).
     const pdf = { title: 'Scan', format: 'pdf-upload', pdf_file_id: 'f1', default_key: 'f', written_for: 'Bb', has_lyrics: false, song_id: 'drv:f1', available_params: [] } as SongSummary;
-    render(<SongListItem song={pdf} instrument={PIANO} onOpenSong={vi.fn()} />);
-    expect(screen.getByText('F Major \u00b7 B\u266d part')).toBeTruthy();
+    const trumpet: Instrument = { id: 'trumpet', label: 'Trumpet', transposition: 'Bb', clef: 'treble' };
+    const { unmount } = render(<SongListItem song={pdf} instrument={PIANO} onOpenSong={vi.fn()} />);
+    expect(screen.getByText('G Major \u00b7 B\u266d part')).toBeTruthy();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+    unmount();
+    render(<SongListItem song={pdf} instrument={trumpet} onOpenSong={vi.fn()} />);
+    expect(screen.getByText('G Major \u00b7 B\u266d part')).toBeTruthy();
   });
 
   it('a hosted row with key c still shows a C Major button that opens in c', () => {

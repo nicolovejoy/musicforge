@@ -660,8 +660,10 @@ describe('searchRowKeyText (chart import Phase 2)', () => {
   const pdf = (default_key: string, written_for?: SongSummary['written_for']) =>
     ({ title: 'Wave', default_key, written_for, format: 'pdf-upload', pdf_file_id: 'a', song_id: 'drv:a' }) as SongSummary;
 
-  it('joins the concert key and an uploaded PDF\'s label', () => {
-    expect(searchRowKeyText(pdf('f', 'Bb'))).toBe('F \u00b7 B\u266d part');
+  it('joins the key on the page and an uploaded PDF\'s label (ruled 2026-12-05)', () => {
+    // Stored concert F, written for B\u266d: the page says G.
+    expect(searchRowKeyText(pdf('f', 'Bb'))).toBe('G \u00b7 B\u266d part');
+    expect(searchRowKeyText(pdf('gm', 'Eb'))).toBe('Em \u00b7 E\u266d part');
   });
   it('is the label alone when the PDF has no key', () => {
     expect(searchRowKeyText(pdf('', 'bass'))).toBe('Bass clef');

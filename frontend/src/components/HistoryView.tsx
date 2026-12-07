@@ -1,7 +1,8 @@
 import { PiTrashFill, PiClockFill } from 'react-icons/pi';
 import type { HistoryEntry } from '@/types/history';
 import type { SongSummary } from '@/types/catalog';
-import { formatKey, getInstrumentById, normalizeAvailableOptions } from '@/types/catalog';
+import { getInstrumentById, normalizeAvailableOptions } from '@/types/catalog';
+import { viewedKeyText } from '@/utils/pdfKeyLogic';
 import { visibleHistory } from '@/hooks/historyLogic';
 import { collapseConsecutiveHistory, collapsedCountDescription, collapsedCountLabel } from '@/hooks/historyCollapseLogic';
 import { resolveCatalogEntry } from '@/utils/catalogResolve';
@@ -95,7 +96,7 @@ export function HistoryView({ history, onSelectEntry, onClearHistory, catalog }:
                   )}
                 </div>
                 <div className="text-sm text-ink-dim flex items-center flex-wrap gap-x-2 gap-y-1">
-                  <span>{formatKey(entry.concertKey)}</span>
+                  <span>{viewedKeyText(entry.concertKey, song)}</span>
                   {entry.octaveOffset !== 0 && (
                     <span className="text-accent">
                       {entry.octaveOffset > 0 ? '+' : ''}{entry.octaveOffset} oct

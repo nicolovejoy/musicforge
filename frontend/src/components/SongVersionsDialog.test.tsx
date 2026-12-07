@@ -35,7 +35,8 @@ const group: SongGroup = { key: songGroupKey('Autumn Leaves'), versions: [eric, 
 const PDF_C = 'PDF · G Minor · Yours';
 const OWN = 'Score · G Minor · Yours';
 const ERIC = 'Score · G Minor · Catalog';
-const PDF_BB = 'PDF · G Minor · B♭ part · Yours';
+// Stored concert G minor, written for B♭: the key on its page is A minor, for every reader (ruled 2026-12-05).
+const PDF_BB = 'PDF · A Minor · B♭ part · Yours';
 
 function renderDialog(props: Partial<React.ComponentProps<typeof SongVersionsDialog>> = {}) {
   const onOpen = vi.fn(); const onClose = vi.fn();

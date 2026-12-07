@@ -176,6 +176,31 @@ describe('lines', () => {
     expect(standInRowLine(score, null, 'gm')).toBe('Your own chart');
     expect(standInRowLine(catalog, null, 'gm')).toBe("The catalog's chart");
   });
+  it('a B♭ PDF standing in names the key on its page and its part; keys are still compared in concert (ruled 2026-12-05)', () => {
+    // Stored concert G minor, written for B♭: its page says A minor.
+    const pdfBb = row({ ...pdfAm, song_id: 'drv:bb', pdf_file_id: 'bb', default_key: 'gm', written_for: 'Bb' });
+    const s = standInFor({ title: 'Wave', theirKey: 'fm' }, [pdfBb], ctx) as StandIn;
+    expect(s.keys).toEqual({ own: 'gm', theirs: 'fm' });
+    // The other key is marked concert, so the two are not read on one base.
+    expect(standInLine(s, 'Wave')).toBe("Your own chart of Wave: yours in Am (B♭ part), the leader's in concert Fm");
+    // The same concert key as the leader's: no keys, though the page says A minor.
+    expect(standInFor({ title: 'Wave', theirKey: 'gm' }, [pdfBb], ctx)?.keys).toBeUndefined();
+    const r = standInFor({ title: 'Wave' }, [pdfBb], ctx) as StandIn;
+    expect(standInRowLine(r, null, 'fm')).toBe('Your own chart, in Am (B♭ part); the setlist has concert Fm');
+    expect(standInRowLine(r, 'fm', null)).toBe('Your own chart, in Am (B♭ part); the setlist has concert Fm');
+    expect(standInRowLine(r, null, 'gm')).toBe('Your own chart');
+  });
+  it('an E♭ part marks the other key concert too; a concert or bass clef PDF leaves it bare', () => {
+    const pdfEb = row({ ...pdfAm, song_id: 'drv:eb', pdf_file_id: 'eb', default_key: 'gm', written_for: 'Eb' });
+    const eb = standInFor({ title: 'Wave', theirKey: 'fm' }, [pdfEb], ctx) as StandIn;
+    expect(standInLine(eb, 'Wave')).toBe("Your own chart of Wave: yours in Em (E♭ part), the leader's in concert Fm");
+    const pdfBass = row({ ...pdfAm, song_id: 'drv:bs', pdf_file_id: 'bs', default_key: 'gm', written_for: 'bass' });
+    const bass = standInFor({ title: 'Wave', theirKey: 'fm' }, [pdfBass], ctx) as StandIn;
+    expect(standInLine(bass, 'Wave')).toBe("Your own chart of Wave: yours in Gm (Bass clef), the leader's in Fm");
+    expect(standInRowLine(bass, null, 'fm')).toBe('Your own chart, in Gm (Bass clef); the setlist has Fm');
+    const concert = standInFor({ title: 'Wave' }, [pdfAm], ctx) as StandIn;
+    expect(standInRowLine(concert, null, 'gm')).toBe('Your own chart, in Am; the setlist has Gm');
+  });
 });
 
 describe('standInRowOpenKey: the key a setlist row opens in', () => {

@@ -50,7 +50,7 @@ describe('SearchOverlay: versions of one song', () => {
   it('labels each row with its kind, key and whose it is', () => {
     renderOverlay([HOSTED, PDF]);
     expect(screen.getByText('Score · F · Catalog')).toBeTruthy();
-    expect(screen.getByText('PDF · F · B♭ part · Yours')).toBeTruthy();
+    expect(screen.getByText('PDF · G · B♭ part · Yours')).toBeTruthy();
   });
 
   it('a Drive copy of Eric\'s chart reads Catalog; the reader\'s own score, exported under their publisher name, Yours (ruling 2026-12-01)', () => {
@@ -71,7 +71,7 @@ describe('SearchOverlay: versions of one song', () => {
     const onAction = vi.fn();
     renderOverlay([HOSTED, PDF], { onAction });
     expect(screen.getAllByText('Wave')).toHaveLength(2);
-    fireEvent.click(screen.getByText('PDF · F · B♭ part · Yours'));
+    fireEvent.click(screen.getByText('PDF · G · B♭ part · Yours'));
     expect(onAction.mock.calls[0][1]).toBe(1);
   });
 });
@@ -84,7 +84,7 @@ describe('SearchOverlay: setlist membership by chart', () => {
     renderOverlay([PDF, HOSTED], { context: 'setlist', setlistItems });
     const divider = screen.getByText('Elsewhere in the catalog');
     expect(divider.compareDocumentPosition(rowOf('Score · F · Catalog')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    expect(divider.compareDocumentPosition(rowOf('PDF · F · B♭ part · Yours')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(divider.compareDocumentPosition(rowOf('PDF · G · B♭ part · Yours')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('opens the named version', () => {
@@ -98,7 +98,7 @@ describe('SearchOverlay: setlist membership by chart', () => {
   it('adds the other version', () => {
     const onAction = vi.fn();
     renderOverlay([PDF, HOSTED], { context: 'setlist', setlistItems, onAction });
-    fireEvent.click(rowOf('PDF · F · B♭ part · Yours'));
+    fireEvent.click(rowOf('PDF · G · B♭ part · Yours'));
     expect(onAction.mock.calls[0][0].type).toBe('add-to-setlist');
     expect(onAction.mock.calls[0][1]).toBe(0);
   });

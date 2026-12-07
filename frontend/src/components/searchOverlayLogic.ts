@@ -1,5 +1,5 @@
 import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
-import copy from '@/content/pdfDetails.json';
+import { pdfKeyLabel } from '@/utils/pdfKeyLogic';
 import { foldForMatch, normalizeForSearch } from '@/utils/textNormalize';
 import { CATALOG_ADDRESS } from '@/utils/catalogAddress';
 import { driveFileIdOf, pageRangeOfSongId, type RowPointer } from '@/types/chartRef';
@@ -134,13 +134,11 @@ export function getSearchContext(pathname: string, activeSetlistId: string | nul
   return 'other';
 }
 
-/** The key text of a search row: formatKey(default_key) when set, then an uploaded PDF's rowLabel, joined by " · ";
- *  null when there is neither. */
+/** The key text of a search row: a score's formatKey(default_key) (concert); an uploaded PDF's key on the page, for
+ *  every reader, then its written-for label (pdfKeyLabel). Null when there is nothing to show. */
 export function searchRowKeyText(song: SongSummary): string | null {
-  const parts: string[] = [];
-  if (song.default_key) parts.push(formatKey(song.default_key));
-  if (isUploadedPdfSong(song) && song.written_for && song.written_for !== 'C') parts.push(copy.rowLabel[song.written_for]);
-  return parts.length > 0 ? parts.join(' · ') : null;
+  if (isUploadedPdfSong(song)) return pdfKeyLabel(song, formatKey);
+  return song.default_key ? formatKey(song.default_key) : null;
 }
 
 /** Whether the catalog search is open, and the text its box starts with (#940). */
