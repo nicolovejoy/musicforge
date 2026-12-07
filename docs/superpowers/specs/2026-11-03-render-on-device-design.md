@@ -172,8 +172,15 @@ bundle and Drive side; 10 to 12 are rollout.
 8. **Include tree travels with the bundle**, versioned by the same release
    (556 KB, 106 files on disk; compresses well). Our own page-start include
    (`lilypond/page-start-clef-key.ily`, `app.py:2211`) is not Eric's and ships
-   with the engine, not the bundle. The engine engraves a Drive Core against the Include of the
-   release that Core came from. Builder's call whether the importer stores one
+   with the engine, not the bundle. The engine engraves a Drive Core against the
+   current Include set (the provider's `includeVersion` in `catalogMeta/current`)
+   when the device holds it, and against the Include of the release that Core
+   came from when it does not (offline, or the device library has not fetched
+   it); the Core's text, edited or not, is its own and no stamp is rewritten
+   (ruled 2026-12-07, `docs/decisions.md`; `currentIncludeToTry` and
+   `includeForEngrave` in `frontend/src/services/renderChartLogic.ts`). Before
+   that ruling it was always the Include of the release the Core came from.
+   Builder's call whether the importer stores one
    Include set per release in Drive or the engine fetches it from the release
    by commit; both must work offline once used. The `includeVersion` stamp the
    server puts on PDFs is a 12-char sha256 over `Include/*.ily` contents

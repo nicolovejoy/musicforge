@@ -274,6 +274,68 @@ export function usableChartScore(
 }
 
 /**
+ * The current Include version to look up for a score, or undefined when the
+ * score's own set is the one to engrave with (ruled 2026-12-07). It is named
+ * for a person's own copy (a Drive copy: any key that is not `rel:`) that
+ * carries an Include version other than the provider's current one. Include
+ * versions are content hashes with no order, so "another version" is read as
+ * "behind"; includeForEngrave refuses the one case that can be told apart.
+ *
+ * Undefined when the current version is not known (an offline start), when the
+ * score names no Include set (it is not engraved here, as before), and for a
+ * release score, which usableChartScore already holds to the current set.
+ */
+export function currentIncludeToTry(
+  score: Pick<MirroredScore, 'key' | 'includeVersion'> | undefined,
+  currentIncludeVersion: string | undefined,
+): string | undefined {
+  if (!score?.includeVersion || !currentIncludeVersion || isReleaseKey(score.key)) return undefined;
+  return score.includeVersion === currentIncludeVersion ? undefined : currentIncludeVersion;
+}
+
+/**
+ * The Include set an engrave uses, out of the score's own (`own`, as the mirror
+ * holds it) and the current one (`current`, looked up only when
+ * currentIncludeToTry named it). The current set wins when the device holds it;
+ * when it does not (offline, the library not filled yet) the score's own set is
+ * used as before, so no engrave that worked stops working. A score whose own
+ * set is gone is engraved with the current one.
+ *
+ * Never an older release: a set a bundle import wrote carries its release
+ * ordinal, and when both sets carry one and the current set's is the lower, the
+ * score's own stays. The device library's fetch writes no ordinal, so this
+ * guard seldom has both to compare.
+ *
+ * Only the Include files change. The score's text is never touched, and
+ * neither the mirror's copy nor the Drive file is restamped.
+ */
+export function includeForEngrave(
+  own: MirroredInclude | undefined,
+  current: MirroredInclude | undefined,
+): MirroredInclude | undefined {
+  if (!current) return own;
+  if (!own) return current;
+  if (own.release !== undefined && current.release !== undefined && current.release < own.release) return own;
+  return current;
+}
+
+/**
+ * The score's own Include set, when an engrave under another set (the current
+ * one, by includeForEngrave) ended in a score error and the own set is held:
+ * the engrave is tried once more with it, so a score that compiled before the
+ * current set was preferred still does. Undefined otherwise: the engrave already
+ * used the own set, the own set is not on the device, or the failure was not a
+ * score error (a crash or a timeout is the engine's, and is not tried twice).
+ */
+export function ownIncludeToRetry(
+  own: MirroredInclude | undefined,
+  used: MirroredInclude,
+  kind: EngineErrorKind | undefined,
+): MirroredInclude | undefined {
+  return kind === 'compile' && own && own.includeVersion !== used.includeVersion ? own : undefined;
+}
+
+/**
  * The Drive-won row standing in for a title's hosted row: with Drive wins the
  * merged catalog drops the hosted row and its Drive copy carries `hosted_twin`
  * (catalogMergeLogic). Undefined while a hosted row of that title is still

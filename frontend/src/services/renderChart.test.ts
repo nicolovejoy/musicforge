@@ -842,6 +842,132 @@ describe('a release score (rel:<chartId>, held for everyone) is drawn from only 
   });
 });
 
+describe('a Drive-held score stamped with an older Include set engraves with the current one (ruled 2026-12-07)', () => {
+  const CURRENT = { includeVersion: 'iv2', files: { 'a.ily': 'A2' } };
+  const engineError = (kind: EngineErrorKind) => new LilyPondEngineError({ ...errorInfo(kind, `${kind} failed`, []), exitCode: 1 });
+
+  it('the current set is held: its files are engraved, the score text is its own, the result names the set used', async () => {
+    const { renderer, mirror, inputs, generatePDF } = await setup({ libraryIncludeVersion: 'iv2' });
+    await mirror.putInclude(CURRENT);
+    const result = await renderer.renderChart(tapRequest());
+    expect(generatePDF).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ engravedHere: true, includeVersion: 'iv2' });
+    expect(inputs[0].files).toMatchObject({ 'Include/a.ily': 'A2', 'Core/all-of-me.ly': '% all of me core' });
+    // The mirror's copy is not restamped.
+    expect((await mirror.getScore('drv:f1'))?.includeVersion).toBe('iv1');
+  });
+
+  it('an edited copy keeps its own text and takes the current set', async () => {
+    const { renderer, mirror, inputs } = await setup({
+      scores: [mirrored({ version: '', text: '% my edited copy' })], libraryIncludeVersion: 'iv2',
+    });
+    await mirror.putInclude(CURRENT);
+    const result = await renderer.renderChart(tapRequest());
+    expect(result).toMatchObject({ engravedHere: true, includeVersion: 'iv2' });
+    expect(inputs[0].files).toMatchObject({ 'Include/a.ily': 'A2', 'Core/all-of-me.ly': '% my edited copy' });
+    expect((await mirror.getScore('drv:f1'))?.text).toBe('% my edited copy');
+  });
+
+  it('the current set is not on the device: engraved with its own set, as before', async () => {
+    const { renderer, inputs, generatePDF } = await setup({ libraryIncludeVersion: 'iv2' });
+    const result = await renderer.renderChart(tapRequest());
+    expect(generatePDF).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ engravedHere: true, includeVersion: 'iv1' });
+    expect(inputs[0].files).toMatchObject({ 'Include/a.ily': 'A' });
+  });
+
+  it('the current set is not known (offline start): engraved with its own set', async () => {
+    const { renderer, mirror, inputs } = await setup();
+    await mirror.putInclude(CURRENT);
+    expect(await renderer.renderChart(tapRequest())).toMatchObject({ engravedHere: true, includeVersion: 'iv1' });
+    expect(inputs[0].files).toMatchObject({ 'Include/a.ily': 'A' });
+  });
+
+  it("the score's own set is gone and the current one is held: engraved here, no fallback", async () => {
+    const { renderer, mirror, inputs, generatePDF, fallbacks } = await setup({ include: false, libraryIncludeVersion: 'iv2' });
+    await mirror.putInclude(CURRENT);
+    expect(await renderer.renderChart(tapRequest())).toMatchObject({ engravedHere: true, includeVersion: 'iv2' });
+    expect(generatePDF).not.toHaveBeenCalled();
+    expect(fallbacks).toEqual([]);
+    expect(inputs[0].files).toMatchObject({ 'Include/a.ily': 'A2' });
+  });
+
+  it('a PDF engraved under the old set is not served once the current set arrives', async () => {
+    const { renderer, mirror, engine } = await setup({ libraryIncludeVersion: 'iv2' });
+    expect((await renderer.renderChart(tapRequest())).includeVersion).toBe('iv1');
+    await mirror.putInclude(CURRENT);
+    const after = await renderer.renderChart(tapRequest());
+    expect(after).toMatchObject({ cached: false, includeVersion: 'iv2' });
+    expect(engine.compile).toHaveBeenCalledTimes(2);
+    expect(await renderer.renderChart(tapRequest())).toMatchObject({ cached: true, includeVersion: 'iv2' });
+    expect(engine.compile).toHaveBeenCalledTimes(2);
+  });
+
+  it('a Drive-only score (opened by its file) takes the current set too', async () => {
+    const { renderer, mirror, inputs } = await setup({
+      scores: [mirrored({ key: 'drv:f2', fileId: 'f2', chartId: undefined, text: '% my tune' })], libraryIncludeVersion: 'iv2',
+    });
+    await mirror.putInclude(CURRENT);
+    const entry = hosted({ song_id: 'drv:f2', chart_id: undefined, ly_file_id: 'f2', title: 'My Tune' });
+    const result = await renderer.renderChart(tapRequest({ title: 'My Tune', entry, availableParams: [] }));
+    expect(result).toMatchObject({ engravedHere: true, includeVersion: 'iv2' });
+    expect(inputs[0].files).toMatchObject({ 'Include/a.ily': 'A2', 'Core/f2.ly': '% my tune' });
+  });
+
+  it('never an older release: a current set with a lower ordinal than the score\'s own is passed over', async () => {
+    const { renderer, mirror, inputs } = await setup({ include: false, libraryIncludeVersion: 'iv2' });
+    await mirror.putInclude({ includeVersion: 'iv1', release: 12, files: { 'a.ily': 'A' } });
+    await mirror.putInclude({ ...CURRENT, release: 11 });
+    expect((await renderer.renderChart(tapRequest())).includeVersion).toBe('iv1');
+    expect(inputs[0].files).toMatchObject({ 'Include/a.ily': 'A' });
+  });
+
+  it('a score that does not compile under the current set is engraved with its own', async () => {
+    const { renderer, mirror, engine, inputs, generatePDF, fallbacks } = await setup({ libraryIncludeVersion: 'iv2' });
+    await mirror.putInclude(CURRENT);
+    // The pass loop tries pass one twice (with and without the page-start include) before it gives up.
+    engine.compile.mockRejectedValueOnce(engineError('compile')).mockRejectedValueOnce(engineError('compile'));
+    const result = await renderer.renderChart(tapRequest());
+    expect(result).toMatchObject({ engravedHere: true, includeVersion: 'iv1' });
+    expect(engine.compile).toHaveBeenCalledTimes(3);
+    // The compile that went through (the fake records only those) had the score's own set.
+    expect(inputs.map((i) => i.files?.['Include/a.ily'])).toEqual(['A']);
+    expect(generatePDF).not.toHaveBeenCalled();
+    expect(fallbacks).toEqual([]);
+  });
+
+  it('a crash under the current set is not tried again with the own set', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { renderer, mirror, engine, generatePDF, fallbacks } = await setup({ libraryIncludeVersion: 'iv2' });
+      await mirror.putInclude(CURRENT);
+      engine.compile.mockRejectedValue(engineError('crash'));
+      expect((await renderer.renderChart(tapRequest())).engravedHere).toBe(false);
+      expect(engine.compile).toHaveBeenCalledTimes(1);
+      expect(generatePDF).toHaveBeenCalledTimes(1);
+      expect(fallbacks.map((e) => [e.reason, e.includeVersion])).toEqual([['crash', 'iv2']]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('a score that compiles under neither set falls back, and the event names the last set tried', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { renderer, mirror, engine, generatePDF, fallbacks } = await setup({ libraryIncludeVersion: 'iv2' });
+      await mirror.putInclude(CURRENT);
+      engine.compile.mockRejectedValue(engineError('compile'));
+      expect((await renderer.renderChart(tapRequest())).engravedHere).toBe(false);
+      // Two engraves, each the pass loop's two tries at pass one.
+      expect(engine.compile).toHaveBeenCalledTimes(4);
+      expect(generatePDF).toHaveBeenCalledTimes(1);
+      expect(fallbacks.map((e) => [e.reason, e.includeVersion])).toEqual([['compile', 'iv1']]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe('render crumbs (#911)', () => {
   const LOGS = ['GNU LilyPond 2.26.0', '', 'Processing `score.ly\'', 'Parsing...', 'Core/all-of-me.ly:3:1: error: syntax error', ''];
   const TAIL = 'Processing `score.ly\'\nParsing...\nCore/all-of-me.ly:3:1: error: syntax error';
