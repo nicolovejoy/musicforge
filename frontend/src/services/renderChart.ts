@@ -54,6 +54,9 @@ import {
   ENGINE_UP,
   baseOctaveFor,
   coreFileName,
+  currentIncludeToTry,
+  includeForEngrave,
+  ownIncludeToRetry,
   driveWonRowByTitle,
   engraveFiles,
   engraveSubtitle,
@@ -419,7 +422,14 @@ export function createChartRenderer(deps: ChartRendererDeps): ChartRenderer {
           deps.libraryOn?.() ?? true,
         );
       const score = driveFileId ? await deps.mirror.getScore(mirrorKeyOf({ id: driveFileId })) : found?.score;
-      const include = score?.includeVersion ? await deps.mirror.getInclude(score.includeVersion) : undefined;
+      // A person's own copy stamped with another Include set than the current
+      // one engraves with the current set when the device holds it (ruled
+      // 2026-12-07); its text is its own, and nothing is restamped.
+      const ownInclude = score?.includeVersion ? await deps.mirror.getInclude(score.includeVersion) : undefined;
+      const currentVersion = currentIncludeToTry(score, deps.libraryIncludeVersion?.());
+      const include = includeForEngrave(ownInclude, currentVersion ? await deps.mirror.getInclude(currentVersion) : undefined);
+      // The set the last engrave attempt used (the own set, after a retry below).
+      let usedInclude = include;
 
       // A Drive row is a hosted copy only through its hosted twin (Drive wins
       // merged it in, catalogMergeLogic), and only while the Drive copy is
@@ -467,12 +477,14 @@ export function createChartRenderer(deps: ChartRendererDeps): ChartRenderer {
           // The Core is engraved as Core/<name>.ly; a Drive-only score's name is its file id (no PII).
           const names = score ? [score.fileId, ...(score.chartId ? [] : [coreFileName(score).replace(/\.ly$/, '')])] : [];
           const tail = logTail(detail.logs ?? [], names);
+          // The set the engrave used, else the one the score names (and the device lacks).
+          const includeVersion = usedInclude?.includeVersion ?? score?.includeVersion;
           deps.report.fallback({
             title: req.title,
             reason,
             ...(detail.exitCode !== undefined ? { exitCode: detail.exitCode } : {}),
             ...(tail ? { logTail: tail } : {}),
-            ...(score?.includeVersion ? { includeVersion: score.includeVersion } : {}),
+            ...(includeVersion ? { includeVersion } : {}),
             engineBuild: ENGINE_BUILD,
             source: req.telemetry?.source ?? 'tap',
             ms: Date.now() - startedAt,
@@ -493,7 +505,16 @@ export function createChartRenderer(deps: ChartRendererDeps): ChartRenderer {
           }
           let engraved: RenderChartResult;
           try {
-            engraved = await engrave(req, route.score, version, route.include, hostedEntry ?? named);
+            try {
+              engraved = await engrave(req, route.score, version, route.include, hostedEntry ?? named);
+            } catch (err) {
+              // A score error under the current Include set: once more with the
+              // score's own, so a score that compiled before still does.
+              const own = ownIncludeToRetry(ownInclude, route.include, err instanceof LilyPondEngineError ? err.kind : undefined);
+              if (!own) throw err;
+              usedInclude = own;
+              engraved = await engrave(req, route.score, version, own, hostedEntry ?? named);
+            }
           } catch (err) {
             const engineError = err instanceof LilyPondEngineError ? err : undefined;
             const kind = engineError?.kind;
