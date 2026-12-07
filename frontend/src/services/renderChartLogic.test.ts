@@ -8,6 +8,9 @@ import {
   ENGINE_UP,
   baseOctaveFor,
   coreFileName,
+  currentIncludeToTry,
+  includeForEngrave,
+  ownIncludeToRetry,
   engraveFiles,
   engraveWrapperInput,
   engineHealthAfter,
@@ -279,6 +282,60 @@ describe('usableChartScore', () => {
     expect(usableChartScore([rel('h1'), drv], { chart_sha256: 'h1' }, 'inc1', false)).toEqual({ score: drv, behind: false, off: false }));
   it('with the library off and nothing held, off is false', () =>
     expect(usableChartScore([], { chart_sha256: 'h1' }, 'inc1', false)).toEqual({ score: undefined, behind: false, off: false }));
+});
+
+describe('currentIncludeToTry (a Drive-held score stamped with another Include set)', () => {
+  it('names the current set when the score carries another', () =>
+    expect(currentIncludeToTry(score({ includeVersion: 'inc0' }), 'inc1')).toBe('inc1'));
+  it('nothing when the score already carries the current set', () =>
+    expect(currentIncludeToTry(score({ includeVersion: 'inc1' }), 'inc1')).toBeUndefined());
+  it('nothing when the current set is not known (offline start)', () =>
+    expect(currentIncludeToTry(score({ includeVersion: 'inc0' }), undefined)).toBeUndefined());
+  it('nothing for a score that names no Include set', () =>
+    expect(currentIncludeToTry(score(), 'inc1')).toBeUndefined());
+  it('nothing for a release score (usableChartScore already holds it to the current set)', () =>
+    expect(currentIncludeToTry(score({ key: 'rel:neonscribe/all-of-me', fileId: '', includeVersion: 'inc0' }), 'inc1')).toBeUndefined());
+  it('nothing without a score', () =>
+    expect(currentIncludeToTry(undefined, 'inc1')).toBeUndefined());
+  it('an edited copy (no version) is treated as any other Drive copy', () =>
+    expect(currentIncludeToTry(score({ version: '', includeVersion: 'inc0' }), 'inc1')).toBe('inc1'));
+});
+
+describe('includeForEngrave', () => {
+  const own: MirroredInclude = { includeVersion: 'inc0', files: { 'a.ily': 'old' } };
+  const current: MirroredInclude = { includeVersion: 'inc1', files: { 'a.ily': 'new' } };
+
+  it('the current set when it is held', () =>
+    expect(includeForEngrave(own, current)).toBe(current));
+  it("the score's own set when the current one is not on the device", () =>
+    expect(includeForEngrave(own, undefined)).toBe(own));
+  it("the current set when the score's own is not on the device", () =>
+    expect(includeForEngrave(undefined, current)).toBe(current));
+  it('nothing when neither is held', () =>
+    expect(includeForEngrave(undefined, undefined)).toBeUndefined());
+  it('never an older release: both sets carry an ordinal and the current one is lower', () =>
+    expect(includeForEngrave({ ...own, release: 12 }, { ...current, release: 11 })).toEqual({ ...own, release: 12 }));
+  it('the current set when its ordinal is the higher', () =>
+    expect(includeForEngrave({ ...own, release: 11 }, { ...current, release: 12 })).toEqual({ ...current, release: 12 }));
+  it('the current set when only one of the two carries an ordinal', () => {
+    expect(includeForEngrave({ ...own, release: 12 }, current)).toBe(current);
+    expect(includeForEngrave(own, { ...current, release: 3 })).toEqual({ ...current, release: 3 });
+  });
+});
+
+describe('ownIncludeToRetry', () => {
+  const own: MirroredInclude = { includeVersion: 'inc0', files: {} };
+  const current: MirroredInclude = { includeVersion: 'inc1', files: {} };
+
+  it("the score's own set after a score error under the current set", () =>
+    expect(ownIncludeToRetry(own, current, 'compile')).toBe(own));
+  it('nothing when the engrave already used the own set', () =>
+    expect(ownIncludeToRetry(own, own, 'compile')).toBeUndefined());
+  it('nothing when the own set is not held', () =>
+    expect(ownIncludeToRetry(undefined, current, 'compile')).toBeUndefined());
+  it.each(['crash', 'timeout', 'load', 'worker', 'protocol', 'disposed', undefined] as const)(
+    'nothing after %s: only a score error is tried again', (kind) =>
+      expect(ownIncludeToRetry(own, current, kind)).toBeUndefined());
 });
 
 describe('engineHealthAfter', () => {
