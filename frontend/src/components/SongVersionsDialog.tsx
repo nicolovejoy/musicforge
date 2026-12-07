@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import copy from '@/content/songVersions.json';
 import { usePreferredVersion } from '@/hooks/usePreferredVersion';
 import type { Instrument, SongSummary } from '@/types/catalog';
-import { versionLine, type SongGroup } from '@/utils/songVersionsLogic';
+import { pinnedVersionIn, versionLine, type SongGroup } from '@/utils/songVersionsLogic';
 import { Modal } from './Modal';
 
 export function SongVersionsDialog({ group, instrument, openSongId, onOpen, onClose }: {
@@ -31,7 +31,7 @@ export function SongVersionsDialog({ group, instrument, openSongId, onOpen, onCl
   const ranked = rank(group);
   // A pin that names no version here is no pin (the chart left the shelf).
   const pinnedId = pinnedFor(group.key);
-  const pinnedHere = ranked.some((v) => !!v.song_id && v.song_id === pinnedId);
+  const pinnedRow = pinnedVersionIn(ranked, pinnedId);
 
   // The pin control the person pressed is replaced when the pins change (Make default
   // becomes Clear default, a mark replaces a button). Focus would fall to the page
@@ -68,7 +68,7 @@ export function SongVersionsDialog({ group, instrument, openSongId, onOpen, onCl
           {ranked.map((version, index) => {
             const line = versionLine(version, instrument, { uid, publisher });
             const isOpen = !!openSongId && version.song_id === openSongId;
-            const isPinned = pinnedHere && version.song_id === pinnedId;
+            const isPinned = version === pinnedRow;
             return (
               <li key={version.song_id ?? `${index}:${line}`}
                 ref={(el) => { if (!version.song_id) return; if (el) rowRefs.current.set(version.song_id, el); else rowRefs.current.delete(version.song_id); }}
@@ -89,7 +89,7 @@ export function SongVersionsDialog({ group, instrument, openSongId, onOpen, onCl
                     <span className="text-sm text-ink-muted">{copy.dialog.defaultMark}</span>
                     <button onClick={() => pin(version.song_id!, null)} className="text-sm underline text-ink-strong">{copy.dialog.clearDefault}</button>
                   </>
-                ) : !pinnedHere && index === 0 ? (
+                ) : !pinnedRow && index === 0 ? (
                   <span className="text-sm text-ink-muted">{copy.dialog.firstMark}</span>
                 ) : version.song_id ? (
                   <button onClick={() => pin(version.song_id!, version.song_id!)}

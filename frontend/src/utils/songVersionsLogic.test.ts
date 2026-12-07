@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   songGroupKey, groupSongs, groupOf, isOwnVersion, writtenForReader, versionKind, versionStamp,
-  rankVersions, preferredVersion, versionLine, searchVersionText, versionsLabel,
+  rankVersions, preferredVersion, pinnedVersionIn, versionLine, searchVersionText, versionsLabel,
   type VersionContext,
 } from './songVersionsLogic';
 import { INSTRUMENTS, type Instrument, type SongSummary } from '@/types/catalog';
@@ -153,6 +153,19 @@ describe('rankVersions and preferredVersion', () => {
   it('puts the pinned version first, and ignores a pin that is not in the group', () => {
     expect(rankVersions(group, ctx(piano, eric.song_id))).toEqual([eric, pdfC, own, pdfBb]);
     expect(rankVersions(group, ctx(piano, 'drv:zz'))).toEqual([pdfC, own, eric, pdfBb]);
+  });
+  it('a pin written under the plain entry id still pins that song of a PDF with many songs (ruled 2026-12-07)', () => {
+    const entry = row({ ...pdfBb, song_id: 'drv:b#p7-12.e2', pdf_pages: { first: 7, last: 12 }, collection_id: 'b', collection_entry_id: 'e2' });
+    const g = { key: group.key, versions: [eric, own, pdfC, entry] };
+    expect(rankVersions(g, ctx(piano, 'drv:b#p7-12'))[0]).toBe(entry);
+    expect(rankVersions(g, ctx(piano, 'drv:b#p7-12.e2'))[0]).toBe(entry);
+    expect(pinnedVersionIn(g.versions, 'drv:b#p7-12')).toBe(entry);
+    // A pin on an entry that is gone, or on other pages, is no pin.
+    expect(rankVersions(g, ctx(piano, 'drv:b#p7-12.e9'))[0]).toBe(pdfC);
+    expect(pinnedVersionIn(g.versions, 'drv:b#p7-12.e9')).toBeUndefined();
+    expect(pinnedVersionIn(g.versions, 'drv:b#p1-2')).toBeUndefined();
+    expect(pinnedVersionIn(g.versions, null)).toBeUndefined();
+    expect(pinnedVersionIn(g.versions, eric.song_id)).toBe(eric);
   });
   it('does not reorder the group it was given', () => {
     rankVersions(group, ctx(piano));

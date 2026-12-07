@@ -53,19 +53,70 @@ export function parsePageRange(text: string | null | undefined): PageRange | nul
   return first <= last ? { first, last } : null;
 }
 
-/** The song id of one entry of a collection file: `drv:<file id>#p<first>-<last>`. */
-export function collectionEntrySongId(fileId: string, r: PageRange): string {
-  return `${driveSongId(fileId)}${DRIVE_RENDITION_SEPARATOR}p${formatPageRange(r)}`;
+/** Ends the page range in an entry song id that carries its entry id (`drv:<file id>#p5-5.e7`). A range never contains it. */
+const ENTRY_ID_SEPARATOR = '.';
+
+/**
+ * The song id of one entry of a collection file. With the entry's id (the
+ * contents file's `eN`), the form every row is minted with since 2026-12-07:
+ * `drv:<file id>#p<first>-<last>.<entry id>`, so two songs on the same pages
+ * are two ids. Without it, the plain form `drv:<file id>#p<first>-<last>` that
+ * rows, setlist items, history entries and shares written before then carry;
+ * it is still read (`pageRangeOfSongId`, `songIdNames`).
+ */
+export function collectionEntrySongId(fileId: string, r: PageRange, entryId?: string): string {
+  const plain = `${driveSongId(fileId)}${DRIVE_RENDITION_SEPARATOR}p${formatPageRange(r)}`;
+  return entryId ? `${plain}${ENTRY_ID_SEPARATOR}${entryId}` : plain;
 }
 
-/** `drv:abc#p3-5` → its range. A bare file id, a rendition id (`drv:abc#Wave`) or anything else → null. */
-export function pageRangeOfSongId(songID: string | null | undefined): PageRange | null {
+/** The parts of an entry song id of either form; null for any other id (an entry-id form with an empty entry id included). */
+function entrySongIdParts(songID: string | null | undefined): { fileId: string; pages: PageRange; entryId: string | null } | null {
   if (!isDriveSongId(songID)) return null;
   const rest = songID.slice(DRIVE_SONG_ID_PREFIX.length);
   const at = rest.indexOf(DRIVE_RENDITION_SEPARATOR);
   if (at < 0) return null;
   const suffix = rest.slice(at + 1);
-  return suffix.startsWith('p') ? parsePageRange(suffix.slice(1)) : null;
+  if (!suffix.startsWith('p')) return null;
+  const dot = suffix.indexOf(ENTRY_ID_SEPARATOR);
+  const pages = parsePageRange(dot < 0 ? suffix.slice(1) : suffix.slice(1, dot));
+  if (!pages) return null;
+  const entryId = dot < 0 ? null : suffix.slice(dot + 1);
+  if (entryId === '') return null;
+  return { fileId: rest.slice(0, at), pages, entryId };
+}
+
+/** `drv:abc#p3-5` and `drv:abc#p3-5.e7` → the range. A bare file id, a rendition id (`drv:abc#Wave`) or anything else → null. */
+export function pageRangeOfSongId(songID: string | null | undefined): PageRange | null {
+  return entrySongIdParts(songID)?.pages ?? null;
+}
+
+/** `drv:abc#p3-5.e7` → `e7`. The plain form (`drv:abc#p3-5`) and any id that is not an entry song id → null. */
+export function entryIdOfSongId(songID: string | null | undefined): string | null {
+  return entrySongIdParts(songID)?.entryId ?? null;
+}
+
+/** An entry song id of either form → its plain form (`drv:abc#p3-5`); any other id → null. */
+export function plainEntrySongId(songID: string | null | undefined): string | null {
+  const parts = entrySongIdParts(songID);
+  return parts ? collectionEntrySongId(parts.fileId, parts.pages) : null;
+}
+
+/** An entry song id with no entry id: the form written before 2026-12-07. */
+export function isPlainEntrySongId(songID: string | null | undefined): boolean {
+  const parts = entrySongIdParts(songID);
+  return parts !== null && parts.entryId === null;
+}
+
+/**
+ * Whether a stored song id (a pin, an address's `v`, a setlist line) names the
+ * row carrying `rowSongId`: the same id, or a stored plain entry id and a row
+ * on that file and those pages. A stored entry-id form names its own entry
+ * only. Several rows can answer to one plain form: a caller that must pick one
+ * takes the exact id first.
+ */
+export function songIdNames(stored: string | null | undefined, rowSongId: string | null | undefined): boolean {
+  if (!stored || !rowSongId) return false;
+  return stored === rowSongId || (isPlainEntrySongId(stored) && plainEntrySongId(rowSongId) === stored);
 }
 
 /** `eric/all-of-me` → `eric`. */
@@ -101,8 +152,9 @@ export type ChartRef =
   | { kind: 'chart'; chartId: string; title: string; songID?: string }
   /** A hosted catalog chart, by catalog id. */
   | { kind: 'catalog'; songID: string; title: string }
-  /** A file in the row writer's Drive. Held only by whoever has that file. `pages` names one song of a collection file. */
-  | { kind: 'drive'; fileId: string; title: string; pages?: PageRange }
+  /** A file in the row writer's Drive. Held only by whoever has that file. `pages` names one song of a collection file;
+   *  `entryId` is that song's entry id when the row's song id carries it (none for the plain form). */
+  | { kind: 'drive'; fileId: string; title: string; pages?: PageRange; entryId?: string }
   /** Title only: rows written before ids, compositions. */
   | { kind: 'title'; title: string };
 
@@ -113,7 +165,8 @@ export function refFromRow(row: RowPointer): ChartRef {
   const fileId = driveFileIdOf(songID);
   if (fileId !== null) {
     const pages = pageRangeOfSongId(songID);
-    return { kind: 'drive', fileId, title, ...(pages ? { pages } : {}) };
+    const entryId = entryIdOfSongId(songID);
+    return { kind: 'drive', fileId, title, ...(pages ? { pages } : {}), ...(entryId ? { entryId } : {}) };
   }
   if (songID) return { kind: 'catalog', songID, title };
   return { kind: 'title', title };

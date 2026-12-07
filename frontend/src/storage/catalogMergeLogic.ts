@@ -85,13 +85,14 @@ export function storedChartToSummary(chart: StoredChart, uid: string): SongSumma
 /**
  * One song of a PDF with many songs as a shelf row: a `pdf-upload` row on the
  * collection's PDF, its pages named by `pdf_pages` and its id by the page range
- * (`drv:<file id>#p<first>-<last>`). The chart identity and the PDF's hash are
- * the entry's chart id and the file's hash.
+ * and the entry id (`drv:<file id>#p<first>-<last>.<entry id>`), so two songs
+ * on the same pages are two song ids. The chart identity and the PDF's hash
+ * are the entry's chart id and the file's hash.
  */
 export function collectionEntryToSummary(c: StoredCollection, e: CollectionEntry, uid: string): SongSummary {
   return {
     title: e.title,
-    song_id: collectionEntrySongId(c.id, { first: e.first, last: e.last }),
+    song_id: collectionEntrySongId(c.id, { first: e.first, last: e.last }, e.id),
     owner_id: uid,
     available_params: [],
     has_lyrics: false,

@@ -267,7 +267,7 @@ describe('each song of a PDF with many songs is a Drive row', () => {
   it('maps an entry to a pdf-upload row on the collection\'s file, with its pages', () => {
     const row = collectionEntryToSummary(collection, wave, 'u1');
     expect(row).toMatchObject({
-      title: 'Wave', song_id: 'drv:abc#p7-12', format: 'pdf-upload', pdf_file_id: 'abc', default_key: 'd', written_for: 'Bb',
+      title: 'Wave', song_id: 'drv:abc#p7-12.e2', format: 'pdf-upload', pdf_file_id: 'abc', default_key: 'd', written_for: 'Bb',
       composer: 'Jobim', chart_id: 'nico/wave', chart_sha256: 'h', added_at: 't', pdf_pages: { first: 7, last: 12 },
       collection_id: 'abc', collection_title: 'Standards Vol 1', collection_entry_id: 'e2', owner_id: 'u1',
     });

@@ -495,6 +495,12 @@ describe('a song of a PDF with many songs is left out of a bundle\'s charts', ()
   it('rowDriveFileId is null for a row naming an entry, resolved or not; a plain PDF still names its file', () => {
     expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12', chartId: 'nico/wave' }, [waveEntry, plainPdf])).toBeNull();
     expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12' }, [])).toBeNull();
+    // The entry-id form (2026-12-07) is an entry's id too: never the whole PDF as a chart.
+    const minted = { ...waveEntry, song_id: 'drv:abc#p7-12.e2', collection_entry_id: 'e2' } as SongSummary;
+    expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12.e2', chartId: 'nico/wave' }, [minted, plainPdf])).toBeNull();
+    expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12.e2' }, [minted])).toBeNull();
+    expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12.e2' }, [])).toBeNull();
+    expect(rowDriveFileId({ songTitle: 'Wave', songID: 'drv:abc#p7-12' }, [minted])).toBeNull();
     expect(rowDriveFileId({ songTitle: 'Scan', songID: 'drv:p1' }, [waveEntry, plainPdf])).toBe('p1');
   });
 

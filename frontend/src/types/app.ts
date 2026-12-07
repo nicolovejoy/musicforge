@@ -55,7 +55,7 @@ export interface PdfMetadata {
    *  a Groove Sync share carries the range so a follower with the same bytes opens this song. */
   pageRange?: PageRange;
   /** One song of a PDF with many songs: that PDF's Drive file id and the song's entry id in its contents file. Edit
-   *  details and Delete act on the shelf row with these ids only (two songs on one page share a song id). */
+   *  details and Delete act on the shelf row with these ids only. */
   collectionId?: string;
   collectionEntryId?: string;
 }

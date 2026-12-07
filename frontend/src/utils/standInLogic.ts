@@ -34,24 +34,27 @@ function pdfOwnKey(entry: SongSummary): string | null {
  * with `pages` set (`7-12`, one song of a PDF with many songs) only a row of
  * those pages of those bytes; unset, only a row with no page range, so a
  * whole-file match never lands on one song of a file. Of several, the one
- * with the wanted title first, else the first in shelf order.
+ * with the wanted title first, else the first in shelf order. Never a row on
+ * the file `notFileId`: the caller looked for one named entry of that file and
+ * it is gone, so the file's other songs on those pages are other songs.
  */
 export function samePdfBytes(
-  wanted: { sha256: string; title: string; pages?: string | null },
+  wanted: { sha256: string; title: string; pages?: string | null; notFileId?: string | null },
   shelf: readonly SongSummary[],
 ): SongSummary | undefined {
   const sameBytes = shelf.filter((r) => isUploadedPdfSong(r) && r.chart_sha256 === wanted.sha256
-    && (wanted.pages ? !!r.pdf_pages && formatPageRange(r.pdf_pages) === wanted.pages : !r.pdf_pages));
+    && (wanted.pages ? !!r.pdf_pages && formatPageRange(r.pdf_pages) === wanted.pages : !r.pdf_pages)
+    && !(wanted.notFileId && r.pdf_file_id === wanted.notFileId));
   return sameBytes.find((r) => r.title === wanted.title) ?? sameBytes[0];
 }
 
 export function standInFor(
-  wanted: { title: string; sha256?: string | null; theirKey?: string | null; pages?: string | null },
+  wanted: { title: string; sha256?: string | null; theirKey?: string | null; pages?: string | null; notFileId?: string | null },
   shelf: readonly SongSummary[],
   ctx: StandInContext,
 ): StandIn | null {
   if (wanted.sha256) {
-    const hit = samePdfBytes({ sha256: wanted.sha256, title: wanted.title, pages: wanted.pages }, shelf);
+    const hit = samePdfBytes({ sha256: wanted.sha256, title: wanted.title, pages: wanted.pages, notFileId: wanted.notFileId }, shelf);
     if (hit) return { entry: hit, via: 'hash', whose: isOwnVersion(hit, ctx) ? 'own' : 'catalog' };
   }
   const key = songGroupKey(wanted.title);

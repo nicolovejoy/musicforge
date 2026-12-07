@@ -512,7 +512,7 @@ function App() {
   // holds a setlist item's override when opened from one.
   const openSongID = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.songID : songViewer.viewer?.songID;
   const openSongTitle = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.songTitle : songViewer.viewer?.songTitle;
-  // One song of a PDF with many songs: its PDF and entry id name it exactly (two songs on one page share a song id).
+  // One song of a PDF with many songs: its PDF and entry id name it exactly, whatever form its song id has.
   const openCollectionId = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.collectionId : undefined;
   const openCollectionEntryId = songViewer.viewer?.kind === 'pdf' ? songViewer.viewer.metadata.collectionEntryId : undefined;
   const openSongKey = useMemo(

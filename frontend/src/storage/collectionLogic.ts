@@ -100,8 +100,12 @@ export function entryIds(nextEntry: number, count: number): { ids: string[]; nex
 /**
  * The entry that would be the same song as `song`: another entry (not `song.id`)
  * on the same pages whose title Browse groups with `song`'s (titleGroupKey).
- * Two such songs share one song id and one Browse row, so one could never be
- * opened or removed on its own: the import list and Edit details refuse it.
+ * The import list and Edit details refuse it. Since 2026-12-07 the two would
+ * have their own song ids (the entry id is in the id), but everything that
+ * finds a song without that id still could not tell them apart: they are one
+ * Browse row whose two versions read the same line, a plain song id written
+ * before then (a setlist line, a pin, an address) names both, and another
+ * reader's copy of the PDF is matched by bytes, pages and title.
  */
 export function sameSongOnPages<E extends { id?: string; title: string; first: number; last: number }>(
   entries: readonly E[], song: { id?: string; title: string; first: number; last: number },

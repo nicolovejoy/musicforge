@@ -83,7 +83,7 @@ export async function openUploadedPdfAction(
     uploaded: true,
     // One song of a PDF with many songs: the bytes are the whole PDF's, the viewer shows these pages only.
     ...(song.pdf_pages ? { pageRange: { first: song.pdf_pages.first, last: song.pdf_pages.last } } : {}),
-    // ...and Edit details and Delete find its entry by these, never by its song id (two songs on one page share it).
+    // ...and Edit details and Delete find its entry by these, whatever form its song id has.
     ...(isCollectionEntry(song) && song.collection_entry_id
       ? { collectionId: song.collection_id!, collectionEntryId: song.collection_entry_id }
       : {}),
@@ -1053,7 +1053,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     const source: OpenSource = { from: 'route' };
     // Chart import Phase 3: two versions of one song share a title, so the
     // route hands the row it resolved, matched here by song id.
-    // A song of a PDF with many songs by its entry id: two songs on one page share a song id.
+    // A song of a PDF with many songs by its entry id, whatever form its song id has.
     const catalogEntry = sameShelfRow(cat, entry) ?? entry;
 
     if (isBarstockSong(catalogEntry)) {

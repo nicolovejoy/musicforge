@@ -3,7 +3,7 @@
 // offline count, so they can no longer disagree.
 
 import type { BarstockSongSummary, SongSummary } from '@/types/catalog';
-import { chartPublisher, driveFileIdOf, isDriveSongId, refFromRow, type RowPointer } from '@/types/chartRef';
+import { chartPublisher, driveFileIdOf, entryIdOfSongId, isDriveSongId, refFromRow, type RowPointer } from '@/types/chartRef';
 import { capabilitiesOf, holdingKind, type HoldingKind } from '@/types/songFormat';
 import { findShelfEntry, holdingOf, resolveChart, type ShelfHolding } from '@/utils/chartHolding';
 import { standInFor, type StandIn, type StandInContext } from '@/utils/standInLogic';
@@ -93,7 +93,12 @@ function standInRoute(
   ctx: StandInContext | undefined,
 ): OpenRoute | null {
   if (!ctx) return null;
-  const standIn = standInFor({ title: row.songTitle, sha256: row.pdfSha256, pages: row.pdfPages }, shelf, ctx);
+  // A line naming one entry of a PDF with many songs by its entry id, not
+  // found: on the reader's own copy of that file the entry is gone, and the
+  // file's other songs on those pages must not open in its place by their
+  // bytes. Another reader's file id is not on this shelf, so nothing is left out.
+  const notFileId = entryIdOfSongId(row.songID) !== null ? driveFileIdOf(row.songID) : null;
+  const standIn = standInFor({ title: row.songTitle, sha256: row.pdfSha256, pages: row.pdfPages, notFileId }, shelf, ctx);
   const holding = standIn ? holdingOf(standIn.entry) : null;
   if (!standIn || !holding) return null;
   const route = routeHolding(holding, can);

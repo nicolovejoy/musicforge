@@ -3,7 +3,7 @@
 import { toSongSlug, findSongBySlug } from '@/utils/songSlug';
 import { normalizeKeyToApi } from '@/utils/keyConvert';
 import type { Instrument, SongSummary } from '@/types/catalog';
-import { groupOf, type SongGroup } from '@/utils/songVersionsLogic';
+import { groupOf, pinnedVersionIn, type SongGroup } from '@/utils/songVersionsLogic';
 import { findRowForOpenSong } from '@/utils/chartHolding';
 import { isDriveSongId } from '@/types/chartRef';
 
@@ -104,7 +104,9 @@ export function resolveSongRouteDecision(args: {
   // shelf has not listed yet (a Drive PDF on a hard refresh) is a wait until
   // the shelf is ready, so a reload does not open another version instead.
   const group = groupOf(catalog, song);
-  const named = version ? group.versions.find((v) => v.song_id === version) : undefined;
+  // An address written under a plain entry id (before 2026-12-07) names the
+  // song of that PDF on those pages, as a pin does (pinnedVersionIn).
+  const named = pinnedVersionIn(group.versions, version);
   if (named) return { kind: 'open', song: named };
   if (version && !shelfReady) return { kind: 'wait' };
   return { kind: 'open', song: preferredOf ? preferredOf(group) : song };

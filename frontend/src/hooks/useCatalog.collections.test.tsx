@@ -40,7 +40,7 @@ describe('useCatalog with a PDF with many songs', () => {
     await waitFor(() => expect(result.current.catalog).toHaveLength(3));
     expect(result.current.catalog.map((s) => s.title).sort()).toEqual(['Alfie', 'Solo Chart', 'Wave']);
     expect(result.current.catalog.find((s) => s.title === 'Wave')).toMatchObject({
-      song_id: `drv:${saved.id}#p3-5`, pdf_pages: { first: 3, last: 5 }, collection_id: saved.id,
+      song_id: `drv:${saved.id}#p3-5.e1`, collection_entry_id: 'e1', pdf_pages: { first: 3, last: 5 }, collection_id: saved.id,
     });
   });
 
