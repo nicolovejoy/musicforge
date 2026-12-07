@@ -46,9 +46,10 @@ export function viewerDeletePlan(input: {
   // #267: a derived chart is read-only regardless of what its doc says.
   if (input.derived) return null;
   const deletes = capabilitiesOf(input.holding).deletes;
-  // A page-range song id names a song of a PDF with many songs, whose file id
-  // is the whole PDF's: never the 'drive' branch below. With no entry id there
-  // is nothing safe to remove, so no Delete.
+  // A page-range song id (with or without its entry id) names a song of a PDF
+  // with many songs, whose file id is the whole PDF's: never the 'drive'
+  // branch below. The entry to remove is the resolved row's, handed in; with
+  // none there is nothing safe to remove, so no Delete.
   if (deletes === 'drive' && pageRangeOfSongId(input.songID)) {
     const collectionId = driveFileIdOf(input.songID);
     if (!collectionId || !input.collectionEntryId) return null;
@@ -98,8 +99,8 @@ export function deletedChartNotice(): { text: string; href: string } {
 
 type EntryRow = Pick<SongSummary, 'collection_id' | 'collection_entry_id' | 'pdf_pages'>;
 
-/** No other entry of the same PDF with many songs is on the shelf, counted by entry id (two songs
- *  on one page share a song id). False for a row that is not one. */
+/** No other entry of the same PDF with many songs is on the shelf, counted by entry id.
+ *  False for a row that is not one. */
 export function isLastCollectionEntry(shelf: readonly EntryRow[], row: EntryRow | undefined): boolean {
   if (!row || !isCollectionEntry(row)) return false;
   return !shelf.some((r) => isCollectionEntry(r) && r.collection_id === row.collection_id && r.collection_entry_id !== row.collection_entry_id);

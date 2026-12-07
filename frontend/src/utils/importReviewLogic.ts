@@ -430,8 +430,8 @@ export function entryNotes(row: ReviewRow): ReadonlyMap<string, readonly EntryNo
   return out;
 }
 
-/** `sameSong`: the title and the pages of an earlier included song of the PDF; the two would be one song id and one
- *  Browse row, so neither could be opened or removed on its own. */
+/** `sameSong`: the title and the pages of an earlier included song of the PDF; the two would be one Browse row with
+ *  two versions nothing but their entry ids tells apart (sameSongOnPages). */
 export type EntryNote = { kind: 'noTitle' } | { kind: 'badPages' } | { kind: 'sameSong' };
 
 /** A whole number typed in a page box ('  8 ' is 8); null for anything else, an empty box included. */

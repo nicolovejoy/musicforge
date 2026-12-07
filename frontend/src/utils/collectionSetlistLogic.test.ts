@@ -28,7 +28,7 @@ describe('setlistItemsOfCollection', () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({
       songTitle: 'All of Me',
-      songID: 'drv:abc#p2-3',
+      songID: 'drv:abc#p2-3.e1',
       chartId: 'nico/all-of-me',
       pdfSha256: 'h',
       pdfPages: '2-3',
@@ -38,7 +38,7 @@ describe('setlistItemsOfCollection', () => {
     });
     expect(items[1]).toMatchObject({
       songTitle: 'Wave',
-      songID: 'drv:abc#p7-12',
+      songID: 'drv:abc#p7-12.e2',
       chartId: 'nico/wave',
       pdfSha256: 'h',
       pdfPages: '7-12',

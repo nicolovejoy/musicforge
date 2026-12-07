@@ -67,8 +67,9 @@ function openEntry(open: OpenChart, shelf: readonly SongSummary[]): SongSummary 
  * shelf. The chart id comes only from the entry that songID names, never from
  * a same-titled one; on the render switch that is the Drive row standing in
  * for a dropped hosted row (findRowForOpenSong). A song of a PDF with many
- * songs takes it from its own entry (findOpenSongRow): two songs on one page
- * share a song id, and one gone from the shelf lends no other its fields.
+ * songs takes it from its own entry (findOpenSongRow): a plain song id (before
+ * 2026-12-07) can name two songs on one page, and one gone from the shelf
+ * lends no other its fields.
  */
 export function rowPointerForOpenChart(
   open: OpenChart,

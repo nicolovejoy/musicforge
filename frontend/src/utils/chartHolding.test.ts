@@ -249,18 +249,112 @@ describe('a collection file: one PDF, several page-range entries', () => {
     expect(findShelfEntry({ kind: 'drive', fileId: 'abc', title: 'Wave', pages: { first: 7, last: 8 } }, collectionShelf)).toBeUndefined();
   });
 
-  it('two songs on one page: the line\'s title picks among them; a lone row stands whatever its title; else none', () => {
+  it('two songs on one page under one plain id: the line\'s title picks among them; a lone row stands whatever its title; else the first', () => {
     const first = entry('First', 5, 5);
     const second = entry('Second', 5, 5);
     const ref = (title: string) => ({ kind: 'drive' as const, fileId: 'abc', title, pages: { first: 5, last: 5 } });
     expect(findShelfEntry(ref('Second'), [first, second])).toBe(second);
     expect(findShelfEntry(ref('First'), [first, second])).toBe(first);
     expect(findShelfEntry(ref('Renamed'), [second])).toBe(second);
-    expect(findShelfEntry(ref('Renamed'), [first, second])).toBeUndefined();
+    expect(findShelfEntry(ref('Renamed'), [first, second])).toBe(first);
   });
 });
 
-describe('the open song of a PDF with many songs: two songs on one page share a song id', () => {
+describe('an entry song id carries its entry id (ruled 2026-12-07); the plain form is still read', () => {
+  const entry = (title: string, entryId: string, first = 5, last = 5, chartId?: string) => s({
+    title, song_id: collectionEntrySongId('abc', { first, last }, entryId), format: 'pdf-upload', pdf_file_id: 'abc',
+    pdf_pages: { first, last }, collection_id: 'abc', collection_title: 'Vol 1', collection_entry_id: entryId,
+    ...(chartId ? { chart_id: chartId } : {}),
+  });
+  // Shelf order is by title, not by entry id: Alpha is e10, Beta is e9, Gamma is e2 on other pages.
+  const ALPHA = entry('Alpha', 'e10');
+  const BETA = entry('Beta', 'e9');
+  const GAMMA = entry('Gamma', 'e2', 6, 7);
+  const shelf2 = [ALPHA, BETA, GAMMA];
+  const row = (songID: string, songTitle: string, chartId?: string) => refFromRow({ songTitle, songID, ...(chartId ? { chartId } : {}) });
+
+  describe('findShelfEntry (a setlist line, a history entry)', () => {
+    it('the entry-id form names its own entry, whatever the line\'s title', () => {
+      expect(findShelfEntry(row('drv:abc#p5-5.e9', 'Beta'), shelf2)).toBe(BETA);
+      expect(findShelfEntry(row('drv:abc#p5-5.e9', 'Alpha'), shelf2)).toBe(BETA);
+      expect(findShelfEntry(row('drv:abc#p5-5.e10', 'Renamed'), shelf2)).toBe(ALPHA);
+    });
+
+    it('the entry-id form of an entry that is gone names nothing: never another song on those pages', () => {
+      expect(findShelfEntry(row('drv:abc#p5-5.e4', 'Alpha'), shelf2)).toBeUndefined();
+      expect(findShelfEntry(row('drv:abc#p5-5.e4', 'Removed'), [BETA])).toBeUndefined();
+      // The same entry id on other pages (a page edit) is another id.
+      expect(findShelfEntry(row('drv:abc#p6-6.e2', 'Gamma'), shelf2)).toBeUndefined();
+    });
+
+    it('the plain form: the one entry on those pages, whatever its title', () => {
+      expect(findShelfEntry(row('drv:abc#p6-7', 'Gamma'), shelf2)).toBe(GAMMA);
+      expect(findShelfEntry(row('drv:abc#p6-7', 'Renamed'), shelf2)).toBe(GAMMA);
+      expect(findShelfEntry(row('drv:abc#p8-9', 'Gamma'), shelf2)).toBeUndefined();
+      expect(findShelfEntry(row('drv:xyz#p6-7', 'Gamma'), shelf2)).toBeUndefined();
+    });
+
+    it('the plain form with several entries on those pages: the line\'s title, else the lowest entry id', () => {
+      expect(findShelfEntry(row('drv:abc#p5-5', 'Alpha'), shelf2)).toBe(ALPHA);
+      expect(findShelfEntry(row('drv:abc#p5-5', 'Beta'), shelf2)).toBe(BETA);
+      // e9 before e10: by number, not by text and not by shelf order.
+      expect(findShelfEntry(row('drv:abc#p5-5', 'Renamed'), shelf2)).toBe(BETA);
+    });
+
+    it('a line with a chart id finds its entry by chart id under either form', () => {
+      const withChart = [entry('Alpha', 'e10', 5, 5, 'nico/alpha'), entry('Beta', 'e9', 5, 5, 'nico/beta')];
+      expect(findShelfEntry(row('drv:abc#p5-5', 'Whatever', 'nico/alpha'), withChart)).toBe(withChart[0]);
+      expect(findShelfEntry(row('drv:abc#p5-5.e10', 'Whatever', 'nico/alpha'), withChart)).toBe(withChart[0]);
+    });
+
+    it('a line with a chart id no row carries falls back to its song id, the plain form included', () => {
+      expect(findShelfEntry(row('drv:abc#p6-7', 'Gamma', 'nico/gone'), shelf2)).toBe(GAMMA);
+      expect(findShelfEntry(row('drv:abc#p5-5.e9', 'Beta', 'nico/gone'), shelf2)).toBe(BETA);
+      expect(findShelfEntry(row('drv:abc#p5-5.e4', 'Beta', 'nico/gone'), shelf2)).toBeUndefined();
+    });
+  });
+
+  describe('findRowForOpenSong (a viewer\'s song id)', () => {
+    it('the entry-id form finds its row; a gone entry finds none', () => {
+      expect(findRowForOpenSong(shelf2, 'drv:abc#p5-5.e9', 'Alpha')).toBe(BETA);
+      expect(findRowForOpenSong(shelf2, 'drv:abc#p5-5.e4', 'Alpha')).toBeUndefined();
+    });
+
+    it('the plain form finds the entry on those pages: the title among several, else the lowest entry id', () => {
+      expect(findRowForOpenSong(shelf2, 'drv:abc#p6-7')).toBe(GAMMA);
+      expect(findRowForOpenSong(shelf2, 'drv:abc#p5-5', 'Alpha')).toBe(ALPHA);
+      expect(findRowForOpenSong(shelf2, 'drv:abc#p5-5')).toBe(BETA);
+    });
+  });
+
+  describe('resolveOpenSongRow (Edit details and Delete)', () => {
+    it('the entry-id form names the row with no entry key in the metadata, whatever the title', () => {
+      expect(resolveOpenSongRow(shelf2, { songID: 'drv:abc#p5-5.e9', title: 'Renamed' })).toBe(BETA);
+      expect(resolveOpenSongRow(shelf2, { songID: 'drv:abc#p5-5.e4', title: 'Beta' })).toBeUndefined();
+    });
+
+    it('the plain form with no entry key: only the one row of the open song\'s title, as before', () => {
+      expect(resolveOpenSongRow(shelf2, { songID: 'drv:abc#p5-5', title: 'Beta' })).toBe(BETA);
+      expect(resolveOpenSongRow(shelf2, { songID: 'drv:abc#p5-5', title: 'Renamed' })).toBeUndefined();
+      expect(resolveOpenSongRow(shelf2, { songID: 'drv:abc#p6-7', title: 'Renamed' })).toBeUndefined();
+    });
+  });
+
+  it('sameShelfRow finds a row handed over under the plain form by its entry id', () => {
+    const old = { ...BETA, song_id: 'drv:abc#p5-5' };
+    expect(sameShelfRow(shelf2, old)).toBe(BETA);
+  });
+
+  it('the shelf mints the entry-id form, so two songs on one page are two song ids', () => {
+    const merged = mergeCatalog([], [], 'u1', { collections: [{
+      id: 'abc', title: 'Vol 1', contentsId: 'c1', nextEntry: 3, updatedAt: 't', createdAt: 't',
+      entries: [{ id: 'e1', title: 'First', first: 5, last: 5 }, { id: 'e2', title: 'Second', first: 5, last: 5 }],
+    }] });
+    expect(merged.map((r) => r.song_id)).toEqual(['drv:abc#p5-5.e1', 'drv:abc#p5-5.e2']);
+  });
+});
+
+describe('the open song of a PDF with many songs, under the plain song id (before 2026-12-07) two songs on one page shared', () => {
   const entry = (title: string, entryId: string) => s({
     title, song_id: 'drv:abc#p5-5', format: 'pdf-upload', pdf_file_id: 'abc',
     pdf_pages: { first: 5, last: 5 }, collection_id: 'abc', collection_title: 'Vol 1', collection_entry_id: entryId,

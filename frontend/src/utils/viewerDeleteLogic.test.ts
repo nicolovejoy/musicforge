@@ -93,6 +93,14 @@ describe('viewerDeletePlan: one song of a PDF with many songs', () => {
     expect(viewerDeletePlan({ ...ENTRY, collectionEntryId: undefined })).toBeNull();
   });
 
+  it('the entry-id form of the song id (2026-12-07) plans the same removal, and never the whole file', () => {
+    const minted = { ...ENTRY, songID: 'drv:abc#p7-12.e2' };
+    expect(viewerDeletePlan(minted)).toEqual(viewerDeletePlan(ENTRY));
+    expect(viewerDeletePlan(minted)).toMatchObject({ kind: 'collectionEntry', collectionId: 'abc', entryId: 'e2' });
+    // The entry to remove is the resolved row's, never read out of the song id.
+    expect(viewerDeletePlan({ ...minted, collectionEntryId: null })).toBeNull();
+  });
+
   it('while following, no Delete', () => {
     expect(viewerDeletePlan({ ...ENTRY, following: true })).toBeNull();
   });

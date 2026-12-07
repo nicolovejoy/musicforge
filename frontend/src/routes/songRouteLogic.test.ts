@@ -491,6 +491,18 @@ describe('a song with two versions', () => {
     it('opens the first slug match without preferredOf, as before', () => {
       expect(decide({})).toEqual({ kind: 'open', song: eric });
     });
+
+    it('an address written under the plain entry id opens that song of a PDF with many songs (ruled 2026-12-07)', () => {
+      const entry = row({
+        title: 'Autumn Leaves', song_id: 'drv:b#p7-12.e2', format: 'pdf-upload', pdf_file_id: 'b', default_key: 'gm',
+        pdf_pages: { first: 7, last: 12 }, collection_id: 'b', collection_entry_id: 'e2',
+      });
+      const catalog = [eric, pdfC, entry];
+      expect(decide({ catalog, preferredOf: pickPdfC, version: 'drv:b#p7-12' })).toEqual({ kind: 'open', song: entry });
+      expect(decide({ catalog, preferredOf: pickPdfC, version: 'drv:b#p7-12.e2' })).toEqual({ kind: 'open', song: entry });
+      // An entry that is gone is not another song on its pages: the preferred version.
+      expect(decide({ catalog, preferredOf: pickPdfC, version: 'drv:b#p7-12.e9' })).toEqual({ kind: 'open', song: pdfC });
+    });
   });
 
   describe('versionParamFor', () => {

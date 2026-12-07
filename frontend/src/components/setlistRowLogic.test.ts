@@ -182,6 +182,38 @@ describe('routeRow: the reader\'s own chart of the song stands in (chart import 
     const renamed = routeRow({ ...row, songTitle: 'All of Me' }, [mineAllOfMe, mineWave], undefined, { driveListed: true, standIn });
     expect(renamed).toMatchObject({ route: 'pdf', entry: mineWave, standIn: { via: 'hash' } });
   });
+  describe('a line whose song id carries its entry id (ruled 2026-12-07)', () => {
+    const entry = (fileId: string, entryId: string, title: string, chartId?: string) => s({
+      title, song_id: `drv:${fileId}#p5-5.${entryId}`, format: 'pdf-upload', pdf_file_id: fileId, default_key: '', chart_sha256: 'h',
+      owner_id: 'reader', pdf_pages: { first: 5, last: 5 }, collection_id: fileId, collection_entry_id: entryId,
+      ...(chartId ? { chart_id: chartId } : {}),
+    });
+    const second = entry('mine', 'e2', 'Second', 'nico/second');
+    const removedLine = { songTitle: 'First', songID: 'drv:mine#p5-5.e1', pdfSha256: 'h', pdfPages: '5-5' };
+
+    it('opens its own entry as an exact match', () => {
+      const first = entry('mine', 'e1', 'First');
+      expect(routeRow(removedLine, [first, second], undefined, { driveListed: true, standIn })).toEqual({ route: 'pdf', entry: first, kind: 'drive:pdf' });
+    });
+    it('its entry removed: the other song on the same pages of the same PDF never stands in by its bytes', () => {
+      expect(routeRow(removedLine, [second], undefined, { driveListed: true, standIn })).toEqual({ route: 'refuse', reason: 'not-held' });
+      expect(routeRow({ ...removedLine, chartId: 'nico/first' }, [second], undefined, { driveListed: true, standIn }))
+        .toEqual({ route: 'missing', publisher: 'nico' });
+    });
+    it('its entry removed: the reader\'s other chart of that title stands in, with its line (via the song)', () => {
+      const ownFirst = s({ title: 'First', song_id: 'drv:f', format: 'pdf-upload', pdf_file_id: 'f', default_key: '', owner_id: 'reader' });
+      expect(routeRow(removedLine, [second, ownFirst], undefined, { driveListed: true, standIn }))
+        .toMatchObject({ route: 'pdf', entry: ownFirst, standIn: { via: 'song' } });
+    });
+    it('another reader\'s line still opens this reader\'s copy of the same bytes and pages', () => {
+      const theirLine = { songTitle: 'Second', songID: 'drv:theirs#p5-5.e2', pdfSha256: 'h', pdfPages: '5-5' };
+      expect(routeRow(theirLine, [second], undefined, { driveListed: true, standIn })).toMatchObject({ route: 'pdf', entry: second, standIn: { via: 'hash' } });
+    });
+    it('a plain-form line (written before) opens the one song on its pages as an exact match', () => {
+      expect(routeRow({ ...removedLine, songID: 'drv:mine#p5-5' }, [second], undefined, { driveListed: true, standIn }))
+        .toEqual({ route: 'pdf', entry: second, kind: 'drive:pdf' });
+    });
+  });
   it('a stand-in this caller has no opener for leaves the row as it was, never a refusal it did not have', () => {
     expect(routeRow(theirs, [ownWave], { barstock: true, render: true, pdf: false }, { driveListed: true, standIn })).toEqual({ route: 'refuse', reason: 'not-held' });
   });

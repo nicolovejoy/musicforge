@@ -6,7 +6,8 @@
 import type { StoredChart, StoredFormat } from '@/storage/driveTypes';
 import { isBarstockSong, isCollectionEntry, isDriveLilypondSong, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
 import {
-  chartPublisher, collectionEntrySongId, driveFileIdOf, driveSongId, pageRangeOfSongId, refFromRow,
+  chartPublisher, collectionEntrySongId, driveFileIdOf, driveSongId, entryIdOfSongId, isPlainEntrySongId,
+  plainEntrySongId, refFromRow,
   type ChartForm, type ChartRef, type HoldingStore, type RowPointer,
 } from '@/types/chartRef';
 
@@ -69,6 +70,34 @@ export function holdingOf(entry: SongSummary): ShelfHolding | null {
   return { ...base, store: 'hosted', form: 'lilypond' };
 }
 
+/** The number in an `eN` entry id; ids of any other shape sort after every `eN`, by text. */
+function compareEntryIds(a: string, b: string): number {
+  const na = /^e(\d+)$/.exec(a);
+  const nb = /^e(\d+)$/.exec(b);
+  if (na && nb) return Number(na[1]) - Number(nb[1]);
+  if (na || nb) return na ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * The shelf rows a stored song id names. The rows carrying exactly that id;
+ * with none, and a plain entry id (`drv:<file>#p5-5`, written before the
+ * entry id went into the song id on 2026-12-07), the songs of that PDF on
+ * those pages. Lowest entry id first, so the pick among several does not
+ * depend on shelf order. An entry-id form whose entry is gone names nothing:
+ * never another song on its pages.
+ */
+export function rowsNamedBy(shelf: readonly SongSummary[], songID: string | null | undefined): SongSummary[] {
+  if (!songID) return [];
+  const exact = shelf.filter((s) => s.song_id === songID);
+  const rows = exact.length > 0 || !isPlainEntrySongId(songID)
+    ? exact
+    : shelf.filter((s) => plainEntrySongId(s.song_id) === songID);
+  if (rows.length < 2) return rows;
+  const entryIdOf = (s: SongSummary) => s.collection_entry_id ?? entryIdOfSongId(s.song_id) ?? '';
+  return [...rows].sort((a, b) => compareEntryIds(entryIdOf(a), entryIdOf(b)));
+}
+
 /**
  * The shelf row a songID names: the row with that `song_id`, else the Drive
  * row that carries it as its hosted twin. On the render switch driveWins drops
@@ -83,9 +112,10 @@ export function findRowForOpenSong(
   title?: string,
 ): SongSummary | undefined {
   if (!songID) return undefined;
-  // Two songs of a PDF with many songs on one page share one song id: the
-  // title picks between them.
-  const own = shelf.filter((s) => s.song_id === songID);
+  // A plain entry id (written before 2026-12-07) can name two songs of a PDF
+  // with many songs on one page: the title picks between them, else the
+  // lowest entry id (rowsNamedBy's order).
+  const own = rowsNamedBy(shelf, songID);
   if (own.length > 0) return own.find((s) => s.title === title) ?? own[0];
   const standIns = shelf.filter((s) => s.hosted_twin?.song_id === songID);
   return standIns.find((s) => s.title === title) ?? standIns[0];
@@ -128,19 +158,20 @@ export function findOpenSongRow(shelf: readonly SongSummary[], open: OpenSongKey
  * - A song of a PDF with many songs whose viewer has its entry id: the row
  *   with that entry id, whatever the titles (a retitle not yet re-listed), and
  *   none once that entry has left the shelf (removed on another device).
- * - A page-range song id with no entry id: the one row carrying the id with
- *   the open song's title. Two songs on one page share the id, so a lone row
- *   of another title is never taken for the open song.
- * - Any other song id: several rows carrying it are told apart by title (one
- *   match, else none); one row (or a hosted twin) is `findRowForOpenSong`'s.
+ * - A plain page-range song id (no entry id in it, none in the viewer): the
+ *   one row it names with the open song's title. Two songs on one page answer
+ *   to that id, so a lone row of another title is never taken for the open song.
+ * - Any other song id, the entry-id form of a page-range id included: several
+ *   rows carrying it are told apart by title (one match, else none); one row
+ *   (or a hosted twin) is `findRowForOpenSong`'s.
  */
 export function resolveOpenSongRow(shelf: readonly SongSummary[], open: OpenSongKey): SongSummary | undefined {
   const key = entryKeyOf(open);
   if (key) return findCollectionEntryRow(shelf, key.collectionId, key.entryId);
   const { songID, title } = open;
   if (!songID) return undefined;
-  const carrying = shelf.filter((s) => s.song_id === songID);
-  if (carrying.length <= 1 && !pageRangeOfSongId(songID)) return findRowForOpenSong(shelf, songID, title);
+  const carrying = rowsNamedBy(shelf, songID);
+  if (carrying.length <= 1 && !isPlainEntrySongId(songID)) return findRowForOpenSong(shelf, songID, title);
   const named = carrying.filter((s) => s.title === title);
   return named.length === 1 ? named[0] : undefined;
 }
@@ -155,7 +186,7 @@ export function sameShelfRow(shelf: readonly SongSummary[], row: SongSummary): S
     return findCollectionEntryRow(shelf, row.collection_id!, row.collection_entry_id);
   }
   if (!row.song_id) return undefined;
-  const carrying = shelf.filter((s) => s.song_id === row.song_id);
+  const carrying = rowsNamedBy(shelf, row.song_id);
   return carrying.find((s) => s.title === row.title) ?? carrying[0];
 }
 
@@ -198,11 +229,15 @@ export function findShelfEntry(ref: ChartRef, shelf: readonly SongSummary[]): So
       const byTitle = suffixed && !pool.some((s) => s.title === ref.title)
         ? sameChart.find((s) => s.title === ref.title)
         : undefined;
+      // No row on the chart: the row the songID itself names (a plain entry
+      // id by its pages, the title first among several, as the drive case below).
+      const bySongId = pool.length > 0 ? [] : rowsNamedBy(shelf, ref.songID);
       return byTitle
         ?? pool.find((s) => s.title === ref.title)
         ?? pool.find((s) => s.song_id === ref.songID)
         ?? pool[0]
-        ?? (ref.songID ? shelf.find((s) => s.song_id === ref.songID) : undefined);
+        ?? bySongId.find((s) => s.title === ref.title)
+        ?? bySongId[0];
     }
     case 'catalog':
       // A hosted songID whose row Drive won (render switch) is the Drive row
@@ -211,14 +246,15 @@ export function findShelfEntry(ref: ChartRef, shelf: readonly SongSummary[]): So
         ?? shelf.find((s) => s.title === ref.title);
     case 'drive': {
       // One entry of a collection file: that range of that file, nothing
-      // else. Another range is another chart, so no title fallback. Two songs
-      // on one page share the id: the line's title picks between them; a lone
-      // row stands whatever its title (a retitle); none matching of several is
-      // none, never the first.
+      // else. Another range is another chart, so no title fallback. With its
+      // entry id the id names one entry, whatever its title (a retitle), and
+      // nothing once that entry is gone. The plain form (written before
+      // 2026-12-07) names every song on those pages: a lone row stands
+      // whatever its title; of several the line's title picks, else the
+      // lowest entry id.
       if (ref.pages) {
-        const songId = collectionEntrySongId(ref.fileId, ref.pages);
-        const carrying = shelf.filter((s) => s.song_id === songId);
-        return carrying.find((s) => s.title === ref.title) ?? (carrying.length === 1 ? carrying[0] : undefined);
+        const carrying = rowsNamedBy(shelf, collectionEntrySongId(ref.fileId, ref.pages, ref.entryId));
+        return carrying.find((s) => s.title === ref.title) ?? carrying[0];
       }
       // One file can stand behind two rows only in an old cached catalog or
       // a saved `drv:<file>#<title>` id: the row's title picks between them,

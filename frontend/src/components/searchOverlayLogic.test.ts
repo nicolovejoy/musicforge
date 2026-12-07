@@ -311,6 +311,20 @@ describe('compileSetlistMembership', () => {
     expect(member(wave, [{ songTitle: 'Wave', songID: 'drv:abc#Wave' }], [allOfMe, wave])).toBe(true);
   });
 
+  it('a song of a PDF with many songs under the entry-id form (2026-12-07); an item written under the plain form still names it', () => {
+    const entry = (song_id: string, title: string) => ({ title, default_key: '', format: 'pdf-upload', pdf_file_id: 'abc', song_id } as unknown as SongSummary);
+    const allOfMe = entry('drv:abc#p1-6.e1', 'All of Me');
+    const wave = entry('drv:abc#p7-12.e2', 'Wave (retitled)');
+    const cat = [allOfMe, wave];
+    expect(member(wave, [{ songTitle: 'Wave', songID: 'drv:abc#p7-12.e2' }], cat)).toBe(true);
+    expect(member(allOfMe, [{ songTitle: 'Wave', songID: 'drv:abc#p7-12.e2' }], cat)).toBe(false);
+    // Written before: the plain id names the song on those pages, whatever it is called now.
+    expect(member(wave, [{ songTitle: 'Wave', songID: 'drv:abc#p7-12' }], cat)).toBe(true);
+    expect(member(allOfMe, [{ songTitle: 'Wave', songID: 'drv:abc#p7-12' }], cat)).toBe(false);
+    // An entry that is gone names no other song on its pages; it is stale and falls back to its title.
+    expect(member(wave, [{ songTitle: 'Wave', songID: 'drv:abc#p7-12.e9' }], cat)).toBe(false);
+  });
+
   it('an item with a chart id names the row with that chart id', () => {
     const items: RowPointer[] = [{ songTitle: 'Wave', chartId: 'nico/wave' }];
     const mine = { ...pdf, chart_id: 'nico/wave' } as SongSummary;

@@ -1,7 +1,7 @@
 import copy from '@/content/songVersions.json';
 import pagesCopy from '@/content/manySongsPdf.json';
 import { isUploadedPdfSong, type Instrument, type SongSummary } from '@/types/catalog';
-import { chartPublisher, isDriveSongId } from '@/types/chartRef';
+import { chartPublisher, isDriveSongId, songIdNames } from '@/types/chartRef';
 import { titleGroupKey } from '@/utils/importGuessLogic';
 import { writtenForDefault } from '@/utils/pdfDetailsLogic';
 import { displayKeyWithMode, pdfRowKeyLabel } from '@/components/songListItemLogic';
@@ -112,10 +112,22 @@ export function compareVersions(a: SongSummary, b: SongSummary, ctx: VersionCont
   return sa < sb ? 1 : -1;
 }
 
+/**
+ * The version a stored pin names, if it is among these: the one carrying that
+ * song id, else, for a pin written under a plain entry id (before 2026-12-07),
+ * the song of that PDF on those pages. One song group holds at most one such
+ * song: a second with the same title and pages is refused (sameSongOnPages).
+ */
+export function pinnedVersionIn(versions: readonly SongSummary[], pinnedSongId: string | null | undefined): SongSummary | undefined {
+  if (!pinnedSongId) return undefined;
+  return versions.find((v) => v.song_id === pinnedSongId) ?? versions.find((v) => songIdNames(pinnedSongId, v.song_id));
+}
+
 /** The versions, preferred first: the pinned one (when present) first, then compareVersions, ties in list order. */
 export function rankVersions(group: SongGroup, ctx: VersionContext): SongSummary[] {
   const ranked = [...group.versions].sort((a, b) => compareVersions(a, b, ctx));
-  const pinned = ctx.pinnedSongId ? ranked.findIndex((v) => v.song_id === ctx.pinnedSongId) : -1;
+  const pinnedRow = pinnedVersionIn(ranked, ctx.pinnedSongId);
+  const pinned = pinnedRow ? ranked.indexOf(pinnedRow) : -1;
   if (pinned > 0) ranked.unshift(...ranked.splice(pinned, 1));
   return ranked;
 }

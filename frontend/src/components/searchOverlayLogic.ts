@@ -2,7 +2,7 @@ import { formatKey, isUploadedPdfSong, type SongSummary } from '@/types/catalog'
 import { pdfKeyLabel } from '@/utils/pdfKeyLogic';
 import { foldForMatch, normalizeForSearch } from '@/utils/textNormalize';
 import { CATALOG_ADDRESS } from '@/utils/catalogAddress';
-import { driveFileIdOf, pageRangeOfSongId, type RowPointer } from '@/types/chartRef';
+import { driveFileIdOf, pageRangeOfSongId, plainEntrySongId, type RowPointer } from '@/types/chartRef';
 
 export type SearchContext = 'browse' | 'setlist' | 'songforge' | 'other';
 
@@ -254,9 +254,17 @@ export function compileSetlistMembership(
     }
     if (item.chartId) chartIds.add(item.chartId);
   }
+  // An item written under a plain entry id (`drv:<file>#p7-12`, before the
+  // entry id went into the song id) names the songs on those pages.
+  const plainOf = (songID: string | null | undefined): string | null => {
+    const plain = plainEntrySongId(songID);
+    return plain !== null && plain !== songID ? plain : null;
+  };
   const namesRow = (song: SongSummary): boolean => {
     const file = fileOf(song.song_id);
+    const plain = plainOf(song.song_id);
     return (!!song.song_id && songIds.has(song.song_id))
+      || (plain !== null && songIds.has(plain))
       || (!!song.hosted_twin?.song_id && songIds.has(song.hosted_twin.song_id))
       || (!!song.chart_id && chartIds.has(song.chart_id))
       || (file !== null && driveFiles.has(file));
@@ -269,6 +277,8 @@ export function compileSetlistMembership(
   const foundFiles = new Set<string>();
   for (const row of named) {
     if (row.song_id) foundSongIds.add(row.song_id);
+    const plain = plainOf(row.song_id);
+    if (plain !== null) foundSongIds.add(plain);
     if (row.hosted_twin?.song_id) foundSongIds.add(row.hosted_twin.song_id);
     if (row.chart_id) foundChartIds.add(row.chart_id);
     const file = fileOf(row.song_id);
