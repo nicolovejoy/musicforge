@@ -153,6 +153,11 @@ describe('AddChartDialog', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You already have Wave with this key and written for. Change one of them.'));
   });
 
+  it('is headed "Import a chart", the dialog behind the menu bar\'s Import button', () => {
+    renderDialog();
+    expect(screen.getByRole('heading', { name: 'Import a chart' })).toBeTruthy();
+  });
+
   it('disables Add until a valid file and a title exist', () => {
     renderDialog();
     expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true);

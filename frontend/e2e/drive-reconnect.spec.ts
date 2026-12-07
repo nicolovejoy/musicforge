@@ -31,9 +31,9 @@ test.describe('Drive reconnect needed (#481)', () => {
     await expect(stripe).toBeVisible();
     await stripe.getByRole('button', { name: 'Connect Google Drive' }).click();
     await expect(stripe).toHaveCount(0);
-    // Upload a PDF shows in every Drive state but unconfigured, so this only shows the menu bar is intact after
+    // Import shows in every Drive state but unconfigured, so this only shows the menu bar is intact after
     // the reconnect; it does not prove the status flipped (the stripe's disappearance above does).
-    await expect(page.getByRole('button', { name: /Upload a PDF/ })).toBeVisible();
+    await expect(page.locator('header').getByRole('button', { name: 'Import', exact: true })).toBeVisible();
   });
 
   // #1019 Phase 4: wide Home's two panes fill exactly the space under the nav AND under whatever sits above

@@ -32,7 +32,7 @@ const RECENT = { id: 'h1', songTitle: 'Lush Life', concertKey: 'c', instrumentId
 
 async function installMocks(page: Page, songs: object[] = [AGUA, LUSH_LIFE]) {
   // A recent, so the launcher above the section has height to place against; the in-memory Drive store, so
-  // "Upload a PDF" shows (drive-upload.spec.ts).
+  // "Import" shows (drive-upload.spec.ts).
   await page.addInitScript((recent) => {
     localStorage.setItem('e2e-drive-seed', JSON.stringify({ charts: [], drafts: [] }));
     localStorage.setItem('musicforge_history_v2_e2e-test-user', JSON.stringify([recent]));

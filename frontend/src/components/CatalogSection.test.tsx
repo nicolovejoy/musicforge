@@ -35,10 +35,10 @@ function props(overrides: Partial<CatalogSectionProps> = {}): CatalogSectionProp
 }
 
 describe('CatalogSection', () => {
-  it('draws no Upload a PDF of its own (it is in the menu bar, #1019)', () => {
+  it('draws no Import button of its own (it is in the menu bar, #1019)', () => {
     for (const layout of ['pane', 'section'] as const) {
       const { unmount } = render(<CatalogSection {...props({ layout })} />);
-      expect(screen.queryByRole('button', { name: /Upload a PDF/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Import$/ })).toBeNull();
       unmount();
     }
   });

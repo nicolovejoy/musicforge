@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// Upload a PDF and the import list at their mount site (chart import Phase 2, Task 9). App opens the upload dialog
-// from the menu bar's Upload a PDF; two or more files picked there close it and open the import list; PDFs dropped on
+// Import and the import list at their mount site (chart import Phase 2, Task 9). App opens the upload dialog
+// from the menu bar's Import; two or more files picked there close it and open the import list; PDFs dropped on
 // the page open one or the other, or, with Drive not connected, say to connect it first. Both dialogs are mocked to
 // record what App hands them; everything else App leans on is mocked after App.chordsView.test.tsx.
 
@@ -116,7 +116,7 @@ vi.mock('./hooks/useAnyDialogOpen', () => ({ useAnyDialogOpen: () => false }));
 vi.mock('./components/PDFViewer', () => ({ PDFViewer: () => null }));
 vi.mock('./components/BarstockViewer', () => ({ BarstockViewer: () => null }));
 
-// The menu bar hands over Upload a PDF; both dialogs record their props.
+// The menu bar hands over Import; both dialogs record their props.
 vi.mock('./components/TopNav', () => ({
   TopNav: (props: Record<string, unknown>) => { h.topNavProps = props; return <nav data-testid="topnav">TopNav</nav>; },
 }));
@@ -146,7 +146,7 @@ vi.mock('./components/OnboardingModal', () => ({
 
 import App from './App';
 
-const NEEDS_DRIVE = 'Connect Google Drive first: tap Upload a PDF in the menu bar.';
+const NEEDS_DRIVE = 'Connect Google Drive first: tap Import in the menu bar.';
 const HOSTED = [{ title: 'Wave', default_key: 'd', format: 'standard', song_id: 'song-wave', composer: 'Jobim' }] as SongSummary[];
 const CATALOG = [...HOSTED, { title: 'Mine', default_key: 'c', format: 'pdf-upload', song_id: 'drv:abc', chart_id: 'nico/mine' }] as SongSummary[];
 
@@ -203,7 +203,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('App: Upload a PDF takes many files and drops', () => {
+describe('App: Import takes many files and drops', () => {
   it('opens the upload dialog from the menu bar, and two files picked there open the import list', () => {
     render(ui());
     act(() => { (h.topNavProps!.onUploadPdf as () => void)(); });

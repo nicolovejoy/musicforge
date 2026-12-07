@@ -78,7 +78,7 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport });
 
     test('plain nav fits in the full app', async ({ page }) => {
-      // Upload a PDF is in the bar only where the build has a Drive client; the seam gives the app one (#1019).
+      // Import is in the bar only where the build has a Drive client; the seam gives the app one (#1019).
       await page.addInitScript(() => localStorage.setItem('e2e-drive-seed', JSON.stringify({ charts: [], drafts: [] })));
       await page.route('**/api/v2/catalog**', (route) => route.fulfill({ json: { songs: [], total: 0 } }));
       await page.route('**/api/v2/songs?**', (route) =>
@@ -86,7 +86,7 @@ for (const viewport of VIEWPORTS) {
       );
       await page.goto('/');
       await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Upload a PDF', exact: true })).toBeVisible();
+      await expect(page.locator('header').getByRole('button', { name: 'Import', exact: true })).toBeVisible();
       await expectNoOverflow(page, `${viewport.width}-app-plain`);
     });
 
@@ -98,7 +98,7 @@ for (const viewport of VIEWPORTS) {
       test(`nav fits with no horizontal scroll: ${state}`, async ({ page }) => {
         await page.goto(`/e2e/fixtures/top-nav.html?state=${state}`);
         await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Upload a PDF', exact: true })).toBeVisible();
+        await expect(page.locator('header').getByRole('button', { name: 'Import', exact: true })).toBeVisible();
         if (state === 'bandQr') await expect(page.getByRole('button', { name: 'Show band join QR' })).toBeVisible();
         if (state === 'return' || state === 'bandQrReturn') await expect(page.getByTitle("Return to Eric's session")).toBeVisible();
         if (state === 'bandQrReturn') await expect(page.getByRole('button', { name: 'Show band join QR' })).toBeHidden();
