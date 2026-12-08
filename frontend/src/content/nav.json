@@ -4,6 +4,7 @@
     "title": "Import a PDF or a MusicXML file from this device to your own charts",
     "needsDriveTitle": "Connect Google Drive, then import a PDF or a MusicXML file from this device to your own charts",
     "dialogTitle": "Import a chart",
+    "dialogBody": "Adds a PDF or a MusicXML file from this device to your own charts. To put a chart you are viewing into a setlist, use Add to Setlist instead.",
     "connectFailed": "Couldn't reach Google Drive to connect it, so the upload didn't start. Try again.",
     "dismiss": "Dismiss the upload message"
   }

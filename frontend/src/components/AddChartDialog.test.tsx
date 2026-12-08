@@ -158,6 +158,11 @@ describe('AddChartDialog', () => {
     expect(screen.getByRole('heading', { name: 'Import a chart' })).toBeTruthy();
   });
 
+  it('says in its body that a PDF or a MusicXML file may be picked, the two the picker takes', () => {
+    renderDialog();
+    expect(screen.getByText('Adds a PDF or a MusicXML file from this device to your own charts. To put a chart you are viewing into a setlist, use Add to Setlist instead.')).toBeTruthy();
+  });
+
   it('disables Add until a valid file and a title exist', () => {
     renderDialog();
     expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true);
