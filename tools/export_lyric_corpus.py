@@ -14,6 +14,11 @@ Walks catalog.db + the LilyPond Core files and emits one JSON record per song:
       "fullLyrics": "This is the end of a beautiful friendship.\n..."  # readable, for chart-fill
     }
 
+fullLyrics is the sung lines, then any verses the chart prints after the music
+(the Core's afterText), which are plain text with no place in the melody.
+firstLines comes from the sung lines, and from those verses only when the song
+has no sung lines.
+
 Consumed read-only by the split-recording project to name songs from their
 transcribed opening lyrics and pull canonical lyrics into charts. songID is the
 stable join key (#88) — match on it, not the title.
@@ -120,6 +125,79 @@ def extract_lyrics(core_filename: str) -> list[str]:
     return phrases
 
 
+_AFTER_TEXT_RE = re.compile(r"^afterText\s*=", re.MULTILINE)
+_BLOCK_COMMENT_RE = re.compile(r"%\{.*?%\}", re.DOTALL)
+_INCLUDE_RE = re.compile(r"^\\include\b", re.MULTILINE)
+_MARKUP_LINE_RE = re.compile(r"\\line\b(.*)")
+_SCHEME_TOKEN_RE = re.compile(r"#\S+")
+# A heading beside the verses ("Verse 2", "Bridge", "Guitar solo"), not words
+# anyone sings.
+_VERSE_LABEL_RE = re.compile(
+    r"^(?:(?:verse|chorus|bridge|intro|outro|interlude|coda|tag|refrain|ending|repeat)"
+    r"(?:\s+\d+)?(?:\s*\(\d+\))?"
+    r"|(?:piano|guitar|bass|drum|horn|sax|trumpet|vocal)\s+(?:solo|intro|riff)"
+    r"|solos?)[:.]?$",
+    re.IGNORECASE,
+)
+# Unquoted lines that are still not words: a direction in brackets ("(Verse
+# form)"), a bare number ("2."), a stray letter, a credit, a tempo or a road map.
+_NOT_SUNG_RE = re.compile(
+    r"^\(.*\)$|^\d+\.?$|^.$|^Lyrics by\b|\bBPM\b|\bvamp\b"
+    r"|\b(?:verse|chorus|bridge)\b.* - .*\b(?:verse|chorus|bridge)\b",
+    re.IGNORECASE,
+)
+# Fewer kept lines than this is a playing note, not a verse.
+_MIN_VERSE_LINES = 3
+
+
+def after_text_verses(content: str) -> list[str]:
+    """Return the verses a Core prints after the music (its ``afterText``
+    markup), one phrase per ``\\line``, in document order.
+
+    Eric writes a verse line as bare words (``\\line { \\large { Saw my baby
+    there } }``) and a playing note as a quoted string (``\\line { "Solos medium
+    swing" }``), so quoted text is dropped, as are the section headings beside
+    the verses, bracketed directions, credits, and anything inside a
+    ``%{ ... %}`` block comment. Fewer than three kept lines is taken for a
+    note and returns nothing. These lines are plain text: no syllable joins, no bar or beat positions.
+    """
+    content = _BLOCK_COMMENT_RE.sub("", content)
+    m = _AFTER_TEXT_RE.search(content)
+    if not m:
+        return []
+    ends = [
+        e.start()
+        for e in (
+            _NEXT_TOPLEVEL_RE.search(content, m.end()),
+            _INCLUDE_RE.search(content, m.end()),
+        )
+        if e
+    ]
+    region = content[m.end():min(ends) if ends else len(content)]
+
+    verses: list[str] = []
+    for raw in region.splitlines():
+        line = _COMMENT_RE.sub("", _QUOTED_RE.sub(" ", raw))
+        found = _MARKUP_LINE_RE.search(line)
+        if not found:
+            continue
+        text = _SCHEME_TOKEN_RE.sub(" ", found.group(1))
+        text = _LILY_CMD_RE.sub(" ", text)
+        text = " ".join(text.replace("{", " ").replace("}", " ").split())
+        if text and not _VERSE_LABEL_RE.match(text) and not _NOT_SUNG_RE.search(text):
+            verses.append(text)
+    return verses if len(verses) >= _MIN_VERSE_LINES else []
+
+
+def extract_after_text(core_filename: str) -> list[str]:
+    """`after_text_verses` for a Core file; empty when the file cannot be read."""
+    path = CORE_DIR / core_filename
+    try:
+        return after_text_verses(path.read_text(encoding="utf-8", errors="ignore"))
+    except OSError:
+        return []
+
+
 def build_corpus(db_path: Path) -> list[dict]:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
@@ -136,7 +214,10 @@ def build_corpus(db_path: Path) -> list[dict]:
         except (json.JSONDecodeError, TypeError):
             core_files = []
         phrases = extract_lyrics(core_files[0]) if core_files else []
-        full = "\n".join(phrases)
+        # Verses printed after the music follow the sung lines (ruled
+        # 2026-12-08); they open firstLines only when nothing is sung.
+        verses = extract_after_text(core_files[0]) if core_files else []
+        full = "\n".join(phrases + verses)
         corpus.append(
             {
                 "songID": r["song_id"],
@@ -145,7 +226,7 @@ def build_corpus(db_path: Path) -> list[dict]:
                 "defaultKey": r["default_key"],
                 "tempo_bpm": r["tempo_bpm"],
                 "hasLyrics": bool(r["has_lyrics"]),
-                "firstLines": first_lines(phrases),
+                "firstLines": first_lines(phrases or verses),
                 "fullLyrics": full,
             }
         )
