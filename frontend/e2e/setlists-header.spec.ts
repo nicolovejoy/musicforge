@@ -2,9 +2,10 @@ import { test, expect } from '@playwright/test';
 
 /**
  * The Setlists page header is one line on a phone: the "Setlists" title at the
- * left, "New" and "Import" at the right, sharing one top/bottom band, nothing
- * scrolling sideways. "Import" here is the page's own (setlist files), found in `main`: the menu bar has an
- * Import of its own (a PDF or MusicXML chart). "New" keeps the accessible name "Create New Setlist".
+ * left, "New" and "Import setlist" at the right, sharing one top/bottom band,
+ * nothing scrolling sideways. "Import setlist" is the page's own (setlist files),
+ * found in `main`: the menu bar has an "Import" of its own (a PDF or MusicXML
+ * chart), a different name. "New" keeps the accessible name "Create New Setlist".
  */
 
 for (const width of [375, 390, 1440]) {
@@ -15,7 +16,7 @@ for (const width of [375, 390, 1440]) {
 
     const title = page.getByRole('heading', { name: 'Setlists', level: 2 });
     const create = page.getByRole('button', { name: 'Create New Setlist' });
-    const imp = page.locator('main').getByRole('button', { name: 'Import', exact: true });
+    const imp = page.locator('main').getByRole('button', { name: 'Import setlist', exact: true });
     await expect(title).toBeVisible();
     await expect(create).toHaveText('New');
 
@@ -44,6 +45,6 @@ test('the create form replaces the buttons and the title stays', async ({ page }
   await page.goto('/setlists');
   await page.getByRole('button', { name: 'Create New Setlist' }).click();
   await expect(page.getByRole('heading', { name: 'Setlists', level: 2 })).toBeVisible();
-  await expect(page.locator('main').getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+  await expect(page.locator('main').getByRole('button', { name: 'Import setlist', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('New setlist')).toBeVisible();
 });

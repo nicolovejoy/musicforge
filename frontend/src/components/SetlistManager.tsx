@@ -17,6 +17,7 @@ import type { Setlist } from '@/types/setlist';
 import type { SongSummary } from '@/types/catalog';
 import { copiedSetlistName } from '@/utils/setlistNaming';
 import { ConfirmDialog } from './ConfirmDialog';
+import setlistsCopy from '@/content/setlists.json';
 import { CREATE_BUTTON_LABEL, CREATE_BUTTON_NAME, HEADER_ACTION_CLASS, PAGE_TITLE_CLASS, SETLISTS_TITLE } from './setlistHeaderLogic';
 
 // Duplicate's confirmation (spec 2026-11-05-copy-confirm-dialog-design.md).
@@ -253,10 +254,10 @@ export function SetlistManager({ onSelectSetlist, shelf, shelfReady }: SetlistMa
                 size="sm"
                 className={HEADER_ACTION_CLASS}
                 variant="secondary"
-                title="Import .musicforge.zip or .json"
+                title={setlistsCopy.importButtonTitle}
               >
                 <PiUploadSimpleFill className="text-base" />
-                <span>Import</span>
+                <span>{setlistsCopy.importButtonLabel}</span>
               </Button>
               <input
                 ref={fileInputRef}
