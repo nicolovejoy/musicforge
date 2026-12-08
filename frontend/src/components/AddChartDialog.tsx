@@ -214,7 +214,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
       panelClassName="bg-panel border-2 border-line rounded-none w-full max-w-md shadow-2xl">
       <div className="p-4 border-b border-line"><h3 id={headingId} className="text-lg font-bold text-ink-strong">{navCopy.upload.dialogTitle}</h3></div>
       <div className="p-4 space-y-3">
-        <p className="text-sm text-ink-muted">Adds a PDF from this device to your own charts. To put a chart you are viewing into a setlist, use Add to Setlist instead.</p>
+        <p className="text-sm text-ink-muted">{navCopy.upload.dialogBody}</p>
         <label htmlFor={fileId} className="block text-sm text-ink-muted">PDF file</label>
         <input id={fileId} type="file" accept={importAcceptAttr(navigator.userAgent, navigator.maxTouchPoints)} multiple onChange={onFile} className="block w-full text-ink-strong" />
         {file && facts !== null && (

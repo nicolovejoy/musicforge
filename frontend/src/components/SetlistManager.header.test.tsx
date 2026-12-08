@@ -39,11 +39,17 @@ describe('SetlistManager header', () => {
   it('keeps the two action names and a 44 px phone height at the small size', () => {
     renderManager();
     const create = screen.getByRole('button', { name: 'Create New Setlist' });
-    const imp = screen.getByRole('button', { name: 'Import' });
+    const imp = screen.getByRole('button', { name: 'Import setlist' });
     for (const b of [create, imp]) {
       expect(b.className).toContain('h-9');
       expect(b.className).toContain('max-md:h-11');
     }
+  });
+
+  it('names the setlist-file button "Import setlist" exactly, so it shares no name with the menu bar\'s Import', () => {
+    renderManager();
+    expect(screen.getByRole('button', { name: 'Import setlist' }).textContent).toBe('Import setlist');
+    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
   });
 
   it('shows "New" on the create button while its accessible name stays Create New Setlist', () => {
@@ -64,7 +70,7 @@ describe('SetlistManager header', () => {
     renderManager();
     fireEvent.click(screen.getByRole('button', { name: 'Create New Setlist' }));
     expect(screen.getByRole('heading', { name: 'Setlists' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import setlist' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
   });
 });

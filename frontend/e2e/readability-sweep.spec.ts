@@ -196,7 +196,7 @@ const SURFACES: Surface[] = [
     scope: main,
     // The empty state: the e2e seam gates the setlist list's Firestore read
     // off, so rows (and Home's Shared/Book badges) are out of reach here.
-    expects: ['New', 'Import', 'No setlists yet'],
+    expects: ['New', 'Import setlist', 'No setlists yet'],
   },
   {
     name: '/setlist/:id',
