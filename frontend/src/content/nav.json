@@ -1,8 +1,9 @@
 {
   "upload": {
-    "label": "Upload a PDF",
-    "title": "Upload a PDF from this device to your own charts",
-    "needsDriveTitle": "Connect Google Drive, then upload a PDF from this device to your own charts",
+    "label": "Import",
+    "title": "Import a PDF or a MusicXML file from this device to your own charts",
+    "needsDriveTitle": "Connect Google Drive, then import a PDF or a MusicXML file from this device to your own charts",
+    "dialogTitle": "Import a chart",
     "connectFailed": "Couldn't reach Google Drive to connect it, so the upload didn't start. Try again.",
     "dismiss": "Dismiss the upload message"
   }

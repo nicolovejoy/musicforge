@@ -12,7 +12,7 @@ import { IMPORT_FIXTURES } from '../src/test/importPdfFixtures';
  * `InMemoryChartStore` reporting status 'connected' instead of the real
  * Google Drive OAuth flow. Seeding an empty seed here is enough to light up
  * every connected-only affordance (the Settings "Storage" block, the menu bar's
- * Upload a PDF) without any Google traffic.
+ * Import) without any Google traffic.
  *
  * Hermetic in the same sense as smoke.spec.ts: only /api/v2/* is mocked. The
  * uploaded chart itself never touches the backend — PDFViewer opens it via
@@ -46,7 +46,7 @@ const versions = JSON.parse(readFileSync(new URL('../src/content/songVersions.js
   dialog: { heading: string; firstMark: string; defaultMark: string; openMark: string; close: string };
 };
 const MOCK_PDF = path.join(__dirname, 'fixtures', 'mock.pdf');
-// Upload a PDF is the menu bar's button, on every page (#1019 Phase 5).
+// Import is the menu bar's button, on every page (#1019 Phase 5).
 const upload = (page: Page) => page.locator('header').getByRole('button', { name: copy.upload.label, exact: true });
 
 // Upload dialog: the file, then the details (the fields of PdfDetailsFields.tsx), then Add.
@@ -170,7 +170,7 @@ test.describe('Drive storage slice 1 (in-memory seam)', () => {
     await expect(page.getByText('Google Drive connected')).toBeVisible();
   });
 
-  test('Upload a PDF is an icon in the menu bar on a 375px phone: named, inside the screen, a 44 px target, and it opens the upload dialog', async ({ page }) => {
+  test('Import is an icon in the menu bar on a 375px phone: named, inside the screen, a 44 px target, and it opens the upload dialog', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('/');
     const addChart = upload(page);
@@ -190,7 +190,7 @@ test.describe('Drive storage slice 1 (in-memory seam)', () => {
   test('upload a PDF, see it in Browse, open it without a key chip', async ({ page }) => {
     await page.goto('/browse');
 
-    // The menu bar's Upload a PDF (TopNav) shows whenever the build has a Drive client.
+    // The menu bar's Import (TopNav) shows whenever the build has a Drive client.
     await upload(page).click();
 
     // AddChartDialog.tsx: <label htmlFor=...>PDF file</label> / <label>Title</label>.
@@ -651,9 +651,9 @@ test.describe('Drive storage slice 1 (in-memory seam)', () => {
   });
 });
 
-// Upload a PDF always shows; without Drive the tap connects it first, then opens the upload (#1019). The e2e seam's
+// Import always shows; without Drive the tap connects it first, then opens the upload (#1019). The e2e seam's
 // connect() flips the status without a redirect; the real Google round trip is a prod check after merge.
-test.describe('Upload a PDF without Google Drive connected (#1019)', () => {
+test.describe('Import without Google Drive connected (#1019)', () => {
   test.use({ viewport: { width: 1180, height: 900 } });
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
@@ -730,7 +730,7 @@ test.describe('Upload a PDF without Google Drive connected (#1019)', () => {
 
 // A connect that fails before it reaches Google (offline) says so in a banner on whatever page the tap was on, and the
 // banner can be dismissed (#1019).
-test.describe('Upload a PDF whose connect fails before Google (#1019)', () => {
+test.describe('Import whose connect fails before Google (#1019)', () => {
   test.use({ viewport: { width: 1180, height: 900 } });
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {

@@ -152,18 +152,20 @@ describe('TopNav', () => {
     },
   );
 
-  it('lists five tabs, in order, and no Browse (#1019); the tab list is still five links with Upload a PDF set', () => {
+  it('lists five tabs, in order, and no Browse (#1019); the tab list is still five links with Import set', () => {
     render(<MemoryRouter initialEntries={['/']}><TopNav onUploadPdf={vi.fn()} /></MemoryRouter>);
     const names = within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.getAttribute('aria-label'));
     expect(names).toEqual(['Home', 'Setlists', 'History', 'Forge Songs', 'Settings']);
   });
 
-  it('draws Upload a PDF in the menu bar, outside the tabs, named and titled, and calls onUploadPdf (#1019)', () => {
+  it('draws Import in the menu bar, outside the tabs, named and titled, and calls onUploadPdf (#1019)', () => {
     const onUploadPdf = vi.fn();
     render(<MemoryRouter initialEntries={['/']}><TopNav onUploadPdf={onUploadPdf} /></MemoryRouter>);
-    const button = screen.getByRole('button', { name: navCopy.upload.label });
+    const button = screen.getByRole('button', { name: 'Import' });
+    expect(screen.getAllByRole('button', { name: 'Import' })).toHaveLength(1);
+    expect(button.getAttribute('title')).toBe('Import a PDF or a MusicXML file from this device to your own charts');
     expect(button.getAttribute('title')).toBe(navCopy.upload.title);
-    expect(within(screen.getByRole('navigation')).queryByRole('button', { name: navCopy.upload.label })).toBeNull();
+    expect(within(screen.getByRole('navigation')).queryByRole('button', { name: 'Import' })).toBeNull();
     expect(button.classList.contains('min-h-[44px]')).toBe(true);
     fireEvent.click(button);
     expect(onUploadPdf).toHaveBeenCalledTimes(1);
@@ -171,12 +173,14 @@ describe('TopNav', () => {
 
   it('its tooltip says it connects Drive first when uploadNeedsDrive', () => {
     render(<MemoryRouter initialEntries={['/']}><TopNav onUploadPdf={vi.fn()} uploadNeedsDrive /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: navCopy.upload.label }).getAttribute('title')).toBe(navCopy.upload.needsDriveTitle);
+    const title = screen.getByRole('button', { name: 'Import' }).getAttribute('title');
+    expect(title).toBe('Connect Google Drive, then import a PDF or a MusicXML file from this device to your own charts');
+    expect(title).toBe(navCopy.upload.needsDriveTitle);
   });
 
   it('no onUploadPdf, no button', () => {
     render(<MemoryRouter initialEntries={['/']}><TopNav /></MemoryRouter>);
-    expect(screen.queryByRole('button', { name: navCopy.upload.label })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
   });
 
   it('marks Home current on the catalog address', () => {

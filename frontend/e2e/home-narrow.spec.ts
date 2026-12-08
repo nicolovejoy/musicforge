@@ -36,7 +36,7 @@ const RECENT = { id: 'h1', songTitle: 'Lush Life', concertKey: 'c', instrumentId
 // The API hands the catalog back in title order (the app's Title sort returns it as is), so the mock does too.
 async function installMocks(page: Page, songs: object[] = [AGUA, LUSH_LIFE]) {
   // A recent, so the launcher's sections show (readability-sweep.spec.ts seeds the same key); the in-memory
-  // Drive store, so "Upload a PDF" shows in the menu bar (drive-upload.spec.ts).
+  // Drive store, so "Import" shows in the menu bar (drive-upload.spec.ts).
   await page.addInitScript((recent) => {
     localStorage.setItem('e2e-drive-seed', JSON.stringify({ charts: [], drafts: [] }));
     localStorage.setItem('musicforge_history_v2_e2e-test-user', JSON.stringify([recent]));
@@ -117,8 +117,8 @@ for (const width of [390, 820]) {
       // The word shows from 640 px up; a phone gets the dice alone.
       if (width < 640) await expect(spin(page).getByText('Spin', { exact: true })).toBeHidden();
       else await expect(spin(page).getByText('Spin', { exact: true })).toBeVisible();
-      await expect(page.locator('header').getByRole('button', { name: 'Upload a PDF', exact: true })).toBeVisible();
-      await expect(section(page).getByRole('button', { name: /Upload a PDF/ })).toHaveCount(0);
+      await expect(page.locator('header').getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+      await expect(section(page).getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
       await expect(page.locator('[data-song-index]')).toHaveCount(0);
       await expect(page.getByTestId('alphabet-rail')).toHaveCount(0);
       expect(await stored(page)).toBeNull();

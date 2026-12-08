@@ -67,7 +67,7 @@ test('an unknown route redirects to home rather than Browse', async ({ page }) =
 
 test('every nav tab fits a 390px phone, Settings included', async ({ page }) => {
   await installMocks(page);
-  // The in-memory Drive store, so Upload a PDF shows in the bar (drive-upload.spec.ts).
+  // The in-memory Drive store, so Import shows in the bar (drive-upload.spec.ts).
   await page.addInitScript(() => localStorage.setItem('e2e-drive-seed', JSON.stringify({ charts: [], drafts: [] })));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -86,8 +86,8 @@ test('every nav tab fits a 390px phone, Settings included', async ({ page }) => 
     };
   });
   expect(geometry).toEqual({ overflow: false, offscreen: 0, tabs: 5 });
-  // Upload a PDF sits after the tabs: on screen, and a 44 px target (#1019).
-  const upload = (await page.locator('header').getByRole('button', { name: 'Upload a PDF', exact: true }).boundingBox())!;
+  // Import sits after the tabs: on screen, and a 44 px target (#1019).
+  const upload = (await page.locator('header').getByRole('button', { name: 'Import', exact: true }).boundingBox())!;
   expect(upload.x + upload.width).toBeLessThanOrEqual(390);
   expect(upload.height).toBeGreaterThanOrEqual(44);
 

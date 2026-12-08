@@ -27,7 +27,7 @@ const MANY = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].flatMap((letter, i) =>
 
 // The API hands the catalog back in title order (the app's Title sort returns it as is), so the mock does too.
 async function installMocks(page: Page, songs: object[] = [AGUA, LUSH_LIFE]) {
-  // The in-memory Drive store, so "Upload a PDF" shows in the menu bar (drive-upload.spec.ts).
+  // The in-memory Drive store, so "Import" shows in the menu bar (drive-upload.spec.ts).
   await page.addInitScript(() => {
     localStorage.setItem('e2e-drive-seed', JSON.stringify({ charts: [], drafts: [] }));
   });
@@ -106,8 +106,8 @@ for (const width of [1180, 1440]) {
       await expect(spin(page)).toHaveCount(1);
       await expect(pane.getByRole('button', { name: 'Spin' })).toHaveCount(0);
       await expectSpinBesideBox(page);
-      await expect(page.locator('header').getByRole('button', { name: 'Upload a PDF', exact: true })).toBeVisible();
-      await expect(catalogPane(page).getByRole('button', { name: /Upload a PDF/ })).toHaveCount(0);
+      await expect(page.locator('header').getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+      await expect(catalogPane(page).getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
       await search.fill('a');
       await expect(pane.getByRole('button', { name: 'New setlist from these 2 songs' })).toBeVisible();
     });

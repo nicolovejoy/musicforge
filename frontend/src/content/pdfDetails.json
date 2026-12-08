@@ -89,6 +89,6 @@
       "done": "Done"
     },
     "duplicateSameLabels": "You already have {title} with this key and written for. Change one of them.",
-    "dropNeedsDrive": "Connect Google Drive first: tap Upload a PDF in the menu bar."
+    "dropNeedsDrive": "Connect Google Drive first: tap Import in the menu bar."
   }
 }
