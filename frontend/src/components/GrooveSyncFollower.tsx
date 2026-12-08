@@ -44,7 +44,7 @@ import {
   standInOpenKey,
   type FollowerChart,
 } from '@/utils/grooveSyncFollowerLogic';
-import { standInLine } from '@/utils/standInLogic';
+import { standInKeyChangeText, standInLine } from '@/utils/standInLogic';
 import { usePreferredVersion } from '@/hooks/usePreferredVersion';
 import {
   followerLoadGiveUp,
@@ -1042,7 +1042,6 @@ export function GrooveSyncFollower({
   }
 
   const participantCount = participants.length;
-  const changeNotification = keyChangeNotification || octaveChangeNotification;
 
   // #683 ruling 4: the follower's own copy opened, but its version differs
   // from the leader's (resolveFollowerChart: a Drive copy, both versions
@@ -1058,6 +1057,11 @@ export function GrooveSyncFollower({
   // says so while it is the chart on screen. A same-bytes match has no line.
   const standIn = followerChart !== null && 'standIn' in followerChart ? followerChart.standIn ?? null : null;
   const standInNote = standIn && currentSong && ownCopyShown ? standInLine(standIn, currentSong.title) : null;
+  // A B♭ or E♭ PDF standing in reads the leader's key change as a concert key; the octave notice is untouched.
+  const keyToast = keyChangeNotification && standIn && currentSong && ownCopyShown
+    ? standInKeyChangeText(standIn, currentSong.concertKey) ?? keyChangeNotification
+    : keyChangeNotification;
+  const changeNotification = keyToast || octaveChangeNotification;
   // The document drawn below, null when none is (#1073).
   const docUrl = view.docUrl;
   // The spinner also covers a chords form in flight

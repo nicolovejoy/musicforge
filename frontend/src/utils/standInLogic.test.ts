@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { samePdfBytes, standInFor, standInLine, standInRowLine, standInRowOpenKey, type StandIn } from './standInLogic';
+import { samePdfBytes, standInFor, standInKeyChangeText, standInLine, standInRowLine, standInRowOpenKey, type StandIn } from './standInLogic';
 import { groupSongs, preferredVersion, type SongGroup } from './songVersionsLogic';
 import type { SongSummary } from '@/types/catalog';
 
@@ -200,6 +200,27 @@ describe('lines', () => {
     expect(standInRowLine(bass, null, 'fm')).toBe('Your own chart, in Gm (Bass clef); the setlist has Fm');
     const concert = standInFor({ title: 'Wave' }, [pdfAm], ctx) as StandIn;
     expect(standInRowLine(concert, null, 'gm')).toBe('Your own chart, in Am; the setlist has Gm');
+  });
+});
+
+describe('standInKeyChangeText: the key-change toast over a transposing PDF', () => {
+  const standIn = (entry: SongSummary, via: StandIn['via'] = 'song'): StandIn => ({ entry, via, whose: 'own' });
+  const pdf = (writtenFor: string) => row({ ...pdfAm, song_id: `drv:${writtenFor}`, pdf_file_id: writtenFor, default_key: 'gm', written_for: writtenFor });
+
+  it('a B♭ or E♭ PDF reads the leader\'s key as concert', () => {
+    expect(standInKeyChangeText(standIn(pdf('Bb')), 'fm')).toBe('Key: concert Fm');
+    expect(standInKeyChangeText(standIn(pdf('Eb')), 'ef')).toBe('Key: concert E♭');
+  });
+  it('a concert PDF, a bass clef PDF and a score keep the bare key (null)', () => {
+    expect(standInKeyChangeText(standIn(pdf('C')), 'fm')).toBeNull();
+    expect(standInKeyChangeText(standIn(pdf('bass')), 'fm')).toBeNull();
+    expect(standInKeyChangeText(standIn(eric), 'fm')).toBeNull();
+    // A score never takes the mark, whatever its row says it was written for.
+    expect(standInKeyChangeText(standIn(row({ ...bareBarstock, chart_content: '| Gm |', written_for: 'Bb' })), 'fm')).toBeNull();
+  });
+  it('an exact match (the same bytes, a B♭ PDF too) and no stand-in keep the bare key (null)', () => {
+    expect(standInKeyChangeText(standIn(pdf('Bb'), 'hash'), 'fm')).toBeNull();
+    expect(standInKeyChangeText(null, 'fm')).toBeNull();
   });
 });
 

@@ -77,11 +77,25 @@ function ownKeyText(entry: SongSummary, concertKey: string): string {
   return pdfKeyInSentence(entry) ?? formatKey(concertKey);
 }
 
-/** The other chart's concert key in a line: marked "concert" when the reader's own PDF is a B♭ or E♭ part, so the
- *  two keys are not read on one base; bare when it is in concert or bass clef. */
+/** Whether a concert key is marked "concert" beside this stand-in: its PDF is a B♭ or E♭ part, so the key on its page is
+ *  not the concert key and the two are not read on one base. Bare for a concert or bass clef PDF. */
+function concertKeyIsMarked(entry: SongSummary): boolean {
+  return pdfIsTransposingPart(entry);
+}
+
+/** The other chart's concert key in a line: marked "concert" when the reader's own PDF is a B♭ or E♭ part; bare when it
+ *  is in concert or bass clef. */
 function theirKeyText(entry: SongSummary, concertKey: string): string {
   const key = formatKey(concertKey);
-  return pdfIsTransposingPart(entry) ? copy.standIn.concertKey.replace('{key}', key) : key;
+  return concertKeyIsMarked(entry) ? copy.standIn.concertKey.replace('{key}', key) : key;
+}
+
+/** The key-change toast for a follower on the reader's own uploaded PDF, "Key: concert Fm", when it is a B♭ or E♭ part
+ *  (the same test as `theirKeyText`); null for a score, a concert or bass clef PDF, an exact match, or no stand-in, so
+ *  the caller keeps the toast as it was (`keyChangeNoticeText`). `leaderKey` is the leader's concert key. */
+export function standInKeyChangeText(s: StandIn | null, leaderKey: string): string | null {
+  if (!s || s.via === 'hash' || !isUploadedPdfSong(s.entry) || !concertKeyIsMarked(s.entry)) return null;
+  return copy.standIn.keyChangeConcert.replace('{key}', formatKey(leaderKey));
 }
 
 /** The follower's line, or null for a hash match. Keys are compared in concert; the reader's own PDF is named by the

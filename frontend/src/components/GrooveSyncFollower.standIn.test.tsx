@@ -54,7 +54,7 @@ const pdfShare = (concertKey: string): SharedSong => ({
   title: 'Autumn Leaves', concertKey, source: 'pdf', userHeld: true, version: 'x', octaveOffset: 0, currentPage: 0, pageCount: 1,
 });
 
-function setSong(song: SharedSong) {
+function setSong(song: SharedSong, notices: { key?: string; octave?: string } = {}) {
   const session: GrooveSyncSession = {
     groupId: 'group1',
     leaderId: 'leader1',
@@ -73,8 +73,8 @@ function setSong(song: SharedSong) {
     endForEveryone: vi.fn().mockResolvedValue(undefined),
     hideFollowerView: vi.fn(),
     participants: Object.values(session.participants),
-    keyChangeNotification: null,
-    octaveChangeNotification: null,
+    keyChangeNotification: notices.key ?? null,
+    octaveChangeNotification: notices.octave ?? null,
   };
 }
 
@@ -167,6 +167,42 @@ describe('GrooveSyncFollower: a stand-in for a chart the follower does not hold 
     render(<GrooveSyncFollower catalog={[ownPdf, samePdf]} shelfReady readUploadedPdf={readUploadedPdf} addHistoryEntry={addHistoryEntry} />);
     await waitFor(() => expect(addHistoryEntry).toHaveBeenCalledTimes(1));
     expect(addHistoryEntry.mock.calls[0][0]).toMatchObject({ songTitle: 'Autumn Leaves', songID: 'drv:alx', concertKey: 'gm' });
+  });
+
+  describe('the key-change toast', () => {
+    /** The follower's own PDF, written for B♭: its page says Am, the leader's concert key is Fm. */
+    const ownBbPdf = row({ ...ownPdf, default_key: 'gm', written_for: 'Bb' });
+    const samePdfBb = row({ ...samePdf, written_for: 'Bb' });
+    const toastText = (container: HTMLElement) => container.querySelector('.animate-in')?.textContent ?? null;
+
+    it("reads as a concert key over the follower's own B♭ PDF", async () => {
+      setSong(pdfShare('fm'), { key: 'Key: Fm' });
+      const { findByTestId, container } = render(<GrooveSyncFollower catalog={[ownBbPdf]} shelfReady readUploadedPdf={readUploadedPdf} />);
+      await findByTestId('follower-stand-in');
+      expect(toastText(container)).toBe('Key: concert Fm');
+    });
+
+    it("stays 'Key: Fm' over the leader's own chart (an exact match), though it is a B♭ PDF", async () => {
+      setSong(pdfShare('fm'), { key: 'Key: Fm' });
+      const { findByTestId, queryByTestId, container } = render(<GrooveSyncFollower catalog={[samePdfBb]} shelfReady readUploadedPdf={readUploadedPdf} />);
+      await findByTestId('pdf-doc');
+      expect(queryByTestId('follower-stand-in')).toBeNull();
+      expect(toastText(container)).toBe('Key: Fm');
+    });
+
+    it("stays 'Key: Fm' over a concert PDF", async () => {
+      setSong(pdfShare('fm'), { key: 'Key: Fm' });
+      const { findByTestId, container } = render(<GrooveSyncFollower catalog={[ownPdf]} shelfReady readUploadedPdf={readUploadedPdf} />);
+      await findByTestId('follower-stand-in');
+      expect(toastText(container)).toBe('Key: Fm');
+    });
+
+    it('leaves an octave change as it was', async () => {
+      setSong(pdfShare('fm'), { octave: 'Octave: +1' });
+      const { findByTestId, container } = render(<GrooveSyncFollower catalog={[ownBbPdf]} shelfReady readUploadedPdf={readUploadedPdf} />);
+      await findByTestId('follower-stand-in');
+      expect(toastText(container)).toBe('Octave: +1');
+    });
   });
 });
 
