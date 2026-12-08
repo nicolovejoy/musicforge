@@ -209,3 +209,4 @@ block in CLAUDE.md; agenda outcomes from Eric calls land here too.
 - 2026-12-08 (Nico, in session, as recommended): Close takes the PDF viewer's form in both viewers: accent-filled, outside the pill, named "Close".
 - 2026-12-08 (Nico, in session, as recommended): the BarStock pill floats where the PDF viewer's floats, not hugging the top edge.
 - 2026-12-08 (Nico, in session, as recommended): the BarStock viewer's menu gains Fullscreen; it stays without Download.
+- 2026-12-08 (Nico, in session, as recommended): verses a chart prints after the music (a Core's `afterText`) go into the LilyPond lyric corpus, appended to `fullLyrics` after the sung lines as plain text; `firstLines` uses them only when a song has no sung lines. Quoted notes, section headings and commented-out blocks are left out. Asked for by split-recording (public issue 93).
