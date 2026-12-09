@@ -47,8 +47,10 @@ test.describe('Uploaded PDFs offline', () => {
   });
 
   test('with Drive unreachable, a kept PDF opens and a PDF with no copy says it is not saved', async ({ page }) => {
-    // The app creates the mirror database at version 1, with its own stores.
+    // The app creates the mirror database at version 1, with its own stores. Home's catalog row showing
+    // means the app is up and has opened the mirror, so the seed below never creates the stores first.
     await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Lush Life' })).toBeVisible();
 
     const bytes = Array.from(readFileSync(MOCK_PDF));
     await page.evaluate(async ({ bytes, uid, charts }) => {
