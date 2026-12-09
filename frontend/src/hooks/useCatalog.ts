@@ -13,9 +13,24 @@ import { takeMirrorWrites } from '@/storage/mirrorWrites';
 import { useScoreMirror } from '@/contexts/MirrorContext';
 import { useRenderSwitch } from '@/contexts/RenderSwitchContext';
 import { SEED_WAIT_MS, nextMirrorSyncs, settledWithin, type MirrorSeed, type MirrorSyncs } from '@/utils/includeFillLogic';
+import {
+  driveListingSource as listingSourceOf, keptChartsRecord, keptCollectionsRecord, parseKeptCharts, parseKeptCollections,
+  shouldClearKeptListing, type DriveListingSource,
+} from '@/storage/keptListingLogic';
 
 const NO_SYNCS: MirrorSyncs = { count: 0, fetchedKeys: [] };
 const NO_MIRROR_SYNCS = { mirror: null as unknown, ...NO_SYNCS };
+
+/** The kept listing read back from a mirror, tagged with the mirror and uid it was read for. */
+interface KeptState {
+  mirror: unknown;
+  uid: string | null;
+  charts: StoredChart[] | null;
+  collections: StoredCollection[] | null;
+}
+const NO_CHARTS: StoredChart[] = [];
+const NO_COLLECTIONS: StoredCollection[] = [];
+const NO_KEPT: KeptState = { mirror: null, uid: null, charts: null, collections: null };
 
 export interface UseCatalogOptions {
   /**
@@ -43,7 +58,7 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
   // Merge in the signed-in user's Drive charts (slice 1 of docs/user-held-data.md).
   // Re-list on every `version` bump (a Drive mutate) so a newly saved/renamed/
   // deleted chart shows up without a full catalog refetch.
-  const { store, version, status: storageStatus } = useStorage();
+  const { store, version, status: storageStatus, remembered } = useStorage();
   const mirror = useScoreMirror();
   const renderSwitch = useRenderSwitch();
   const [driveCharts, setDriveCharts] = useState<StoredChart[]>([]);
@@ -67,6 +82,35 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
   // not hold may simply not be listed yet. A later re-list or a failed one
   // keeps the last-known list, so it stays listed.
   const [listedStore, setListedStore] = useState<typeof store>(null);
+  // The uid a good charts listing came back for in this session. Tagged with
+  // the uid, so a new uid starts at not listed.
+  const [listedUid, setListedUid] = useState<string | null>(null);
+  const listedThisSession = uid !== null && listedUid === uid;
+  // The last good listing kept on the device (the offline Library), read once
+  // per mirror and uid. Tagged as `mirrorSyncState` is, so a new uid's mirror
+  // starts at none.
+  const [keptState, setKeptState] = useState<KeptState>(NO_KEPT);
+  const keptCurrent = keptState.mirror === mirror && keptState.uid === uid;
+  const keptCharts = keptCurrent ? keptState.charts : null;
+  const keptCollections = keptCurrent ? keptState.collections : null;
+  useEffect(() => {
+    if (!mirror || !uid) return;
+    let cancelled = false;
+    mirror.getKeptListing()
+      .then((raw) => {
+        if (!cancelled) setKeptState({ mirror, uid, charts: parseKeptCharts(raw.charts, uid), collections: parseKeptCollections(raw.collections, uid) });
+      })
+      .catch((err: unknown) => { console.warn('Failed to read the kept Drive listing:', err); });
+    return () => { cancelled = true; };
+  }, [mirror, uid]);
+  // Cleared only on a positive signal (no grant, or Drive not set up): the
+  // status reads 'disconnected' at every boot and sign-out too.
+  useEffect(() => {
+    if (store || !mirror || !shouldClearKeptListing(storageStatus, remembered)) return;
+    void mirror.clearKeptListing()
+      .catch((err: unknown) => { console.warn('Failed to clear the kept Drive listing:', err); })
+      .finally(() => setKeptState(NO_KEPT));
+  }, [store, storageStatus, remembered, mirror]);
 
   // One abort per signed-in uid and mirror (Task 3.5): a sign-out or a uid
   // change aborts the running mirror sync, which stops between charts.
@@ -74,10 +118,14 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
   // new controller. (`uid` is read at the top, before the catalog sources.)
   const mirrorSyncAbort = useRef<AbortController | null>(null);
   const currentMirror = useRef(mirror);
+  // The uid a listing is taken for, read when it starts (as the signal is):
+  // the listings do not re-run on a uid change alone.
+  const currentUid = useRef(uid);
   useEffect(() => {
     const controller = new AbortController();
     mirrorSyncAbort.current = controller;
     currentMirror.current = mirror;
+    currentUid.current = uid;
     return () => controller.abort();
   }, [uid, mirror]);
 
@@ -104,8 +152,14 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     // This uid's signal, taken now: a list that answers after a sign-out
     // syncs under the aborted signal, so it fetches nothing.
     const signal = mirrorSyncAbort.current?.signal;
+    const listingUid = currentUid.current;
     store.listCharts()
-      .then((charts) => { if (!cancelled) { setDriveCharts(charts); setDriveListError(null); setListedStore(store); if (mirror) {
+      .then((charts) => { if (!cancelled) { setDriveCharts(charts); setDriveListError(null); setListedStore(store); setListedUid(listingUid);
+      if (mirror && listingUid) {
+        void mirror.putKeptListing(keptChartsRecord(listingUid, charts, Date.now()))
+          .catch((err: unknown) => { console.warn('Failed to keep the Drive listing on the device:', err); });
+      }
+      if (mirror) {
         // The keys go into the log even when this listing was replaced
         // meanwhile: the mirror holds those scores and no later sync fetches
         // them again. They are dropped only when the mirror itself is no
@@ -146,23 +200,47 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
   useEffect(() => {
     if (!store) return;
     let cancelled = false;
+    const listingMirror = currentMirror.current;
+    const listingUid = currentUid.current;
     store.listCollections()
-      .then((held) => { if (!cancelled) setDriveCollections(held); })
+      .then((held) => {
+        if (cancelled) return;
+        setDriveCollections(held);
+        if (listingMirror && listingUid) {
+          void listingMirror.putKeptListing(keptCollectionsRecord(listingUid, held, Date.now()))
+            .catch((err: unknown) => { console.warn('Failed to keep the Drive collections listing on the device:', err); });
+        }
+      })
       .catch((err: unknown) => { console.warn('Failed to list Drive collections; the last list stays:', err); })
       .finally(() => { if (!cancelled) setCollectionsSettledStore(store); });
     return () => { cancelled = true; };
   }, [store, version, driveAttempt]);
 
+  // Where the user's own rows come from: this session's listing, the kept
+  // one (Drive cannot list), or none. 'connecting' is 'none', so a slow boot
+  // online never flashes old rows.
+  const driveListingSource: DriveListingSource = listingSourceOf({
+    status: storageStatus,
+    listedThisSession,
+    listFailed: driveListError !== null,
+    hasKept: keptCharts !== null || keptCollections !== null,
+  });
+  const fromKept = driveListingSource === 'kept';
+  const shownCharts = fromKept ? keptCharts ?? NO_CHARTS : driveCharts;
+  const shownCollections = fromKept ? keptCollections ?? NO_COLLECTIONS : driveCollections;
+
   // Disconnected or unconfigured: no store will ever list, so there is
   // nothing to wait for. Any other status with no store ('error',
-  // 'connecting') is transient, and the list is not known.
+  // 'connecting') is transient, and the list is not known, unless the kept
+  // listing stands in for it.
   const driveListed = storageStatus === 'disconnected' || storageStatus === 'unconfigured'
-    || (!!store && listedStore === store && collectionsSettledStore === store);
+    || (!!store && listedStore === store && collectionsSettledStore === store)
+    || fromKept;
 
   const catalog = useMemo(
     // On the render-on-device switch, a Drive score wins over the hosted row for the same chart id.
-    () => mergeCatalog(hostedRows, driveCharts, user?.uid ?? '', { driveWins: renderSwitch, collections: driveCollections }),
-    [hostedRows, driveCharts, driveCollections, user, renderSwitch]
+    () => mergeCatalog(hostedRows, shownCharts, user?.uid ?? '', { driveWins: renderSwitch, collections: shownCollections }),
+    [hostedRows, shownCharts, shownCollections, user, renderSwitch]
   );
 
   // Compute available letters from catalog for alphabet sidebar
@@ -183,5 +261,5 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     [mirrorSyncState, mirror],
   );
 
-  return { catalog, hostedRows, availableLetters, providers, status, retry, retrying, driveListError, retryDrive, driveListed, mirrorSyncs };
+  return { catalog, hostedRows, availableLetters, providers, status, retry, retrying, driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs };
 }
