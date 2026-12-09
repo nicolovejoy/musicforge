@@ -42,6 +42,8 @@ import { normalizeAvailableOptions } from '@/types/catalog';
 import type { SongSummary, Instrument } from '@/types/catalog';
 import type { HistoryEntry } from '@/types/history';
 import { InMemoryChartStore } from '@/storage/chartStore';
+import { InMemoryScoreMirror } from '@/storage/scoreMirror';
+import { MirrorProvider } from '@/contexts/MirrorContext';
 import copy from '@/content/offlinePdfs.json';
 
 // --- Fixtures ---
@@ -610,12 +612,17 @@ describe('readUploadedPdf (the setlist open path for an uploaded PDF, #708)', ()
     expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
   });
 
-  it('with no storage connected and the device offline it says the PDF is not saved here', async () => {
+  it('with no storage connected and the device offline it says the PDF is not saved here (render on device on)', async () => {
     const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     try {
       const onOpenError = vi.fn();
       const song = driveSong('f1');
-      const { result } = renderHook(() => useHarness([song], onOpenError), { wrapper });
+      // The mirror is up (render on device on) and holds no copy; with no mirror the connect sentence stays.
+      const mirror = new InMemoryScoreMirror();
+      const withMirror = ({ children }: { children: ReactNode }) => (
+        <StrictMode><MirrorProvider mirror={mirror}>{children}</MirrorProvider></StrictMode>
+      );
+      const { result } = renderHook(() => useHarness([song], onOpenError), { wrapper: withMirror });
 
       await act(async () => {
         await expect(result.current.songViewer.readUploadedPdf(song)).rejects.toThrow(copy.viewer.notSaved);
