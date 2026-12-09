@@ -6,7 +6,7 @@ import type { ScoreMirror } from '@/storage/scoreMirror';
 import { DriveError } from '@/storage/driveTypes';
 import type { ConnectionStatus } from '@/storage/driveConnectionLogic';
 import { sha256HexOfBlob } from '@/utils/bundleHash';
-import { uploadedPdfOpenFailureText, type PdfReadFailure } from '@/utils/offlinePdfLogic';
+import { CONNECT_STORAGE_TEXT, uploadedPdfOpenFailureText, type PdfReadFailure } from '@/utils/offlinePdfLogic';
 
 export interface UploadedPdfReadDeps {
   store: Pick<ChartStore, 'getPdfBlob'> | null;
@@ -55,11 +55,20 @@ async function fromKeptCopy(ref: { fileId: string; version?: string }, mirror: U
   return { blob: stored.blob, lastSaved: !!ref.version && stored.version !== ref.version };
 }
 
-/** No copy to fall back on: the words for this failure, or Drive's own error. */
+/** No copy to fall back on: the words for this failure, or Drive's own error. With no
+ *  mirror (render on device off) nothing new is said: the connect sentence, or Drive's
+ *  own error. Never rejects with nothing: no text and no Drive error is the connect sentence. */
 function notKept(failure: PdfReadFailure, deps: UploadedPdfReadDeps, driveError?: unknown): never {
+  if (!deps.mirror) {
+    if (failure.cause === 'drive' && driveError !== undefined) throw driveError;
+    throw new UploadedPdfNotKeptError(CONNECT_STORAGE_TEXT, driveError);
+  }
   const online = (deps.isOnline ?? navigatorOnline)();
   const text = uploadedPdfOpenFailureText(failure, { status: deps.storageStatus ?? 'error', online });
-  if (text === null) throw driveError;
+  if (text === null) {
+    if (driveError !== undefined) throw driveError;
+    throw new UploadedPdfNotKeptError(CONNECT_STORAGE_TEXT);
+  }
   throw new UploadedPdfNotKeptError(text, driveError);
 }
 

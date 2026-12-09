@@ -173,10 +173,18 @@ describe('useSongViewer: an uploaded PDF opens from the kept copy when Drive can
 
   it('readUploadedPdf with neither storage nor a copy, offline, rejects with the not-saved text', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const { hook, onOpenError } = render(null);
+    const { hook, onOpenError } = render(new InMemoryScoreMirror());
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(hook.result.current.readUploadedPdf(song)).rejects.toThrow(copy.viewer.notSaved);
     expect(onOpenError).toHaveBeenCalledWith(copy.viewer.notSaved);
+  });
+
+  it('readUploadedPdf with render on device off (no mirror), offline, keeps the connect sentence', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { hook, onOpenError } = render(null);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(hook.result.current.readUploadedPdf(song)).rejects.toThrow('Connect your storage to open this chart.');
+    expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
   });
 
   it('catalog next onto a PDF that cannot be read reports it and ends the transition', async () => {

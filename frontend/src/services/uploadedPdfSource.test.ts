@@ -184,6 +184,27 @@ describe('readUploadedPdfBlob: last saved, and the words when nothing can be rea
       .rejects.toThrow('Connect your storage to open this chart.');
   });
 
+  // Render on device off (no mirror): nothing new is said to this account.
+  it('no store, no mirror, offline: the connect sentence, never the not-saved text', async () => {
+    const t = setup({ store: false, mirror: false, online: false });
+    await expect(readUploadedPdfBlob({ fileId: 'f1', version: V }, t.deps))
+      .rejects.toThrow('Connect your storage to open this chart.');
+  });
+
+  it('a store, no mirror, a network failure: Drive\'s own error, not the not-saved text', async () => {
+    const err = new DriveError('network', 'offline');
+    const t = setup({ reject: err, mirror: false, online: false });
+    await expect(readUploadedPdfBlob({ fileId: 'f1', version: V }, t.deps)).rejects.toBe(err);
+  });
+
+  it('a store that rejects with nothing, no copy: the connect sentence, never undefined', async () => {
+    const t = setup();
+    const deps: UploadedPdfReadDeps = { ...t.deps, store: { getPdfBlob: () => Promise.reject(undefined) } };
+    const caught = await readUploadedPdfBlob({ fileId: 'f1', version: V }, deps).then(() => 'resolved', (e: unknown) => e);
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toBe('Connect your storage to open this chart.');
+  });
+
   it('isOnline is not called when Drive answers or a kept copy serves', async () => {
     const drive = setup();
     await readUploadedPdfBlob({ fileId: 'f1', version: V }, drive.deps);
