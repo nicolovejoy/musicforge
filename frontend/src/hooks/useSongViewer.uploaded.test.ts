@@ -36,6 +36,7 @@ import { InMemoryScoreMirror } from '@/storage/scoreMirror';
 import { MirrorProvider } from '@/contexts/MirrorContext';
 import { DriveError } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
+import copy from '@/content/offlinePdfs.json';
 
 beforeEach(() => {
   storage.store = null;
@@ -49,7 +50,7 @@ afterEach(() => {
 
 describe('openUploadedPdfAction', () => {
   it('builds an OPEN_PDF action with uploaded metadata and an object URL', async () => {
-    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const getPdfBlob = vi.fn(async () => ({ blob: new Blob(['%PDF']), lastSaved: false }));
     const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as never;
     const action = await openUploadedPdfAction(song, getPdfBlob, { from: 'catalog', catalogIndex: 3 }, 3, 10);
     expect(getPdfBlob).toHaveBeenCalledWith('f1');
@@ -60,7 +61,7 @@ describe('openUploadedPdfAction', () => {
   });
 
   it('an entry of a PDF with many songs opens that PDF with its page range on the metadata', async () => {
-    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const getPdfBlob = vi.fn(async () => ({ blob: new Blob(['%PDF']), lastSaved: false }));
     const song = {
       title: 'Second Song', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'col1', song_id: 'drv:col1#p7-12',
       pdf_pages: { first: 7, last: 12 }, collection_id: 'col1', collection_entry_id: 'e2',
@@ -73,7 +74,7 @@ describe('openUploadedPdfAction', () => {
   });
 
   it('a plain uploaded PDF opens with no page range', async () => {
-    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const getPdfBlob = vi.fn(async () => ({ blob: new Blob(['%PDF']), lastSaved: false }));
     const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as never;
     const action = await openUploadedPdfAction(song, getPdfBlob, { from: 'catalog', catalogIndex: 0 });
     expect(action.metadata).not.toHaveProperty('pageRange');
@@ -93,7 +94,8 @@ describe('openUploadedPdfAction', () => {
     const chart = await store.uploadPdf('Blue Bossa', new Blob(['%PDF']));
     const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: chart.id, song_id: `drv:${chart.id}` } as never;
 
-    await expect(openUploadedPdfAction(song, store.getPdfBlob, { from: 'catalog', catalogIndex: 0 }))
+    const detached = store.getPdfBlob;
+    await expect(openUploadedPdfAction(song, (id) => detached(id).then((blob) => ({ blob, lastSaved: false })), { from: 'catalog', catalogIndex: 0 }))
       .rejects.toThrow();
   });
 
@@ -102,8 +104,16 @@ describe('openUploadedPdfAction', () => {
     const chart = await store.uploadPdf('Blue Bossa', new Blob(['%PDF']));
     const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: chart.id, song_id: `drv:${chart.id}` } as never;
 
-    const action = await openUploadedPdfAction(song, (id) => store.getPdfBlob(id), { from: 'catalog', catalogIndex: 0 });
+    const action = await openUploadedPdfAction(song, (id) => store.getPdfBlob(id).then((blob) => ({ blob, lastSaved: false })), { from: 'catalog', catalogIndex: 0 });
     expect(action).toMatchObject({ type: 'OPEN_PDF', metadata: { uploaded: true, songTitle: 'Blue Bossa' } });
+  });
+
+  it('sets metadata.shownAsLastSaved only when the reader said lastSaved', async () => {
+    const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as never;
+    const last = await openUploadedPdfAction(song, async () => ({ blob: new Blob(['%PDF']), lastSaved: true }), { from: 'catalog', catalogIndex: 0 });
+    expect(last.metadata.shownAsLastSaved).toBe(true);
+    const current = await openUploadedPdfAction(song, async () => ({ blob: new Blob(['%PDF']), lastSaved: false }), { from: 'catalog', catalogIndex: 0 });
+    expect(current.metadata).not.toHaveProperty('shownAsLastSaved');
   });
 });
 
@@ -159,6 +169,22 @@ describe('useSongViewer: an uploaded PDF opens from the kept copy when Drive can
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(hook.result.current.readUploadedPdf(song)).rejects.toThrow('Connect your storage to open this chart.');
     expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+  });
+
+  it('readUploadedPdf with neither storage nor a copy, offline, rejects with the not-saved text', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { hook, onOpenError } = render(null);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(hook.result.current.readUploadedPdf(song)).rejects.toThrow(copy.viewer.notSaved);
+    expect(onOpenError).toHaveBeenCalledWith(copy.viewer.notSaved);
+  });
+
+  it('a failed open from the catalog calls onOpenError with the text', async () => {
+    const { hook, onOpenError } = render(null);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await act(async () => { await hook.result.current.openFromCatalog(0); });
+    expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+    expect(hook.result.current.viewer).toBeNull();
   });
 });
 

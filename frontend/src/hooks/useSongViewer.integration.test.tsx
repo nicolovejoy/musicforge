@@ -42,6 +42,7 @@ import { normalizeAvailableOptions } from '@/types/catalog';
 import type { SongSummary, Instrument } from '@/types/catalog';
 import type { HistoryEntry } from '@/types/history';
 import { InMemoryChartStore } from '@/storage/chartStore';
+import copy from '@/content/offlinePdfs.json';
 
 // --- Fixtures ---
 
@@ -607,6 +608,34 @@ describe('readUploadedPdf (the setlist open path for an uploaded PDF, #708)', ()
       await expect(result.current.songViewer.readUploadedPdf(song)).rejects.toThrow('Connect your storage to open this chart.');
     });
     expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+  });
+
+  it('with no storage connected and the device offline it says the PDF is not saved here', async () => {
+    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      const onOpenError = vi.fn();
+      const song = driveSong('f1');
+      const { result } = renderHook(() => useHarness([song], onOpenError), { wrapper });
+
+      await act(async () => {
+        await expect(result.current.songViewer.readUploadedPdf(song)).rejects.toThrow(copy.viewer.notSaved);
+      });
+      expect(onOpenError).toHaveBeenCalledWith(copy.viewer.notSaved);
+    } finally {
+      offline.mockRestore();
+    }
+  });
+
+  it('a failed open from the catalog calls onOpenError with the text', async () => {
+    const onOpenError = vi.fn();
+    const song = driveSong('f1');
+    const { result } = renderHook(() => useHarness([song], onOpenError), { wrapper });
+
+    await act(async () => {
+      await result.current.songViewer.openFromCatalog(0);
+    });
+    expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+    expect(result.current.songViewer.viewer).toBeNull();
   });
 
   it('a failed read reports through onOpenError and rejects', async () => {

@@ -4,7 +4,9 @@
 import type { ChartStore } from '@/storage/chartStore';
 import type { ScoreMirror } from '@/storage/scoreMirror';
 import { DriveError } from '@/storage/driveTypes';
+import type { ConnectionStatus } from '@/storage/driveConnectionLogic';
 import { sha256HexOfBlob } from '@/utils/bundleHash';
+import { uploadedPdfOpenFailureText, type PdfReadFailure } from '@/utils/offlinePdfLogic';
 
 export interface UploadedPdfReadDeps {
   store: Pick<ChartStore, 'getPdfBlob'> | null;
@@ -13,9 +15,22 @@ export interface UploadedPdfReadDeps {
   recordSha256?: (fileId: string, sha256: string) => void;
   hash?: (blob: Blob) => Promise<string>;
   now?: () => number;
+  /** The storage connection's status; absent reads as 'error'. */
+  storageStatus?: ConnectionStatus;
+  /** Asked once, only when the read has failed; absent reads navigator.onLine (true with no navigator). */
+  isOnline?: () => boolean;
 }
 
-const NO_STORAGE = 'Connect your storage to open this chart.';
+/** An uploaded PDF that could not be read, and no copy is kept on this device.
+ *  Its message is uploadedPdfOpenFailureText's; `cause` is Drive's error when there was one. */
+export class UploadedPdfNotKeptError extends Error {
+  constructor(message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = 'UploadedPdfNotKeptError';
+  }
+}
+
+const navigatorOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine);
 
 // No open site passes a signal today. driveClient reports an aborted signal as
 // DriveError('network', 'The request was cancelled.'), not an AbortError, so
@@ -33,10 +48,19 @@ async function keptCopy(fileId: string, mirror: UploadedPdfReadDeps['mirror']) {
   }
 }
 
-/** A copy serves the row when the row names no version, or the same one. */
-async function usableCopy(ref: { fileId: string; version?: string }, mirror: UploadedPdfReadDeps['mirror']) {
+/** The kept copy as a read's answer: last saved when it is of another version than the row names. */
+async function fromKeptCopy(ref: { fileId: string; version?: string }, mirror: UploadedPdfReadDeps['mirror']) {
   const stored = await keptCopy(ref.fileId, mirror);
-  return stored && (!ref.version || stored.version === ref.version) ? stored : undefined;
+  if (!stored) return undefined;
+  return { blob: stored.blob, lastSaved: !!ref.version && stored.version !== ref.version };
+}
+
+/** No copy to fall back on: the words for this failure, or Drive's own error. */
+function notKept(failure: PdfReadFailure, deps: UploadedPdfReadDeps, driveError?: unknown): never {
+  const online = (deps.isOnline ?? navigatorOnline)();
+  const text = uploadedPdfOpenFailureText(failure, { status: deps.storageStatus ?? 'error', online });
+  if (text === null) throw driveError;
+  throw new UploadedPdfNotKeptError(text, driveError);
 }
 
 /** Keep the bytes Drive answered with; record the hash of a file that has none. Never rejects. */
@@ -59,14 +83,18 @@ async function keep(ref: { fileId: string; version?: string }, blob: Blob, deps:
 }
 
 /** An uploaded PDF's bytes: Drive first, the kept copy when Drive cannot be reached (Decision 9).
- *  `version` is the row's chart_sha256. Rejects with Drive's error, or with
- *  Error('Connect your storage to open this chart.') when there is no store and no usable copy. */
-export async function readUploadedPdfBlob(ref: { fileId: string; version?: string }, deps: UploadedPdfReadDeps): Promise<Blob> {
+ *  `version` is the row's chart_sha256. `lastSaved` is true when the kept copy served is of
+ *  another version (ruling 6). With no copy, rejects with UploadedPdfNotKeptError carrying
+ *  uploadedPdfOpenFailureText's words, or with Drive's own error when it has none. */
+export async function readUploadedPdfBlob(
+  ref: { fileId: string; version?: string },
+  deps: UploadedPdfReadDeps,
+): Promise<{ blob: Blob; lastSaved: boolean }> {
   const { store, mirror } = deps;
   if (!store) {
-    const stored = await usableCopy(ref, mirror);
-    if (stored) return stored.blob;
-    throw new Error(NO_STORAGE);
+    const kept = await fromKeptCopy(ref, mirror);
+    if (kept) return kept;
+    return notKept({ cause: 'noStore' }, deps);
   }
   let blob: Blob;
   try {
@@ -80,10 +108,11 @@ export async function readUploadedPdfBlob(ref: { fileId: string; version?: strin
       }
       throw error;
     }
-    const stored = await usableCopy(ref, mirror);
-    if (stored) return stored.blob;
-    throw error;
+    const kept = await fromKeptCopy(ref, mirror);
+    if (kept) return kept;
+    // A store that throws a plain Error (not a DriveError) gets Drive's own error back, as 'unknown' does.
+    return notKept({ cause: 'drive', kind: error instanceof DriveError ? error.kind : 'unknown' }, deps, error);
   }
   void keep(ref, blob, deps);
-  return blob;
+  return { blob, lastSaved: false };
 }

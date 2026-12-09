@@ -542,12 +542,15 @@ describe('useSongViewer with a Drive-held lilypond chart', () => {
     it('false for an uploaded PDF when storage is not connected', async () => {
       h.store = null;
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const { result } = renderHook(() => useHarness([uploadedPdf]));
+      const onOpenError = vi.fn();
+      const { result } = renderHook(() => useHarness([uploadedPdf], onOpenError));
       let opened: boolean | void = undefined;
       await act(async () => { opened = await result.current.openBrowseSong(uploadedPdf); });
       expect(opened).toBe(false);
       expect(result.current.viewer).toBeNull();
-      expect(error).toHaveBeenCalledWith('Uploaded chart but storage is not connected');
+      // The reader answers (no store, no copy, online in jsdom), and the open says why.
+      expect(error).toHaveBeenCalledWith('Failed to open uploaded chart:', expect.any(Error));
+      expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
     });
   });
 
