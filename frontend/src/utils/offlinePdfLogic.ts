@@ -52,3 +52,48 @@ export function uploadedPdfOpenFailureText(
   }
   return ctx.online ? CONNECT_STORAGE_TEXT : copy.viewer.notSaved;
 }
+
+// --- Save offline for a setlist's uploaded PDFs ---
+
+/** The file a setlist row's PDF is kept as, and the version it must be (the row's chart_sha256) when it names one. */
+export interface PdfRowRef { fileId: string; version?: string }
+
+/** Null for a row with no Drive file id. A song of a PDF with many songs names the collection's file. */
+export function pdfRowRef(entry: Pick<SongSummary, 'pdf_file_id' | 'chart_sha256'>): PdfRowRef | null {
+  const fileId = entry.pdf_file_id;
+  if (typeof fileId !== 'string' || fileId.length === 0) return null;
+  return entry.chart_sha256 ? { fileId, version: entry.chart_sha256 } : { fileId };
+}
+
+/**
+ * Saved means a head of that file with `pinnedAt` (kept by Save offline, not merely
+ * kept on open), and, when the row names a version, that version.
+ */
+export function pdfRowSaved(row: PdfRowRef, heads: readonly PdfHead[]): boolean {
+  return heads.some((head) =>
+    head.fileId === row.fileId
+    && head.pinnedAt !== undefined
+    && (row.version === undefined || head.version === row.version));
+}
+
+/** The rows grouped by file, in first-seen order: the songs of one collection are one save. */
+export function pdfSaveTargets<T extends PdfRowRef>(rows: readonly T[]): { fileId: string; rows: T[] }[] {
+  const byFile = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = byFile.get(row.fileId);
+    if (group) group.push(row);
+    else byFile.set(row.fileId, [row]);
+  }
+  return [...byFile].map(([fileId, grouped]) => ({ fileId, rows: grouped }));
+}
+
+/** Bytes the saved copies of these rows' files take on the device, each file once. */
+export function keptSizeBytes(rows: readonly PdfRowRef[], heads: readonly PdfHead[]): number {
+  const fileIds = new Set(rows.map((row) => row.fileId));
+  let total = 0;
+  for (const fileId of fileIds) {
+    const saved = heads.find((head) => head.fileId === fileId && head.pinnedAt !== undefined);
+    if (saved) total += saved.bytes;
+  }
+  return total;
+}
