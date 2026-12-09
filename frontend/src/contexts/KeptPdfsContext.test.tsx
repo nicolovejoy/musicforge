@@ -171,6 +171,24 @@ describe('KeptPdfsProvider', () => {
     expect(out.current?.kept?.has('f2')).toBe(true);
   });
 
+  it('a refresh that reads the same list keeps the same heads and kept identities', async () => {
+    const out: { current: KeptPdfs | null } = { current: null };
+    const mirror = await mirrorWith('f1', 'f2');
+    mount(mirror, 'drive', out);
+    await waitFor(() => expect(out.current?.kept?.has('f2')).toBe(true));
+    const { heads, kept } = out.current!;
+    let read: readonly unknown[] | undefined;
+    await act(async () => { read = await out.current!.refresh(); });
+    expect(read).toBe(heads);
+    expect(out.current!.heads).toBe(heads);
+    expect(out.current!.kept).toBe(kept);
+    // A changed list still lands.
+    await mirror.deletePdf('f1');
+    await act(async () => { await out.current!.refresh(); });
+    expect(out.current!.heads).not.toBe(heads);
+    expect(out.current!.kept?.has('f1')).toBe(false);
+  });
+
   it('a read that rejects leaves it unread, and warns once', async () => {
     const out: { current: KeptPdfs | null } = { current: null };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

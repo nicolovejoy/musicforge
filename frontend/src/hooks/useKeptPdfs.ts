@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useScoreMirror } from '@/contexts/MirrorContext';
 import type { PdfHead } from '@/storage/scoreMirrorLogic';
 import type { DriveListingSource } from '@/storage/keptListingLogic';
-import { keptFileIds } from '@/utils/offlinePdfLogic';
+import { keptFileIds, samePdfHeads } from '@/utils/offlinePdfLogic';
 
 /** The PDFs this device holds, read once for every list that shows a PDF row. */
 export interface KeptPdfs {
@@ -38,9 +38,18 @@ export function useKeptPdfsState(source: DriveListingSource): KeptPdfs {
   // overwrites a newer list. `applied` is the last list applied, with its mirror and number.
   const started = useRef(0);
   const applied = useRef<{ seq: number; mirror: unknown; heads: readonly PdfHead[] }>({ seq: 0, mirror: null, heads: NO_HEADS });
-  /** Apply one read's answer if it is the newest yet; returns the list now current for this mirror. */
+  /**
+   * Apply one read's answer if it is the newest yet; returns the list now current for this mirror.
+   * A newest read that found the list already landed for this mirror keeps the held list (no
+   * state change), so the shared context hands its readers the same objects.
+   */
   const land = useCallback((seq: number, from: unknown, heads: readonly PdfHead[]): readonly PdfHead[] => {
     if (seq > applied.current.seq) {
+      const held = applied.current;
+      if (held.seq > 0 && held.mirror === from && samePdfHeads(held.heads, heads)) {
+        applied.current = { ...held, seq };
+        return held.heads;
+      }
       applied.current = { seq, mirror: from, heads };
       setState({ mirror: from, heads });
       return heads;
