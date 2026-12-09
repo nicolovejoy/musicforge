@@ -86,6 +86,7 @@ import { useSetlists } from './contexts/SetlistContext';
 import { setlistItemsOfCollection } from './utils/collectionSetlistLogic';
 import type { StoredCollection } from './storage/driveTypes';
 import { useScoreMirror } from './contexts/MirrorContext';
+import { KeptPdfsProvider } from './contexts/KeptPdfsContext';
 import { useIncludeStamp, useReleaseSeed } from './hooks/useIncludeFill';
 import { useDeviceLibrary } from './hooks/useDeviceLibrary';
 import { libraryIncludeVersionOf } from './utils/deviceLibraryLogic';
@@ -310,7 +311,7 @@ function App() {
   const {
     catalog, hostedRows, availableLetters, providers,
     status: catalogStatus, retry: retryCatalog, retrying: catalogRetrying,
-    driveListError, retryDrive, driveListed, mirrorSyncs,
+    driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs,
   } = useCatalog(instrument, { seedMirror });
   // LilyPond scores a sync fetched take the release's Include set (only those are read, #916).
   useIncludeStamp(mirrorSyncs);
@@ -1447,6 +1448,7 @@ function App() {
   };
 
   return (
+    <KeptPdfsProvider source={driveListingSource}>
     <div className="min-h-full bg-ground text-ink-strong">
       {/* Rendered only once every guard above has passed — auth loaded, user
           signed in, profile + instrument present — so this mounts exactly
@@ -2032,6 +2034,7 @@ function App() {
         pathname: location.pathname,
       }) && <FeedbackLauncher offsetClass={feedbackLauncherOffsetClass(location.pathname)} />}
     </div>
+    </KeptPdfsProvider>
   );
 }
 
