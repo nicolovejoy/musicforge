@@ -86,21 +86,33 @@ test.describe('Uploaded PDFs offline', () => {
     await expect(other).toBeVisible();
 
     // A row is called "not saved" only once the device's PDFs have been read; the words wait for that.
-    // The card is SongListItem's div; its border-2 is what no ancestor shares.
-    const otherCard = page.locator('div.border-2').filter({ has: other });
-    const keptCard = page.locator('div.border-2').filter({ has: kept });
+    // SongListItem's card is the one div up from the heading that carries aria-disabled when the PDF cannot open.
+    const otherCard = other.locator('xpath=ancestor::div[@aria-disabled]');
     await expect(otherCard).toContainText(offlineCopy.row.notSaved);
-    await expect(keptCard).not.toContainText(offlineCopy.row.notSaved);
+    await expect(otherCard).toHaveAttribute('aria-disabled', 'true');
+    // The kept PDF's row carries no such words: the page holds them exactly once, on Other Tune.
+    await expect(page.getByText(offlineCopy.row.notSaved)).toHaveCount(1);
 
-    // The PDF with no copy does not open.
-    const homeAddress = page.url();
-    await otherCard.click();
-    await expect(page.locator('canvas')).toHaveCount(0);
-    expect(page.url()).toBe(homeAddress);
+    // The PDF with no copy does not open: a 2 s window sampled in the page every 100 ms, so a viewer that
+    // mounts a render or a few hundred ms after the click is caught. The address stays and no chart is drawn.
+    const homePath = new URL(page.url()).pathname;
+    await other.click();
+    const samples = await page.evaluate(() => new Promise<{ path: string; canvases: number }[]>((resolve) => {
+      const out: { path: string; canvases: number }[] = [];
+      const timer = setInterval(() => {
+        out.push({ path: location.pathname, canvases: document.querySelectorAll('canvas').length });
+        if (out.length >= 20) { clearInterval(timer); resolve(out); }
+      }, 100);
+    }));
+    expect(samples.length).toBe(20);
+    for (const sample of samples) {
+      expect(sample.path).toBe(homePath);
+      expect(sample.canvases).toBe(0);
+    }
 
-    // The kept PDF opens, from the bytes on the device, as the copy it is.
-    await keptCard.click();
+    // The kept PDF opens, from the bytes on the device, as the copy it is (the click bubbles to the card).
+    await kept.click();
     await expect(page.locator('canvas').first()).toBeVisible();
-    await expect(page.getByText('Shown as last saved')).toHaveCount(0);
+    await expect(page.getByTestId('shown-as-last-saved')).toHaveCount(0);
   });
 });
