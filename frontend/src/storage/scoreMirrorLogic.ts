@@ -46,6 +46,18 @@ export interface MirroredInclude { includeVersion: string; release?: number; fil
 
 export interface MirroredPdf { fileId: string; version?: string; blob: Blob; lastUsedAt: number }
 
+/** A kept PDF without its blob: what a caller needs to list what the device holds. */
+export interface PdfHead { fileId: string; version?: string; bytes: number; lastUsedAt: number }
+
+export function pdfHeadOf(pdf: MirroredPdf): PdfHead {
+  return {
+    fileId: pdf.fileId,
+    ...(pdf.version !== undefined ? { version: pdf.version } : {}),
+    bytes: pdf.blob.size,
+    lastUsedAt: pdf.lastUsedAt,
+  };
+}
+
 /**
  * A score fetched from Drive as the fill writes it over the mirror's copy:
  * the bundle-written fields (baseOctave, release, includeVersion) of a prior

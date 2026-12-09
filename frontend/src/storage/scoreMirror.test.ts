@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createScoreMirror, InMemoryScoreMirror, MIRROR_PDF_MAX_ENTRIES } from './scoreMirror';
 import type { MirroredScore, ScoreMirror } from './scoreMirror';
+import { keptChartsRecord, keptCollectionsRecord } from './keptListingLogic';
+import type { StoredChart } from './driveTypes';
 import { parseCoreForm } from '@/lib/coreForm';
 import type { CoreForm } from '@/lib/coreForm';
 import canthelp from '@/lib/__fixtures__/coreForms/canthelp.json';
@@ -342,5 +344,76 @@ describe('forms store: a second database beside the mirror (#1087)', () => {
     expect(await m.getForm(A)).toBeUndefined();
     expect(await m.listFormKeys()).toEqual([]);
     await expect(m.deleteForms([A])).resolves.toBeUndefined();
+  });
+});
+
+describe('the kept Drive listing and the PDF heads (offline PDFs)', () => {
+  const chart: StoredChart = {
+    id: 'f1', title: 'Autumn Leaves', format: 'pdf-upload', updatedAt: '2026-01-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z',
+  } as StoredChart;
+  const other: StoredChart = { ...chart, id: 'f2', title: 'Blue Monk' };
+  const tables = [
+    ['in memory', () => new InMemoryScoreMirror()],
+    ['fake-indexeddb', () => createScoreMirror('listing-' + Math.random())],
+  ] as Array<[string, () => ScoreMirror]>;
+
+  it.each(tables)('%s: listPdfHeads lists each kept PDF without its blob', async (_name, make) => {
+    const m = make();
+    await m.putPdf({ fileId: 'p1', version: 'v1', blob: new Blob(['abc']), lastUsedAt: 7 });
+    await m.putPdf(pdf('p2', 9));
+    const heads = [...(await m.listPdfHeads())].sort((a, b) => a.fileId.localeCompare(b.fileId));
+    expect(heads).toEqual([
+      { fileId: 'p1', version: 'v1', bytes: 3, lastUsedAt: 7 },
+      { fileId: 'p2', bytes: 2, lastUsedAt: 9 },
+    ]);
+    for (const h of heads) expect('blob' in h).toBe(false);
+  });
+
+  it.each(tables)('%s: the kept listing round-trips, replaces and keeps the two records apart', async (_name, make) => {
+    const m = make();
+    expect(await m.getKeptListing()).toEqual({});
+    const first = keptChartsRecord('u1', [chart], 5);
+    await m.putKeptListing(first);
+    const got = await m.getKeptListing();
+    expect(got.charts).toEqual(first);
+    expect(got.collections).toBeUndefined();
+    const second = keptChartsRecord('u1', [chart, other], 6);
+    await m.putKeptListing(second);
+    expect((await m.getKeptListing()).charts).toEqual(second);
+    const coll = keptCollectionsRecord('u1', [], 7);
+    await m.putKeptListing(coll);
+    expect(await m.getKeptListing()).toEqual({ charts: second, collections: coll });
+  });
+
+  it.each(tables)('%s: clearKeptListing empties the listing and leaves PDFs and scores', async (_name, make) => {
+    const m = make();
+    await m.putScores([score('a')]);
+    await m.putPdf(pdf('p1', 5));
+    await m.putKeptListing(keptChartsRecord('u1', [chart], 5));
+    await m.putKeptListing(keptCollectionsRecord('u1', [], 5));
+    await m.clearKeptListing();
+    expect(await m.getKeptListing()).toEqual({});
+    expect((await m.getPdf('p1'))?.fileId).toBe('p1');
+    expect(await m.getScore('a')).toEqual(score('a'));
+  });
+
+  it('opens the listing database on the first listing call, and the mirror stays at version 1', async () => {
+    const name = 'listing-lazy-' + Math.random();
+    const m = createScoreMirror(name);
+    await m.getPdf('x');
+    expect((await indexedDB.databases()).map(d => d.name)).not.toContain(`${name}-listing`);
+    await m.getKeptListing();
+    expect((await indexedDB.databases()).map(d => d.name)).toContain(`${name}-listing`);
+    const own = (await indexedDB.databases()).find(d => d.name === name);
+    expect(own?.version).toBe(1);
+  });
+
+  it('with no IndexedDB the four methods answer empty and resolve', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const m = createScoreMirror('listing-none');
+    expect(await m.listPdfHeads()).toEqual([]);
+    expect(await m.getKeptListing()).toEqual({});
+    await expect(m.putKeptListing(keptChartsRecord('u1', [chart], 5))).resolves.toBeUndefined();
+    await expect(m.clearKeptListing()).resolves.toBeUndefined();
   });
 });
