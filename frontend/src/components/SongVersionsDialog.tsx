@@ -4,6 +4,9 @@
 // them, never a promise that a write resolved. Chrome comes from the shared Modal.
 import { useEffect, useId, useRef, useState } from 'react';
 import copy from '@/content/songVersions.json';
+import offlineCopy from '@/content/offlinePdfs.json';
+import { useKeptPdfs } from '@/contexts/KeptPdfsContext';
+import { pdfRowOfflineState } from '@/utils/offlinePdfLogic';
 import { usePreferredVersion } from '@/hooks/usePreferredVersion';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import { pinnedVersionIn, versionLine, type SongGroup } from '@/utils/songVersionsLogic';
@@ -19,6 +22,8 @@ export function SongVersionsDialog({ group, instrument, openSongId, onOpen, onCl
   onClose: () => void;
 }) {
   const headingId = useId();
+  // Listed from the device because Drive could not list: a PDF with no kept copy is shown but cannot open.
+  const { kept, source } = useKeptPdfs();
   const { uid, publisher, rank, pinnedFor, setPinned } = usePreferredVersion(instrument);
   const [failed, setFailed] = useState(false);
   // The latest pin attempt: a rejection from an older one is not the person's current answer.
@@ -69,6 +74,7 @@ export function SongVersionsDialog({ group, instrument, openSongId, onOpen, onCl
             const line = versionLine(version, instrument, { uid, publisher });
             const isOpen = !!openSongId && version.song_id === openSongId;
             const isPinned = version === pinnedRow;
+            const notSaved = pdfRowOfflineState(version, kept, source) === 'notSaved';
             return (
               <li key={version.song_id ?? `${index}:${line}`}
                 ref={(el) => { if (!version.song_id) return; if (el) rowRefs.current.set(version.song_id, el); else rowRefs.current.delete(version.song_id); }}
@@ -80,8 +86,12 @@ export function SongVersionsDialog({ group, instrument, openSongId, onOpen, onCl
                       <span className="text-sm text-ink-muted">{copy.dialog.openMark}</span>
                     </div>
                   ) : (
-                    <button onClick={() => onOpen(version)}
-                      className="w-full text-left py-2 px-3 bg-surface-raised hover:bg-surface-active text-ink-strong rounded-none font-medium">{line}</button>
+                    <button onClick={() => { if (!notSaved) onOpen(version); }}
+                      aria-disabled={notSaved || undefined}
+                      className="w-full text-left py-2 px-3 bg-surface-raised hover:bg-surface-active text-ink-strong rounded-none font-medium">
+                      {line}
+                      {notSaved && <>{' '}<span className="text-sm text-ink-muted">{offlineCopy.row.notSaved}</span></>}
+                    </button>
                   )}
                 </div>
                 {isPinned ? (

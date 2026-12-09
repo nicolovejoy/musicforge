@@ -5,6 +5,9 @@ import type { SongSummary } from '@/types/catalog';
 import type { RowPointer } from '@/types/chartRef';
 import { useAuth } from '@/contexts/AuthContext';
 import { useReaderPublisher } from '@/contexts/ReaderPublisherContext';
+import { useKeptPdfs } from '@/contexts/KeptPdfsContext';
+import offlineCopy from '@/content/offlinePdfs.json';
+import { pdfRowOfflineState } from '@/utils/offlinePdfLogic';
 import { groupSongs, searchVersionText, songGroupKey } from '@/utils/songVersionsLogic';
 import {
   compileSetlistMembership,
@@ -40,6 +43,12 @@ export function SearchOverlay({
 }: SearchOverlayProps) {
   const uid = useAuth().user?.uid ?? null;
   const publisher = useReaderPublisher();
+  // Listed from the device because Drive could not list: a PDF with no kept copy cannot open, so no row action takes it.
+  const { kept, source } = useKeptPdfs();
+  const notSaved = useCallback(
+    (song: SongSummary) => pdfRowOfflineState(song, kept, source) === 'notSaved',
+    [kept, source],
+  );
   const [query, setQuery] = useState('');
   // #940: each opening starts from the text it was opened with, set while
   // rendering so the first frame already lists the matches. Tracking `open`
@@ -128,16 +137,18 @@ export function SearchOverlay({
   }, [rows]);
 
   const handlePrimaryClick = useCallback((result: SearchResult, inSetlist: boolean) => {
+    if (notSaved(result.song)) return;
     const actions = getActions(context, result.song.title, draftTitles, inSetlist, canWriteSetlist);
     const primary = actions.find((a) => a.primary) || actions[0];
     onAction(primary, result.catalogIndex, result.song.title);
     handleClose();
-  }, [context, draftTitles, canWriteSetlist, onAction, handleClose]);
+  }, [context, draftTitles, canWriteSetlist, onAction, handleClose, notSaved]);
 
   const handleActionClick = useCallback((action: SearchAction, result: SearchResult) => {
+    if (notSaved(result.song)) return;
     onAction(action, result.catalogIndex, result.song.title);
     handleClose();
-  }, [onAction, handleClose]);
+  }, [onAction, handleClose, notSaved]);
 
   const handleEnter = useCallback(() => {
     const top = rows[0];
@@ -211,7 +222,10 @@ export function SearchOverlay({
                 // #42: catalog matches sit below the setlist's own, dimmed, so
                 // the two are never mistaken for each other.
                 const dimmed = context === 'setlist' && !inSetlist;
-                const keyText = multi.has(songGroupKey(result.song.title)) ? searchVersionText(result.song, { uid, publisher }) : searchRowKeyText(result.song);
+                const cannotOpen = notSaved(result.song);
+                const keyText = cannotOpen
+                  ? offlineCopy.row.notSaved
+                  : multi.has(songGroupKey(result.song.title)) ? searchVersionText(result.song, { uid, publisher }) : searchRowKeyText(result.song);
                 return (
                   <div key={result.catalogIndex}>
                     {index === fallthroughIndex && (
@@ -220,7 +234,8 @@ export function SearchOverlay({
                       </div>
                     )}
                   <div
-                    className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface transition-colors border-b border-white/5 last:border-0 cursor-pointer"
+                    aria-disabled={cannotOpen || undefined}
+                    className={`w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface transition-colors border-b border-white/5 last:border-0 ${cannotOpen ? 'cursor-default' : 'cursor-pointer'}`}
                     onClick={() => handlePrimaryClick(result, inSetlist)}
                   >
                     <div className="min-w-0">
