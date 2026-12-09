@@ -347,6 +347,39 @@ describe('forms store: a second database beside the mirror (#1087)', () => {
   });
 });
 
+describe('deletePdfs: keepSaved leaves a copy saved offline at delete time', () => {
+  const both = [
+    ['fake-indexeddb', () => createScoreMirror('keep-saved-' + Math.random())],
+    ['in memory', () => new InMemoryScoreMirror()],
+  ] as Array<[string, () => ScoreMirror]>;
+
+  it.each(both)('%s: with keepSaved a saved record stays and an unsaved one goes', async (_name, make) => {
+    const m = make();
+    await m.putPdf({ ...pdf('saved', 1), pinnedAt: 5, title: 'Fake Book' });
+    await m.putPdf(pdf('plain', 2));
+    await m.deletePdfs(['saved', 'plain', 'never-held'], { keepSaved: true });
+    expect(await m.getPdf('saved')).toBeDefined();
+    expect(await m.getPdf('plain')).toBeUndefined();
+  });
+
+  it.each(both)('%s: a copy pinned after it was listed survives a keepSaved delete', async (_name, make) => {
+    const m = make();
+    await m.putPdf(pdf('late', 1));
+    await m.pinPdf('late', 'Late Chart', 9);
+    await m.deletePdfs(['late'], { keepSaved: true });
+    expect((await m.getPdf('late'))?.pinnedAt).toBe(9);
+  });
+
+  it.each(both)('%s: without opts every named record goes, saved or not', async (_name, make) => {
+    const m = make();
+    await m.putPdf({ ...pdf('saved', 1), pinnedAt: 5 });
+    await m.putPdf(pdf('plain', 2));
+    await m.deletePdfs(['saved', 'plain']);
+    expect(await m.getPdf('saved')).toBeUndefined();
+    expect(await m.getPdf('plain')).toBeUndefined();
+  });
+});
+
 describe('the kept Drive listing and the PDF heads (offline PDFs)', () => {
   const chart: StoredChart = {
     id: 'f1', title: 'Autumn Leaves', format: 'pdf-upload', updatedAt: '2026-01-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z',

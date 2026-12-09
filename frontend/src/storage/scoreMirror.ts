@@ -83,7 +83,12 @@ export interface ScoreMirror {
    * the rejection with `saveFailureOf`.
    */
   pinPdf(fileId: string, title: string, now?: number): Promise<boolean>;
-  deletePdfs(fileIds: readonly string[]): Promise<void>;
+  /**
+   * Drop these kept PDFs. With `keepSaved`, a copy that is marked saved offline
+   * (`pinnedAt`) when the delete runs is left in place: the check and the delete
+   * are one step, so a copy saved after the caller listed it survives.
+   */
+  deletePdfs(fileIds: readonly string[], opts?: { keepSaved?: boolean }): Promise<void>;
   /**
    * Every kept PDF without its blob. `[]` for an empty store or no IndexedDB;
    * an IndexedDB mirror rejects on a storage failure (so a caller can tell
@@ -165,7 +170,12 @@ export class InMemoryScoreMirror implements ScoreMirror {
     return true;
   }
   async deletePdf(fileId: string) { this.pdfs.delete(fileId); }
-  async deletePdfs(fileIds: readonly string[]) { for (const id of fileIds) this.pdfs.delete(id); }
+  async deletePdfs(fileIds: readonly string[], opts?: { keepSaved?: boolean }) {
+    for (const id of fileIds) {
+      if (opts?.keepSaved && this.pdfs.get(id)?.pinnedAt !== undefined) continue;
+      this.pdfs.delete(id);
+    }
+  }
   async listPdfHeads() { return [...this.pdfs.values()].map(pdfHeadOf); }
   async getKeptListing() {
     return { charts: this.listing.get('charts'), collections: this.listing.get('collections') };
@@ -390,9 +400,18 @@ export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
       await done(tx);
       return held !== undefined;
     }),
-    deletePdfs: fileIds => withDb('deletePdfs', undefined, async db => {
+    deletePdfs: (fileIds, opts) => withDb('deletePdfs', undefined, async db => {
+      // One readwrite transaction: with keepSaved, each record's pinnedAt is read and the
+      // delete follows in the same step, so a Save offline that lands first is respected.
       const tx = db.transaction('pdfs', 'readwrite');
-      for (const id of fileIds) tx.objectStore('pdfs').delete(id);
+      const store = tx.objectStore('pdfs');
+      for (const id of fileIds) {
+        if (opts?.keepSaved) {
+          const held = await wrap<MirroredPdf | undefined>(store.get(id));
+          if (held?.pinnedAt !== undefined) continue;
+        }
+        store.delete(id);
+      }
       await done(tx);
     }),
     deletePdf: fileId => withDb('deletePdf', undefined, async db => {

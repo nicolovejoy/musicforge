@@ -2,7 +2,7 @@
 // Logic and copy live in offlineChartsLogic.ts; the store is pdfCacheStorage.ts.
 // The confirm uses the shared Modal (useDialogChrome), like Disconnect in
 // StorageSection.tsx.
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { deletePdfCacheEntries, listPdfCacheEntries, type PdfCacheEntry } from '../pdfCacheStorage';
 import { Modal } from '../Modal';
 import copy from '@/content/offlinePdfs.json';
@@ -87,6 +87,8 @@ export function OfflineChartsSection() {
   // The heads the open confirm acts on: its own fresh read, or null when that read failed.
   const [confirming, setConfirming] = useState<{ heads: readonly PdfHead[] | null } | null>(null);
   const [clearing, setClearing] = useState(false);
+  // The mirror the panel is mounted on now: null after unmount, so a read that lands late is dropped.
+  const liveMirror = useRef(mirror);
 
   const reload = useCallback(async () => {
     const entries = await listPdfCacheEntries();
@@ -100,6 +102,7 @@ export function OfflineChartsSection() {
     if (!mirror) return null;
     try {
       const read = await mirror.listPdfHeads();
+      if (liveMirror.current !== mirror) return null;
       setHeads(read);
       return read;
     } catch (err) {
@@ -117,13 +120,16 @@ export function OfflineChartsSection() {
   }, []);
 
   useEffect(() => {
+    liveMirror.current = mirror;
+    // A new mirror is a new account's store: nothing read, no confirm of the old one open.
     setHeads(null);
-    if (!mirror) return;
+    setConfirming(null);
+    if (!mirror) return () => { liveMirror.current = null; };
     let live = true;
     mirror.listPdfHeads()
       .then((read) => { if (live) setHeads(read); })
       .catch((err: unknown) => { console.warn('Failed to read the PDFs kept on this device:', err); });
-    return () => { live = false; };
+    return () => { live = false; liveMirror.current = null; };
   }, [mirror]);
 
   const entries = listing.status === 'ready' ? listing.entries : [];
@@ -148,7 +154,7 @@ export function OfflineChartsSection() {
     void (async () => {
       try {
         await deletePdfCacheEntries(clearPlan(entries, includePinned), { includePinned });
-        if (mirror && pdfHeads) await mirror.deletePdfs(pdfClearPlan(pdfHeads, includePinned));
+        if (mirror && pdfHeads) await mirror.deletePdfs(pdfClearPlan(pdfHeads, includePinned), { keepSaved: !includePinned });
       } finally {
         // Whatever was removed, show what the device holds now, and tell the rows elsewhere.
         await Promise.all([reload(), reloadHeads()]);

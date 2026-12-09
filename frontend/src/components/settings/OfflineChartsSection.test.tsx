@@ -226,6 +226,24 @@ describe('OfflineChartsSection, Kept PDFs part', () => {
     expect((await mirror.listPdfHeads()).map(h => h.fileId)).toEqual(['f1']);
   });
 
+  it('a plain Clear keeps a PDF that was saved offline after the confirm opened', async () => {
+    store.entries = [];
+    const mirror = await mirrorWithPdfs();
+    renderWith(mirror);
+    await within(section()).findByRole('heading', { name: 'Kept PDFs' });
+    const clear = within(section()).getByRole('button', { name: 'Clear' }) as HTMLButtonElement;
+    await waitFor(() => expect(clear.disabled).toBe(false));
+    fireEvent.click(clear);
+    const dialog = await screen.findByRole('dialog', { name: 'Clear offline charts?' });
+    // The confirm counted the second PDF as unsaved; now it is saved for a gig.
+    await mirror.pinPdf('f2', 'Gig Chart', 99);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await within(section()).findByText('2 PDFs kept · 2 saved offline · about 2.5 MB')).toBeTruthy();
+    expect(within(within(section()).getByRole('list')).getByText('Gig Chart')).toBeTruthy();
+    expect((await mirror.listPdfHeads()).map(h => h.fileId).sort()).toEqual(['f1', 'f2']);
+  });
+
   it('keeps the confirm disabled when nothing of either part would go', async () => {
     store.entries = [e('a', true)];
     const mirror = new InMemoryScoreMirror();
