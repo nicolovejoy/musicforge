@@ -417,3 +417,129 @@ describe('the kept Drive listing and the PDF heads (offline PDFs)', () => {
     await expect(m.clearKeptListing()).resolves.toBeUndefined();
   });
 });
+
+describe('the saved mark: savePdf, pinPdf, deletePdfs (offline PDFs)', () => {
+  const tables = [
+    ['in memory', () => new InMemoryScoreMirror()],
+    ['fake-indexeddb', () => createScoreMirror('pinned-' + Math.random())],
+  ] as Array<[string, () => ScoreMirror]>;
+
+  it.each(tables)('%s: a saved PDF survives 41 further putPdf calls, which leave 40 unsaved', async (_name, make) => {
+    const m = make();
+    expect(await m.savePdf({ fileId: 'keep', blob: new Blob(['k']), lastUsedAt: 0, pinnedAt: 5, title: 'Keep' })).toBe('saved');
+    expect((await m.getPdf('keep'))?.pinnedAt).toBe(5);
+    for (let i = 0; i < 41; i++) await m.putPdf(pdf(`p${i}`, i + 1));
+    expect((await m.getPdf('keep'))?.pinnedAt).toBe(5);
+    const heads = await m.listPdfHeads();
+    expect(heads.filter(h => h.pinnedAt === undefined)).toHaveLength(MIRROR_PDF_MAX_ENTRIES);
+    expect(heads).toHaveLength(MIRROR_PDF_MAX_ENTRIES + 1);
+  });
+
+  it.each(tables)('%s: pinPdf marks a held copy without rewriting its bytes, and is false for an absent id', async (_name, make) => {
+    const m = make();
+    await m.putPdf({ fileId: 'f1', version: 'v', blob: new Blob(['wave!']), lastUsedAt: 3 });
+    const before = await m.getPdf('f1');
+    expect(await m.pinPdf('f1', 'Wave', 50)).toBe(true);
+    const after = await m.getPdf('f1');
+    expect(after?.pinnedAt).toBe(50);
+    expect(after?.title).toBe('Wave');
+    expect(after?.version).toBe('v');
+    expect(after?.lastUsedAt).toBe(3);
+    if (_name === 'in memory') expect(after?.blob).toBe(before?.blob);
+    else expect(after?.blob.size).toBe(before?.blob.size);
+    expect(await m.pinPdf('nope', 'X', 1)).toBe(false);
+    expect(await m.getPdf('nope')).toBeUndefined();
+  });
+
+  it.each(tables)('%s: pinPdf on an already saved copy keeps its pinnedAt', async (_name, make) => {
+    const m = make();
+    await m.savePdf({ fileId: 'f1', blob: new Blob(['x']), lastUsedAt: 1, pinnedAt: 10, title: 'Old' });
+    expect(await m.pinPdf('f1', 'New', 99)).toBe(true);
+    expect((await m.getPdf('f1'))?.pinnedAt).toBe(10);
+  });
+
+  it.each(tables)('%s: listPdfHeads carries pinnedAt, title and bytes, and falls back to the blob size', async (_name, make) => {
+    const m = make();
+    await m.savePdf({ fileId: 'a', blob: new Blob(['abc']), lastUsedAt: 2, pinnedAt: 8, title: 'A', bytes: 1234 });
+    await m.putPdf({ fileId: 'b', blob: new Blob(['abcd']), lastUsedAt: 3 });
+    const heads = [...(await m.listPdfHeads())].sort((x, y) => x.fileId.localeCompare(y.fileId));
+    expect(heads).toEqual([
+      { fileId: 'a', bytes: 1234, lastUsedAt: 2, pinnedAt: 8, title: 'A' },
+      { fileId: 'b', bytes: 4, lastUsedAt: 3 },
+    ]);
+  });
+
+  it.each(tables)('%s: deletePdfs removes the named copies and nothing else', async (_name, make) => {
+    const m = make();
+    for (const id of ['a', 'b', 'c']) await m.putPdf(pdf(id, 1));
+    await m.deletePdfs(['a', 'b', 'never-held']);
+    expect(await m.getPdf('a')).toBeUndefined();
+    expect(await m.getPdf('b')).toBeUndefined();
+    expect(await m.getPdf('c')).toBeDefined();
+    await expect(m.deletePdfs([])).resolves.toBeUndefined();
+  });
+
+  describe('savePdf classifies a failed write (fake-indexeddb)', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+    const saved = { fileId: 'q', blob: new Blob(['q']), lastUsedAt: 1, pinnedAt: 1 };
+
+    it('QuotaExceededError is "quota"', async () => {
+      const m = createScoreMirror('quota-' + Math.random());
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+      expect(await m.savePdf(saved)).toBe('quota');
+    });
+
+    it('any other error is "failed"', async () => {
+      const m = createScoreMirror('failed-' + Math.random());
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new Error('boom'); });
+      expect(await m.savePdf(saved)).toBe('failed');
+    });
+
+    it('a transaction that aborts with a quota error is "quota"', async () => {
+      const m = createScoreMirror('abort-' + Math.random());
+      await m.getPdf('warm');
+      const real = IDBObjectStore.prototype.put;
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+        const req = real.apply(this, args);
+        queueMicrotask(() => {
+          Object.defineProperty(this.transaction, 'error', { value: new DOMException('full', 'QuotaExceededError'), configurable: true });
+          this.transaction.abort();
+        });
+        return req;
+      });
+      expect(await m.savePdf(saved)).toBe('quota');
+    });
+  });
+
+  it('with no IndexedDB savePdf answers "failed" and pinPdf and deletePdfs resolve empty', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const m = createScoreMirror('pinned-none');
+    expect(await m.savePdf({ fileId: 'p', blob: new Blob(['p']), lastUsedAt: 1, pinnedAt: 1 })).toBe('failed');
+    expect(await m.pinPdf('p', 'P')).toBe(false);
+    await expect(m.deletePdfs(['p'])).resolves.toBeUndefined();
+  });
+});
+
+describe('listPdfHeads rejects on a storage failure, so "could not read" is not "no PDFs"', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('an empty store reads as []', async () => {
+    expect(await createScoreMirror('heads-empty-' + Math.random()).listPdfHeads()).toEqual([]);
+  });
+
+  it('a failing read rejects', async () => {
+    const m = createScoreMirror('heads-fail-' + Math.random());
+    await m.putPdf(pdf('p1', 1));
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => { throw new Error('read failed'); });
+    await expect(m.listPdfHeads()).rejects.toThrow('read failed');
+  });
+
+  it('the other methods still swallow the failure', async () => {
+    const m = createScoreMirror('heads-swallow-' + Math.random());
+    await m.getPdf('warm');
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => { throw new Error('read failed'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await m.getPdf('p1')).toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+  });
+});

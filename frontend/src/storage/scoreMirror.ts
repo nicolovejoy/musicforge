@@ -1,5 +1,5 @@
 import {
-  MIRROR_PDF_MAX_ENTRIES, filledScore, orderByPristineThenKey, pdfHeadOf, pdfsToEvict,
+  MIRROR_PDF_MAX_ENTRIES, filledScore, orderByPristineThenKey, pdfHeadOf, pdfsToEvict, pinnedPdf, saveFailureOf,
   type MirrorHead, type MirroredInclude, type MirroredPdf, type MirroredScore, type PdfHead,
 } from './scoreMirrorLogic';
 import type { KeptChartsRecord, KeptCollectionsRecord } from './keptListingLogic';
@@ -69,7 +69,23 @@ export interface ScoreMirror {
   putPdf(pdf: MirroredPdf): Promise<void>;
   /** Drop a kept PDF (its Drive file is gone); resolves when none is held. */
   deletePdf(fileId: string): Promise<void>;
-  /** Every kept PDF without its blob (empty on failure or no IndexedDB). */
+  /**
+   * Write a PDF as given (the caller sets `pinnedAt`) under the same eviction
+   * as putPdf. Never throws: 'quota' when the browser refused for space,
+   * 'failed' for any other error or with no IndexedDB.
+   */
+  savePdf(pdf: MirroredPdf): Promise<'saved' | 'quota' | 'failed'>;
+  /**
+   * Mark a held copy as saved offline, without rewriting its bytes. False when
+   * no copy is held; a copy already marked keeps its `pinnedAt`.
+   */
+  pinPdf(fileId: string, title: string, now?: number): Promise<boolean>;
+  deletePdfs(fileIds: readonly string[]): Promise<void>;
+  /**
+   * Every kept PDF without its blob. `[]` for an empty store or no IndexedDB;
+   * an IndexedDB mirror rejects on a storage failure (so a caller can tell
+   * "no PDFs" from "could not read"), as the in-memory one never fails.
+   */
   listPdfHeads(): Promise<readonly PdfHead[]>;
   /**
    * The last good Drive listing, the two stored records raw (the caller
@@ -138,7 +154,15 @@ export class InMemoryScoreMirror implements ScoreMirror {
     this.pdfs.set(pdf.fileId, pdf);
     for (const id of pdfsToEvict([...this.pdfs.values()], MIRROR_PDF_MAX_ENTRIES)) this.pdfs.delete(id);
   }
+  async savePdf(pdf: MirroredPdf) { await this.putPdf(pdf); return 'saved' as const; }
+  async pinPdf(fileId: string, title: string, now: number = Date.now()) {
+    const held = this.pdfs.get(fileId);
+    if (!held) return false;
+    this.pdfs.set(fileId, pinnedPdf(held, title, now));
+    return true;
+  }
   async deletePdf(fileId: string) { this.pdfs.delete(fileId); }
+  async deletePdfs(fileIds: readonly string[]) { for (const id of fileIds) this.pdfs.delete(id); }
   async listPdfHeads() { return [...this.pdfs.values()].map(pdfHeadOf); }
   async getKeptListing() {
     return { charts: this.listing.get('charts'), collections: this.listing.get('collections') };
@@ -336,12 +360,46 @@ export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
       for (const id of pdfsToEvict(all, MIRROR_PDF_MAX_ENTRIES)) store.delete(id);
       await done(tx);
     }),
+    savePdf: async pdf => {
+      // Not through withDb, which swallows the error: quota can arrive as the
+      // thrown error, the request's error or the transaction's error on abort.
+      let tx: IDBTransaction | undefined;
+      try {
+        const db = await dbPromise;
+        if (!db) return 'failed';
+        tx = db.transaction('pdfs', 'readwrite');
+        const store = tx.objectStore('pdfs');
+        store.put(pdf);
+        const all = await wrap<MirroredPdf[]>(store.getAll());
+        for (const id of pdfsToEvict(all, MIRROR_PDF_MAX_ENTRIES)) store.delete(id);
+        await done(tx);
+        return 'saved';
+      } catch (err) {
+        // An abort fails the pending getAll with an AbortError, so the cause is on the transaction.
+        const cause = saveFailureOf(tx?.error);
+        return cause === 'quota' ? cause : saveFailureOf(err);
+      }
+    },
+    pinPdf: (fileId, title, now = Date.now()) => withDb('pinPdf', false, async db => {
+      // One readwrite transaction: read and put cannot interleave with another write.
+      const tx = db.transaction('pdfs', 'readwrite');
+      const store = tx.objectStore('pdfs');
+      const held = await wrap<MirroredPdf | undefined>(store.get(fileId));
+      if (held) store.put(pinnedPdf(held, title, now));
+      await done(tx);
+      return held !== undefined;
+    }),
+    deletePdfs: fileIds => withDb('deletePdfs', undefined, async db => {
+      const tx = db.transaction('pdfs', 'readwrite');
+      for (const id of fileIds) tx.objectStore('pdfs').delete(id);
+      await done(tx);
+    }),
     deletePdf: fileId => withDb('deletePdf', undefined, async db => {
       const tx = db.transaction('pdfs', 'readwrite');
       tx.objectStore('pdfs').delete(fileId);
       await done(tx);
     }),
-    listPdfHeads: () => withDb<readonly PdfHead[]>('listPdfHeads', [], async db => {
+    listPdfHeads: () => strictly<readonly PdfHead[]>([], async db => {
       // A cursor, so no caller holds every blob at once.
       const tx = db.transaction('pdfs');
       const heads: PdfHead[] = [];
