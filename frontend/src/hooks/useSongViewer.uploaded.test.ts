@@ -281,6 +281,37 @@ describe('useSongViewer: saveUploadedPdfOffline (Save offline on a setlist)', ()
     expect((await mirror.getPdf('f9'))?.pinnedAt).toBeUndefined();
   });
 
+  it('saved offline, then opened with no store: each song opens from the copy kept', async () => {
+    const blobs: Record<string, Blob> = { col1: new Blob(['%PDF book']), f9: new Blob(['%PDF solo']) };
+    const getPdfBlob = vi.fn(async (id: string) => blobs[id]);
+    storage.store = { getPdfBlob };
+    const mirror = new InMemoryScoreMirror();
+    const hook = render(mirror);
+    const first = songOf('First Song', { collection_id: 'col1', collection_title: 'Gig Book' });
+    const second = songOf('Second Song', { collection_id: 'col1', collection_title: 'Gig Book' });
+    const solo = songOf('Solo', { pdf_file_id: 'f9', song_id: 'drv:f9' });
+    let outcomes: string[] = [];
+    await act(async () => {
+      outcomes = await Promise.all([first, second, solo].map((s) => hook.result.current.saveUploadedPdfOffline(s)));
+    });
+    expect(outcomes).toEqual(['saved', 'saved', 'saved']);
+
+    storage.store = null;
+    hook.rerender();
+    const seen = vi.mocked(URL.createObjectURL);
+    seen.mockClear();
+    for (const s of [first, second, solo]) {
+      await act(async () => { await hook.result.current.readUploadedPdf(s); });
+    }
+    const opened = seen.mock.calls.map(([b]) => b);
+    expect(opened).toHaveLength(3);
+    // The in-memory mirror holds the very Blob Drive answered with.
+    expect(opened[0]).toBe(blobs.col1);
+    expect(opened[1]).toBe(blobs.col1);
+    expect(opened[2]).toBe(blobs.f9);
+    expect(getPdfBlob).toHaveBeenCalledTimes(2);
+  });
+
   it('a collection song is saved under the PDF\'s title', async () => {
     storage.store = { getPdfBlob: vi.fn(async () => new Blob(['%PDF book'])) };
     const mirror = new InMemoryScoreMirror();
