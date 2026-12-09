@@ -265,8 +265,8 @@ Cleared: when the storage status is `'unconfigured'` (Drive is not set up),
 or `'disconnected'` while `remembered` is `false` (the person disconnected
 Drive, or the server said there is no grant), in the branch where
 `useCatalog` already empties `driveCharts`. Not on `'disconnected'` alone
-(corrected 2026-12-08 against the code; a plan correction, not yet ruled by
-Nico): every boot and every sign-out passes through `'disconnected'` with
+(corrected 2026-12-08 against the code; a plan correction, ruled by Nico
+2026-12-09 as built): every boot and every sign-out passes through `'disconnected'` with
 `remembered` null (`initialStatus()` and `reset()` in `driveConnection.ts`),
 which would wipe the listing each time the app starts. Kept PDFs stay;
 Settings lists and clears them. Sign-out clears nothing: the mirror is per
@@ -517,7 +517,7 @@ Two PRs, each useful alone.
 **Ruled 2026-12-08 (Nico, in session): all seventeen as recommended, call 13
 amended.** Each is a line in `docs/decisions.md`. Each was a choice the eight
 rulings above did not settle. The clear rule in "The kept listing" was
-corrected by the plan afterwards and is not yet ruled.
+corrected by the plan afterwards; Nico ruled it as built on 2026-12-09.
 
 1. "Drive cannot list" is the `'error'` status or a rejected listing; during
    `'connecting'` the app waits, so a slow boot online never flashes old rows.
