@@ -1038,7 +1038,9 @@ function App() {
     // switch, else the render route, Task 2.10).
     if (isDriveLilypondSong(pick)) {
       const store = storage.store;
-      if (!store) {
+      // No store but the mirror up (the kept listing): the mirror's Core only,
+      // as in useSongViewer's open; Drive's read rejects with the connect sentence.
+      if (!store && !scoreMirror) {
         console.error('Spin picked a Drive-held LilyPond chart but storage is not connected');
         if (spinGenRef.current === gen) setSpinOverlay(null);
         spinActiveRef.current = false;
@@ -1048,7 +1050,10 @@ function App() {
       try {
         const built = await openLilypondChartAction(
           pick,
-          { getChartText: (id) => store.getChartText(id), renderChart, mirroredCore: mirroredCoreText, catalog },
+          {
+            getChartText: (id) => (store ? store.getChartText(id) : Promise.reject(new Error('Connect your storage to open this chart.'))),
+            renderChart, mirroredCore: mirroredCoreText, catalog,
+          },
           { concertKey: null, octaveOffset: 0, instrument },
           spinSource,
         );

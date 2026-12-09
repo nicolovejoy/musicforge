@@ -500,10 +500,20 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
 
   // Drive-held LilyPond (Task 10): the storage read and renderChart (the
   // mirror's Core first on the render switch, Task 2.10), bound to the
-  // connected store. null while storage isn't connected.
+  // connected store. With no store but the mirror up (the kept listing), the
+  // mirror's Core only, as SetlistViewer's prefetch does: Drive's read rejects
+  // with the connect sentence and no key is recorded. null with neither.
   const lilypondDeps = useCallback((): LilypondChartDeps | null => {
     const s = storeRef.current;
-    if (!s) return null;
+    if (!s) {
+      if (!mirrorRef.current) return null;
+      return {
+        getChartText: () => Promise.reject(new Error('Connect your storage to open this chart.')),
+        renderChart,
+        mirroredCore: mirroredCoreText,
+        catalog: catalogRef.current,
+      };
+    }
     return {
       getChartText: (id) => s.getChartText(id),
       renderChart,
