@@ -83,7 +83,7 @@ import { readerName, sharedByLine } from './sharedByLogic';
 import { driveWaitLine } from '@/storage/driveReconnectLogic';
 import { useKeptPdfs } from '@/contexts/KeptPdfsContext';
 import { useScoreMirror } from '@/contexts/MirrorContext';
-import { keptSizeBytes, pdfRowRef, type PdfRowRef } from '@/utils/offlinePdfLogic';
+import { hasPdfLine, keptSizeBytes, pdfRowRef, type PdfRowRef } from '@/utils/offlinePdfLogic';
 import { approxSizeLabel } from './settings/offlineChartsLogic';
 import type { PdfHead } from '@/storage/scoreMirrorLogic';
 import offlineCopy from '@/content/offlinePdfs.json';
@@ -467,16 +467,17 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
   // Save offline keeps the setlist's uploaded PDFs only with the device store up
   // (render on device) and a way to save one; otherwise they are left out, as before.
   const keepsPdfs = useScoreMirror() !== null && !!onSaveUploadedPdf;
-  // The device's kept PDFs read again for a status check. A failed read keeps the last
-  // list read (the check then goes on with it): it never reaches the UI as a rejection.
-  const keptHeadsRef = useRef<readonly PdfHead[]>(keptHeads);
-  useLayoutEffect(() => { keptHeadsRef.current = keptHeads; }, [keptHeads]);
-  const freshKeptHeads = useCallback(async (): Promise<readonly PdfHead[]> => {
+  // The device's kept PDFs read again for a status check, only when the check expects a PDF
+  // line (a setlist with none never touches the device store). A failed read counts the
+  // setlist's PDFs as missing (an empty list), so the status never claims a copy it cannot
+  // back; it never reaches the UI as a rejection.
+  const freshKeptHeads = useCallback(async (expected: readonly ExpectedCacheEntry[]): Promise<readonly PdfHead[]> => {
+    if (!hasPdfLine(expected)) return [];
     try {
       return await refreshKeptPdfs();
     } catch (err) {
-      console.warn('Could not read the PDFs kept on this device; using the last list read:', err);
-      return keptHeadsRef.current;
+      console.warn('Could not read the PDFs kept on this device; counting its PDFs as missing:', err);
+      return [];
     }
   }, [refreshKeptPdfs]);
   // Set by a PDF save that found the device full: the Save offline run starts no further batch.
@@ -1641,7 +1642,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     const expected = expectedCacheEntriesRef.current();
     if (expected.length === 0) return;
     setOfflineState(prev => ({ ...prev, status: 'checking', total: expected.length }));
-    const [present, heads] = await Promise.all([listCachedPdfKeys(), freshKeptHeads()]);
+    const [present, heads] = await Promise.all([listCachedPdfKeys(), freshKeptHeads(expected)]);
     setOfflineState(summarizeOfflineCache(expectedCacheEntriesRef.current(), present, heads));
   }, [freshKeptHeads]);
 
@@ -1662,7 +1663,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     let cancelled = false;
     (async () => {
       const expected = expectedCacheEntries();
-      const [present, heads] = await Promise.all([listCachedPdfKeys(), freshKeptHeads()]);
+      const [present, heads] = await Promise.all([listCachedPdfKeys(), freshKeptHeads(expected)]);
       if (!cancelled && !savingOffline.current) {
         setOfflineState(summarizeOfflineCache(expected, present, heads));
       }

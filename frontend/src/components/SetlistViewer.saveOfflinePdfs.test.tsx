@@ -240,6 +240,8 @@ describe('SetlistViewer: Save offline keeps a setlist\'s uploaded PDFs', () => {
     mount([pdfRow('Alpha', 'f1'), pdfRow('Beta', 'f2'), score('Blue', 'blue')], mirror, onSave);
     await flush();
     await flush();
+    // The prefetch did run: it asked the Cache API for the score row's signature.
+    expect(askedSigs.size).toBeGreaterThan(0);
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -257,16 +259,30 @@ describe('SetlistViewer: Save offline keeps a setlist\'s uploaded PDFs', () => {
     expect(onSave.mock.calls.map(([song]) => song.title)).toEqual(['Alpha']);
   });
 
-  it('a kept-PDFs read that fails at the end of a run keeps the last list and still ends with the status', async () => {
+  it('a kept-PDFs read that fails at the end of a run counts the PDFs as missing and still ends with the status', async () => {
     const mirror = new InMemoryScoreMirror();
+    // The last list read (at mount) holds a saved copy of the row's version: a failed read must not claim it.
+    await mirror.putPdf({ fileId: 'f1', version: V, blob: new Blob(['%PDF']), bytes: 4, lastUsedAt: 1, pinnedAt: 2 });
     const onSave = saverInto(mirror);
     mount([pdfRow('Alpha', 'f1')], mirror, onSave);
     await flush();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     mirror.listPdfHeads = async () => { throw new Error('idb down'); };
     await tap();
-    // The last list read (before the save) holds no saved copy, so the line reads as missing, with no unhandled rejection.
     await waitFor(() => expect(screen.getByText('Save 1 missing')).toBeTruthy());
+    expect(screen.queryByText('Saved offline (1)')).toBeNull();
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('a catalog-only setlist\'s status check never reads the kept PDFs', async () => {
+    const mirror = new InMemoryScoreMirror();
+    const list = vi.spyOn(mirror, 'listPdfHeads');
+    localStorage.setItem(OFFLINE_MARKER, '1');
+    mount([score('Blue', 'blue'), score('Green', 'green')], mirror, saverInto(mirror));
+    await waitFor(() => expect(screen.getByText('Saved offline (2)')).toBeTruthy());
+    await tap();
+    await flush();
+    // The one read is the provider's own, at mount.
+    expect(list).toHaveBeenCalledTimes(1);
   });
 });
