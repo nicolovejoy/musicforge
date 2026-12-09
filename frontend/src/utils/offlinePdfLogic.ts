@@ -97,3 +97,25 @@ export function keptSizeBytes(rows: readonly PdfRowRef[], heads: readonly PdfHea
   }
   return total;
 }
+
+/** The title a kept PDF carries: its file's, which for a song of a PDF with many songs is the collection's. */
+export function keptPdfTitleOf(song: Pick<SongSummary, 'title' | 'collection_title'>): string {
+  return song.collection_title ?? song.title;
+}
+
+/** True when a status check expects an uploaded PDF line, so it needs the device's kept PDFs. */
+export function hasPdfLine(expected: readonly { pdf?: unknown }[]): boolean {
+  return expected.some(e => e.pdf !== undefined);
+}
+
+/**
+ * Two reads of the kept PDFs that found the same list: same length and, at each index, the same
+ * file, version, size, last use, saved mark and title.
+ */
+export function samePdfHeads(a: readonly PdfHead[], b: readonly PdfHead[]): boolean {
+  return a.length === b.length && a.every((h, i) => {
+    const o = b[i];
+    return h.fileId === o.fileId && h.version === o.version && h.bytes === o.bytes
+      && h.lastUsedAt === o.lastUsedAt && h.pinnedAt === o.pinnedAt && h.title === o.title;
+  });
+}

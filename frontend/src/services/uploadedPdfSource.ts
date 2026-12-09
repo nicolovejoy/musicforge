@@ -72,8 +72,13 @@ function notKept(failure: PdfReadFailure, deps: UploadedPdfReadDeps, driveError?
   throw new UploadedPdfNotKeptError(text, driveError);
 }
 
-/** Keep the bytes Drive answered with; record the hash of a file that has none. Never rejects. */
-async function keep(ref: { fileId: string; version?: string }, blob: Blob, deps: UploadedPdfReadDeps): Promise<void> {
+/** An uploaded PDF as a read names it: the row's version, and its title (the file's) when the caller has one. */
+export interface UploadedPdfRef { fileId: string; version?: string; title?: string }
+
+/** Keep the bytes Drive answered with, under the held title or else the row's; record the hash
+ *  of a file that has none. A held copy of the same version is not rewritten, except to give a
+ *  title to one that has none. Never rejects. */
+async function keep(ref: UploadedPdfRef, blob: Blob, deps: UploadedPdfReadDeps): Promise<void> {
   const { fileId } = ref;
   try {
     const { mirror } = deps;
@@ -87,11 +92,16 @@ async function keep(ref: { fileId: string; version?: string }, blob: Blob, deps:
     // Read the held record last, right before the write: the hash above can take a while, and a
     // Save offline may have marked the copy meanwhile. A new record over a held one keeps its mark.
     const stored = await mirror.getPdf(fileId);
-    if (stored?.version === version) return;
+    if (stored?.version === version) {
+      // A copy kept before titles were written gets one now (putPdf keeps its mark).
+      if (stored.title === undefined && ref.title !== undefined) await mirror.putPdf({ ...stored, title: ref.title });
+      return;
+    }
+    const title = stored?.title ?? ref.title;
     await mirror.putPdf({
       fileId, version, blob, lastUsedAt: (deps.now ?? Date.now)(), bytes: blob.size,
       ...(stored?.pinnedAt !== undefined ? { pinnedAt: stored.pinnedAt } : {}),
-      ...(stored?.title !== undefined ? { title: stored.title } : {}),
+      ...(title !== undefined ? { title } : {}),
     });
   } catch (error) {
     console.warn(`Could not keep a copy of uploaded PDF ${fileId}:`, error);
@@ -101,9 +111,10 @@ async function keep(ref: { fileId: string; version?: string }, blob: Blob, deps:
 /** An uploaded PDF's bytes: Drive first, the kept copy when Drive cannot be reached (Decision 9).
  *  `version` is the row's chart_sha256. `lastSaved` is true when the kept copy served is of
  *  another version (ruling 6). With no copy, rejects with UploadedPdfNotKeptError carrying
- *  uploadedPdfOpenFailureText's words, or with Drive's own error when it has none. */
+ *  uploadedPdfOpenFailureText's words, or with Drive's own error when it has none.
+ *  `title`, when given, is written on the copy kept (keptPdfTitleOf). */
 export async function readUploadedPdfBlob(
-  ref: { fileId: string; version?: string },
+  ref: UploadedPdfRef,
   deps: UploadedPdfReadDeps,
 ): Promise<{ blob: Blob; lastSaved: boolean }> {
   const { store, mirror } = deps;

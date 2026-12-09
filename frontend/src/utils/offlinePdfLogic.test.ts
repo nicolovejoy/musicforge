@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { PdfHead } from '@/storage/scoreMirrorLogic';
 import {
   CONNECT_STORAGE_TEXT,
+  hasPdfLine,
   keptFileIds,
+  keptPdfTitleOf,
   keptSizeBytes,
   pdfRowOfflineState,
   pdfRowRef,
   pdfRowSaved,
   pdfSaveTargets,
+  samePdfHeads,
   uploadedPdfOpenFailureText,
 } from './offlinePdfLogic';
 
@@ -114,5 +117,36 @@ describe('keptSizeBytes', () => {
     const rows = [{ fileId: 'coll' }];
     expect(keptSizeBytes(rows, [head('coll', { bytes: 10 * MB })])).toBe(0);
     expect(keptSizeBytes(rows, [head('other', { pinnedAt: 1, bytes: 10 * MB })])).toBe(0);
+  });
+});
+
+describe('keptPdfTitleOf', () => {
+  it('is the collection\'s title for a song of a PDF with many songs, else the song\'s', () => {
+    expect(keptPdfTitleOf({ title: 'Second Song', collection_title: 'Gig Book' })).toBe('Gig Book');
+    expect(keptPdfTitleOf({ title: 'Solo' })).toBe('Solo');
+  });
+});
+
+describe('hasPdfLine', () => {
+  it('is true only when an expected entry names a PDF', () => {
+    expect(hasPdfLine([])).toBe(false);
+    expect(hasPdfLine([{}, {}])).toBe(false);
+    expect(hasPdfLine([{}, { pdf: { fileId: 'f1' } }])).toBe(true);
+  });
+});
+
+describe('samePdfHeads', () => {
+  const head: PdfHead = { fileId: 'f1', version: 'v', bytes: 3, lastUsedAt: 1, pinnedAt: 2, title: 'T' };
+  it('is true for the same list read twice', () => {
+    expect(samePdfHeads([head], [{ ...head }])).toBe(true);
+    expect(samePdfHeads([], [])).toBe(true);
+  });
+  it('is false when any field, the order or the length differs', () => {
+    for (const change of [{ fileId: 'f2' }, { version: 'w' }, { bytes: 4 }, { lastUsedAt: 9 }, { pinnedAt: undefined }, { title: 'U' }]) {
+      expect(samePdfHeads([head], [{ ...head, ...change }])).toBe(false);
+    }
+    const other = { ...head, fileId: 'f2' };
+    expect(samePdfHeads([head, other], [other, head])).toBe(false);
+    expect(samePdfHeads([head], [head, other])).toBe(false);
   });
 });

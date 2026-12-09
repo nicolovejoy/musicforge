@@ -17,6 +17,7 @@ import { isBarstockSong, isCollectionEntry, isDriveLilypondSong, isUploadedPdfSo
 import { useStorage } from '@/contexts/StorageContext';
 import { useScoreMirror } from '@/contexts/MirrorContext';
 import { readUploadedPdfBlob, saveUploadedPdf } from '@/services/uploadedPdfSource';
+import { keptPdfTitleOf } from '@/utils/offlinePdfLogic';
 import { patchMetadataWithCatalogTempo } from '@/components/buildMetadata';
 import { resolveCatalogEntry } from '@/utils/catalogResolve';
 import { findRowForOpenSong, sameShelfRow } from '@/utils/chartHolding';
@@ -496,8 +497,9 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
   // the kept copy when Drive cannot be reached (Decision 9). `version` is the
   // row's chart_sha256. With no copy it rejects with the words for the failure
   // (UploadedPdfNotKeptError), which every open site reports through onOpenError.
-  const readPdfBlob = useCallback((fileId: string, version?: string) =>
-    readUploadedPdfBlob({ fileId, version }, {
+  // `title` (keptPdfTitleOf, the same rule Save offline uses) is written on the copy kept.
+  const readPdfBlob = useCallback((fileId: string, version?: string, title?: string) =>
+    readUploadedPdfBlob({ fileId, version, title }, {
       store: storeRef.current, mirror: mirrorRef.current, recordSha256, storageStatus: storageStatusRef.current,
     }), [recordSha256]);
 
@@ -621,7 +623,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
   // report the same way.
   const readUploadedPdf = useCallback(async (song: SongSummary, opts?: { report?: boolean }): Promise<{ pdfUrl: string; metadata: PdfMetadata }> => {
     try {
-      const built = await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined), { from: 'catalog', catalogIndex: 0 });
+      const built = await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined, keptPdfTitleOf(song)), { from: 'catalog', catalogIndex: 0 });
       return { pdfUrl: built.pdfUrl, metadata: built.metadata };
     } catch (error) {
       console.error('Failed to open uploaded chart:', error);
@@ -641,7 +643,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     if (inFlight) return inFlight;
     const run: Promise<'saved' | 'quota' | 'failed'> = saveUploadedPdf(
       { fileId, version: song.chart_sha256 ?? undefined },
-      song.collection_title ?? song.title,
+      keptPdfTitleOf(song),
       { store: storeRef.current, mirror: mirrorRef.current },
     ).finally(() => {
       if (pdfSavesInFlight.current.get(fileId) === run) pdfSavesInFlight.current.delete(fileId);
@@ -930,7 +932,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     if (isUploadedPdfSong(song)) {
       dispatchAction({ type: 'ROUTE_LOADING_START' });
       try {
-        dispatchAction(await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined), source, songIndex, cat.length));
+        dispatchAction(await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined, keptPdfTitleOf(song)), source, songIndex, cat.length));
       } catch (error) {
         console.error('Failed to open uploaded chart:', error);
         onOpenErrorRef.current?.(errorMessage(error));
@@ -1014,7 +1016,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       dispatchAction({ type: 'ROUTE_LOADING_START' });
       try {
         dispatchAction(await openUploadedPdfAction(
-          catalogEntry, (id) => readPdfBlob(id, catalogEntry.chart_sha256 ?? undefined), source,
+          catalogEntry, (id) => readPdfBlob(id, catalogEntry.chart_sha256 ?? undefined, keptPdfTitleOf(catalogEntry)), source,
           catalogIndex >= 0 ? catalogIndex : undefined, cat.length,
         ));
       } catch (error) {
@@ -1113,7 +1115,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       const catalogIndex = cat.indexOf(catalogEntry);
       try {
         dispatchAction(await openUploadedPdfAction(
-          catalogEntry, (id) => readPdfBlob(id, catalogEntry.chart_sha256 ?? undefined), source,
+          catalogEntry, (id) => readPdfBlob(id, catalogEntry.chart_sha256 ?? undefined, keptPdfTitleOf(catalogEntry)), source,
           catalogIndex >= 0 ? catalogIndex : undefined, cat.length,
         ));
       } catch (error) {
@@ -1380,7 +1382,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         // catalogIndex/catalogTotal here are throwaways; openPdfUrl resolves
         // the real ones (setlist / catalog context) the same way the standard
         // branch below does via its own openPdfUrl call.
-        const built = await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined), { from: 'catalog', catalogIndex: 0 });
+        const built = await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined, keptPdfTitleOf(song)), { from: 'catalog', catalogIndex: 0 });
         if (abandoned(built.pdfUrl, true)) return false;
         openPdfUrl(built.pdfUrl, built.metadata, undefined, sourceOverride, undefined, undefined, navigation);
         return true;
@@ -1482,7 +1484,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       const fileId = catalogEntry?.pdf_file_id ?? driveFileIdOf(metadata.songID) ?? undefined;
       if (!fileId) return;
       try {
-        const { blob } = await readPdfBlob(fileId, catalogEntry?.chart_sha256 ?? undefined);
+        const { blob } = await readPdfBlob(fileId, catalogEntry?.chart_sha256 ?? undefined, catalogEntry ? keptPdfTitleOf(catalogEntry) : undefined);
         const pdfUrl = URL.createObjectURL(blob);
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
       } catch (error) {
@@ -1664,7 +1666,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     if (isUploadedPdfSong(song)) {
       dispatchAction({ type: 'CATALOG_NAV_START' });
       try {
-        const built = await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined), { from: 'catalog', catalogIndex: newIndex }, newIndex, cat.length);
+        const built = await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined, keptPdfTitleOf(song)), { from: 'catalog', catalogIndex: newIndex }, newIndex, cat.length);
         dispatchAction({
           type: 'CATALOG_NAV_PDF',
           pdfUrl: built.pdfUrl,

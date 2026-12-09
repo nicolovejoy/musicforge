@@ -410,3 +410,50 @@ describe('readUploadedPdfBlob: a read that replaces a copy keeps its saved mark'
     expect(held).not.toHaveProperty('title');
   });
 });
+
+describe('readUploadedPdfBlob: a PDF kept on open carries the row\'s title', () => {
+  it('nothing held: kept under the given title', async () => {
+    const t = setup();
+    await readUploadedPdfBlob({ fileId: 'f1', version: V, title: 'Gig Book' }, t.deps);
+    await flush();
+    expect(await t.mirror!.getPdf('f1')).toMatchObject({ version: V, blob: driveBlob, title: 'Gig Book' });
+  });
+
+  it('a held copy of another version with a title: the held title stays', async () => {
+    const t = setup();
+    await t.mirror!.putPdf({ fileId: 'f1', version: W, blob: keptBlob, lastUsedAt: 1, title: 'Saved Name' });
+    await readUploadedPdfBlob({ fileId: 'f1', version: V, title: 'Row Name' }, t.deps);
+    await flush();
+    expect(await t.mirror!.getPdf('f1')).toMatchObject({ version: V, blob: driveBlob, title: 'Saved Name' });
+  });
+
+  it('the same version held with no title: the title is written, the bytes and the mark stay', async () => {
+    const t = setup();
+    await t.mirror!.savePdf({ fileId: 'f1', version: V, blob: keptBlob, lastUsedAt: 1, pinnedAt: 5, bytes: keptBlob.size });
+    await readUploadedPdfBlob({ fileId: 'f1', version: V, title: 'Gig Book' }, t.deps);
+    await flush();
+    expect(await t.mirror!.getPdf('f1')).toEqual({
+      fileId: 'f1', version: V, blob: keptBlob, lastUsedAt: 1, pinnedAt: 5, bytes: keptBlob.size, title: 'Gig Book',
+    });
+  });
+
+  it('the same version held with a title: no write', async () => {
+    const t = setup();
+    await t.mirror!.putPdf({ fileId: 'f1', version: V, blob: keptBlob, lastUsedAt: 1, title: 'Saved Name' });
+    const put = vi.spyOn(t.mirror!, 'putPdf');
+    await readUploadedPdfBlob({ fileId: 'f1', version: V, title: 'Row Name' }, t.deps);
+    await flush();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('no title given: a new copy has none, and the same version is not rewritten', async () => {
+    const t = setup();
+    await readUploadedPdfBlob({ fileId: 'f1', version: V }, t.deps);
+    await flush();
+    expect(await t.mirror!.getPdf('f1')).not.toHaveProperty('title');
+    const put = vi.spyOn(t.mirror!, 'putPdf');
+    await readUploadedPdfBlob({ fileId: 'f1', version: V }, t.deps);
+    await flush();
+    expect(put).not.toHaveBeenCalled();
+  });
+});

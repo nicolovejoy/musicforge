@@ -267,6 +267,20 @@ describe('useSongViewer: saveUploadedPdfOffline (Save offline on a setlist)', ()
     expect(heads[0].pinnedAt).toBeDefined();
   });
 
+  it('a PDF opened online is kept under its title, a collection song\'s under the PDF\'s', async () => {
+    storage.store = { getPdfBlob: vi.fn(async () => new Blob(['%PDF book'])) };
+    const mirror = new InMemoryScoreMirror();
+    const hook = render(mirror);
+    await act(async () => {
+      await hook.result.current.readUploadedPdf(songOf('Second Song', { collection_id: 'col1', collection_title: 'Real Book Vol 1' }));
+      await hook.result.current.readUploadedPdf(songOf('Solo', { pdf_file_id: 'f9', song_id: 'drv:f9' }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect((await mirror.getPdf('col1'))?.title).toBe('Real Book Vol 1');
+    expect((await mirror.getPdf('f9'))?.title).toBe('Solo');
+    expect((await mirror.getPdf('f9'))?.pinnedAt).toBeUndefined();
+  });
+
   it('a collection song is saved under the PDF\'s title', async () => {
     storage.store = { getPdfBlob: vi.fn(async () => new Blob(['%PDF book'])) };
     const mirror = new InMemoryScoreMirror();
