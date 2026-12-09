@@ -200,21 +200,22 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
   useEffect(() => {
     if (!store) return;
     let cancelled = false;
-    const listingMirror = currentMirror.current;
+    // The closure's mirror, as the charts listing does: a mirror that arrives
+    // after the store re-lists, so its record is written.
     const listingUid = currentUid.current;
     store.listCollections()
       .then((held) => {
         if (cancelled) return;
         setDriveCollections(held);
-        if (listingMirror && listingUid) {
-          void listingMirror.putKeptListing(keptCollectionsRecord(listingUid, held, Date.now()))
+        if (mirror && listingUid) {
+          void mirror.putKeptListing(keptCollectionsRecord(listingUid, held, Date.now()))
             .catch((err: unknown) => { console.warn('Failed to keep the Drive collections listing on the device:', err); });
         }
       })
       .catch((err: unknown) => { console.warn('Failed to list Drive collections; the last list stays:', err); })
       .finally(() => { if (!cancelled) setCollectionsSettledStore(store); });
     return () => { cancelled = true; };
-  }, [store, version, driveAttempt]);
+  }, [store, version, driveAttempt, mirror]);
 
   // Where the user's own rows come from: this session's listing, the kept
   // one (Drive cannot list), or none. 'connecting' is 'none', so a slow boot
@@ -223,7 +224,8 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     status: storageStatus,
     listedThisSession,
     listFailed: driveListError !== null,
-    hasKept: keptCharts !== null || keptCollections !== null,
+    // The charts record is what makes a kept listing; collections alone are not one.
+    hasKept: keptCharts !== null,
   });
   const fromKept = driveListingSource === 'kept';
   const shownCharts = fromKept ? keptCharts ?? NO_CHARTS : driveCharts;

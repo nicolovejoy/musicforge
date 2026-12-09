@@ -159,6 +159,35 @@ describe('useCatalog and the kept listing', () => {
     warn.mockRestore();
   });
 
+  it('the mirror arriving after the store still gets the collections record', async () => {
+    const mirror = new InMemoryScoreMirror();
+    let current: InMemoryScoreMirror | null = null;
+    const wrapper = ({ children }: { children: ReactNode }) => <MirrorProvider mirror={current}>{children}</MirrorProvider>;
+    const store = connectedStore([chart('f1', 'Blue Bossa')], [collection]);
+    storage.store = store;
+    const { rerender } = renderHook(() => useCatalog(instrument), { wrapper });
+    await waitFor(() => expect(store.listCollections).toHaveBeenCalled());
+    current = mirror;
+    rerender();
+    await waitFor(async () => {
+      const raw = await mirror.getKeptListing();
+      expect(parseKeptCharts(raw.charts, 'uid-1')?.map((c) => c.title)).toEqual(['Blue Bossa']);
+      expect(parseKeptCollections(raw.collections, 'uid-1')?.map((c) => c.title)).toEqual(['Standards Vol 1']);
+    });
+  });
+
+  it("'error' with only the collections record is not the kept listing", async () => {
+    const mirror = new InMemoryScoreMirror();
+    await mirror.putKeptListing(keptCollectionsRecord('uid-1', [collection], 1));
+    storage.status = 'error';
+    const getKept = vi.spyOn(mirror, 'getKeptListing');
+    const { result } = renderHook(() => useCatalog(instrument), { wrapper: withMirror(mirror) });
+    await waitFor(() => expect(getKept).toHaveBeenCalled());
+    await waitFor(() => expect(titles(result.current.catalog)).toEqual(['Lush Life']));
+    expect(result.current.driveListingSource).toBe('none');
+    expect(result.current.driveListed).toBe(false);
+  });
+
   it('a failed write costs nothing', async () => {
     const mirror = new InMemoryScoreMirror();
     const put = vi.spyOn(mirror, 'putKeptListing').mockRejectedValue(new Error('quota'));
