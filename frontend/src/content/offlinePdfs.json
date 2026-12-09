@@ -1,0 +1,25 @@
+{
+  "row": {
+    "notSaved": "Not saved on this device"
+  },
+  "viewer": {
+    "notSaved": "This PDF is not saved on this device. Open it again when you are online."
+  },
+  "setlist": {
+    "keptSize": "PDFs kept for this setlist: {size}",
+    "outOfSpace": "This device has no room left for offline charts. Clear some in Settings, then save the missing ones."
+  },
+  "settings": {
+    "heading": "Kept PDFs",
+    "summary": "{count} kept · {saved} saved offline · {size}",
+    "pdfOne": "1 PDF",
+    "pdfs": "{n} PDFs",
+    "empty": "No PDFs are kept on this device.",
+    "savedMark": "Saved offline",
+    "untitled": "A PDF no longer in your library",
+    "confirmPdfs": "and {count} kept PDFs",
+    "confirmPdfOne": "and 1 kept PDF",
+    "confirmOnlyPdfs": "{count} kept PDFs",
+    "confirmOnlyPdfOne": "1 kept PDF"
+  }
+}
