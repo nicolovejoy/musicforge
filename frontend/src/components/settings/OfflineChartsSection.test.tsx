@@ -3,6 +3,10 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 import type { PdfCacheEntry } from '../pdfCacheStorage';
 
+// MirrorContext reaches AuthContext, which reaches src/firebase.ts: neither is under test.
+vi.mock('@/firebase', () => ({ db: { __db: true } }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+
 const store = vi.hoisted(() => ({
   entries: [] as PdfCacheEntry[] | null,
   list: vi.fn(),
@@ -14,6 +18,9 @@ vi.mock('../pdfCacheStorage', () => ({
 }));
 
 import { OfflineChartsSection } from './OfflineChartsSection';
+import { InMemoryScoreMirror } from '@/storage/scoreMirror';
+import { MirrorProvider } from '@/contexts/MirrorContext';
+import { KeptPdfsProvider, useKeptPdfs } from '@/contexts/KeptPdfsContext';
 
 const MB = 1024 * 1024;
 const e = (id: string, pinned: boolean, bytes = MB): PdfCacheEntry => ({
@@ -138,5 +145,175 @@ describe('OfflineChartsSection (#528)', () => {
     render(<OfflineChartsSection />);
     expect(await within(section()).findByText(/does not let MusicForge keep charts on this device/)).toBeTruthy();
     expect(within(section()).queryByRole('button')).toBeNull();
+  });
+});
+
+// Phase 2: the PDFs "Save offline" and opening keep in the device's PDF store.
+describe('OfflineChartsSection, Kept PDFs part', () => {
+  const pdfBlob = new Blob(['%PDF']);
+  async function mirrorWithPdfs() {
+    const mirror = new InMemoryScoreMirror();
+    await mirror.putPdf({ fileId: 'f1', blob: pdfBlob, lastUsedAt: 10, pinnedAt: 20, title: 'Fake Book', bytes: 2 * MB });
+    await mirror.putPdf({ fileId: 'f2', blob: pdfBlob, lastUsedAt: 5, bytes: 512 * 1024 });
+    return mirror;
+  }
+  const renderWith = (mirror: InMemoryScoreMirror | null) => render(
+    <MirrorProvider mirror={mirror}><OfflineChartsSection /></MirrorProvider>,
+  );
+  const keptPart = () => within(section()).getByRole('heading', { name: 'Kept PDFs', level: 4 });
+
+  it('lists each kept PDF under a sub-heading, with the saved mark and the untitled wording', async () => {
+    renderWith(await mirrorWithPdfs());
+    expect(await within(section()).findByRole('heading', { name: 'Kept PDFs', level: 4 })).toBeTruthy();
+    expect(within(section()).getByText('2 PDFs kept · 1 saved offline · about 2.5 MB')).toBeTruthy();
+    const lines = within(within(section()).getByRole('list')).getAllByRole('listitem');
+    expect(lines).toHaveLength(2);
+    expect(within(lines[0]).getByText('Fake Book')).toBeTruthy();
+    expect(within(lines[0]).getByText('Saved offline')).toBeTruthy();
+    expect(within(lines[1]).getByText('A PDF no longer in your library')).toBeTruthy();
+    expect(within(lines[1]).queryByText('Saved offline')).toBeNull();
+  });
+
+  it('with no mirror there is no Kept PDFs part', async () => {
+    renderWith(null);
+    await within(section()).findByText(/5 charts cached/);
+    expect(screen.queryByText('Kept PDFs')).toBeNull();
+    expect(within(section()).queryByRole('list')).toBeNull();
+  });
+
+  it('Clear with no charts cached is enabled, names the PDFs, and removes the unsaved one only', async () => {
+    store.entries = [];
+    renderWith(await mirrorWithPdfs());
+    await within(section()).findByRole('heading', { name: 'Kept PDFs' });
+    const clear = within(section()).getByRole('button', { name: 'Clear' }) as HTMLButtonElement;
+    await waitFor(() => expect(clear.disabled).toBe(false));
+    fireEvent.click(clear);
+    const dialog = await screen.findByRole('dialog', { name: 'Clear offline charts?' });
+    expect(within(dialog).getByText(/^Remove 1 kept PDF from this device\? /)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(within(section()).getByText('1 PDF kept · 1 saved offline · about 2.0 MB')).toBeTruthy());
+    const left = within(within(section()).getByRole('list')).getAllByRole('listitem');
+    expect(left).toHaveLength(1);
+    expect(within(left[0]).getByText('Fake Book')).toBeTruthy();
+    expect(store.remove).toHaveBeenCalledWith([], { includePinned: false });
+  });
+
+  it('ticking the saved-offline box removes the saved PDF too', async () => {
+    store.entries = [];
+    renderWith(await mirrorWithPdfs());
+    await within(section()).findByRole('heading', { name: 'Kept PDFs' });
+    const clear = within(section()).getByRole('button', { name: 'Clear' }) as HTMLButtonElement;
+    await waitFor(() => expect(clear.disabled).toBe(false));
+    fireEvent.click(clear);
+    const dialog = await screen.findByRole('dialog', { name: 'Clear offline charts?' });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also remove saved-offline charts' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await within(section()).findByText('No PDFs are kept on this device.')).toBeTruthy();
+  });
+
+  it('still clears the charts with the charts plan, and the PDFs with theirs', async () => {
+    const mirror = await mirrorWithPdfs();
+    renderWith(mirror);
+    await within(section()).findByRole('heading', { name: 'Kept PDFs' });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Clear' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Clear offline charts?' });
+    expect(within(dialog).getByText(/^Remove 3 cached charts and 1 kept PDF from this device\? /)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.remove).toHaveBeenCalledWith([e('b', false).url, e('d', false).url, e('e', false).url], { includePinned: false });
+    expect((await mirror.listPdfHeads()).map(h => h.fileId)).toEqual(['f1']);
+  });
+
+  it('keeps the confirm disabled when nothing of either part would go', async () => {
+    store.entries = [e('a', true)];
+    const mirror = new InMemoryScoreMirror();
+    await mirror.putPdf({ fileId: 'f1', blob: pdfBlob, lastUsedAt: 1, pinnedAt: 2, title: 'Fake Book', bytes: MB });
+    renderWith(mirror);
+    await within(section()).findByRole('heading', { name: 'Kept PDFs' });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Clear' }));
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Clear' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also remove saved-offline charts' }));
+    expect(confirm.disabled).toBe(false);
+  });
+
+  it('with the Cache API unavailable the PDFs still show, and there is no Clear', async () => {
+    store.entries = null;
+    renderWith(await mirrorWithPdfs());
+    expect(await within(section()).findByText(/does not let MusicForge keep charts on this device/)).toBeTruthy();
+    expect(await within(section()).findByRole('heading', { name: 'Kept PDFs' })).toBeTruthy();
+    expect(within(section()).queryByRole('button')).toBeNull();
+  });
+
+  it('after a Clear the context is told to re-read, so rows elsewhere follow', async () => {
+    const mirror = await mirrorWithPdfs();
+    function Rows() {
+      const { heads } = useKeptPdfs();
+      return <p data-testid="rows">{heads.map(h => h.fileId).join(',')}</p>;
+    }
+    render(
+      <MirrorProvider mirror={mirror}>
+        <KeptPdfsProvider source="kept"><Rows /><OfflineChartsSection /></KeptPdfsProvider>
+      </MirrorProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('rows').textContent).toBe('f1,f2'));
+    await within(section()).findByRole('heading', { name: 'Kept PDFs' });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Clear' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(screen.getByTestId('rows').textContent).toBe('f1'));
+  });
+
+  describe('when the PDF store cannot be read', () => {
+    it('shows no Kept PDFs part (never a false "none kept"), and the charts part works as before', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const mirror = await mirrorWithPdfs();
+        mirror.listPdfHeads = async () => { throw new Error('idb down'); };
+        render(
+          <MirrorProvider mirror={mirror}>
+            <KeptPdfsProvider source="kept"><OfflineChartsSection /></KeptPdfsProvider>
+          </MirrorProvider>,
+        );
+        expect(await within(section()).findByText('5 charts cached · 2 saved offline · about 5.0 MB')).toBeTruthy();
+        expect(screen.queryByText('Kept PDFs')).toBeNull();
+        expect(screen.queryByText('No PDFs are kept on this device.')).toBeNull();
+
+        fireEvent.click(within(section()).getByRole('button', { name: 'Clear' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Clear offline charts?' });
+        expect(within(dialog).getByText('Remove 3 cached charts from this device? 2 saved-offline charts stay.')).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(store.remove).toHaveBeenCalledWith([e('b', false).url, e('d', false).url, e('e', false).url], { includePinned: false });
+        expect(await within(section()).findByText('2 charts cached · 2 saved offline · about 2.0 MB')).toBeTruthy();
+        expect(screen.queryByText('Kept PDFs')).toBeNull();
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('a read that fails after a good one keeps the list shown, and the Clear leaves the PDFs alone', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const mirror = await mirrorWithPdfs();
+        const real = mirror.listPdfHeads.bind(mirror);
+        const deletePdfs = vi.spyOn(mirror, 'deletePdfs');
+        renderWith(mirror);
+        await within(section()).findByRole('heading', { name: 'Kept PDFs' });
+        mirror.listPdfHeads = async () => { throw new Error('idb down'); };
+        fireEvent.click(within(section()).getByRole('button', { name: 'Clear' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Clear offline charts?' });
+        expect(within(dialog).getByText('Remove 3 cached charts from this device? 2 saved-offline charts stay.')).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(deletePdfs).not.toHaveBeenCalled();
+        expect(keptPart()).toBeTruthy();
+        expect((await real()).map(h => h.fileId).sort()).toEqual(['f1', 'f2']);
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 });
