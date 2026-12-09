@@ -1653,7 +1653,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         console.error('Failed to navigate to uploaded chart:', error);
         onOpenErrorRef.current?.(errorMessage(error));
         // Clear transition state on error
-        dispatchAction({ type: 'ROUTE_LOADING_END' });
+        dispatchAction({ type: 'CATALOG_NAV_FAILED' });
       }
       return;
     }
@@ -1670,7 +1670,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
           catalogTotal: cat.length,
         });
       } catch {
-        dispatchAction({ type: 'ROUTE_LOADING_END' });
+        dispatchAction({ type: 'CATALOG_NAV_FAILED' });
       }
       return;
     }
@@ -1694,7 +1694,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     } catch (error) {
       console.error('Failed to navigate catalog:', error);
       // Clear transition state on error
-      dispatchAction({ type: 'ROUTE_LOADING_END' });
+      dispatchAction({ type: 'CATALOG_NAV_FAILED' });
     }
   }, [dispatchAction, buildMetadata, buildLilypondOpen, readPdfBlob]);
 

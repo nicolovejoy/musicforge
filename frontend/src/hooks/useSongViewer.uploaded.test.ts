@@ -179,6 +179,34 @@ describe('useSongViewer: an uploaded PDF opens from the kept copy when Drive can
     expect(onOpenError).toHaveBeenCalledWith(copy.viewer.notSaved);
   });
 
+  it('catalog next onto a PDF that cannot be read reports it and ends the transition', async () => {
+    const other = { ...song, title: 'Cherokee', pdf_file_id: 'f2', song_id: 'drv:f2' } as SongSummary;
+    const onOpenError = vi.fn();
+    const mirror = await heldMirror();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(MirrorProvider, { mirror, children });
+    const hook = renderHook(() => useSongViewer({
+      instrument: { id: 'concert', label: 'Piano', transposition: 'C', clef: 'treble' },
+      catalog: [song, other],
+      navigate: vi.fn() as never,
+      location: { pathname: '/browse', search: '', hash: '', state: null, key: 'k' } as never,
+      addHistoryEntry: vi.fn(),
+      getPreferredKey: () => '',
+      setPreferredKey: vi.fn().mockResolvedValue(undefined),
+      updateSetlistItem: vi.fn().mockResolvedValue(undefined),
+      buildMetadata: vi.fn() as never,
+      onOpenError,
+    }), { wrapper });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await act(async () => { await hook.result.current.openFromCatalog(0); });
+    expect(hook.result.current.viewer).toMatchObject({ kind: 'pdf', metadata: { songTitle: 'Blue Bossa' } });
+
+    await act(async () => { hook.result.current.navigation!.onNextSong(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+    expect(hook.result.current.isTransitioning).toBe(false);
+    expect(hook.result.current.viewer).toMatchObject({ kind: 'pdf', metadata: { songTitle: 'Blue Bossa' } });
+  });
+
   it('a failed open from the catalog calls onOpenError with the text', async () => {
     const { hook, onOpenError } = render(null);
     vi.spyOn(console, 'error').mockImplementation(() => {});

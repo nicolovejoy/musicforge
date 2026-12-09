@@ -878,6 +878,17 @@ describe('CATALOG_NAV_START', () => {
   });
 });
 
+describe('CATALOG_NAV_FAILED', () => {
+  it('clears isTransitioning and loading, and keeps the open chart', () => {
+    const prev = { ...dispatch(stateWithPdf(), { type: 'CATALOG_NAV_START' }), isLoadingFromRoute: true };
+    const { state, effects } = dispatchWithEffects(prev, { type: 'CATALOG_NAV_FAILED' });
+    expect(state.isTransitioning).toBe(false);
+    expect(state.isLoadingFromRoute).toBe(false);
+    expect(state.viewer).toBe(prev.viewer);
+    expect(effects).toEqual([]);
+  });
+});
+
 describe('CATALOG_NAV_PDF', () => {
   it('replaces viewer with new pdf and clears transition', () => {
     const prev = { ...stateWithPdf(), isTransitioning: true };

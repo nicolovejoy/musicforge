@@ -175,6 +175,8 @@ export type SongViewerAction =
 
   // Catalog navigation
   | { type: 'CATALOG_NAV_START' }
+  /** A catalog next/prev whose chart could not be opened: the open chart stays, the transition and loading end. */
+  | { type: 'CATALOG_NAV_FAILED' }
   | {
       type: 'CATALOG_NAV_PDF';
       pdfUrl: string;
@@ -904,6 +906,13 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
     case 'CATALOG_NAV_START': {
       return {
         state: { ...state, isTransitioning: true },
+        effects: [],
+      };
+    }
+
+    case 'CATALOG_NAV_FAILED': {
+      return {
+        state: { ...state, isTransitioning: false, isLoadingFromRoute: false },
         effects: [],
       };
     }
