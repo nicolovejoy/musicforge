@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { SongSummary } from '@/types/catalog';
 import { preferredVersion, type SongGroup } from '@/utils/songVersionsLogic';
-import { reconcileRowKey, routeRow, rowKeyLabel, rowSpins, standInOf } from './setlistRowLogic';
+import { reconcileRowKey, routeNotSaved, routeRow, rowKeyLabel, rowSpins, standInOf } from './setlistRowLogic';
 
 const s = (o: Partial<SongSummary> & { title: string }): SongSummary => ({ default_key: 'c', ...o } as SongSummary);
 
@@ -281,5 +281,22 @@ describe('reconcileRowKey: what the labelling effect may leave for an item', () 
     expect(reconcileRowKey(guess, null, 'd')).toEqual({ concertKey: 'd', from: 'guess' });
     expect(reconcileRowKey(guess, null, null)).toBeNull();
     expect(reconcileRowKey(undefined, null, 'ef')).toEqual(guess);
+  });
+});
+
+describe('routeNotSaved: a PDF line with no copy on this device', () => {
+  const pdfRoute = routeRow({ songID: 'drv:pdf1', songTitle: 'Scan' } as never, shelf);
+  it('is true on the kept listing for a PDF the device does not hold', () => {
+    expect(routeNotSaved(pdfRoute, new Set(), 'kept')).toBe(true);
+  });
+  it('is false for a PDF the device holds, before the device is read (null), and on Drive\'s own list', () => {
+    expect(routeNotSaved(pdfRoute, new Set(['pdf1']), 'kept')).toBe(false);
+    expect(routeNotSaved(pdfRoute, null, 'kept')).toBe(false);
+    expect(routeNotSaved(pdfRoute, new Set(), 'drive')).toBe(false);
+    expect(routeNotSaved(pdfRoute, new Set(), 'none')).toBe(false);
+  });
+  it('is false for a score and for a refused or missing line', () => {
+    expect(routeNotSaved(routeRow({ songID: 'drv:ly1', songTitle: 'Core Tune' } as never, shelf), new Set(), 'kept')).toBe(false);
+    expect(routeNotSaved(routeRow({ songID: 'drv:gone', songTitle: 'Gone' } as never, shelf), new Set(), 'kept')).toBe(false);
   });
 });
