@@ -1,6 +1,7 @@
 # Uploaded PDFs offline: the Drive listing and a setlist's PDFs kept on the device
 
-Status: draft for Nico, 2026-12-08. Platform: **Web**. No Backend work.
+Status: ruled 2026-12-08 (its seventeen calls, call 13 amended); plan
+`docs/superpowers/plans/2026-12-08-uploaded-pdfs-offline.md`. Platform: **Web**. No Backend work.
 Issue: https://github.com/nicolovejoy/musicforge/issues/89 (ruled 2026-12-07:
 build it before the first product email). Builds on the "Offline" section of
 `2026-11-30-chart-import-design.md`, which this spec replaces where they differ.
@@ -25,17 +26,23 @@ What a reader sees today, offline after a reload (checked against the code):
   `unlisted` (`frontend/src/components/setlistRowLogic.ts`), because
   `driveListed` is false. The row shows no note and a tap is a no-op
   (`SetlistViewer.tsx`, "a tap is a no-op either way").
-- If an uploaded PDF is opened another way (a direct link), the viewer shows
-  "Connect your storage to open this chart." (`NO_STORAGE` in
+- If an uploaded PDF cannot be read, the reader rejects with "Connect your
+  storage to open this chart." (`NO_STORAGE` in
   `frontend/src/services/uploadedPdfSource.ts`) or, when a store exists but
   Drive cannot be reached and no copy matches, the browser's raw fetch
   message ("Failed to fetch" in Chrome and Edge, "Load failed" in Safari).
+  There is no error surface in the viewer for it (corrected 2026-12-08
+  against the code): the message reaches the reader only from a setlist tap,
+  as a 6-second toast (`showViewerError` in `App.tsx`, through
+  `readUploadedPdf` in `hooks/useSongViewer.ts`). From Home, search, next and
+  previous, and the versions swap the failure is logged and nothing is
+  shown; a direct link lands on Home with no message.
 - Save offline (`cacheAllForOffline` in `SetlistViewer.tsx`) fills the Cache
   API store `musicforge-pdf-v1` (`frontend/src/components/pdfCacheStorage.ts`)
   through the generate route only. `selectCacheableSongIndices`
   (`frontend/src/components/setlistPrefetch.ts`) leaves out every row that is
-  not `generate` (or `render` engraved here); `prefetchItem` marks such a row
-  `'error'`. `setlistTitleActions` (`setlistTitleActionsLogic.ts`) disables
+  not `generate` (or `render` engraved here); `runPrefetch` marks such a row
+  `'error'` (`prefetchItem` is the in-flight coordinator around it). `setlistTitleActions` (`setlistTitleActionsLogic.ts`) disables
   the button when `cacheableCount === 0`, which is every setlist of only PDFs.
 
 What exists to build on: the mirror (`frontend/src/storage/scoreMirror.ts`,
@@ -86,8 +93,11 @@ use, this spec calls the app "on the kept listing".
   whose file has a kept copy opens as it does online.
 - An uploaded PDF row whose file has no kept copy shows "Not saved on this
   device" in the place the row's key label sits, in the muted ink the setlist
-  uses for "Not in your library". A tap does nothing. Its button is
-  `aria-disabled` and its accessible name ends with the same words.
+  uses for "Not in your library". A tap does nothing. The rows are `div`s
+  with `onClick`, not buttons (`SongListItem.tsx`, `SearchOverlay.tsx`, the
+  setlist row in `SetlistViewer.tsx`; corrected 2026-12-08 against the code):
+  that clickable element is `aria-disabled` and holds the words. Only the
+  versions chooser has a real button.
 - The same rule holds in the versions chooser (`SongVersionsDialog.tsx`): a
   version not kept reads "Not saved on this device" and cannot be chosen.
 - Online, nothing changes. The kept copy is not consulted to draw rows.
@@ -139,10 +149,17 @@ use, this spec calls the app "on the kept listing".
     6): opens, and the viewer shows "Shown as last saved. Open it again when
     you are online to update it." through `metadata.shownAsLastSaved`, the
     flag and line `PDFViewer.tsx` already draws for setlist charts.
-- No kept copy and Drive cannot be reached: the viewer's error reads "This PDF
-  is not saved on this device. Open it again when you are online." This
-  replaces both `NO_STORAGE` (when there is no store) and the raw fetch
-  message (when there is one) for uploaded PDFs.
+- No kept copy and Drive cannot be reached (the device is offline, or the
+  read failed on the network): the message reads "This PDF is not saved on
+  this device. Open it again when you are online." It replaces the raw fetch
+  message, and `NO_STORAGE` only while the device is offline. A reader who
+  is online with no store (the status is `'error'` from an online cause,
+  `'disconnected'` or `'unconfigured'`) keeps "Connect your storage to open
+  this chart." (call 13 as amended 2026-12-08). Offline is
+  `navigator.onLine === false` when the read fails. The surface is the
+  existing toast (`showViewerError` in `App.tsx`), now reported from every
+  open of an uploaded PDF, not only a setlist tap; nothing is added to
+  `PDFViewer.tsx`.
 - A song of a PDF with many songs opens its page range from the one kept
   copy, as online.
 
@@ -244,9 +261,14 @@ replaces the state and the record. On the kept listing, `driveListed` is true.
 `useCatalog` returns a new `driveListingSource: 'drive' | 'kept' | 'none'` so
 rows know when to apply "Not saved on this device".
 
-Cleared: when the storage status becomes `'disconnected'` or
-`'unconfigured'` (the person disconnected Drive, or Drive is not set up), at
-the point where `useCatalog` already empties `driveCharts`. Kept PDFs stay;
+Cleared: when the storage status is `'unconfigured'` (Drive is not set up),
+or `'disconnected'` while `remembered` is `false` (the person disconnected
+Drive, or the server said there is no grant), in the branch where
+`useCatalog` already empties `driveCharts`. Not on `'disconnected'` alone
+(corrected 2026-12-08 against the code; a plan correction, not yet ruled by
+Nico): every boot and every sign-out passes through `'disconnected'` with
+`remembered` null (`initialStatus()` and `reset()` in `driveConnection.ts`),
+which would wipe the listing each time the app starts. Kept PDFs stay;
 Settings lists and clears them. Sign-out clears nothing: the mirror is per
 uid (`musicforge-mirror-<uid>`), another account on the same browser opens
 its own database, and the scores already held there stay on sign-out too.
@@ -414,16 +436,18 @@ Vitest pins:
    reads as absent; `driveListingSource` is `kept` on `'error'` with a record
    and `'none'` while `'connecting'`.
 4. `useCatalog`: a good listing writes both records; `'error'` with records
-   gives rows and `driveListed` true; `'disconnected'` clears the records; a
-   good listing after the kept one replaces it.
+   gives rows and `driveListed` true; `'disconnected'` with `remembered`
+   false clears the records and with `remembered` null does not; a good
+   listing after the kept one replaces it.
 5. `selectCacheableSongIndices`: an all-PDF setlist yields every row with a
    mirror and none without; two songs of one collection are two indices;
    `pdfSaveTargets` groups them into one file.
 6. `summarizeOfflineCache`: "Saved offline (4)" for two scores and two songs
    of one saved collection; a saved copy of an older version is a miss.
 7. `readUploadedPdfBlob`: Drive down and a copy of another version gives
-   `lastSaved: true`; no copy gives the `viewer.notSaved` text in both the
-   no-store and the network-failure case.
+   `lastSaved: true`; no copy gives the `viewer.notSaved` text on a network
+   failure and with no store while offline, and "Connect your storage to
+   open this chart." with no store while online.
 8. `pdfRowOfflineState`: `notSaved` only for a `pdf-upload` row with no
    kept copy while the source is `kept`.
 9. `offlineChartsLogic`: the PDF summary, the confirm sentence with both
@@ -490,7 +514,10 @@ Two PRs, each useful alone.
 
 ## Calls made in this spec
 
-Each is a choice the eight rulings do not settle; Nico can overrule any.
+**Ruled 2026-12-08 (Nico, in session): all seventeen as recommended, call 13
+amended.** Each is a line in `docs/decisions.md`. Each was a choice the eight
+rulings above did not settle. The clear rule in "The kept listing" was
+corrected by the plan afterwards and is not yet ruled.
 
 1. "Drive cannot list" is the `'error'` status or a rejected listing; during
    `'connecting'` the app waits, so a slow boot online never flashes old rows.
@@ -520,10 +547,14 @@ Each is a choice the eight rulings do not settle; Nico can overrule any.
 12. "Not saved on this device" applies to uploaded PDF rows only, on every
     list that shows them (Browse, Home, search, the versions chooser, a
     setlist), and only on the kept listing.
-13. The viewer's text for a PDF neither kept nor reachable is new ("This PDF
-    is not saved on this device. Open it again when you are online.") and
-    replaces both "Connect your storage to open this chart." and the raw
-    fetch message for uploaded PDFs.
+13. (Amended 2026-12-08.) The text for a PDF neither kept nor reachable is
+    new ("This PDF is not saved on this device. Open it again when you are
+    online.") and is used only when Drive cannot be reached: the device is
+    offline, or the read failed on the network. It replaces the raw fetch
+    message. A reader who is online and needs to connect or reconnect Drive
+    (status `'error'` from an online cause, `'disconnected'`,
+    `'unconfigured'`) keeps "Connect your storage to open this chart." As
+    first written, the new text replaced that sentence in every case.
 14. Settings shows kept PDFs as a second part of the same panel, each with
     title, size and a "Saved offline" mark, and one Clear acts on both parts.
 15. A kept PDF stores its title at write time, so Settings can name a PDF

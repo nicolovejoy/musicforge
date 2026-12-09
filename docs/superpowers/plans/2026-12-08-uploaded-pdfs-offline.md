@@ -14,7 +14,7 @@ Platform: **Web** only. No Backend work. Two PRs, each title starting "Web: ". N
 
 ## Global Constraints
 
-- The eight rulings quoted in the spec ("Ruled 2026-12-08") are binding. The spec's seventeen "Calls made in this spec" are treated as decided as written. Call 13 (the text shown when a PDF is neither kept nor reachable) may still change: that choice lives in ONE pure function, `uploadedPdfOpenFailureText` (Task 4), and nowhere else.
+- The eight rulings quoted in the spec ("Ruled 2026-12-08") are binding. The spec's seventeen "Calls made in this spec" were ruled 2026-12-08 as recommended (`docs/decisions.md`), call 13 amended: "This PDF is not saved on this device. Open it again when you are online." is used only when Drive cannot be reached (the device is offline, or the read failed on the network); a reader who is online with no store keeps "Connect your storage to open this chart." That choice lives in ONE pure function, `uploadedPdfOpenFailureText` (Task 4), and nowhere else.
 - No version bump of `musicforge-mirror-<uid>`. The listing lives in `musicforge-mirror-<uid>-listing` (one store, `listing`, key path `key`), opened lazily, closing itself on `onversionchange`, as `openFormsDb` does in `frontend/src/storage/scoreMirror.ts`.
 - With render-on-device off there is no mirror (`useScoreMirror()` is null): no kept listing, no kept PDFs, no new text. Every new code path must do nothing when the mirror is null.
 - Online with a good listing, nothing changes. The kept copy is never consulted to draw rows unless the listing source is `'kept'`.
@@ -38,7 +38,7 @@ Platform: **Web** only. No Backend work. Two PRs, each title starting "Web: ". N
 
 1. **A boot must not wipe the kept listing.** The storage status reads `'disconnected'` for a render at every boot and at sign-out (`initialStatus()` and `reset()` in `driveConnection.ts`), before the token probe sets `'connecting'`. Clearing on status alone, as the spec words it, would delete the listing every time the app starts. Task 1 pins `shouldClearKeptListing` (needs `remembered === false`), Task 3 pins the hook.
 2. **A slow boot online must never flash old rows.** While the status is `'connecting'` the source is `'none'`. Task 1 pins it; Task 3 pins that a good listing replaces kept rows and the record.
-3. **A reader who is online but whose Drive needs a reconnect is also on the kept listing** (status `'error'`). They see "Not saved on this device" and, on a failed open, "…Open it again when you are online." while online. Task 4's function takes the storage status so this can be reworded in one place; its test names each status.
+3. **A reader who is online but whose Drive needs a reconnect is also on the kept listing** (status `'error'`). Their rows read "Not saved on this device", and a failed open must say "Connect your storage to open this chart.", never "…when you are online." (call 13 as amended). Task 4's function takes `online` beside the storage status and its table test names every pair.
 4. **A not-saved row must not open by another door.** The card tap, the key chip, Enter on Home, search, the versions chooser, a setlist tap, next/prev in a setlist and Spin all reach an open. Tasks 7 and 8 block the taps; Task 6 makes any open that still gets through say why instead of failing silently.
 5. **A full disk must not lose what was already saved, and must stop the run.** Task 11 pins `'quota'`; Task 14 pins that the run starts no new batch and ends on the usual store check.
 
@@ -268,23 +268,36 @@ git -C <worktree> commit -m "Web: your own charts are listed from the device whe
   - `export function keptFileIds(heads: readonly Pick<PdfHead, 'fileId'>[]): ReadonlySet<string>`
   - `export function pdfRowOfflineState(row: Pick<SongSummary, 'format' | 'pdf_file_id'>, kept: ReadonlySet<string>, source: DriveListingSource): 'opens' | 'notSaved'`
   - `export type PdfReadFailure = { cause: 'noStore' } | { cause: 'drive'; kind: DriveErrorKind }`
-  - `export function uploadedPdfOpenFailureText(failure: PdfReadFailure, status: ConnectionStatus): string | null`, where null means "show Drive's own message".
+  - `export const CONNECT_STORAGE_TEXT = 'Connect your storage to open this chart.'` (the literal moves here from `NO_STORAGE` in `uploadedPdfSource.ts`, which Task 6 deletes; it stays a `.ts` literal, as the spec rules for reused strings)
+  - `export function uploadedPdfOpenFailureText(failure: PdfReadFailure, ctx: { status: ConnectionStatus; online: boolean }): string | null`, where null means "show Drive's own message".
 
-**This function is the whole of call 13.** As the spec stands it returns `viewer.notSaved` for `{ cause: 'noStore' }` under every status and for `{ cause: 'drive', kind: 'network' }`, and null for every other Drive error kind. If the owner rules that a status gets other words (for example a reconnect line when the status is `'error'` and the device is online, or the old "Connect your storage to open this chart." when `'disconnected'`), the change is this function's body, one string in `offlinePdfs.json`, and the table test below. No other task holds this text.
+**This function is the whole of call 13, as amended 2026-12-08.** The rule:
+- `{ cause: 'drive', kind: 'network' }` (a store exists and the read failed on the network): `viewer.notSaved`, whatever `online` says. Drive could not be reached.
+- `{ cause: 'noStore' }` with `online` false: `viewer.notSaved`. The device is offline; this is the offline reload.
+- `{ cause: 'noStore' }` with `online` true: `CONNECT_STORAGE_TEXT`, under every status. Online with no store means the status is `'error'` from an online cause, `'disconnected'` or `'unconfigured'` (or `'connecting'` for a moment); each needs a connect or reconnect, not a network.
+- any other Drive error kind: null.
+
+**How it tells offline from an online `'error'`:** the status cannot (an offline reload and a 502 from the token route both give `'error'`), so the caller passes `online`, read from `navigator.onLine` at the moment of the failure. The code already reads it that way (`isOnline: () => navigator.onLine` in `useSongViewer.ts`, and `setlistRouteLogic.ts`, `firestoreCatalogLogic.ts`). `navigator.onLine` is true on a network with no route out (a captive portal); such a reader gets the connect text, and a tap on Connect then fails with its own message. `status` stays in the signature, unused by the rule today, so a later per-status wording is a change to this body and its table only. No other task holds either text.
 
 - [ ] **Step 1: Write the failing tests:**
 
 ```ts
 const NOT_SAVED = 'This PDF is not saved on this device. Open it again when you are online.';
-describe('uploadedPdfOpenFailureText', () => {
-  it.each(['error', 'disconnected', 'unconfigured', 'connecting', 'connected'] as const)('no store, status %s', (status) => {
-    expect(uploadedPdfOpenFailureText({ cause: 'noStore' }, status)).toBe(NOT_SAVED);
+const CONNECT = 'Connect your storage to open this chart.';
+const STATUSES = ['error', 'disconnected', 'unconfigured', 'connecting', 'connected'] as const;
+describe('uploadedPdfOpenFailureText (call 13 as amended)', () => {
+  it('the connect text is the old sentence, unchanged', () => expect(CONNECT_STORAGE_TEXT).toBe(CONNECT));
+  it.each(STATUSES)('no store, offline, status %s: not saved', (status) => {
+    expect(uploadedPdfOpenFailureText({ cause: 'noStore' }, { status, online: false })).toBe(NOT_SAVED);
   });
-  it('a network failure with a store', () => {
-    expect(uploadedPdfOpenFailureText({ cause: 'drive', kind: 'network' }, 'connected')).toBe(NOT_SAVED);
+  it.each(STATUSES)('no store, online, status %s: connect your storage', (status) => {
+    expect(uploadedPdfOpenFailureText({ cause: 'noStore' }, { status, online: true })).toBe(CONNECT);
+  });
+  it.each([true, false])('a network failure with a store, online %s: not saved', (online) => {
+    expect(uploadedPdfOpenFailureText({ cause: 'drive', kind: 'network' }, { status: 'connected', online })).toBe(NOT_SAVED);
   });
   it.each(['unauthorized', 'quota', 'invalid', 'unknown', 'not_found'] as const)('Drive error %s keeps its own message', (kind) => {
-    expect(uploadedPdfOpenFailureText({ cause: 'drive', kind }, 'connected')).toBeNull();
+    expect(uploadedPdfOpenFailureText({ cause: 'drive', kind }, { status: 'connected', online: true })).toBeNull();
   });
 });
 describe('pdfRowOfflineState', () => {
@@ -358,8 +371,8 @@ git -C <worktree> commit -m "Web: the PDFs kept on this device, read once and sh
 - Consumes: `uploadedPdfOpenFailureText`, `PdfReadFailure` (Task 4).
 - Produces, in `uploadedPdfSource.ts`:
   - `readUploadedPdfBlob(ref, deps): Promise<{ blob: Blob; lastSaved: boolean }>`
-  - `UploadedPdfReadDeps` gains `storageStatus?: ConnectionStatus` (absent reads as `'error'`)
-  - `export class UploadedPdfNotKeptError extends Error` (its `message` is the text from `uploadedPdfOpenFailureText`; `cause` holds Drive's error when there was one). `NO_STORAGE` is deleted.
+  - `UploadedPdfReadDeps` gains `storageStatus?: ConnectionStatus` (absent reads as `'error'`) and `isOnline?: () => boolean` (absent reads `navigator.onLine`, and true where there is no `navigator`); the reader calls it once, when the read has failed, and hands the answer to `uploadedPdfOpenFailureText` as `online`
+  - `export class UploadedPdfNotKeptError extends Error` (its `message` is the text from `uploadedPdfOpenFailureText`, either sentence; `cause` holds Drive's error when there was one). `NO_STORAGE` is deleted; the sentence is `CONNECT_STORAGE_TEXT` from Task 4.
 - Produces, in `useSongViewer.ts`: `openUploadedPdfAction`'s second parameter becomes `(id: string) => Promise<{ blob: Blob; lastSaved: boolean }>` and it sets `metadata.shownAsLastSaved = true` when `lastSaved`. The hook's `readPdfBlob` passes `storageStatus` from a ref fed by `useStorage().status`.
 
 **Reader rules** (the Drive-first order does not change):
@@ -378,11 +391,13 @@ git -C <worktree> commit -m "Web: the PDFs kept on this device, read once and sh
   - `Drive down and a copy of the row's version: lastSaved false`.
   - `Drive down and a copy of another version: the copy, lastSaved true` (replaces today's case that expects a rejection with Drive's error).
   - `no store and a copy of another version: the copy, lastSaved true`.
-  - `no store, no copy: rejects with UploadedPdfNotKeptError and the viewer.notSaved text`.
+  - `no store, no copy, offline (isOnline: () => false): rejects with UploadedPdfNotKeptError and the viewer.notSaved text`.
+  - `no store, no copy, online: rejects with UploadedPdfNotKeptError and "Connect your storage to open this chart."`.
+  - `isOnline is not called when Drive answers or a kept copy serves`.
   - `a network failure, no copy: the same error and text, with Drive's error as cause`.
   - `a 403 from Drive, no copy: rejects with Drive's own error`.
   - `Drive answers: lastSaved false even when an older copy is held`.
-  In `useSongViewer.uploaded.test.ts` and `useSongViewer.integration.test.tsx`: replace the two "Connect your storage to open this chart." expectations with the `viewer.notSaved` text; add `openUploadedPdfAction` sets `metadata.shownAsLastSaved` only when the reader said `lastSaved`; add `a failed open from the catalog calls onOpenError with the text` (store null, mirror null, `openFromCatalog`).
+  In `useSongViewer.uploaded.test.ts` and `useSongViewer.integration.test.tsx`: keep the two "Connect your storage to open this chart." expectations (jsdom's `navigator.onLine` is true, and the sentence now comes from the reader, not the deleted pre-check); add the same case with `navigator.onLine` stubbed false (`vi.spyOn(navigator, 'onLine', 'get')`), expecting the `viewer.notSaved` text; add `openUploadedPdfAction` sets `metadata.shownAsLastSaved` only when the reader said `lastSaved`; add `a failed open from the catalog calls onOpenError with the text` (store null, mirror null, `openFromCatalog`).
 - [ ] **Step 2: Run** `npm --prefix <worktree>/frontend test -- src/services/uploadedPdfSource.test.ts src/hooks/useSongViewer.uploaded.test.ts src/hooks/useSongViewer.integration.test.tsx`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** the same command plus `src/components/SetlistViewer.uploadedPdfGuard.test.tsx src/App.spinUploadedPdf.test.tsx src/hooks/useSongViewer.versions.test.tsx src/hooks/useSongViewer.openBrowseSong.test.tsx src/components/PDFViewer.shownAsLastSaved.test.tsx`. Expected: PASS. `SetlistViewer.uploadedPdfGuard.test.tsx` mocks a rejection with the old sentence as an arbitrary message; leave it.
@@ -742,7 +757,7 @@ git -C <worktree> commit -m "Docs: a PDF saved offline in the data model."
 
 Each has a recommendation; none blocks Phase 1's build except where it says so.
 
-1. **Call 13, the text when a PDF is neither kept nor reachable.** As built it is "This PDF is not saved on this device. Open it again when you are online." under every storage status. A person who is online but whose Drive needs a reconnect (status `'error'`) reads "when you are online" while online, and so does a person who disconnected Drive and follows an old link. Recommendation: keep the one text for launch and decide after the first reports; if it changes, it is Task 4's function and one string.
+1. **Call 13: ruled 2026-12-08, amended.** The new text is used only when Drive cannot be reached; a reader who is online with no store keeps "Connect your storage to open this chart." Task 4 builds that rule. Left open by the amendment: the row label. A reader who is online but needs a reconnect is still on the kept listing, so a PDF with no copy reads "Not saved on this device" and does not open, while the stripe on Home offers Connect. Recommendation: keep; the label is true of the device, and the stripe names the fix.
 2. **The reconnect stripe's second sentence** ("Your Drive charts and drafts are hidden until then.") is untrue on the kept listing, and it shows on Home on every offline reload for an account that has connected Drive. Recommendation: reword to "Google Drive needs to be reconnected." plus nothing, in its own small PR after Phase 1; it is `RECONNECT_STRIPE_TEXT` in `frontend/src/storage/driveReconnectLogic.ts` and two e2e specs match on "needs to be reconnected" only.
 3. **Failed opens of an uploaded PDF now show a toast from every door** (Task 6), where today most are silent. This follows the spec's intent ("the viewer's error reads…") but is a visible change beyond its letter. Recommendation: keep.
 
@@ -755,7 +770,7 @@ Each is a choice the spec left open; Nico can overrule any.
 3. **A kept listing where one element does not parse is absent whole**, not partly used.
 4. **`listPdfHeads` moves to Phase 1**, since the row label needs it.
 5. **The heads and the listing source reach rows through a context** (`KeptPdfsContext`), not props through `CatalogSection`, `SongList` and `SetlistDetail`; outside a provider it reads as "nothing kept, source none", so existing tests need no wrapper.
-6. **The open-failure text function returns null for Drive errors that are not network failures** (a 403, a 400), so those keep Drive's own message rather than "open it again when you are online".
+6. **The open-failure text function returns null for Drive errors that are not network failures** (a 403, a 400), so those keep Drive's own message rather than "open it again when you are online". **Offline is `navigator.onLine === false`** at the moment the read fails, passed in by the caller; a network failure on a read with a store counts as "Drive cannot be reached" whatever `navigator.onLine` says.
 7. **A row with no recorded hash counts as saved when any saved copy of its file is held**, and Save offline then makes no download for it (the spec says this for the count; the plan applies it to the save too).
 8. **Two new strings** for a Clear that removes only PDFs: `settings.confirmOnlyPdfs` "{count} kept PDFs" and `settings.confirmOnlyPdfOne` "1 kept PDF". The "stay" sentence still speaks of charts only.
 9. **A not-saved PDF found by search inside a setlist cannot be added** to that setlist while offline: its row is disabled like every other.
