@@ -16,7 +16,7 @@ import { sendTelemetry } from '@/services/usageBeacon';
 import { isBarstockSong, isCollectionEntry, isDriveLilypondSong, isUploadedPdfSong, normalizeAvailableOptions, type Instrument, type SongSummary } from '@/types/catalog';
 import { useStorage } from '@/contexts/StorageContext';
 import { useScoreMirror } from '@/contexts/MirrorContext';
-import { readUploadedPdfBlob } from '@/services/uploadedPdfSource';
+import { readUploadedPdfBlob, saveUploadedPdf } from '@/services/uploadedPdfSource';
 import { patchMetadataWithCatalogTempo } from '@/components/buildMetadata';
 import { resolveCatalogEntry } from '@/utils/catalogResolve';
 import { findRowForOpenSong, sameShelfRow } from '@/utils/chartHolding';
@@ -406,6 +406,9 @@ export interface UseSongViewerReturn {
    *  Reports a failure like `renderLilypondChart`, and the Groove Sync
    *  follower passes `report: false` the same way. */
   readUploadedPdf: (song: SongSummary, opts?: { report?: boolean }) => Promise<{ pdfUrl: string; metadata: PdfMetadata }>;
+  /** Save offline on a setlist: keep an uploaded PDF setlist item on the device, marked saved.
+   *  One save per file at a time: two songs of one PDF share it. Never rejects. */
+  saveUploadedPdfOffline: (song: SongSummary) => Promise<'saved' | 'quota' | 'failed'>;
 }
 
 // ---------------------------------------------------------------------------
@@ -626,6 +629,26 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       throw error;
     }
   }, [readPdfBlob]);
+
+  // Save offline on a setlist: the PDF kept on the device under its file's title (a
+  // collection's, for one of its songs), marked saved. The songs of one PDF in the
+  // same run share one save, so the file is read from Drive once.
+  const pdfSavesInFlight = useRef(new Map<string, Promise<'saved' | 'quota' | 'failed'>>());
+  const saveUploadedPdfOffline = useCallback((song: SongSummary): Promise<'saved' | 'quota' | 'failed'> => {
+    const fileId = song.pdf_file_id;
+    if (!fileId) return Promise.resolve('failed');
+    const inFlight = pdfSavesInFlight.current.get(fileId);
+    if (inFlight) return inFlight;
+    const run: Promise<'saved' | 'quota' | 'failed'> = saveUploadedPdf(
+      { fileId, version: song.chart_sha256 ?? undefined },
+      song.collection_title ?? song.title,
+      { store: storeRef.current, mirror: mirrorRef.current },
+    ).finally(() => {
+      if (pdfSavesInFlight.current.get(fileId) === run) pdfSavesInFlight.current.delete(fileId);
+    });
+    pdfSavesInFlight.current.set(fileId, run);
+    return run;
+  }, []);
 
   // Sync ref for setlistInfo — needed because openPdfUrl/openBarstock may be called
   // immediately after setSetlistNav, before React flushes the state update.
@@ -1871,5 +1894,6 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     setLoadingFromRoute,
     renderLilypondChart,
     readUploadedPdf,
+    saveUploadedPdfOffline,
   };
 }

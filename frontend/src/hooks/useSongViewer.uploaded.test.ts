@@ -224,6 +224,61 @@ describe('useSongViewer: an uploaded PDF opens from the kept copy when Drive can
   });
 });
 
+describe('useSongViewer: saveUploadedPdfOffline (Save offline on a setlist)', () => {
+  const V = 'v'.repeat(64);
+  const songOf = (title: string, extra: Partial<SongSummary> = {}) => ({
+    title, default_key: 'c', format: 'pdf-upload', pdf_file_id: 'col1', song_id: `drv:col1#${title}`, chart_sha256: V, ...extra,
+  }) as unknown as SongSummary;
+
+  function render(mirror: InMemoryScoreMirror | null) {
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(MirrorProvider, { mirror, children });
+    return renderHook(() => useSongViewer({
+      instrument: { id: 'concert', label: 'Piano', transposition: 'C', clef: 'treble' },
+      catalog: [],
+      navigate: vi.fn() as never,
+      location: { pathname: '/browse', search: '', hash: '', state: null, key: 'k' } as never,
+      addHistoryEntry: vi.fn(),
+      getPreferredKey: () => '',
+      setPreferredKey: vi.fn().mockResolvedValue(undefined),
+      updateSetlistItem: vi.fn().mockResolvedValue(undefined),
+      buildMetadata: vi.fn() as never,
+      onOpenError: vi.fn(),
+    }), { wrapper });
+  }
+
+  it('saveUploadedPdfOffline for two songs of one PDF at once reads Drive once', async () => {
+    const getPdfBlob = vi.fn(async () => new Blob(['%PDF book']));
+    storage.store = { getPdfBlob };
+    const mirror = new InMemoryScoreMirror();
+    const hook = render(mirror);
+    let outcomes: string[] = [];
+    await act(async () => {
+      outcomes = await Promise.all([
+        hook.result.current.saveUploadedPdfOffline(songOf('First Song')),
+        hook.result.current.saveUploadedPdfOffline(songOf('Second Song')),
+      ]);
+    });
+    expect(outcomes).toEqual(['saved', 'saved']);
+    expect(getPdfBlob).toHaveBeenCalledTimes(1);
+    expect(getPdfBlob).toHaveBeenCalledWith('col1');
+    const heads = await mirror.listPdfHeads();
+    expect(heads).toHaveLength(1);
+    expect(heads[0]).toMatchObject({ fileId: 'col1', version: V });
+    expect(heads[0].pinnedAt).toBeDefined();
+  });
+
+  it('a collection song is saved under the PDF\'s title', async () => {
+    storage.store = { getPdfBlob: vi.fn(async () => new Blob(['%PDF book'])) };
+    const mirror = new InMemoryScoreMirror();
+    const hook = render(mirror);
+    await act(async () => {
+      await hook.result.current.saveUploadedPdfOffline(songOf('Second Song', { collection_id: 'col1', collection_title: 'Real Book Vol 1' }));
+    });
+    const heads = await mirror.listPdfHeads();
+    expect(heads[0]?.title).toBe('Real Book Vol 1');
+  });
+});
+
 describe('useSongViewer: an older PDF with no hash gets one on its first open, and the shelf re-lists once (Decision 7)', () => {
   const song = {
     title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1',

@@ -163,6 +163,7 @@ installE2eRasterize();
 // Setlist detail route — loads setlist by ID and renders SetlistViewer
 type SetlistViewerRenderLilypond = UseSongViewerReturn['renderLilypondChart'];
 type SetlistViewerOpenUploadedPdf = UseSongViewerReturn['readUploadedPdf'];
+type SetlistViewerSaveUploadedPdf = UseSongViewerReturn['saveUploadedPdfOffline'];
 interface SetlistDetailProps {
   instrument: Instrument;
   catalog: SongSummary[];
@@ -177,6 +178,8 @@ interface SetlistDetailProps {
   onSetlistNav: (nav: SetlistNavigation | null) => void;
   onRenderLilypond?: SetlistViewerRenderLilypond;
   onOpenUploadedPdf?: SetlistViewerOpenUploadedPdf;
+  /** Save offline keeps the setlist's uploaded PDFs on the device. Absent: they are not kept. */
+  onSaveUploadedPdf?: SetlistViewerSaveUploadedPdf;
   onSetlistLoaded?: (loaded: SetlistSearchLoad) => void;
   onRegisterSpinHandler?: (handler: SetlistSpinHandler | null) => void;
   onSpin?: () => void;
@@ -184,7 +187,7 @@ interface SetlistDetailProps {
   onOpenCatalogSearch?: (query?: string) => void;
 }
 
-export function SetlistDetail({ instrument, catalog, driveListed, standInReady, reconnectNeeded, noDriveGrant, providers, onOpenPdfUrl, onOpenBarstock, onSetlistNav, onRenderLilypond, onOpenUploadedPdf, onSetlistLoaded, onRegisterSpinHandler, onSpin, songViewerOpen, onOpenCatalogSearch }: SetlistDetailProps) {
+export function SetlistDetail({ instrument, catalog, driveListed, standInReady, reconnectNeeded, noDriveGrant, providers, onOpenPdfUrl, onOpenBarstock, onSetlistNav, onRenderLilypond, onOpenUploadedPdf, onSaveUploadedPdf, onSetlistLoaded, onRegisterSpinHandler, onSpin, songViewerOpen, onOpenCatalogSearch }: SetlistDetailProps) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -267,6 +270,7 @@ export function SetlistDetail({ instrument, catalog, driveListed, standInReady, 
       onSetlistNav={onSetlistNav}
       onRenderLilypond={onRenderLilypond}
       onOpenUploadedPdf={onOpenUploadedPdf}
+      onSaveUploadedPdf={onSaveUploadedPdf}
       onRegisterSpinHandler={onRegisterSpinHandler}
       onBack={() => navigate('/setlists')}
       onSpin={onSpin}
@@ -1617,6 +1621,7 @@ function App() {
               onSetlistNav={songViewer.setSetlistNav}
               onRenderLilypond={songViewer.renderLilypondChart}
               onOpenUploadedPdf={songViewer.readUploadedPdf}
+              onSaveUploadedPdf={songViewer.saveUploadedPdfOffline}
               onSetlistLoaded={handleSetlistLoaded}
               onRegisterSpinHandler={registerSetlistSpinHandler}
               onSpin={handleSpin}

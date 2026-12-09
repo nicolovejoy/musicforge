@@ -82,6 +82,10 @@ import { setlistTitleActions, setlistTitleActionsLayout, type SetlistTitleAction
 import { readerName, sharedByLine } from './sharedByLogic';
 import { driveWaitLine } from '@/storage/driveReconnectLogic';
 import { useKeptPdfs } from '@/contexts/KeptPdfsContext';
+import { useScoreMirror } from '@/contexts/MirrorContext';
+import { keptSizeBytes, pdfRowRef, type PdfRowRef } from '@/utils/offlinePdfLogic';
+import { approxSizeLabel } from './settings/offlineChartsLogic';
+import type { PdfHead } from '@/storage/scoreMirrorLogic';
 import offlineCopy from '@/content/offlinePdfs.json';
 import { SetlistActionsMenu, SETLIST_ACTIONS_MENU_ROW } from './SetlistActionsMenu';
 
@@ -220,6 +224,12 @@ interface SetlistViewerProps {
    * with a reason the caller has already shown. Absent: such items refuse.
    */
   onOpenUploadedPdf?: (song: SongSummary) => Promise<{ pdfUrl: string; metadata: PdfMetadata }>;
+  /**
+   * Keeps an uploaded PDF item on the device, marked saved (Save offline).
+   * Never rejects. Absent, or with no device store (render on device off):
+   * the setlist's PDFs are not kept and Save offline does not count them.
+   */
+  onSaveUploadedPdf?: (song: SongSummary) => Promise<'saved' | 'quota' | 'failed'>;
   onBack: () => void;
   onSpin?: () => void;
   /**
@@ -384,7 +394,7 @@ interface CachedPdf {
   sig: string;
 }
 
-export function SetlistViewer({ setlist, instrument, catalog, driveListed = true, standInReady = true, reconnectNeeded = false, noDriveGrant = false, providers,onOpenPdfUrl, onOpenBarstock, onSetlistNav, onRenderLilypond, onOpenUploadedPdf, onBack, onSpin, onRegisterSpinHandler, songViewerOpen, onOpenCatalogSearch }: SetlistViewerProps) {
+export function SetlistViewer({ setlist, instrument, catalog, driveListed = true, standInReady = true, reconnectNeeded = false, noDriveGrant = false, providers,onOpenPdfUrl, onOpenBarstock, onSetlistNav, onRenderLilypond, onOpenUploadedPdf, onSaveUploadedPdf, onBack, onSpin, onRegisterSpinHandler, songViewerOpen, onOpenCatalogSearch }: SetlistViewerProps) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState<number | null>(null);
   const [prefetchStatus, setPrefetchStatus] = useState<Record<number, 'pending' | 'loading' | 'done' | 'error'>>({});
@@ -453,7 +463,26 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
   // (`standInReady`): no row stands in before then.
   const { pick, uid: readerUid, publisher: readerPublisher } = usePreferredVersion(instrument);
   // On the kept listing a PDF line with no copy on this device cannot open: the row says so, and no open path takes it.
-  const { kept, source: listingSource } = useKeptPdfs();
+  const { kept, source: listingSource, heads: keptHeads, refresh: refreshKeptPdfs } = useKeptPdfs();
+  // Save offline keeps the setlist's uploaded PDFs only with the device store up
+  // (render on device) and a way to save one; otherwise they are left out, as before.
+  const keepsPdfs = useScoreMirror() !== null && !!onSaveUploadedPdf;
+  // The device's kept PDFs read again for a status check. A failed read keeps the last
+  // list read (the check then goes on with it): it never reaches the UI as a rejection.
+  const keptHeadsRef = useRef<readonly PdfHead[]>(keptHeads);
+  useLayoutEffect(() => { keptHeadsRef.current = keptHeads; }, [keptHeads]);
+  const freshKeptHeads = useCallback(async (): Promise<readonly PdfHead[]> => {
+    try {
+      return await refreshKeptPdfs();
+    } catch (err) {
+      console.warn('Could not read the PDFs kept on this device; using the last list read:', err);
+      return keptHeadsRef.current;
+    }
+  }, [refreshKeptPdfs]);
+  // Set by a PDF save that found the device full: the Save offline run starts no further batch.
+  const pdfQuotaHit = useRef(false);
+  // From a run stopped by a full device until the next run starts.
+  const [outOfSpace, setOutOfSpace] = useState(false);
   const standIn = useMemo<StandInContext | undefined>(
     () => (standInReady ? { pick, uid: readerUid, publisher: readerPublisher } : undefined),
     [standInReady, pick, readerUid, readerPublisher],
@@ -845,6 +874,31 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     // window-prefetch runs unprompted on every setlist open, so this must
     // never reach api.generatePDF for a chart the server has never heard of
     // (#475 review).
+    // An uploaded PDF is kept on the device only by Save offline (`pin`), never by
+    // the window prefetch: its copy goes to the device's PDF store, not this cache.
+    // A device found full stops the run (pdfQuotaHit); the row stays a miss.
+    if (route.route === 'pdf' && opts.pin && keepsPdfs && onSaveUploadedPdf) {
+      // A row naming no Drive file has nothing to save: it stays a miss.
+      if (!pdfRowRef(route.entry)) {
+        setPrefetchStatus(prev => ({ ...prev, [index]: 'error' }));
+        return false;
+      }
+      setPrefetchStatus(prev => ({ ...prev, [index]: 'loading' }));
+      let outcome: 'saved' | 'quota' | 'failed';
+      try {
+        outcome = await onSaveUploadedPdf(route.entry);
+      } catch (err) {
+        console.error(`Failed to save ${item.songTitle} offline:`, err);
+        outcome = 'failed';
+      }
+      if (outcome === 'saved') {
+        setPrefetchStatus(prev => ({ ...prev, [index]: 'done' }));
+        return true;
+      }
+      if (outcome === 'quota') pdfQuotaHit.current = true;
+      setPrefetchStatus(prev => ({ ...prev, [index]: 'error' }));
+      return false;
+    }
     if (route.route !== 'generate') {
       setPrefetchStatus(prev => ({ ...prev, [index]: 'error' }));
       return false;
@@ -993,7 +1047,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
   }, () => {
     setPrefetchStatus(prev => ({ ...prev, [index]: 'error' }));
     return false;
-  }), [items, instrument, catalog, providers, effectiveItemKey, driveListed, standIn, engravesHere, prefetchEngraved]);
+  }), [items, instrument, catalog, providers, effectiveItemKey, driveListed, standIn, engravesHere, prefetchEngraved, keepsPdfs, onSaveUploadedPdf]);
 
   // Public entry point: everything goes through the coordinator so the pinned
   // tier can never be satisfied by an in-flight opportunistic fetch (#252).
@@ -1533,10 +1587,22 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
   }, [onSetlistNav]);
 
   const cacheableIndices = useMemo(
-    () => selectCacheableSongIndices(items, catalog, engravesHere, { driveListed, standIn }),
-    [items, catalog, engravesHere, driveListed, standIn],
+    () => selectCacheableSongIndices(items, catalog, engravesHere, { driveListed, standIn, keepsPdfs }),
+    [items, catalog, engravesHere, driveListed, standIn, keepsPdfs],
   );
   const cacheableCount = cacheableIndices.length;
+  // The uploaded PDFs this setlist keeps on the device, for the size line under the title row.
+  const keptPdfRows = useMemo<PdfRowRef[]>(() => {
+    if (!keepsPdfs) return [];
+    return cacheableIndices.flatMap(index => {
+      const route = routeRow(items[index], catalog, undefined, { driveListed, standIn });
+      const ref = route.route === 'pdf' ? pdfRowRef(route.entry) : null;
+      return ref ? [ref] : [];
+    });
+  }, [keepsPdfs, cacheableIndices, items, catalog, driveListed, standIn]);
+  const keptSizeLine = keptPdfRows.length > 0 && (offlineState.status === 'saved' || offlineState.status === 'partial')
+    ? offlineCopy.setlist.keptSize.replace('{size}', approxSizeLabel(keptSizeBytes(keptPdfRows, keptHeads)))
+    : null;
 
   // The exact Cache API keys this setlist needs offline — the same signature
   // the viewer computes at open time, so verification cannot drift from
@@ -1548,6 +1614,12 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
       // and open sign it (chart import Phase 3, Part B). Routed as
       // selectCacheableSongIndices routes it, so the set and its keys agree.
       const route = routeRow(item, catalog, undefined, { driveListed, standIn });
+      // An uploaded PDF is judged by the device's PDF store, not a cache key. A row
+      // naming no Drive file has no ref: with key '' it is always a miss, never dropped.
+      if (route.route === 'pdf') {
+        const pdf = pdfRowRef(route.entry);
+        return { index, title: route.entry.title, key: '', ...(pdf ? { pdf } : {}) };
+      }
       const rowStandIn = standInOf(route);
       const entry = rowStandIn?.entry ?? resolveCatalogEntry(catalog, item);
       const sig = itemFetchSignature(item, instrument, rowChartVersion(entry, providers, rowStandIn), effectiveItemKey(item, entry, rowStandIn), personalParams);
@@ -1569,9 +1641,9 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     const expected = expectedCacheEntriesRef.current();
     if (expected.length === 0) return;
     setOfflineState(prev => ({ ...prev, status: 'checking', total: expected.length }));
-    const present = await listCachedPdfKeys();
-    setOfflineState(summarizeOfflineCache(expectedCacheEntriesRef.current(), present));
-  }, []);
+    const [present, heads] = await Promise.all([listCachedPdfKeys(), freshKeptHeads()]);
+    setOfflineState(summarizeOfflineCache(expectedCacheEntriesRef.current(), present, heads));
+  }, [freshKeptHeads]);
 
   // A 125-chart save runs for minutes, and the Firestore listener re-emits
   // `items` (new array identity, same content) whenever anything touches the
@@ -1590,13 +1662,13 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     let cancelled = false;
     (async () => {
       const expected = expectedCacheEntries();
-      const present = await listCachedPdfKeys();
+      const [present, heads] = await Promise.all([listCachedPdfKeys(), freshKeptHeads()]);
       if (!cancelled && !savingOffline.current) {
-        setOfflineState(summarizeOfflineCache(expected, present));
+        setOfflineState(summarizeOfflineCache(expected, present, heads));
       }
     })();
     return () => { cancelled = true; };
-  }, [setlist.id, cacheableCount, expectedCacheEntries]);
+  }, [setlist.id, cacheableCount, expectedCacheEntries, freshKeptHeads]);
 
   // "Save offline" — fetch every non-barstock chart's PDF into the persistent
   // Cache API at its current rendition, reusing the exact prefetchItem path
@@ -1611,6 +1683,9 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     try { localStorage.setItem(offlineMarkerKey(setlist.id), String(Date.now())); } catch { /* private mode */ }
 
     savingOffline.current = true;
+    // A new run: the last run's full-device stop no longer stands.
+    pdfQuotaHit.current = false;
+    setOutOfSpace(false);
     try {
       const alreadyCached = cacheableCount - indices.length;
       setOfflineState({ status: 'caching', done: alreadyCached, total: cacheableCount, misses: [] });
@@ -1619,6 +1694,11 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
         const results = await Promise.all(batch.map(i => prefetchItem(i, { pin: true })));
         results.forEach(ok => { if (ok) done++; });
         setOfflineState({ status: 'caching', done, total: cacheableCount, misses: [] });
+        // The device is full: what is saved stays, and no further batch starts.
+        if (pdfQuotaHit.current) {
+          setOutOfSpace(true);
+          break;
+        }
       }
       await sweepPdfCache();
     } finally {
@@ -1987,6 +2067,16 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
         {offlineCacheDetail(offlineState) && (
           <p className="mt-2 text-xs text-accent-ink" role="status">
             {offlineCacheDetail(offlineState)}
+          </p>
+        )}
+        {outOfSpace && (
+          <p className="mt-2 text-xs text-accent-ink" role="status">
+            {offlineCopy.setlist.outOfSpace}
+          </p>
+        )}
+        {keptSizeLine && (
+          <p className="mt-2 text-xs text-ink-muted">
+            {keptSizeLine}
           </p>
         )}
         {offlineNotice && (
