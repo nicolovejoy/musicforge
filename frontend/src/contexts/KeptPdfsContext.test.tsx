@@ -128,6 +128,49 @@ describe('KeptPdfsProvider', () => {
     expect(out.current?.kept?.has('f1')).toBe(true);
   });
 
+  it('an older read that answers after a newer refresh does not win', async () => {
+    const out: { current: KeptPdfs | null } = { current: null };
+    const mirror = await mirrorWith('f1');
+    const stale = await mirror.listPdfHeads();
+    const realList = mirror.listPdfHeads.bind(mirror);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    // The mount's read is held, and answers with what the device held before f2 was kept.
+    mirror.listPdfHeads = async () => { await gate; return stale; };
+    mount(mirror, 'kept', out);
+    expect(out.current?.kept).toBeNull();
+    mirror.listPdfHeads = realList;
+    await mirror.putPdf(pdf('f2'));
+    let read: readonly { fileId: string }[] | undefined;
+    await act(async () => { read = await out.current!.refresh(); });
+    expect(read?.map((h) => h.fileId).sort()).toEqual(['f1', 'f2']);
+    expect(out.current?.kept?.has('f2')).toBe(true);
+    await act(async () => { release(); await gate; await new Promise((r) => setTimeout(r, 0)); });
+    expect(out.current?.kept?.has('f2')).toBe(true);
+    expect(out.current?.heads.map((h) => h.fileId).sort()).toEqual(['f1', 'f2']);
+  });
+
+  it('a refresh that answers after a newer one returns the newer list and does not win', async () => {
+    const out: { current: KeptPdfs | null } = { current: null };
+    const mirror = await mirrorWith('f1');
+    mount(mirror, 'kept', out);
+    await waitFor(() => expect(out.current?.kept?.has('f1')).toBe(true));
+    const stale = await mirror.listPdfHeads();
+    const realList = mirror.listPdfHeads.bind(mirror);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    mirror.listPdfHeads = async () => { await gate; return stale; };
+    let older: Promise<readonly { fileId: string }[]> | undefined;
+    act(() => { older = out.current!.refresh(); });
+    mirror.listPdfHeads = realList;
+    await mirror.putPdf(pdf('f2'));
+    await act(async () => { await out.current!.refresh(); });
+    let olderRead: readonly { fileId: string }[] | undefined;
+    await act(async () => { release(); olderRead = await older; });
+    expect(olderRead?.map((h) => h.fileId).sort()).toEqual(['f1', 'f2']);
+    expect(out.current?.kept?.has('f2')).toBe(true);
+  });
+
   it('a read that rejects leaves it unread, and warns once', async () => {
     const out: { current: KeptPdfs | null } = { current: null };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
