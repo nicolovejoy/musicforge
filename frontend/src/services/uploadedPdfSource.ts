@@ -78,14 +78,16 @@ async function keep(ref: { fileId: string; version?: string }, blob: Blob, deps:
   try {
     const { mirror } = deps;
     if (!mirror && ref.version) return;
-    const stored = mirror ? await mirror.getPdf(fileId) : undefined;
     let version = ref.version;
     if (!version) {
       version = await (deps.hash ?? sha256HexOfBlob)(blob);
       deps.recordSha256?.(fileId, version);
     }
-    if (!mirror || stored?.version === version) return;
-    // A new record over a held one keeps its saved mark: a read must not unsave a PDF.
+    if (!mirror) return;
+    // Read the held record last, right before the write: the hash above can take a while, and a
+    // Save offline may have marked the copy meanwhile. A new record over a held one keeps its mark.
+    const stored = await mirror.getPdf(fileId);
+    if (stored?.version === version) return;
     await mirror.putPdf({
       fileId, version, blob, lastUsedAt: (deps.now ?? Date.now)(), bytes: blob.size,
       ...(stored?.pinnedAt !== undefined ? { pinnedAt: stored.pinnedAt } : {}),
@@ -167,6 +169,7 @@ export async function saveUploadedPdf(
     if (!store) return 'failed';
     const blob = await store.getPdfBlob(fileId);
     const version = ref.version ?? (await (deps.hash ?? sha256HexOfBlob)(blob));
+    // A replaced saved copy takes a fresh pinnedAt (keep() keeps the old one); nothing reads the mark's age.
     return await mirror.savePdf({ fileId, version, blob, lastUsedAt: now, pinnedAt: now, title, bytes: blob.size });
   } catch (error) {
     console.warn(`Could not save uploaded PDF ${fileId} offline:`, error);

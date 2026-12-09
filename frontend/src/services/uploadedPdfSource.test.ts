@@ -364,6 +364,31 @@ describe('readUploadedPdfBlob: a read that replaces a copy keeps its saved mark'
     });
   });
 
+  it('a copy saved while the hash is pending is still saved after the read', async () => {
+    const t = setup();
+    await t.mirror!.putPdf({ fileId: 'f1', version: W, blob: keptBlob, lastUsedAt: 1 });
+    t.hash.mockImplementation(async () => {
+      await t.mirror!.pinPdf('f1', 'Autumn Leaves', 7);
+      return H;
+    });
+    await readUploadedPdfBlob({ fileId: 'f1' }, t.deps);
+    await flush();
+    expect(await t.mirror!.getPdf('f1')).toEqual({
+      fileId: 'f1', version: H, blob: driveBlob, lastUsedAt: 42, pinnedAt: 7, title: 'Autumn Leaves', bytes: driveBlob.size,
+    });
+  });
+
+  it('a copy of the new version saved while the hash is pending is not rewritten', async () => {
+    const t = setup();
+    t.hash.mockImplementation(async () => {
+      await t.mirror!.savePdf({ fileId: 'f1', version: H, blob: keptBlob, lastUsedAt: 1, pinnedAt: 7, title: 'Autumn Leaves' });
+      return H;
+    });
+    await readUploadedPdfBlob({ fileId: 'f1' }, t.deps);
+    await flush();
+    expect(await t.mirror!.getPdf('f1')).toMatchObject({ version: H, blob: keptBlob, pinnedAt: 7 });
+  });
+
   it('over an unsaved copy leaves it unsaved', async () => {
     const t = setup();
     await t.mirror!.putPdf({ fileId: 'f1', version: W, blob: keptBlob, lastUsedAt: 1 });
