@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filledScore, pdfHeadOf, pdfsToEvict, planMirrorSync, mirrorKeyOf, orderByPristineThenKey, PENDING_TTL_MS, isReleaseKey, releaseKeyOf } from './scoreMirrorLogic';
+import { filledScore, pdfHeadOf, pdfsToEvict, saveFailureOf, planMirrorSync, mirrorKeyOf, orderByPristineThenKey, PENDING_TTL_MS, isReleaseKey, releaseKeyOf } from './scoreMirrorLogic';
 import type { StoredChart } from './driveTypes';
 import type { MirrorHead, MirroredScore } from './scoreMirrorLogic';
 
@@ -153,5 +153,21 @@ describe('pdfHeadOf (the saved mark)', () => {
   });
   it('falls back to the blob size and leaves absent fields out', () => {
     expect(pdfHeadOf({ fileId: 'f', blob: new Blob(['abc']), lastUsedAt: 1 })).toEqual({ fileId: 'f', bytes: 3, lastUsedAt: 1 });
+  });
+});
+
+describe('saveFailureOf', () => {
+  it('names a quota error, one carried as a cause, and everything else', () => {
+    const quota = new DOMException('full', 'QuotaExceededError');
+    expect(saveFailureOf(quota)).toBe('quota');
+    expect(saveFailureOf(new Error('wrapped', { cause: quota }))).toBe('quota');
+    expect(saveFailureOf(new Error('boom'))).toBe('failed');
+    expect(saveFailureOf(undefined)).toBe('failed');
+    expect(saveFailureOf(null)).toBe('failed');
+  });
+  it('does not loop on a cause that points back', () => {
+    const a: { name: string; cause?: unknown } = { name: 'x' };
+    a.cause = a;
+    expect(saveFailureOf(a)).toBe('failed');
   });
 });

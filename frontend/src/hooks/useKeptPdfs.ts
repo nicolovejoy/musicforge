@@ -11,7 +11,10 @@ export interface KeptPdfs {
   heads: readonly PdfHead[];
   /** The file ids in `heads`; null until the heads have been read, and for good if that read failed. */
   kept: ReadonlySet<string> | null;
-  /** Read the heads again (after a save or a delete) and return what was read. */
+  /**
+   * Read the heads again (after a save or a delete) and return what was read.
+   * Rejects on a storage failure: callers catch it (the heads stay as last read).
+   */
   refresh: () => Promise<readonly PdfHead[]>;
 }
 

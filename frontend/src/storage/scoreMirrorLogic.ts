@@ -147,10 +147,15 @@ export function pdfsToEvict(pdfs: readonly Pick<MirroredPdf, 'fileId' | 'lastUse
   return [...unsaved].sort((a, b) => a.lastUsedAt - b.lastUsedAt).slice(0, unsaved.length - max).map(p => p.fileId);
 }
 
-/** 'quota' when the error (or its cause) is the browser's QuotaExceededError, else 'failed'. */
+/** 'quota' when the error, or an error it carries as `cause` (up to three deep), is the browser's QuotaExceededError; else 'failed'. */
 export function saveFailureOf(err: unknown): 'quota' | 'failed' {
-  const name = (err as { name?: unknown } | null | undefined)?.name;
-  return name === 'QuotaExceededError' ? 'quota' : 'failed';
+  let e: unknown = err;
+  for (let depth = 0; depth < 3 && e !== null && e !== undefined; depth++) {
+    const { name, cause } = e as { name?: unknown; cause?: unknown };
+    if (name === 'QuotaExceededError') return 'quota';
+    e = cause;
+  }
+  return 'failed';
 }
 
 /** The record Save offline leaves: marked at `now` unless already marked, titled; bytes and the rest as held. */

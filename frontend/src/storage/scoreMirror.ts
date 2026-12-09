@@ -5,7 +5,7 @@ import {
 import type { KeptChartsRecord, KeptCollectionsRecord } from './keptListingLogic';
 import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
 
-export { MIRROR_PDF_MAX_ENTRIES } from './scoreMirrorLogic';
+export { MIRROR_PDF_MAX_ENTRIES, saveFailureOf } from './scoreMirrorLogic';
 export type { MirrorHead, MirroredInclude, MirroredPdf, MirroredScore, PdfHead } from './scoreMirrorLogic';
 export { planMirrorSync, mirrorKeyOf, PENDING_TTL_MS, RELEASE_KEY_PREFIX, releaseKeyOf, isReleaseKey } from './scoreMirrorLogic';
 
@@ -76,8 +76,11 @@ export interface ScoreMirror {
    */
   savePdf(pdf: MirroredPdf): Promise<'saved' | 'quota' | 'failed'>;
   /**
-   * Mark a held copy as saved offline, without rewriting its bytes. False when
-   * no copy is held; a copy already marked keeps its `pinnedAt`.
+   * Mark a held copy as saved offline, without rewriting its bytes. False only
+   * when no copy is held (or there is no IndexedDB); a copy already marked keeps
+   * its `pinnedAt`. An IndexedDB mirror REJECTS on a storage failure, so a
+   * caller never reports a copy as saved when the mark did not land: classify
+   * the rejection with `saveFailureOf`.
    */
   pinPdf(fileId: string, title: string, now?: number): Promise<boolean>;
   deletePdfs(fileIds: readonly string[]): Promise<void>;
@@ -285,6 +288,14 @@ export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
     const db = await dbPromise;
     return db ? run(db) : fallback;
   };
+  // The write of putPdf and savePdf: put, then evict what the cap leaves over (never a saved copy).
+  const putAndEvict = async (tx: IDBTransaction, pdf: MirroredPdf): Promise<void> => {
+    const store = tx.objectStore('pdfs');
+    store.put(pdf);
+    const all = await wrap<MirroredPdf[]>(store.getAll());
+    for (const id of pdfsToEvict(all, MIRROR_PDF_MAX_ENTRIES)) store.delete(id);
+    await done(tx);
+  };
   const getScore = (key: string) => (db: IDBDatabase) =>
     wrap<MirroredScore | undefined>(db.transaction('scores').objectStore('scores').get(key));
   const listHeads = async (db: IDBDatabase): Promise<readonly MirrorHead[]> =>
@@ -352,14 +363,7 @@ export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
     }),
     getPdf: fileId => withDb('getPdf', undefined, db =>
       wrap<MirroredPdf | undefined>(db.transaction('pdfs').objectStore('pdfs').get(fileId))),
-    putPdf: pdf => withDb('putPdf', undefined, async db => {
-      const tx = db.transaction('pdfs', 'readwrite');
-      const store = tx.objectStore('pdfs');
-      store.put(pdf);
-      const all = await wrap<MirroredPdf[]>(store.getAll());
-      for (const id of pdfsToEvict(all, MIRROR_PDF_MAX_ENTRIES)) store.delete(id);
-      await done(tx);
-    }),
+    putPdf: pdf => withDb('putPdf', undefined, db => putAndEvict(db.transaction('pdfs', 'readwrite'), pdf)),
     savePdf: async pdf => {
       // Not through withDb, which swallows the error: quota can arrive as the
       // thrown error, the request's error or the transaction's error on abort.
@@ -368,19 +372,16 @@ export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
         const db = await dbPromise;
         if (!db) return 'failed';
         tx = db.transaction('pdfs', 'readwrite');
-        const store = tx.objectStore('pdfs');
-        store.put(pdf);
-        const all = await wrap<MirroredPdf[]>(store.getAll());
-        for (const id of pdfsToEvict(all, MIRROR_PDF_MAX_ENTRIES)) store.delete(id);
-        await done(tx);
+        await putAndEvict(tx, pdf);
         return 'saved';
       } catch (err) {
         // An abort fails the pending getAll with an AbortError, so the cause is on the transaction.
-        const cause = saveFailureOf(tx?.error);
-        return cause === 'quota' ? cause : saveFailureOf(err);
+        const failure = saveFailureOf(tx?.error) === 'quota' ? 'quota' : saveFailureOf(err);
+        console.warn(`Score mirror savePdf failed (${failure}):`, err);
+        return failure;
       }
     },
-    pinPdf: (fileId, title, now = Date.now()) => withDb('pinPdf', false, async db => {
+    pinPdf: (fileId, title, now = Date.now()) => strictly(false, async db => {
       // One readwrite transaction: read and put cannot interleave with another write.
       const tx = db.transaction('pdfs', 'readwrite');
       const store = tx.objectStore('pdfs');

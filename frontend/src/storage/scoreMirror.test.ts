@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createScoreMirror, InMemoryScoreMirror, MIRROR_PDF_MAX_ENTRIES } from './scoreMirror';
+import { createScoreMirror, InMemoryScoreMirror, MIRROR_PDF_MAX_ENTRIES, saveFailureOf } from './scoreMirror';
 import type { MirroredScore, ScoreMirror } from './scoreMirror';
 import { keptChartsRecord, keptCollectionsRecord } from './keptListingLogic';
 import type { StoredChart } from './driveTypes';
@@ -486,13 +486,17 @@ describe('the saved mark: savePdf, pinPdf, deletePdfs (offline PDFs)', () => {
     it('QuotaExceededError is "quota"', async () => {
       const m = createScoreMirror('quota-' + Math.random());
       vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       expect(await m.savePdf(saved)).toBe('quota');
+      expect(warn).toHaveBeenCalledTimes(1);
     });
 
     it('any other error is "failed"', async () => {
       const m = createScoreMirror('failed-' + Math.random());
       vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new Error('boom'); });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       expect(await m.savePdf(saved)).toBe('failed');
+      expect(warn).toHaveBeenCalledTimes(1);
     });
 
     it('a transaction that aborts with a quota error is "quota"', async () => {
@@ -507,7 +511,32 @@ describe('the saved mark: savePdf, pinPdf, deletePdfs (offline PDFs)', () => {
         });
         return req;
       });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       expect(await m.savePdf(saved)).toBe('quota');
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('pinPdf rejects on a storage failure (fake-indexeddb)', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('a quota error on the mark rejects, classifies as quota, and leaves the held copy unsaved', async () => {
+      const m = createScoreMirror('pin-quota-' + Math.random());
+      await m.putPdf({ fileId: 'f1', blob: new Blob(['wave!']), lastUsedAt: 3 });
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+      const err = await m.pinPdf('f1', 'Wave', 50).then(() => undefined, (e: unknown) => e);
+      expect(err).toBeDefined();
+      expect(saveFailureOf(err)).toBe('quota');
+      vi.restoreAllMocks();
+      const held = await m.getPdf('f1');
+      expect(held?.pinnedAt).toBeUndefined();
+      expect(held?.title).toBeUndefined();
+      expect(held?.blob.size).toBe(5);
+    });
+
+    it('false still means only "no copy held"', async () => {
+      const m = createScoreMirror('pin-absent-' + Math.random());
+      expect(await m.pinPdf('nope', 'X', 1)).toBe(false);
     });
   });
 
