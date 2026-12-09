@@ -162,3 +162,17 @@ export function saveFailureOf(err: unknown): 'quota' | 'failed' {
 export function pinnedPdf(held: MirroredPdf, title: string, now: number): MirroredPdf {
   return { ...held, pinnedAt: held.pinnedAt ?? now, title };
 }
+
+/**
+ * The record a putPdf writes over `held`: an incoming record with no `pinnedAt` takes the held
+ * one's mark and, unless it brings its own, its title. A record that sets `pinnedAt` (savePdf)
+ * is written as given. So no putPdf can unpin a copy saved offline.
+ */
+export function carriedPdf(incoming: MirroredPdf, held: MirroredPdf | undefined): MirroredPdf {
+  if (incoming.pinnedAt !== undefined || !held) return incoming;
+  return {
+    ...incoming,
+    ...(held.pinnedAt !== undefined ? { pinnedAt: held.pinnedAt } : {}),
+    ...(incoming.title === undefined && held.title !== undefined ? { title: held.title } : {}),
+  };
+}

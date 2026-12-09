@@ -582,6 +582,72 @@ describe('the saved mark: savePdf, pinPdf, deletePdfs (offline PDFs)', () => {
   });
 });
 
+describe('putPdf never unpins: a write over a saved copy keeps its mark and title', () => {
+  const tables = [
+    ['in memory', () => new InMemoryScoreMirror()],
+    ['fake-indexeddb', () => createScoreMirror('carry-' + Math.random())],
+  ] as Array<[string, () => ScoreMirror]>;
+
+  it.each(tables)('%s: an unsaved put over a saved copy stays saved and keeps its title', async (_name, make) => {
+    const m = make();
+    await m.savePdf({ fileId: 'f1', version: 'A', blob: new Blob(['a']), lastUsedAt: 1, pinnedAt: 5, title: 'Gig Book' });
+    await m.putPdf({ fileId: 'f1', version: 'B', blob: new Blob(['bb']), lastUsedAt: 9 });
+    const held = await m.getPdf('f1');
+    expect(held).toMatchObject({ version: 'B', lastUsedAt: 9, pinnedAt: 5, title: 'Gig Book' });
+    expect(held?.blob.size).toBe(2);
+  });
+
+  it.each(tables)('%s: a title on the incoming put wins over the held one, and the mark stays', async (_name, make) => {
+    const m = make();
+    await m.savePdf({ fileId: 'f1', version: 'A', blob: new Blob(['a']), lastUsedAt: 1, pinnedAt: 5, title: 'Old' });
+    await m.putPdf({ fileId: 'f1', version: 'B', blob: new Blob(['b']), lastUsedAt: 9, title: 'New' });
+    expect(await m.getPdf('f1')).toMatchObject({ pinnedAt: 5, title: 'New' });
+  });
+
+  it.each(tables)('%s: an unsaved put over an unsaved copy stays unsaved', async (_name, make) => {
+    const m = make();
+    await m.putPdf({ fileId: 'f1', version: 'A', blob: new Blob(['a']), lastUsedAt: 1 });
+    await m.putPdf({ fileId: 'f1', version: 'B', blob: new Blob(['b']), lastUsedAt: 9 });
+    const held = await m.getPdf('f1');
+    expect(held).toMatchObject({ version: 'B', lastUsedAt: 9 });
+    expect(held).not.toHaveProperty('pinnedAt');
+  });
+
+  it.each(tables)('%s: savePdf still renews the mark', async (_name, make) => {
+    const m = make();
+    await m.savePdf({ fileId: 'f1', version: 'A', blob: new Blob(['a']), lastUsedAt: 1, pinnedAt: 5, title: 'T' });
+    await m.savePdf({ fileId: 'f1', version: 'B', blob: new Blob(['b']), lastUsedAt: 9, pinnedAt: 9, title: 'T' });
+    expect((await m.getPdf('f1'))?.pinnedAt).toBe(9);
+  });
+
+  describe('a quota-aborted savePdf over a saved copy (fake-indexeddb)', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('leaves the saved version in place, still saved, and evicts nothing', async () => {
+      const m = createScoreMirror('carry-abort-' + Math.random());
+      await m.savePdf({ fileId: 'f1', version: 'A', blob: new Blob(['aaa']), lastUsedAt: 1, pinnedAt: 5, title: 'Gig Book' });
+      for (let i = 0; i < MIRROR_PDF_MAX_ENTRIES; i++) await m.putPdf(pdf(`p${i}`, i + 2));
+      const real = IDBObjectStore.prototype.put;
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+        const req = real.apply(this, args);
+        queueMicrotask(() => {
+          Object.defineProperty(this.transaction, 'error', { value: new DOMException('full', 'QuotaExceededError'), configurable: true });
+          this.transaction.abort();
+        });
+        return req;
+      });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(await m.savePdf({ fileId: 'f1', version: 'B', blob: new Blob(['b']), lastUsedAt: 99, pinnedAt: 99, title: 'Gig Book' })).toBe('quota');
+      expect(warn).toHaveBeenCalledTimes(1);
+      vi.restoreAllMocks();
+      const held = await m.getPdf('f1');
+      expect(held).toMatchObject({ version: 'A', pinnedAt: 5, title: 'Gig Book', lastUsedAt: 1 });
+      expect(held?.blob.size).toBe(3);
+      expect(await m.listPdfHeads()).toHaveLength(MIRROR_PDF_MAX_ENTRIES + 1);
+    });
+  });
+});
+
 describe('listPdfHeads rejects on a storage failure, so "could not read" is not "no PDFs"', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 

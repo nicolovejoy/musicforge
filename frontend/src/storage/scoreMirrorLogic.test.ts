@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filledScore, pdfHeadOf, pdfsToEvict, saveFailureOf, planMirrorSync, mirrorKeyOf, orderByPristineThenKey, PENDING_TTL_MS, isReleaseKey, releaseKeyOf } from './scoreMirrorLogic';
+import { carriedPdf, filledScore, pdfHeadOf, pdfsToEvict, saveFailureOf, planMirrorSync, mirrorKeyOf, orderByPristineThenKey, PENDING_TTL_MS, isReleaseKey, releaseKeyOf } from './scoreMirrorLogic';
 import type { StoredChart } from './driveTypes';
 import type { MirrorHead, MirroredScore } from './scoreMirrorLogic';
 
@@ -169,5 +169,26 @@ describe('saveFailureOf', () => {
     const a: { name: string; cause?: unknown } = { name: 'x' };
     a.cause = a;
     expect(saveFailureOf(a)).toBe('failed');
+  });
+});
+
+describe('carriedPdf: a putPdf never unpins', () => {
+  const blob = new Blob(['x']);
+  it('an unmarked record over a saved one takes its mark and title', () => {
+    expect(carriedPdf({ fileId: 'f', blob, lastUsedAt: 9 }, { fileId: 'f', blob, lastUsedAt: 1, pinnedAt: 5, title: 'T' }))
+      .toEqual({ fileId: 'f', blob, lastUsedAt: 9, pinnedAt: 5, title: 'T' });
+  });
+  it('an incoming title wins over the held one', () => {
+    expect(carriedPdf({ fileId: 'f', blob, lastUsedAt: 9, title: 'New' }, { fileId: 'f', blob, lastUsedAt: 1, pinnedAt: 5, title: 'Old' }))
+      .toEqual({ fileId: 'f', blob, lastUsedAt: 9, pinnedAt: 5, title: 'New' });
+  });
+  it('a record that sets its own mark, or one with nothing held, is written as given', () => {
+    const saved = { fileId: 'f', blob, lastUsedAt: 9, pinnedAt: 9 };
+    expect(carriedPdf(saved, { fileId: 'f', blob, lastUsedAt: 1, pinnedAt: 5, title: 'T' })).toBe(saved);
+    const plain = { fileId: 'f', blob, lastUsedAt: 9 };
+    expect(carriedPdf(plain, undefined)).toBe(plain);
+  });
+  it('over an unsaved record with no title it stays unmarked', () => {
+    expect(carriedPdf({ fileId: 'f', blob, lastUsedAt: 9 }, { fileId: 'f', blob, lastUsedAt: 1 })).toEqual({ fileId: 'f', blob, lastUsedAt: 9 });
   });
 });

@@ -389,6 +389,16 @@ describe('readUploadedPdfBlob: a read that replaces a copy keeps its saved mark'
     expect(await t.mirror!.getPdf('f1')).toMatchObject({ version: H, blob: keptBlob, pinnedAt: 7 });
   });
 
+  it('a read of the held copy that answers nothing (a swallowed failure) still leaves a saved copy saved', async () => {
+    const t = setup();
+    await t.mirror!.savePdf({ fileId: 'f1', version: W, blob: keptBlob, lastUsedAt: 1, pinnedAt: 5, title: 'Autumn Leaves' });
+    vi.spyOn(t.mirror!, 'getPdf').mockResolvedValue(undefined);
+    await readUploadedPdfBlob({ fileId: 'f1', version: V }, t.deps);
+    await flush();
+    vi.mocked(t.mirror!.getPdf).mockRestore();
+    expect(await t.mirror!.getPdf('f1')).toMatchObject({ version: V, blob: driveBlob, pinnedAt: 5, title: 'Autumn Leaves' });
+  });
+
   it('over an unsaved copy leaves it unsaved', async () => {
     const t = setup();
     await t.mirror!.putPdf({ fileId: 'f1', version: W, blob: keptBlob, lastUsedAt: 1 });

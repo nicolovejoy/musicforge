@@ -169,7 +169,8 @@ export async function saveUploadedPdf(
     if (!store) return 'failed';
     const blob = await store.getPdfBlob(fileId);
     const version = ref.version ?? (await (deps.hash ?? sha256HexOfBlob)(blob));
-    // A replaced saved copy takes a fresh pinnedAt (keep() keeps the old one); nothing reads the mark's age.
+    // A replaced saved copy takes a fresh pinnedAt (a putPdf, as keep() makes, keeps the old one).
+    // The Settings list sorts on the mark's age (keptPdfLines), so a copy saved again moves up.
     return await mirror.savePdf({ fileId, version, blob, lastUsedAt: now, pinnedAt: now, title, bytes: blob.size });
   } catch (error) {
     console.warn(`Could not save uploaded PDF ${fileId} offline:`, error);

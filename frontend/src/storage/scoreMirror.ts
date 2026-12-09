@@ -1,5 +1,5 @@
 import {
-  MIRROR_PDF_MAX_ENTRIES, filledScore, orderByPristineThenKey, pdfHeadOf, pdfsToEvict, pinnedPdf, saveFailureOf,
+  MIRROR_PDF_MAX_ENTRIES, carriedPdf, filledScore, orderByPristineThenKey, pdfHeadOf, pdfsToEvict, pinnedPdf, saveFailureOf,
   type MirrorHead, type MirroredInclude, type MirroredPdf, type MirroredScore, type PdfHead,
 } from './scoreMirrorLogic';
 import type { KeptChartsRecord, KeptCollectionsRecord } from './keptListingLogic';
@@ -66,6 +66,7 @@ export interface ScoreMirror {
   getInclude(includeVersion: string): Promise<MirroredInclude | undefined>;
   putInclude(set: MirroredInclude): Promise<void>;
   getPdf(fileId: string): Promise<MirroredPdf | undefined>;
+  /** Write a PDF under the 40-file eviction. A record with no `pinnedAt` over a saved copy keeps its mark and title (carriedPdf). */
   putPdf(pdf: MirroredPdf): Promise<void>;
   /** Drop a kept PDF (its Drive file is gone); resolves when none is held. */
   deletePdf(fileId: string): Promise<void>;
@@ -159,7 +160,7 @@ export class InMemoryScoreMirror implements ScoreMirror {
   async putInclude(set: MirroredInclude) { this.includes.set(set.includeVersion, set); }
   async getPdf(fileId: string) { return this.pdfs.get(fileId); }
   async putPdf(pdf: MirroredPdf) {
-    this.pdfs.set(pdf.fileId, pdf);
+    this.pdfs.set(pdf.fileId, carriedPdf(pdf, this.pdfs.get(pdf.fileId)));
     for (const id of pdfsToEvict([...this.pdfs.values()], MIRROR_PDF_MAX_ENTRIES)) this.pdfs.delete(id);
   }
   async savePdf(pdf: MirroredPdf) { await this.putPdf(pdf); return 'saved' as const; }
@@ -299,9 +300,12 @@ export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
     return db ? run(db) : fallback;
   };
   // The write of putPdf and savePdf: put, then evict what the cap leaves over (never a saved copy).
+  // A record with no mark reads the held one in the same transaction and carries its mark and
+  // title (carriedPdf), so no putPdf can unpin a copy, whatever the caller read before.
   const putAndEvict = async (tx: IDBTransaction, pdf: MirroredPdf): Promise<void> => {
     const store = tx.objectStore('pdfs');
-    store.put(pdf);
+    const held = pdf.pinnedAt === undefined ? await wrap<MirroredPdf | undefined>(store.get(pdf.fileId)) : undefined;
+    store.put(carriedPdf(pdf, held));
     const all = await wrap<MirroredPdf[]>(store.getAll());
     for (const id of pdfsToEvict(all, MIRROR_PDF_MAX_ENTRIES)) store.delete(id);
     await done(tx);
