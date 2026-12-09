@@ -2,7 +2,7 @@
 // copy kept on the device (the score mirror) when Drive cannot be reached.
 // Every open site in useSongViewer reads through here. No React.
 import type { ChartStore } from '@/storage/chartStore';
-import type { ScoreMirror } from '@/storage/scoreMirror';
+import { saveFailureOf, type ScoreMirror } from '@/storage/scoreMirror';
 import { DriveError } from '@/storage/driveTypes';
 import type { ConnectionStatus } from '@/storage/driveConnectionLogic';
 import { sha256HexOfBlob } from '@/utils/bundleHash';
@@ -85,7 +85,12 @@ async function keep(ref: { fileId: string; version?: string }, blob: Blob, deps:
       deps.recordSha256?.(fileId, version);
     }
     if (!mirror || stored?.version === version) return;
-    await mirror.putPdf({ fileId, version, blob, lastUsedAt: (deps.now ?? Date.now)() });
+    // A new record over a held one keeps its saved mark: a read must not unsave a PDF.
+    await mirror.putPdf({
+      fileId, version, blob, lastUsedAt: (deps.now ?? Date.now)(), bytes: blob.size,
+      ...(stored?.pinnedAt !== undefined ? { pinnedAt: stored.pinnedAt } : {}),
+      ...(stored?.title !== undefined ? { title: stored.title } : {}),
+    });
   } catch (error) {
     console.warn(`Could not keep a copy of uploaded PDF ${fileId}:`, error);
   }
@@ -124,4 +129,47 @@ export async function readUploadedPdfBlob(
   }
   void keep(ref, blob, deps);
   return { blob, lastSaved: false };
+}
+
+export interface SaveUploadedPdfDeps {
+  store: Pick<ChartStore, 'getPdfBlob'> | null;
+  mirror: Pick<ScoreMirror, 'getPdf' | 'savePdf' | 'pinPdf'> | null;
+  hash?: (blob: Blob) => Promise<string>;
+  now?: () => number;
+}
+
+/** Keep one uploaded PDF on the device and mark it saved offline (Save offline). A held copy
+ *  that serves the row is only pinned, with no download; otherwise Drive is read and the
+ *  bytes written. With no mirror (render on device off) nothing is done. Never rejects:
+ *  'quota' when the device is full, 'failed' for anything else. */
+export async function saveUploadedPdf(
+  ref: { fileId: string; version?: string },
+  title: string,
+  deps: SaveUploadedPdfDeps,
+): Promise<'saved' | 'quota' | 'failed'> {
+  const { store, mirror } = deps;
+  const { fileId } = ref;
+  if (!mirror) return 'failed';
+  const now = (deps.now ?? Date.now)();
+  try {
+    const held = await mirror.getPdf(fileId);
+    const serves = held !== undefined
+      && (ref.version !== undefined ? held.version === ref.version : held.pinnedAt !== undefined);
+    if (serves) {
+      try {
+        if (await mirror.pinPdf(fileId, title, now)) return 'saved';
+      } catch (error) {
+        console.warn(`Could not mark uploaded PDF ${fileId} as saved:`, error);
+        return saveFailureOf(error);
+      }
+      // The copy vanished between the read and the pin: read Drive as if none were held.
+    }
+    if (!store) return 'failed';
+    const blob = await store.getPdfBlob(fileId);
+    const version = ref.version ?? (await (deps.hash ?? sha256HexOfBlob)(blob));
+    return await mirror.savePdf({ fileId, version, blob, lastUsedAt: now, pinnedAt: now, title, bytes: blob.size });
+  } catch (error) {
+    console.warn(`Could not save uploaded PDF ${fileId} offline:`, error);
+    return 'failed';
+  }
 }
