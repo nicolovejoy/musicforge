@@ -492,8 +492,8 @@ songs, plus one more uploaded PDF that is not on the setlist.
    in Offline charts, tick "Also remove saved-offline charts", confirm. Pass:
    the Kept PDFs part reads "No PDFs are kept on this device." Fail: any PDF
    still listed.
-7. Sign in on https://www.musicforge.org as `smoke-ipad@musicforge.org`
-   (render-on-device off) and open a setlist that holds only uploaded PDFs.
+7. Sign in on https://www.musicforge.org on the smoke account that has render-on-device off
+   and open a setlist that holds only uploaded PDFs.
    Pass: Save offline is greyed out and Settings shows no Kept PDFs part.
    Fail: the button can be tapped, or the part shows.
 

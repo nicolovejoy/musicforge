@@ -522,7 +522,7 @@ git -C <worktree> commit -m "Docs: what the device keeps of a person's Drive lis
 3. Still offline on https://www.musicforge.org, tap the PDF you opened in step 1. Pass: it opens and shows its pages. Fail: nothing happens, or an error.
 4. Still offline on https://www.musicforge.org, open one of your Drive BarStock charts from Home. Pass: it opens in the BarStock viewer with its chords. Fail: the row is missing or does not open.
 5. Turn the network on and reload https://www.musicforge.org. Pass: no row reads "Not saved on this device", and the PDF from step 2 opens. Fail: the words stay, or it does not open.
-6. Sign in on https://www.musicforge.org as `smoke-ipad@musicforge.org` (render-on-device off), turn the network off and reload. Pass: the app looks as it did before this change (the catalog's charts only, no "Not saved on this device" anywhere). Fail: the words appear, or the page does not load.
+6. Sign in on https://www.musicforge.org on the smoke account that has render-on-device off, turn the network off and reload. Pass: the app looks as it did before this change (the catalog's charts only, no "Not saved on this device" anywhere). Fail: the words appear, or the page does not load.
 
 ---
 
@@ -749,7 +749,7 @@ git -C <worktree> commit -m "Docs: a PDF saved offline in the data model."
 4. Still offline on https://www.musicforge.org, find on Home the uploaded PDF that is not on the setlist. Pass: it reads "Not saved on this device" (unless you opened it in the last session) and a tap does nothing. Fail: it opens a blank viewer or shows an error.
 5. Turn the network on, open https://www.musicforge.org/settings, open Library and storage, tap Clear in Offline charts, tick "Also remove saved-offline charts", confirm. Pass: the Kept PDFs part reads "No PDFs are kept on this device." Fail: any PDF still listed.
 6. Back on the setlist at https://www.musicforge.org with the network on. Pass: the button reads "Save 5 missing" or "Save offline", not "Saved offline (5)". Fail: it still reads "Saved offline (5)".
-7. Sign in on https://www.musicforge.org as `smoke-ipad@musicforge.org` (render-on-device off) and open a setlist that holds only uploaded PDFs. Pass: Save offline is greyed out, and Settings' Offline charts shows no Kept PDFs part. Fail: the button can be tapped, or the part shows.
+7. Sign in on https://www.musicforge.org on the smoke account that has render-on-device off and open a setlist that holds only uploaded PDFs. Pass: Save offline is greyed out, and Settings' Offline charts shows no Kept PDFs part. Fail: the button can be tapped, or the part shows.
 
 ---
 
