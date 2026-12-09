@@ -9,8 +9,8 @@ export interface KeptPdfs {
   /** Where the charts on screen came from: Drive's list, the list kept on the device, or neither. */
   source: DriveListingSource;
   heads: readonly PdfHead[];
-  /** The file ids in `heads`. */
-  kept: ReadonlySet<string>;
+  /** The file ids in `heads`; null until the heads have been read, and for good if that read failed. */
+  kept: ReadonlySet<string> | null;
   /** Read the heads again (after a save or a delete) and return what was read. */
   refresh: () => Promise<readonly PdfHead[]>;
 }
@@ -49,6 +49,8 @@ export function useKeptPdfsState(source: DriveListingSource): KeptPdfs {
   }, [mirror]);
 
   const heads = mirror && state.mirror === mirror ? state.heads : NO_HEADS;
-  const kept = useMemo(() => keptFileIds(heads), [heads]);
+  // Read for this mirror: a refresh keeps it so; a new mirror starts unread again.
+  const read = mirror !== null && state.mirror === mirror;
+  const kept = useMemo(() => (read ? keptFileIds(heads) : null), [read, heads]);
   return useMemo(() => ({ source, heads, kept, refresh }), [source, heads, kept, refresh]);
 }

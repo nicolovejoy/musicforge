@@ -30,13 +30,17 @@ const f2 = row({ title: 'Missing Tune', song_id: 'drv:f2', format: 'pdf-upload',
 const score = row({ title: 'Blue Bossa', song_id: 'bb-1', format: 'standard', default_key: 'cm' });
 
 const WORDS = copy.row.notSaved;
-// The kept PDF's card loses the words once the device's PDFs are read.
-const settled = () => waitFor(() => expect(within(cardOf('Kept Tune')).queryByText(WORDS)).toBeNull());
+// The words appear only once the device's PDFs have been read.
+const settled = () => waitFor(() => expect(within(cardOf('Missing Tune')).getByText(WORDS)).toBeTruthy());
 const cardOf = (title: string) => screen.getByRole('heading', { name: title }).closest('[data-song-index]')?.firstElementChild as HTMLElement;
 
-async function mount(source: DriveListingSource, songs: SongSummary[] = [f1, f2, score]) {
+async function mount(source: DriveListingSource, songs: SongSummary[] = [f1, f2, score], gate?: Promise<void>) {
   const mirror = new InMemoryScoreMirror();
   await mirror.putPdf({ fileId: 'f1', blob: new Blob(['%PDF']), lastUsedAt: 1 });
+  if (gate) {
+    const realList = mirror.listPdfHeads.bind(mirror);
+    mirror.listPdfHeads = async () => { await gate; return realList(); };
+  }
   const onOpenSong = vi.fn(async () => true);
   render(
     <MirrorProvider mirror={mirror}>
@@ -105,5 +109,20 @@ describe('SongList: a PDF not saved on this device', () => {
     fireEvent.click(screen.getByRole('button', { name: '2 versions of Missing Tune' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(onOpenSong).not.toHaveBeenCalled();
+  });
+
+  it('no card, kept or not, says it before the device\'s PDFs have been read, and each opens', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const { onOpenSong } = await mount('kept', [f1, f2], gate);
+    expect(screen.queryByText(WORDS)).toBeNull();
+    expect(cardOf('Kept Tune').getAttribute('aria-disabled')).toBeNull();
+    expect(cardOf('Missing Tune').getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(cardOf('Kept Tune'));
+    expect(onOpenSong).toHaveBeenCalledWith(f1);
+    release();
+    await settled();
+    expect(within(cardOf('Kept Tune')).queryByText(WORDS)).toBeNull();
+    expect(cardOf('Missing Tune').getAttribute('aria-disabled')).toBe('true');
   });
 });

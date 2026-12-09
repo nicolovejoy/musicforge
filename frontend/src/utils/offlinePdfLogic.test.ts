@@ -34,6 +34,11 @@ describe('pdfRowOfflineState', () => {
     expect(pdfRowOfflineState(pdf, new Set(), 'drive')).toBe('opens');
     expect(pdfRowOfflineState(pdf, new Set(), 'none')).toBe('opens');
   });
+  it('opens until the device\'s PDFs have been read (kept is null), whatever the source', () => {
+    expect(pdfRowOfflineState(pdf, null, 'kept')).toBe('opens');
+    expect(pdfRowOfflineState(pdf, null, 'drive')).toBe('opens');
+    expect(pdfRowOfflineState(pdf, null, 'none')).toBe('opens');
+  });
   it('a song of a PDF with many songs follows the PDF file', () => {
     expect(pdfRowOfflineState({ format: 'pdf-upload', pdf_file_id: 'book' }, new Set(['book']), 'kept')).toBe('opens');
   });

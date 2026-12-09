@@ -44,7 +44,7 @@ describe('KeptPdfsProvider', () => {
   it('shares the kept file ids and the listing source', async () => {
     const out: { current: KeptPdfs | null } = { current: null };
     mount(await mirrorWith('f1'), 'kept', out);
-    await waitFor(() => expect(out.current?.kept.has('f1')).toBe(true));
+    await waitFor(() => expect(out.current?.kept?.has('f1')).toBe(true));
     expect(out.current?.source).toBe('kept');
     expect(out.current?.heads.map((h) => h.fileId)).toEqual(['f1']);
   });
@@ -53,19 +53,19 @@ describe('KeptPdfsProvider', () => {
     const out: { current: KeptPdfs | null } = { current: null };
     const mirror = await mirrorWith('f1');
     mount(mirror, 'drive', out);
-    await waitFor(() => expect(out.current?.kept.has('f1')).toBe(true));
+    await waitFor(() => expect(out.current?.kept?.has('f1')).toBe(true));
     await mirror.deletePdf('f1');
     let read: readonly unknown[] | undefined;
     await act(async () => { read = await out.current!.refresh(); });
     expect(read).toEqual([]);
-    expect(out.current?.kept.has('f1')).toBe(false);
+    expect(out.current?.kept?.has('f1')).toBe(false);
   });
 
   it('with no mirror, heads is empty and refresh resolves empty', async () => {
     const out: { current: KeptPdfs | null } = { current: null };
     mount(null, 'drive', out);
     expect(out.current?.heads).toEqual([]);
-    expect(out.current?.kept.size).toBe(0);
+    expect(out.current?.kept).toBeNull();
     let read: readonly unknown[] | undefined;
     await act(async () => { read = await out.current!.refresh(); });
     expect(read).toEqual([]);
@@ -75,7 +75,7 @@ describe('KeptPdfsProvider', () => {
     const out: { current: KeptPdfs | null } = { current: null };
     render(probeFor(out));
     expect(out.current?.source).toBe('none');
-    expect(out.current?.kept.size).toBe(0);
+    expect(out.current?.kept).toBeNull();
     expect(out.current?.heads).toEqual([]);
     await expect(out.current!.refresh()).resolves.toEqual([]);
   });
@@ -85,11 +85,11 @@ describe('KeptPdfsProvider', () => {
     const first = await mirrorWith('f1');
     const second = await mirrorWith('g1');
     const { rerenderWith } = mount(first, 'kept', out);
-    await waitFor(() => expect(out.current?.kept.has('f1')).toBe(true));
+    await waitFor(() => expect(out.current?.kept?.has('f1')).toBe(true));
     rerenderWith(second);
-    expect(out.current?.kept.has('f1')).toBe(false);
-    await waitFor(() => expect(out.current?.kept.has('g1')).toBe(true));
-    expect(out.current?.kept.has('f1')).toBe(false);
+    expect(out.current?.kept).toBeNull();
+    await waitFor(() => expect(out.current?.kept?.has('g1')).toBe(true));
+    expect(out.current?.kept?.has('f1')).toBe(false);
   });
 
   it('drops a read that answers after the mirror changed', async () => {
@@ -97,7 +97,7 @@ describe('KeptPdfsProvider', () => {
     const first = await mirrorWith('f1');
     const second = await mirrorWith('g1');
     const { rerenderWith } = mount(first, 'kept', out);
-    await waitFor(() => expect(out.current?.kept.has('f1')).toBe(true));
+    await waitFor(() => expect(out.current?.kept?.has('f1')).toBe(true));
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const realList = first.listPdfHeads.bind(first);
@@ -105,9 +105,41 @@ describe('KeptPdfsProvider', () => {
     let pending: Promise<unknown> | undefined;
     act(() => { pending = out.current!.refresh(); });
     rerenderWith(second);
-    await waitFor(() => expect(out.current?.kept.has('g1')).toBe(true));
+    await waitFor(() => expect(out.current?.kept?.has('g1')).toBe(true));
     await act(async () => { release(); await pending; });
-    expect(out.current?.kept.has('f1')).toBe(false);
-    expect(out.current?.kept.has('g1')).toBe(true);
+    expect(out.current?.kept?.has('f1')).toBe(false);
+    expect(out.current?.kept?.has('g1')).toBe(true);
+  });
+
+  it('is unread until the first read lands, and a refresh does not flip it back', async () => {
+    const out: { current: KeptPdfs | null } = { current: null };
+    const mirror = await mirrorWith('f1');
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const realList = mirror.listPdfHeads.bind(mirror);
+    mirror.listPdfHeads = async () => { await gate; return realList(); };
+    mount(mirror, 'kept', out);
+    expect(out.current?.kept).toBeNull();
+    await act(async () => { release(); await gate; });
+    await waitFor(() => expect(out.current?.kept?.has('f1')).toBe(true));
+    const slow = new Promise<void>(() => {});
+    mirror.listPdfHeads = async () => { await slow; return []; };
+    act(() => { void out.current!.refresh(); });
+    expect(out.current?.kept?.has('f1')).toBe(true);
+  });
+
+  it('a read that rejects leaves it unread, and warns once', async () => {
+    const out: { current: KeptPdfs | null } = { current: null };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const mirror = await mirrorWith('f1');
+      mirror.listPdfHeads = async () => { throw new Error('idb down'); };
+      mount(mirror, 'kept', out);
+      await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+      expect(out.current?.kept).toBeNull();
+      expect(out.current?.heads).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

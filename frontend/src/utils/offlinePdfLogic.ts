@@ -19,13 +19,15 @@ export function keptFileIds(heads: readonly Pick<PdfHead, 'fileId'>[]): Readonly
 /**
  * 'notSaved' only for an uploaded PDF with no kept copy while the list on screen is the
  * kept listing (Drive was not reachable). Scores keep their own behaviour.
+ * `kept` is null until the device's PDFs have been read (or when that read failed): a row
+ * is not called unsaved on a guess, and a tap goes to the open, which says why it failed.
  */
 export function pdfRowOfflineState(
   row: Pick<SongSummary, 'format' | 'pdf_file_id'>,
-  kept: ReadonlySet<string>,
+  kept: ReadonlySet<string> | null,
   source: DriveListingSource,
 ): 'opens' | 'notSaved' {
-  if (source !== 'kept') return 'opens';
+  if (source !== 'kept' || kept === null) return 'opens';
   if (!isUploadedPdfSong(row)) return 'opens';
   return kept.has(row.pdf_file_id as string) ? 'opens' : 'notSaved';
 }
