@@ -47,6 +47,12 @@ describe('setlistTitleActions (#756)', () => {
     expect(disabled({ ...owner, cacheableCount: 0 }, 'offline')).toBe(true);
   });
 
+  it('on an all-PDF setlist Save offline follows the count of PDF rows alone (offline PDFs)', () => {
+    // The count now includes uploaded PDFs; the logic only reads the number it is given.
+    expect(disabled({ ...owner, cacheableCount: 3 }, 'offline')).toBe(false);
+    expect(disabled({ ...owner, cacheableCount: 0 }, 'offline')).toBe(true);
+  });
+
   it('Print is disabled on an empty setlist', () => {
     expect(disabled(owner, 'print')).toBe(false);
     expect(disabled({ ...owner, itemCount: 0 }, 'print')).toBe(true);

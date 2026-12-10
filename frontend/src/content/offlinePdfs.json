@@ -16,10 +16,12 @@
     "pdfs": "{n} PDFs",
     "empty": "No PDFs are kept on this device.",
     "savedMark": "Saved offline",
-    "untitled": "A PDF no longer in your library",
+    "untitled": "Untitled PDF",
     "confirmPdfs": "and {count} kept PDFs",
     "confirmPdfOne": "and 1 kept PDF",
     "confirmOnlyPdfs": "{count} kept PDFs",
-    "confirmOnlyPdfOne": "1 kept PDF"
+    "confirmOnlyPdfOne": "1 kept PDF",
+    "confirmStaysOne": "1 saved-offline PDF stays.",
+    "confirmStays": "{count} saved-offline PDFs stay."
   }
 }

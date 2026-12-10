@@ -7,6 +7,8 @@ import { type Instrument, type SongSummary } from '@/types/catalog';
 import { routeRow, type RowRoute, type StandInContext } from './setlistRowLogic';
 import type { ServiceWorkerStatus } from '@/services/serviceWorkerStatus';
 import { mergeRenderParams, TWO_LEVEL_PARAM_NAMES, type RenderParams } from '@/utils/chartLayout';
+import { pdfRowSaved, type PdfRowRef } from '@/utils/offlinePdfLogic';
+import type { PdfHead } from '@/storage/scoreMirrorLogic';
 
 export interface IndexedItem {
   item: SetlistItem;
@@ -299,11 +301,15 @@ export function selectCacheEvictions(
 
 /**
  * Original indices of the items that need a PDF pre-cached: every non-break
- * song EXCEPT barstock charts and uploaded PDFs. Barstock renders client-side
- * from Firestore / catalog data — it has no PDF, so it's excluded from the
- * "n of m" count and the caching loop. An uploaded PDF (#drv, slice 1 of
- * docs/user-held-data.md) already lives in the user's own storage — there is
- * nothing to generate or backend-cache. A Drive-held LilyPond chart is excluded
+ * song EXCEPT barstock charts and, unless the account keeps PDFs, uploaded PDFs.
+ * Barstock renders client-side from Firestore / catalog data — it has no PDF, so
+ * it's excluded from the "n of m" count and the caching loop. An uploaded PDF
+ * (#drv, slice 1 of docs/user-held-data.md) lives in the user's own storage —
+ * there is nothing to generate or backend-cache — but when the account keeps PDFs
+ * on the device (`ctx.keepsPdfs`, Save offline for uploaded PDFs) a `pdf` route
+ * is counted, and its copy is held in the device's PDF store, not in this cache
+ * (see ExpectedCacheEntry.pdf). Without `keepsPdfs` it is excluded as before.
+ * A Drive-held LilyPond chart is excluded
  * too: the setlist does open it, but by rendering it on demand through the
  * render route, which keeps nothing to pre-cache or hold offline. Songs missing from the catalog are
  * still included (they fall back to the standard PDF render path in the viewer).
@@ -319,20 +325,24 @@ export function selectCacheEvictions(
  * `ctx` is the row open's own routing context: `driveListed`, so a row the
  * prefetch refuses while the Drive list loads is not counted, and `standIn`
  * (chart import Phase 3, Part B), the reader's own chart of the song for a row
- * they do not hold, so Save offline keeps what the row opens.
+ * they do not hold, so Save offline keeps what the row opens. A `not-held` PDF
+ * line is a `refuse` route and is never counted; a stand-in PDF line is a `pdf`
+ * route and is counted with `keepsPdfs`.
  */
 export function selectCacheableSongIndices(
   items: SetlistItem[],
   catalog: SongSummary[],
   engravesHere?: (entry: SongSummary) => boolean,
-  ctx: { driveListed?: boolean; standIn?: StandInContext } = {},
+  ctx: { driveListed?: boolean; standIn?: StandInContext; keepsPdfs?: boolean } = {},
 ): number[] {
   return getSongItems(items)
     // The generate route has a PDF to pre-cache: a hosted LilyPond chart, or a
     // row whose title the catalog does not know (the PDF path by title).
     .filter(({ item }) => {
       const route = routeRow(item, catalog, undefined, ctx);
-      return route.route === 'generate' || (route.route === 'render' && engravesHere?.(route.entry) === true);
+      return route.route === 'generate'
+        || (route.route === 'render' && engravesHere?.(route.entry) === true)
+        || (route.route === 'pdf' && ctx.keepsPdfs === true);
     })
     .map(({ index }) => index);
 }
@@ -435,21 +445,25 @@ export function offlineRetryIndices(s: OfflineCacheState, allCacheable: number[]
 export interface ExpectedCacheEntry {
   index: number;
   title: string;
-  /** `pdfCacheRequestKey(itemFetchSignature(...))` — a path, not a full URL. */
+  /** `pdfCacheRequestKey(itemFetchSignature(...))` — a path, not a full URL. '' for an entry with `pdf`. */
   key: string;
+  /** An uploaded PDF, kept in the device's PDF store rather than the Cache API: judged by the heads, not the keys. */
+  pdf?: PdfRowRef;
 }
 
 /**
  * Compare what the setlist expects against what the Cache API actually holds.
  * `presentKeys` are cache-key paths (the storage layer strips origin off
- * `Request.url` before handing them over).
+ * `Request.url` before handing them over). An entry with `pdf` is present when
+ * `pdfRowSaved` finds it among `heads`.
  */
 export function summarizeOfflineCache(
   expected: ExpectedCacheEntry[],
   presentKeys: Set<string>,
+  heads: readonly PdfHead[] = [],
 ): OfflineCacheState {
   const misses = expected
-    .filter(e => !presentKeys.has(e.key))
+    .filter(e => !(e.pdf ? pdfRowSaved(e.pdf, heads) : presentKeys.has(e.key)))
     .map(({ index, title }) => ({ index, title }));
   return {
     status: misses.length === 0 ? 'saved' : 'partial',

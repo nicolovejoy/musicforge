@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import type { PdfHead } from '@/storage/scoreMirrorLogic';
 import {
   CONNECT_STORAGE_TEXT,
+  hasPdfLine,
   keptFileIds,
+  keptPdfTitleOf,
+  keptSizeBytes,
   pdfRowOfflineState,
+  pdfRowRef,
+  pdfRowSaved,
+  pdfSaveTargets,
+  samePdfHeads,
   uploadedPdfOpenFailureText,
 } from './offlinePdfLogic';
 
@@ -49,5 +57,96 @@ describe('pdfRowOfflineState', () => {
   });
   it('a kept copy of another version still opens (it shows as last saved)', () => {
     expect(pdfRowOfflineState(pdf, keptFileIds([{ fileId: 'f1' }]), 'kept')).toBe('opens');
+  });
+});
+
+const MB = 1024 * 1024;
+const head = (fileId: string, over: Partial<PdfHead> = {}): PdfHead => ({ fileId, bytes: 1, lastUsedAt: 1, ...over });
+
+describe('pdfRowRef', () => {
+  it('names the file, and the version when the row has one', () => {
+    expect(pdfRowRef({ pdf_file_id: 'f1', chart_sha256: 'h1' })).toEqual({ fileId: 'f1', version: 'h1' });
+    expect(pdfRowRef({ pdf_file_id: 'f1' })).toEqual({ fileId: 'f1' });
+  });
+  it('is null for a row with no file id', () => {
+    expect(pdfRowRef({})).toBeNull();
+    expect(pdfRowRef({ pdf_file_id: null })).toBeNull();
+    expect(pdfRowRef({ pdf_file_id: '' })).toBeNull();
+  });
+});
+
+describe('pdfRowSaved', () => {
+  it('needs a head of the file that was saved (has pinnedAt)', () => {
+    expect(pdfRowSaved({ fileId: 'f1' }, [head('f1', { pinnedAt: 5 })])).toBe(true);
+    expect(pdfRowSaved({ fileId: 'f1' }, [head('f1')])).toBe(false);
+    expect(pdfRowSaved({ fileId: 'f1' }, [head('f2', { pinnedAt: 5 })])).toBe(false);
+    expect(pdfRowSaved({ fileId: 'f1' }, [])).toBe(false);
+  });
+  it('a row that names a version needs that version; a row with none takes any saved copy', () => {
+    const saved = [head('f1', { pinnedAt: 5, version: 'old' })];
+    expect(pdfRowSaved({ fileId: 'f1', version: 'new' }, saved)).toBe(false);
+    expect(pdfRowSaved({ fileId: 'f1', version: 'old' }, saved)).toBe(true);
+    expect(pdfRowSaved({ fileId: 'f1' }, saved)).toBe(true);
+  });
+});
+
+describe('pdfSaveTargets', () => {
+  it('groups the songs of one collection into one target, in first-seen order', () => {
+    const rows = [
+      { fileId: 'a', title: 'one' },
+      { fileId: 'coll', title: 'two' },
+      { fileId: 'coll', title: 'three' },
+      { fileId: 'b', title: 'four' },
+    ];
+    expect(pdfSaveTargets(rows)).toEqual([
+      { fileId: 'a', rows: [rows[0]] },
+      { fileId: 'coll', rows: [rows[1], rows[2]] },
+      { fileId: 'b', rows: [rows[3]] },
+    ]);
+  });
+  it('is empty for no rows', () => expect(pdfSaveTargets([])).toEqual([]));
+});
+
+describe('keptSizeBytes', () => {
+  it('counts a collection once however many of its songs are rows, plus a single PDF', () => {
+    const rows = [{ fileId: 'coll' }, { fileId: 'coll' }, { fileId: 'solo' }];
+    const heads = [head('coll', { pinnedAt: 1, bytes: 10 * MB }), head('solo', { pinnedAt: 1, bytes: 2 * MB })];
+    expect(keptSizeBytes(rows, heads)).toBe(12 * MB);
+  });
+  it('an unsaved head counts nothing, nor does a file no row names', () => {
+    const rows = [{ fileId: 'coll' }];
+    expect(keptSizeBytes(rows, [head('coll', { bytes: 10 * MB })])).toBe(0);
+    expect(keptSizeBytes(rows, [head('other', { pinnedAt: 1, bytes: 10 * MB })])).toBe(0);
+  });
+});
+
+describe('keptPdfTitleOf', () => {
+  it('is the collection\'s title for a song of a PDF with many songs, else the song\'s', () => {
+    expect(keptPdfTitleOf({ title: 'Second Song', collection_title: 'Gig Book' })).toBe('Gig Book');
+    expect(keptPdfTitleOf({ title: 'Solo' })).toBe('Solo');
+  });
+});
+
+describe('hasPdfLine', () => {
+  it('is true only when an expected entry names a PDF', () => {
+    expect(hasPdfLine([])).toBe(false);
+    expect(hasPdfLine([{}, {}])).toBe(false);
+    expect(hasPdfLine([{}, { pdf: { fileId: 'f1' } }])).toBe(true);
+  });
+});
+
+describe('samePdfHeads', () => {
+  const head: PdfHead = { fileId: 'f1', version: 'v', bytes: 3, lastUsedAt: 1, pinnedAt: 2, title: 'T' };
+  it('is true for the same list read twice', () => {
+    expect(samePdfHeads([head], [{ ...head }])).toBe(true);
+    expect(samePdfHeads([], [])).toBe(true);
+  });
+  it('is false when any field, the order or the length differs', () => {
+    for (const change of [{ fileId: 'f2' }, { version: 'w' }, { bytes: 4 }, { lastUsedAt: 9 }, { pinnedAt: undefined }, { title: 'U' }]) {
+      expect(samePdfHeads([head], [{ ...head, ...change }])).toBe(false);
+    }
+    const other = { ...head, fileId: 'f2' };
+    expect(samePdfHeads([head, other], [other, head])).toBe(false);
+    expect(samePdfHeads([head], [head, other])).toBe(false);
   });
 });
