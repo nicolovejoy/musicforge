@@ -233,3 +233,6 @@ block in CLAUDE.md; agenda outcomes from Eric calls land here too.
 - 2026-12-09 (Nico, in session, as built): uploaded PDFs offline: once Drive has listed in a session, a later token failure keeps that session's list; the kept listing is not swapped in.
 - 2026-12-09 (Nico, in session, as built): uploaded PDFs offline: a Home card whose preferred version is a PDF not saved on this device is disabled; its versions button still opens the chooser.
 - 2026-12-09 (Nico, in session): uploaded PDFs offline: the reconnect stripe's second sentence ("Your Drive charts and drafts are hidden until then") is dropped, in its own PR.
+- 2026-12-09 (Nico, in session, as recommended): uploaded PDFs offline: a kept PDF with no title reads "Untitled PDF" in Settings, in place of "A PDF no longer in your library".
+- 2026-12-09 (Nico, in session, as recommended): uploaded PDFs offline: the Clear confirm names the saved-offline PDFs that stay, as its own sentence after the charts sentence ("1 saved-offline PDF stays.", "3 saved-offline PDFs stay."); nothing is added when none stay or the count could not be read.
+- 2026-12-09 (Nico, in session, as recommended): uploaded PDFs offline: the Offline charts panel's opening sentence names PDFs for every account, including one with render on device off, which keeps none.
