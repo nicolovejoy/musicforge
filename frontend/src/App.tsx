@@ -86,6 +86,7 @@ import { useSetlists } from './contexts/SetlistContext';
 import { setlistItemsOfCollection } from './utils/collectionSetlistLogic';
 import type { StoredCollection } from './storage/driveTypes';
 import { useScoreMirror } from './contexts/MirrorContext';
+import { KeptPdfsProvider } from './contexts/KeptPdfsContext';
 import { useIncludeStamp, useReleaseSeed } from './hooks/useIncludeFill';
 import { useDeviceLibrary } from './hooks/useDeviceLibrary';
 import { libraryIncludeVersionOf } from './utils/deviceLibraryLogic';
@@ -310,7 +311,7 @@ function App() {
   const {
     catalog, hostedRows, availableLetters, providers,
     status: catalogStatus, retry: retryCatalog, retrying: catalogRetrying,
-    driveListError, retryDrive, driveListed, mirrorSyncs,
+    driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs,
   } = useCatalog(instrument, { seedMirror });
   // LilyPond scores a sync fetched take the release's Include set (only those are read, #916).
   useIncludeStamp(mirrorSyncs);
@@ -1037,7 +1038,9 @@ function App() {
     // switch, else the render route, Task 2.10).
     if (isDriveLilypondSong(pick)) {
       const store = storage.store;
-      if (!store) {
+      // No store but the mirror up (the kept listing): the mirror's Core only,
+      // as in useSongViewer's open; Drive's read rejects with the connect sentence.
+      if (!store && !scoreMirror) {
         console.error('Spin picked a Drive-held LilyPond chart but storage is not connected');
         if (spinGenRef.current === gen) setSpinOverlay(null);
         spinActiveRef.current = false;
@@ -1047,7 +1050,10 @@ function App() {
       try {
         const built = await openLilypondChartAction(
           pick,
-          { getChartText: (id) => store.getChartText(id), renderChart, mirroredCore: mirroredCoreText, catalog },
+          {
+            getChartText: (id) => (store ? store.getChartText(id) : Promise.reject(new Error('Connect your storage to open this chart.'))),
+            renderChart, mirroredCore: mirroredCoreText, catalog,
+          },
           { concertKey: null, octaveOffset: 0, instrument },
           spinSource,
         );
@@ -1447,6 +1453,7 @@ function App() {
   };
 
   return (
+    <KeptPdfsProvider source={driveListingSource}>
     <div className="min-h-full bg-ground text-ink-strong">
       {/* Rendered only once every guard above has passed — auth loaded, user
           signed in, profile + instrument present — so this mounts exactly
@@ -2032,6 +2039,7 @@ function App() {
         pathname: location.pathname,
       }) && <FeedbackLauncher offsetClass={feedbackLauncherOffsetClass(location.pathname)} />}
     </div>
+    </KeptPdfsProvider>
   );
 }
 

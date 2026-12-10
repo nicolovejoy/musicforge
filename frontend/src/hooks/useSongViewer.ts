@@ -65,12 +65,12 @@ import {
  */
 export async function openUploadedPdfAction(
   song: SongSummary,
-  getPdfBlob: (id: string) => Promise<Blob>,
+  getPdfBlob: (id: string) => Promise<{ blob: Blob; lastSaved: boolean }>,
   source: OpenSource,
   catalogIndex?: number,
   catalogTotal?: number,
 ): Promise<Extract<SongViewerAction, { type: 'OPEN_PDF' }>> {
-  const blob = await getPdfBlob(song.pdf_file_id!);
+  const { blob, lastSaved } = await getPdfBlob(song.pdf_file_id!);
   const pdfUrl = URL.createObjectURL(blob);
   const metadata: PdfMetadata = {
     songTitle: song.title,
@@ -87,6 +87,8 @@ export async function openUploadedPdfAction(
     ...(isCollectionEntry(song) && song.collection_entry_id
       ? { collectionId: song.collection_id!, collectionEntryId: song.collection_entry_id }
       : {}),
+    // The kept copy of another version than the row names (ruling 6): the viewer says so.
+    ...(lastSaved ? { shownAsLastSaved: true } : {}),
   };
   return {
     type: 'OPEN_PDF',
@@ -421,7 +423,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
 
   // Drive-backed chart store, for opening uploaded PDFs (#drv, slice 1 of
   // docs/user-held-data.md). `null` while storage isn't connected.
-  const { store, mutate } = useStorage();
+  const { store, mutate, status: storageStatus } = useStorage();
   // The device's kept copies of uploaded PDFs (Decision 9). null while the
   // render switch is off.
   const mirror = useScoreMirror();
@@ -445,6 +447,8 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
 
   const storeRef = useRef(store);
   useLayoutEffect(() => { storeRef.current = store; }, [store]);
+  const storageStatusRef = useRef(storageStatus);
+  useLayoutEffect(() => { storageStatusRef.current = storageStatus; }, [storageStatus]);
   const mutateRef = useRef(mutate);
   useLayoutEffect(() => { mutateRef.current = mutate; }, [mutate]);
 
@@ -487,16 +491,29 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
 
   // The one read of an uploaded PDF's bytes, at every open site: Drive first,
   // the kept copy when Drive cannot be reached (Decision 9). `version` is the
-  // row's chart_sha256.
+  // row's chart_sha256. With no copy it rejects with the words for the failure
+  // (UploadedPdfNotKeptError), which every open site reports through onOpenError.
   const readPdfBlob = useCallback((fileId: string, version?: string) =>
-    readUploadedPdfBlob({ fileId, version }, { store: storeRef.current, mirror: mirrorRef.current, recordSha256 }), [recordSha256]);
+    readUploadedPdfBlob({ fileId, version }, {
+      store: storeRef.current, mirror: mirrorRef.current, recordSha256, storageStatus: storageStatusRef.current,
+    }), [recordSha256]);
 
   // Drive-held LilyPond (Task 10): the storage read and renderChart (the
   // mirror's Core first on the render switch, Task 2.10), bound to the
-  // connected store. null while storage isn't connected.
+  // connected store. With no store but the mirror up (the kept listing), the
+  // mirror's Core only, as SetlistViewer's prefetch does: Drive's read rejects
+  // with the connect sentence and no key is recorded. null with neither.
   const lilypondDeps = useCallback((): LilypondChartDeps | null => {
     const s = storeRef.current;
-    if (!s) return null;
+    if (!s) {
+      if (!mirrorRef.current) return null;
+      return {
+        getChartText: () => Promise.reject(new Error('Connect your storage to open this chart.')),
+        renderChart,
+        mirroredCore: mirroredCoreText,
+        catalog: catalogRef.current,
+      };
+    }
     return {
       getChartText: (id) => s.getChartText(id),
       renderChart,
@@ -601,7 +618,6 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
   // report the same way.
   const readUploadedPdf = useCallback(async (song: SongSummary, opts?: { report?: boolean }): Promise<{ pdfUrl: string; metadata: PdfMetadata }> => {
     try {
-      if (!storeRef.current && !mirrorRef.current) throw new Error('Connect your storage to open this chart.');
       const built = await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined), { from: 'catalog', catalogIndex: 0 });
       return { pdfUrl: built.pdfUrl, metadata: built.metadata };
     } catch (error) {
@@ -889,12 +905,12 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     }
 
     if (isUploadedPdfSong(song)) {
-      if (!storeRef.current && !mirrorRef.current) { console.error('Uploaded chart but storage is not connected'); return; }
       dispatchAction({ type: 'ROUTE_LOADING_START' });
       try {
         dispatchAction(await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined), source, songIndex, cat.length));
       } catch (error) {
         console.error('Failed to open uploaded chart:', error);
+        onOpenErrorRef.current?.(errorMessage(error));
         dispatchAction({ type: 'ROUTE_LOADING_END' });
       }
       return;
@@ -971,7 +987,6 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     }
 
     if (catalogEntry && isUploadedPdfSong(catalogEntry)) {
-      if (!storeRef.current && !mirrorRef.current) { console.error('Uploaded chart but storage is not connected'); return; }
       const catalogIndex = cat.indexOf(catalogEntry);
       dispatchAction({ type: 'ROUTE_LOADING_START' });
       try {
@@ -981,6 +996,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         ));
       } catch (error) {
         console.error('Failed to open uploaded chart:', error);
+        onOpenErrorRef.current?.(errorMessage(error));
         dispatchAction({ type: 'ROUTE_LOADING_END' });
       }
       return;
@@ -1071,11 +1087,6 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     }
 
     if (isUploadedPdfSong(catalogEntry)) {
-      if (!storeRef.current && !mirrorRef.current) {
-        console.error('Uploaded chart but storage is not connected');
-        dispatchAction({ type: 'ROUTE_LOADING_END' });
-        return;
-      }
       const catalogIndex = cat.indexOf(catalogEntry);
       try {
         dispatchAction(await openUploadedPdfAction(
@@ -1084,6 +1095,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         ));
       } catch (error) {
         console.error('Failed to open uploaded chart from route:', error);
+        onOpenErrorRef.current?.(errorMessage(error));
         dispatchAction({ type: 'ROUTE_LOADING_END' });
         navigate(CATALOG_ADDRESS, { replace: true });
       }
@@ -1339,7 +1351,6 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     }
 
     if (isUploadedPdfSong(song)) {
-      if (!storeRef.current && !mirrorRef.current) { console.error('Uploaded chart but storage is not connected'); return false; }
       beginOpen();
       try {
         // No transposition or key choice for an uploaded PDF (#drv) — the
@@ -1352,6 +1363,8 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         return true;
       } catch (error) {
         console.error('Failed to open uploaded chart:', error);
+        // A swap the person has already left says nothing.
+        if (!swap || swap.stillWanted()) onOpenErrorRef.current?.(errorMessage(error));
         failOpen();
         return false;
       } finally {
@@ -1446,7 +1459,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       const fileId = catalogEntry?.pdf_file_id ?? driveFileIdOf(metadata.songID) ?? undefined;
       if (!fileId) return;
       try {
-        const blob = await readPdfBlob(fileId, catalogEntry?.chart_sha256 ?? undefined);
+        const { blob } = await readPdfBlob(fileId, catalogEntry?.chart_sha256 ?? undefined);
         const pdfUrl = URL.createObjectURL(blob);
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
       } catch (error) {
@@ -1626,7 +1639,6 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     }
 
     if (isUploadedPdfSong(song)) {
-      if (!storeRef.current && !mirrorRef.current) { console.error('Uploaded chart but storage is not connected'); return; }
       dispatchAction({ type: 'CATALOG_NAV_START' });
       try {
         const built = await openUploadedPdfAction(song, (id) => readPdfBlob(id, song.chart_sha256 ?? undefined), { from: 'catalog', catalogIndex: newIndex }, newIndex, cat.length);
@@ -1639,8 +1651,9 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         });
       } catch (error) {
         console.error('Failed to navigate to uploaded chart:', error);
+        onOpenErrorRef.current?.(errorMessage(error));
         // Clear transition state on error
-        dispatchAction({ type: 'ROUTE_LOADING_END' });
+        dispatchAction({ type: 'CATALOG_NAV_FAILED' });
       }
       return;
     }
@@ -1657,7 +1670,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
           catalogTotal: cat.length,
         });
       } catch {
-        dispatchAction({ type: 'ROUTE_LOADING_END' });
+        dispatchAction({ type: 'CATALOG_NAV_FAILED' });
       }
       return;
     }
@@ -1681,7 +1694,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     } catch (error) {
       console.error('Failed to navigate catalog:', error);
       // Clear transition state on error
-      dispatchAction({ type: 'ROUTE_LOADING_END' });
+      dispatchAction({ type: 'CATALOG_NAV_FAILED' });
     }
   }, [dispatchAction, buildMetadata, buildLilypondOpen, readPdfBlob]);
 

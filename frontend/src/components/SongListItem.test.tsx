@@ -4,6 +4,9 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { SongListItem } from './SongListItem';
 import type { Instrument, SongSummary } from '@/types/catalog';
 
+// The kept-PDFs context reaches AuthContext, which reaches src/firebase.ts: neither is under test.
+vi.mock('@/firebase', () => ({ db: { __db: true } }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/contexts/UserProfileContext', () => ({
   useUserProfile: () => ({
     getPreferredKey: (_ref: unknown, defaultKey: string) => defaultKey,

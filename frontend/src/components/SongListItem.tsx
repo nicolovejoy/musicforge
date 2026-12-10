@@ -4,6 +4,9 @@ import { useUserProfile } from '@/contexts/UserProfileContext';
 import { displayKeyWithMode, pdfRowKeyLabel } from './songListItemLogic';
 import copy from '@/content/songVersions.json';
 import { versionsLabel } from '@/utils/songVersionsLogic';
+import offlineCopy from '@/content/offlinePdfs.json';
+import { useKeptPdfs } from '@/contexts/KeptPdfsContext';
+import { pdfRowOfflineState } from '@/utils/offlinePdfLogic';
 
 interface SongListItemProps {
   song: SongSummary;
@@ -37,7 +40,12 @@ export function SongListItem({ song, instrument, onOpenSong, isHighlighted, card
 
   const pdfKeyLabel = isUploadedPdfSong(song) ? pdfRowKeyLabel(song) : null;
 
+  // Listed from the device because Drive could not list: a PDF with no kept copy cannot open.
+  const { kept, source } = useKeptPdfs();
+  const notSaved = pdfRowOfflineState(song, kept, source) === 'notSaved';
+
   const handleCardClick = () => {
+    if (notSaved) return;
     onOpenSong(song);
   };
 
@@ -57,7 +65,8 @@ export function SongListItem({ song, instrument, onOpenSong, isHighlighted, card
       ref={cardRef}
       onClick={handleCardClick}
       data-highlighted={isHighlighted || undefined}
-      className={`w-full px-4 py-3 rounded-none border-2 cursor-pointer transition-all ${
+      aria-disabled={notSaved || undefined}
+      className={`w-full px-4 py-3 rounded-none border-2 ${notSaved ? 'cursor-default' : 'cursor-pointer'} transition-all ${
         isHighlighted ? 'bg-surface-raised border-forge-500/60' : 'bg-surface border-line hover:border-line-strong'
       }`}
     >
@@ -84,7 +93,7 @@ export function SongListItem({ song, instrument, onOpenSong, isHighlighted, card
 
         {/* Key badges */}
         {isUploadedPdfSong(song) ? (
-          pdfKeyLabel && <span className="shrink-0 text-sm text-ink-muted">{pdfKeyLabel}</span>
+          (notSaved || pdfKeyLabel) && <span className="shrink-0 text-sm text-ink-muted">{notSaved ? offlineCopy.row.notSaved : pdfKeyLabel}</span>
         ) : (
           <div className="flex items-center gap-1.5 shrink-0 text-sm">
             <button

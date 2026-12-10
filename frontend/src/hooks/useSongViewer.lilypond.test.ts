@@ -9,6 +9,7 @@
 // useSongViewer.openBrowseSong.test.tsx (re-render on a key change).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 
 // useSongViewer reads the score mirror's context, whose module imports AuthContext
 // and so the real Firebase `auth` (memory ci-frontend-firebase-env-trap).
@@ -26,6 +27,7 @@ vi.mock('@/engine/lilypond/measureCrop', () => ({ measureCrop: vi.fn(async () =>
 import { api } from '@/services/api';
 import { createChartRenderer, installChartRenderer, type ChartRendererDeps } from '@/services/renderChart';
 import { InMemoryScoreMirror } from '@/storage/scoreMirror';
+import { MirrorProvider } from '@/contexts/MirrorContext';
 import { driveGatingVocabulary, openLilypondChartAction, useSongViewer, type LilypondChartDeps } from './useSongViewer';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import { ALWAYS_ALLOWED_PARAMS } from '@/utils/paramGate';
@@ -542,12 +544,15 @@ describe('useSongViewer with a Drive-held lilypond chart', () => {
     it('false for an uploaded PDF when storage is not connected', async () => {
       h.store = null;
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const { result } = renderHook(() => useHarness([uploadedPdf]));
+      const onOpenError = vi.fn();
+      const { result } = renderHook(() => useHarness([uploadedPdf], onOpenError));
       let opened: boolean | void = undefined;
       await act(async () => { opened = await result.current.openBrowseSong(uploadedPdf); });
       expect(opened).toBe(false);
       expect(result.current.viewer).toBeNull();
-      expect(error).toHaveBeenCalledWith('Uploaded chart but storage is not connected');
+      // The reader answers (no store, no copy, online in jsdom), and the open says why.
+      expect(error).toHaveBeenCalledWith('Failed to open uploaded chart:', expect.any(Error));
+      expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
     });
   });
 
@@ -775,5 +780,59 @@ describe('the first open of a Drive chart goes through renderChart (render on de
     expect(compile).not.toHaveBeenCalled();
     expect(notifyOnce).toHaveBeenCalledTimes(1);
     expect(result.current.viewer?.kind).toBe('pdf');
+  });
+
+  // The kept listing (Drive cannot list, no store): a Drive LilyPond row that
+  // replaced its hosted twin engraves on the device when the mirror holds its
+  // score and Include set (spec), the way SetlistViewer's prefetch already does.
+  describe('with no store and the mirror up (the kept listing)', () => {
+    function withMirror(mirror: InMemoryScoreMirror) {
+      return ({ children }: { children: ReactNode }) => createElement(MirrorProvider, { mirror, children });
+    }
+
+    it('a row whose score the mirror holds opens from the device, with no error reported', async () => {
+      h.store = null;
+      const { mirror, compile } = await install(true);
+      const onOpenError = vi.fn();
+      const onOpenNotice = vi.fn();
+      const { result } = renderHook(() => useHarness([lilySong], onOpenError, onOpenNotice), { wrapper: withMirror(mirror) });
+      await act(async () => { await result.current.openFromCatalog(0); });
+
+      expect(onOpenError).not.toHaveBeenCalled();
+      expect(onOpenNotice).not.toHaveBeenCalled();
+      expect(compile).toHaveBeenCalledTimes(1);
+      expect(mockRender).not.toHaveBeenCalled();
+      const viewer = result.current.viewer;
+      if (viewer?.kind !== 'pdf') throw new Error('expected pdf viewer');
+      expect(viewer.metadata).toMatchObject({ key: 'ef', driveLilypond: true, engravedHere: true });
+    });
+
+    it('a kept Drive row that replaced its hosted twin (Drive wins) opens from the mirror too', async () => {
+      h.store = null;
+      const { mirror, compile } = await install(true);
+      const won = { ...lilySong, hosted_twin: { song_id: '2024-01-01T00:00:00.000000Z', title: 'Body and Soul' } } as SongSummary;
+      const onOpenError = vi.fn();
+      const { result } = renderHook(() => useHarness([won], onOpenError), { wrapper: withMirror(mirror) });
+      await act(async () => { await result.current.openFromCatalog(0); });
+
+      expect(onOpenError).not.toHaveBeenCalled();
+      expect(compile).toHaveBeenCalledTimes(1);
+      expect(mockGen).not.toHaveBeenCalled();
+      expect(result.current.viewer?.kind).toBe('pdf');
+    });
+
+    it('a row the mirror does not hold reports the connect sentence, as today', async () => {
+      h.store = null;
+      const { mirror, compile } = await install(true, false);
+      const onOpenError = vi.fn();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { result } = renderHook(() => useHarness([lilySong], onOpenError), { wrapper: withMirror(mirror) });
+      await act(async () => { await result.current.openFromCatalog(0); });
+
+      expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+      expect(compile).not.toHaveBeenCalled();
+      expect(mockRender).not.toHaveBeenCalled();
+      expect(result.current.viewer).toBeNull();
+    });
   });
 });

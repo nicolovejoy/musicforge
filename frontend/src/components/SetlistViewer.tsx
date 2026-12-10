@@ -44,7 +44,7 @@ import { usePublisher } from '@/hooks/usePublisher';
 import { allowedParamsForSong } from '@/utils/paramGate';
 import { personalRenderParamsFrom } from '@/utils/personalRenderParams';
 import { buildInitialStatus, buildBatches, computePrefetchWindow, itemFetchSignature, withItemTempo, rowChartVersion, pdfCacheRequestKey, selectCacheableSongIndices, isWindowPrefetchable, offlineCacheLabel, offlineCacheIsSaved, offlineCacheDetail, offlineUnavailableNotice, offlineRetryIndices, summarizeOfflineCache, IDLE_OFFLINE_STATE, type OfflineCacheState, type ExpectedCacheEntry, type ChartProviders } from './setlistPrefetch';
-import { reconcileRowKey, routeRow, rowKeyLabel, rowSpins, standInOf, type RowKeyEntry, type StandInContext } from './setlistRowLogic';
+import { reconcileRowKey, routeNotSaved, routeRow, rowKeyLabel, rowSpins, standInOf, type RowKeyEntry, type StandInContext } from './setlistRowLogic';
 import { usePreferredVersion } from '@/hooks/usePreferredVersion';
 import { standInRowLine, standInRowOpenKey, type StandIn } from '@/utils/standInLogic';
 import { getServiceWorkerStatus, subscribeServiceWorkerStatus } from '@/services/serviceWorkerStatus';
@@ -81,6 +81,8 @@ import { useViewportWidth } from '@/hooks/useViewportWidth';
 import { setlistTitleActions, setlistTitleActionsLayout, type SetlistTitleActionId } from './setlistTitleActionsLogic';
 import { readerName, sharedByLine } from './sharedByLogic';
 import { driveWaitLine } from '@/storage/driveReconnectLogic';
+import { useKeptPdfs } from '@/contexts/KeptPdfsContext';
+import offlineCopy from '@/content/offlinePdfs.json';
 import { SetlistActionsMenu, SETLIST_ACTIONS_MENU_ROW } from './SetlistActionsMenu';
 
 // localStorage marker recording that the user ASKED for this setlist offline.
@@ -450,6 +452,8 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
   // prefetch and Save offline agree. Undefined until the library is ready
   // (`standInReady`): no row stands in before then.
   const { pick, uid: readerUid, publisher: readerPublisher } = usePreferredVersion(instrument);
+  // On the kept listing a PDF line with no copy on this device cannot open: the row says so, and no open path takes it.
+  const { kept, source: listingSource } = useKeptPdfs();
   const standIn = useMemo<StandInContext | undefined>(
     () => (standInReady ? { pick, uid: readerUid, publisher: readerPublisher } : undefined),
     [standInReady, pick, readerUid, readerPublisher],
@@ -1121,6 +1125,8 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     // shared setlist), or one whose list has not come back yet: the row says
     // "Not in your library" or nothing; a tap is a no-op either way.
     if (route.route === 'refuse' && (route.reason === 'not-held' || route.reason === 'unlisted')) return;
+    // A PDF line with no copy on this device (the kept listing): the row says so, and a tap, next/prev and the keyboard stop here.
+    if (routeNotSaved(route, kept, listingSource)) return;
     // The item's own chart options and lyrics language. A setlist open always
     // declares them (`{}` when the item has none) so the viewer's rendition is
     // the item's, never stale hydration or defaults (#964). The render route
@@ -1405,7 +1411,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
       // hit never set the mark, so it does not clear another row's.
       if (loadingShown && mountedRef.current) setLoading(null);
     }
-  }, [items, instrument, catalog, providers, onOpenPdfUrl, onOpenBarstock, onSetlistNav, buildSetlistNav, effectiveItemKey, onRenderLilypond, onOpenUploadedPdf, driveListed, standIn]);
+  }, [items, instrument, catalog, providers, onOpenPdfUrl, onOpenBarstock, onSetlistNav, buildSetlistNav, effectiveItemKey, onRenderLilypond, onOpenUploadedPdf, driveListed, standIn, kept, listingSource]);
 
   // Keep the prev/next closures inside buildSetlistNav pointing at the latest
   // loadSong (which follows items/instrument/catalog identity).
@@ -1424,6 +1430,8 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
       // chart that is not on this shelf is out.
       const route = routeRow(item, catalog, { barstock: !!onOpenBarstock, render: !!onRenderLilypond, pdf: !!onOpenUploadedPdf }, { driveListed, standIn });
       if (!rowSpins(route) || route.route === 'missing' || route.route === 'refuse' || !route.entry) return false;
+      // A PDF line with no copy on this device cannot open: Spin never offers it.
+      if (routeNotSaved(route, kept, listingSource)) return false;
       return !allowed || allowed.has(route.entry.title);
     });
     if (eligible.length === 0) return null;
@@ -1447,7 +1455,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
         if (currentIndex >= 0) await loadSongRef.current(currentIndex, canContinue);
       },
     };
-  }, [orderedSongIndices, items, catalog, setlist.id, onOpenBarstock, onRenderLilypond, onOpenUploadedPdf, driveListed, standIn]);
+  }, [orderedSongIndices, items, catalog, setlist.id, onOpenBarstock, onRenderLilypond, onOpenUploadedPdf, driveListed, standIn, kept, listingSource]);
 
   useEffect(() => {
     if (!onRegisterSpinHandler) return;
@@ -2101,11 +2109,13 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
                 // The tap's own openers, so the row never names a stand-in
                 // that a tap would not open.
                 const rowRoute = routeRow(item, catalog, { barstock: !!onOpenBarstock, render: !!onRenderLilypond, pdf: !!onOpenUploadedPdf }, { driveListed, standIn });
-                const rowNotHere = rowRoute.route === 'missing' || (rowRoute.route === 'refuse' && rowRoute.reason === 'not-held');
+                // A PDF line with no copy on this device (the kept listing) is as inert as one not in the library.
+                const rowNotSaved = routeNotSaved(rowRoute, kept, listingSource);
+                const rowNotHere = rowRoute.route === 'missing' || (rowRoute.route === 'refuse' && rowRoute.reason === 'not-held') || rowNotSaved;
                 // The reader's own chart of the song opens in place of the
                 // row's (chart import Phase 3, Part B); a hash match says nothing.
                 const rowStandIn = standInOf(rowRoute);
-                const rowStandInLine = rowStandIn ? standInRowLine(rowStandIn, effectiveItemKey(item, rowCatalogEntry), item.pdfKey) : null;
+                const rowStandInLine = rowStandIn && !rowNotSaved ? standInRowLine(rowStandIn, effectiveItemKey(item, rowCatalogEntry), item.pdfKey) : null;
                 // Tempo and time signature are the chart that opens: a stand-in's
                 // own, as its open uses them. Option chips stay the row's.
                 const rowTempoEntry = rowStandIn?.entry ?? rowCatalogEntry;
@@ -2128,6 +2138,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
                       >
                       <div
                         onClick={() => { if (loading === null && !rowNotHere) { setFocusedIndex(index); loadSong(index); } }}
+                        aria-disabled={rowNotHere || undefined}
                         className={`flex items-center gap-4 ${rowNotHere ? 'cursor-default' : 'cursor-pointer'}`}
                       >
                         {dragEnabled && <DragHandle handleProps={handle.handleProps} />}
@@ -2146,6 +2157,9 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
                           )}
                           {rowRoute.route === 'refuse' && rowRoute.reason === 'not-held' && (
                             <span className="shrink-0 whitespace-nowrap text-ink-muted text-sm">Not in your library</span>
+                          )}
+                          {rowNotSaved && (
+                            <span className="shrink-0 whitespace-nowrap text-ink-muted text-sm">{offlineCopy.row.notSaved}</span>
                           )}
                           {rowStandInLine && (
                             <span className="shrink-0 whitespace-nowrap text-ink-muted text-sm">{rowStandInLine}</span>

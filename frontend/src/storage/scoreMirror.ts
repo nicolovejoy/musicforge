@@ -1,11 +1,12 @@
 import {
-  MIRROR_PDF_MAX_ENTRIES, filledScore, orderByPristineThenKey, pdfsToEvict,
-  type MirrorHead, type MirroredInclude, type MirroredPdf, type MirroredScore,
+  MIRROR_PDF_MAX_ENTRIES, filledScore, orderByPristineThenKey, pdfHeadOf, pdfsToEvict,
+  type MirrorHead, type MirroredInclude, type MirroredPdf, type MirroredScore, type PdfHead,
 } from './scoreMirrorLogic';
+import type { KeptChartsRecord, KeptCollectionsRecord } from './keptListingLogic';
 import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
 
 export { MIRROR_PDF_MAX_ENTRIES } from './scoreMirrorLogic';
-export type { MirrorHead, MirroredInclude, MirroredPdf, MirroredScore } from './scoreMirrorLogic';
+export type { MirrorHead, MirroredInclude, MirroredPdf, MirroredScore, PdfHead } from './scoreMirrorLogic';
 export { planMirrorSync, mirrorKeyOf, PENDING_TTL_MS, RELEASE_KEY_PREFIX, releaseKeyOf, isReleaseKey } from './scoreMirrorLogic';
 
 export interface ScoreFieldMerge {
@@ -68,6 +69,16 @@ export interface ScoreMirror {
   putPdf(pdf: MirroredPdf): Promise<void>;
   /** Drop a kept PDF (its Drive file is gone); resolves when none is held. */
   deletePdf(fileId: string): Promise<void>;
+  /** Every kept PDF without its blob (empty on failure or no IndexedDB). */
+  listPdfHeads(): Promise<readonly PdfHead[]>;
+  /**
+   * The last good Drive listing, the two stored records raw (the caller
+   * validates them): `{}` on failure, no IndexedDB or nothing stored.
+   */
+  getKeptListing(): Promise<{ charts?: unknown; collections?: unknown }>;
+  /** Replace the stored record of the same kind (its `key`). */
+  putKeptListing(record: KeptChartsRecord | KeptCollectionsRecord): Promise<void>;
+  clearKeptListing(): Promise<void>;
   /** A Core's form file, keyed by `coreSha256`. Read back through parseCoreForm: a stored record that is not a form reads as undefined. */
   getForm(coreSha256: string): Promise<CoreForm | undefined>;
   putForms(forms: readonly CoreForm[]): Promise<void>;
@@ -95,6 +106,7 @@ export class InMemoryScoreMirror implements ScoreMirror {
   private includes = new Map<string, MirroredInclude>();
   private pdfs = new Map<string, MirroredPdf>();
   private forms = new Map<string, CoreForm>();
+  private listing = new Map<string, KeptChartsRecord | KeptCollectionsRecord>();
   async getScore(key: string) { return this.scores.get(key); }
   async findByChartId(chartId: string) {
     return orderByPristineThenKey([...this.scores.values()].filter(s => s.chartId === chartId));
@@ -127,6 +139,12 @@ export class InMemoryScoreMirror implements ScoreMirror {
     for (const id of pdfsToEvict([...this.pdfs.values()], MIRROR_PDF_MAX_ENTRIES)) this.pdfs.delete(id);
   }
   async deletePdf(fileId: string) { this.pdfs.delete(fileId); }
+  async listPdfHeads() { return [...this.pdfs.values()].map(pdfHeadOf); }
+  async getKeptListing() {
+    return { charts: this.listing.get('charts'), collections: this.listing.get('collections') };
+  }
+  async putKeptListing(record: KeptChartsRecord | KeptCollectionsRecord) { this.listing.set(record.key, record); }
+  async clearKeptListing() { this.listing.clear(); }
   async getForm(coreSha256: string) { return parseCoreForm(this.forms.get(coreSha256)) ?? undefined; }
   async putForms(forms: readonly CoreForm[]) { for (const f of forms) this.forms.set(f.coreSha256, f); }
   async listFormKeys() { return [...this.forms.keys()]; }
@@ -158,17 +176,17 @@ function openDb(name: string): Promise<IDBDatabase | undefined> {
 }
 
 /**
- * The forms database: a second database, not a version bump of the mirror's,
- * because a tab on the old build holds the mirror open at version 1 and would
- * block the upgrade.
+ * The forms database and the listing database: each a further database, not a
+ * version bump of the mirror's, because a tab on the old build holds the mirror
+ * open at version 1 and would block the upgrade.
  */
-function openFormsDb(name: string): Promise<IDBDatabase | undefined> {
+function openSideDb(name: string, store: string, keyPath: string): Promise<IDBDatabase | undefined> {
   return new Promise(resolve => {
     try {
       if (typeof indexedDB === 'undefined') return resolve(undefined);
       const req = indexedDB.open(name, 1);
       req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains('forms')) req.result.createObjectStore('forms', { keyPath: 'coreSha256' });
+        if (!req.result.objectStoreNames.contains(store)) req.result.createObjectStore(store, { keyPath });
       };
       req.onsuccess = () => {
         const db = req.result;
@@ -182,6 +200,9 @@ function openFormsDb(name: string): Promise<IDBDatabase | undefined> {
     }
   });
 }
+
+const openFormsDb = (name: string) => openSideDb(name, 'forms', 'coreSha256');
+const openListingDb = (name: string) => openSideDb(name, 'listing', 'key');
 
 function wrap<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -205,6 +226,18 @@ export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
   let formsDbPromise: Promise<IDBDatabase | undefined> | undefined;
   const withFormsDb = async <T>(op: string, fallback: T, run: (db: IDBDatabase) => Promise<T>): Promise<T> => {
     const db = await (formsDbPromise ??= openFormsDb(`${dbName}-forms`));
+    if (!db) return fallback;
+    try {
+      return await run(db);
+    } catch (err) {
+      console.warn(`Score mirror ${op} failed:`, err);
+      return fallback;
+    }
+  };
+  // The Drive listing's database, opened the same way on the first listing call.
+  let listingDbPromise: Promise<IDBDatabase | undefined> | undefined;
+  const withListingDb = async <T>(op: string, fallback: T, run: (db: IDBDatabase) => Promise<T>): Promise<T> => {
+    const db = await (listingDbPromise ??= openListingDb(`${dbName}-listing`));
     if (!db) return fallback;
     try {
       return await run(db);
@@ -306,6 +339,37 @@ export function createScoreMirror(dbName = 'musicforge-mirror'): ScoreMirror {
     deletePdf: fileId => withDb('deletePdf', undefined, async db => {
       const tx = db.transaction('pdfs', 'readwrite');
       tx.objectStore('pdfs').delete(fileId);
+      await done(tx);
+    }),
+    listPdfHeads: () => withDb<readonly PdfHead[]>('listPdfHeads', [], async db => {
+      // A cursor, so no caller holds every blob at once.
+      const tx = db.transaction('pdfs');
+      const heads: PdfHead[] = [];
+      await new Promise<void>((resolve, reject) => {
+        const req = tx.objectStore('pdfs').openCursor();
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return resolve();
+          heads.push(pdfHeadOf(cursor.value as MirroredPdf));
+          cursor.continue();
+        };
+      });
+      return heads;
+    }),
+    getKeptListing: () => withListingDb<{ charts?: unknown; collections?: unknown }>('getKeptListing', {}, async db => {
+      const store = db.transaction('listing').objectStore('listing');
+      const [charts, collections] = await Promise.all([wrap<unknown>(store.get('charts')), wrap<unknown>(store.get('collections'))]);
+      return { charts, collections };
+    }),
+    putKeptListing: record => withListingDb('putKeptListing', undefined, async db => {
+      const tx = db.transaction('listing', 'readwrite');
+      tx.objectStore('listing').put(record);
+      await done(tx);
+    }),
+    clearKeptListing: () => withListingDb('clearKeptListing', undefined, async db => {
+      const tx = db.transaction('listing', 'readwrite');
+      tx.objectStore('listing').clear();
       await done(tx);
     }),
     getForm: coreSha256 => withFormsDb('getForm', undefined, async db =>
