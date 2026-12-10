@@ -170,7 +170,7 @@ describe('OfflineChartsSection, Kept PDFs part', () => {
     expect(lines).toHaveLength(2);
     expect(within(lines[0]).getByText('Fake Book')).toBeTruthy();
     expect(within(lines[0]).getByText('Saved offline')).toBeTruthy();
-    expect(within(lines[1]).getByText('A PDF no longer in your library')).toBeTruthy();
+    expect(within(lines[1]).getByText('Untitled PDF')).toBeTruthy();
     expect(within(lines[1]).queryByText('Saved offline')).toBeNull();
   });
 
@@ -189,7 +189,7 @@ describe('OfflineChartsSection, Kept PDFs part', () => {
     await waitFor(() => expect(clear.disabled).toBe(false));
     fireEvent.click(clear);
     const dialog = await screen.findByRole('dialog', { name: 'Clear offline charts?' });
-    expect(within(dialog).getByText(/^Remove 1 kept PDF from this device\? /)).toBeTruthy();
+    expect(within(dialog).getByText('Remove 1 kept PDF from this device? No charts are saved offline. 1 saved-offline PDF stays.')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(within(section()).getByText('1 PDF kept · 1 saved offline · about 2.0 MB')).toBeTruthy());
@@ -208,6 +208,7 @@ describe('OfflineChartsSection, Kept PDFs part', () => {
     fireEvent.click(clear);
     const dialog = await screen.findByRole('dialog', { name: 'Clear offline charts?' });
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also remove saved-offline charts' }));
+    expect(within(dialog).queryByText(/saved-offline PDFs? stays?\./)).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await within(section()).findByText('No PDFs are kept on this device.')).toBeTruthy();

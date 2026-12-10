@@ -138,7 +138,9 @@ export function pdfClearPlan(heads: readonly PdfHead[], includePinned: boolean):
 const pdfsGo = (n: number) => (n === 1 ? copy.settings.confirmPdfOne : copy.settings.confirmPdfs.replace('{count}', String(n)));
 const onlyPdfsGo = (n: number) => (n === 1 ? copy.settings.confirmOnlyPdfOne : copy.settings.confirmOnlyPdfs.replace('{count}', String(n)));
 
-/** The confirm's body: how many go, and how many saved-offline charts stay (ruling 6). */
+const staysText = (n: number) => (n === 1 ? copy.settings.confirmStaysOne : copy.settings.confirmStays.replace('{count}', String(n)));
+
+/** The confirm's body: how many go, and how many saved-offline charts and PDFs stay (ruling 6). */
 export function clearConfirmText(s: OfflineChartsSummary, includePinned: boolean, pdfs?: KeptPdfsSummary): string {
   const p = pdfs ? (includePinned ? pdfs.total : pdfs.unpinned) : 0;
   const savedAll = s.pinned + (pdfs?.pinned ?? 0);
@@ -149,9 +151,12 @@ export function clearConfirmText(s: OfflineChartsSummary, includePinned: boolean
     return `Remove all ${what} from this device, including ${savedAll} saved offline? `
       + 'A saved-offline setlist will need Save offline again before it opens without a network.';
   }
-  const stay = s.pinned === 0
+  // Reaching here the tick is off or nothing is saved, so saved PDFs stay exactly when there are some.
+  const pdfsStay = includePinned ? 0 : pdfs?.pinned ?? 0;
+  const stay = (s.pinned === 0
     ? 'No charts are saved offline.'
-    : `${s.pinned} saved-offline ${s.pinned === 1 ? 'chart stays' : 'charts stay'}.`;
+    : `${s.pinned} saved-offline ${s.pinned === 1 ? 'chart stays' : 'charts stay'}.`)
+    + (pdfsStay === 0 ? '' : ` ${staysText(pdfsStay)}`);
   const c = includePinned ? s.total : s.unpinned;
   if (p > 0) {
     const what = c === 0 ? onlyPdfsGo(p) : `${cachedCharts(c)} ${pdfsGo(p)}`;

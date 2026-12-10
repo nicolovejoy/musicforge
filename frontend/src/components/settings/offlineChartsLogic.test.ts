@@ -171,7 +171,7 @@ describe('keptPdfLines', () => {
   });
 
   it('falls back to the untitled line when a head has no title', () => {
-    expect(keptPdfLines(HEADS)[3].title).toBe('A PDF no longer in your library');
+    expect(keptPdfLines(HEADS)[3].title).toBe('Untitled PDF');
   });
 
   it('does not reorder its input', () => {
@@ -195,28 +195,50 @@ describe('clearConfirmText with kept PDFs', () => {
   const charts = { total: 7, pinned: 2, unpinned: 5, bytes: 0 };
   const pdfs = { total: 4, pinned: 2, unpinned: 2, bytes: 0 };
 
-  it('is exactly today\'s text with no PDFs argument or no PDFs to remove', () => {
+  it('is exactly today\'s text with no PDFs argument or no saved-offline PDFs', () => {
     expect(clearConfirmText(charts, false, undefined)).toBe(clearConfirmText(charts, false));
     expect(clearConfirmText(charts, true, undefined)).toBe(clearConfirmText(charts, true));
     const onlySaved = { total: 2, pinned: 2, unpinned: 0, bytes: 0 };
-    expect(clearConfirmText(charts, false, onlySaved)).toBe('Remove 5 cached charts from this device? 2 saved-offline charts stay.');
     expect(clearConfirmText(charts, false, { total: 0, pinned: 0, unpinned: 0, bytes: 0 }))
       .toBe('Remove 5 cached charts from this device? 2 saved-offline charts stay.');
+    expect(clearConfirmText(charts, false, { total: 2, pinned: 0, unpinned: 2, bytes: 0 }))
+      .toBe('Remove 5 cached charts and 2 kept PDFs from this device? 2 saved-offline charts stay.');
+    expect(clearConfirmText(charts, false, onlySaved))
+      .toBe('Remove 5 cached charts from this device? 2 saved-offline charts stay. 2 saved-offline PDFs stay.');
+  });
+
+  it('plain Clear names the saved-offline PDFs that stay, one, three, none', () => {
+    const none = { total: 0, pinned: 0, unpinned: 0, bytes: 0 };
+    expect(clearConfirmText(charts, false, { total: 1, pinned: 1, unpinned: 0, bytes: 0 }))
+      .toBe('Remove 5 cached charts from this device? 2 saved-offline charts stay. 1 saved-offline PDF stays.');
+    expect(clearConfirmText(charts, false, { total: 3, pinned: 3, unpinned: 0, bytes: 0 }))
+      .toBe('Remove 5 cached charts from this device? 2 saved-offline charts stay. 3 saved-offline PDFs stay.');
+    expect(clearConfirmText(charts, false, none))
+      .toBe('Remove 5 cached charts from this device? 2 saved-offline charts stay.');
+    expect(clearConfirmText({ total: 0, pinned: 0, unpinned: 0, bytes: 0 }, false, { total: 3, pinned: 3, unpinned: 0, bytes: 0 }))
+      .toBe('No cached charts to remove. No charts are saved offline. 3 saved-offline PDFs stay.');
+  });
+
+  it('with the tick no saved-offline PDF stays, so no PDF sentence', () => {
+    expect(clearConfirmText({ total: 3, pinned: 0, unpinned: 3, bytes: 0 }, true, { total: 3, pinned: 3, unpinned: 0, bytes: 0 }))
+      .not.toMatch(/PDFs? stays?\./);
+    expect(clearConfirmText(charts, true, { total: 1, pinned: 1, unpinned: 0, bytes: 0 }))
+      .not.toMatch(/PDFs? stays?\./);
   });
 
   it('plain Clear, charts and PDFs go', () => {
     expect(clearConfirmText(charts, false, pdfs))
-      .toBe('Remove 5 cached charts and 2 kept PDFs from this device? 2 saved-offline charts stay.');
+      .toBe('Remove 5 cached charts and 2 kept PDFs from this device? 2 saved-offline charts stay. 2 saved-offline PDFs stay.');
   });
 
   it('plain Clear, one PDF goes', () => {
     expect(clearConfirmText(charts, false, { total: 2, pinned: 1, unpinned: 1, bytes: 0 }))
-      .toBe('Remove 5 cached charts and 1 kept PDF from this device? 2 saved-offline charts stay.');
+      .toBe('Remove 5 cached charts and 1 kept PDF from this device? 2 saved-offline charts stay. 1 saved-offline PDF stays.');
   });
 
   it('plain Clear, only PDFs go', () => {
     expect(clearConfirmText({ total: 2, pinned: 2, unpinned: 0, bytes: 0 }, false, pdfs))
-      .toBe('Remove 2 kept PDFs from this device? 2 saved-offline charts stay.');
+      .toBe('Remove 2 kept PDFs from this device? 2 saved-offline charts stay. 2 saved-offline PDFs stay.');
     expect(clearConfirmText({ total: 0, pinned: 0, unpinned: 0, bytes: 0 }, false, { total: 1, pinned: 0, unpinned: 1, bytes: 0 }))
       .toBe('Remove 1 kept PDF from this device? No charts are saved offline.');
   });
