@@ -25,6 +25,13 @@ test('the built service worker never answers an /engine/ navigation with the app
   assert.ok(denylist[1].includes('engine'), `the navigation denylist names engine: ${denylist[1]}`)
 })
 
+test('the built service worker never answers an /assets/ navigation with the app shell', async () => {
+  const sw = await readFile(new URL('dist/sw.js', FRONTEND), 'utf8')
+  const denylist = sw.match(/NavigationRoute\([^]*?denylist:\[([^\]]*)\]/)
+  assert.ok(denylist, 'dist/sw.js registers a NavigationRoute with a denylist')
+  assert.ok(denylist[1].includes('assets'), `the navigation denylist names assets: ${denylist[1]}`)
+})
+
 for (const served of [`public/engine/lilypond/${pin.build}/`, `dist/engine/lilypond/${pin.build}/`]) {
   test(`${served} holds the page-start include, listed in its manifest`, async () => {
     const dir = new URL(served, FRONTEND)
