@@ -1,15 +1,16 @@
 // @vitest-environment happy-dom
 //
 // Translucent chrome rule (docs/decisions.md 2026-09-18): chrome floating
-// over a chart must stay see-through. The pill and the ⋯ panel share
-// VIEWER_CHROME_BACKDROP[_FLAT] in viewerToolbarLogic.ts, so this pins the actual
-// rendered classes rather than the constant name — a later edit that
-// deepens one surface silently is caught.
+// over a chart must stay see-through. Since 2026-12-08 (round 2) the pill has
+// its own look, ember ink on white at 72% with no blur (VIEWER_PILL_* in
+// viewerToolbarLogic.ts); the ⋯ panel keeps VIEWER_MENU_SURFACE. This pins
+// the actual rendered classes rather than the constant name, so a later edit
+// that deepens or blurs one surface silently is caught.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { PDFViewer } from './PDFViewer';
 import type { PdfMetadata } from '@/types/app';
-import { VIEWER_CHROME_WASH_ALPHA, VIEWER_MENU_SURFACE } from '@/utils/viewerToolbarLogic';
+import { VIEWER_CHROME_WASH_ALPHA, VIEWER_MENU_SURFACE, VIEWER_PILL_BORDER, VIEWER_PILL_SURFACE } from '@/utils/viewerToolbarLogic';
 
 afterEach(() => {
   cleanup();
@@ -135,19 +136,31 @@ describe('PDFViewer chrome backdrop (translucent chrome rule)', () => {
     expect(VIEWER_CHROME_WASH_ALPHA).toBe(0.25);
   });
 
-  it('the toolbar pill carries the blurred chrome backdrop', () => {
+  it('the toolbar pill is ember ink on the white tint with its ember border, and no blur (ruled 2026-12-08, round 2)', () => {
     renderViewer();
     const pill = screen.getByTestId('pdf-toolbar-pill');
-    expect(pill.classList.contains('bg-black/25')).toBe(true);
-    expect(pill.classList.contains('backdrop-blur-sm')).toBe(true);
-    // Not the old, more opaque value.
-    expect(pill.classList.contains('bg-black/60')).toBe(false);
-    expect(pill.classList.contains('backdrop-blur-md')).toBe(false);
+    expect(pill.classList.contains('viewer-pill-ink')).toBe(true);
+    for (const cls of VIEWER_PILL_SURFACE.split(' ')) expect(pill.classList.contains(cls)).toBe(true);
+    for (const cls of VIEWER_PILL_BORDER.split(' ')) expect(pill.classList.contains(cls)).toBe(true);
+    expect([...pill.classList].some(c => c.startsWith('backdrop-blur'))).toBe(false);
+    // Not the old grey wash, its dark ink or its neutral line.
+    expect(pill.classList.contains('bg-black/25')).toBe(false);
+    expect(pill.classList.contains('viewer-floating-ink')).toBe(false);
+    expect(pill.classList.contains('border-line')).toBe(false);
   });
 
-  it('the pill and the ⋯ panel carry the dark floating ink (ruled 2026-09-25: darker ink, same wash)', () => {
+  it('the toolbar row sits 24px below the safe area', () => {
     renderViewer();
-    expect(screen.getByTestId('pdf-toolbar-pill').classList.contains('viewer-floating-ink')).toBe(true);
+    const toolbar = screen.getByTestId('pdf-toolbar');
+    expect(toolbar.classList.contains('top-6')).toBe(true);
+    expect(toolbar.classList.contains('top-[4.5rem]')).toBe(false);
+    // The inline top (env(safe-area-inset-top) + 1.5rem) is not checked here:
+    // happy-dom drops a style holding env(). e2e/notch-top-controls.spec.ts
+    // measures the row in a real browser.
+  });
+
+  it('the ⋯ panel keeps the dark floating ink inside the ember pill (ruled 2026-09-25)', () => {
+    renderViewer();
     fireEvent.click(screen.getByLabelText('More options'));
     const menu = screen.getByText('Fullscreen').closest('[data-overflow-menu]')!.lastElementChild as HTMLElement;
     expect(menu.classList.contains('viewer-floating-ink')).toBe(true);
@@ -160,7 +173,7 @@ describe('PDFViewer chrome backdrop (translucent chrome rule)', () => {
     const menu = screen.getByText('Fullscreen').closest('[data-overflow-menu]')!.lastElementChild as HTMLElement;
     for (const cls of VIEWER_MENU_SURFACE.split(' ')) expect(menu.classList.contains(cls)).toBe(true);
     expect(menu.classList.contains('bg-black/25')).toBe(false);
-    // No blur of its own: it is nested inside the already-blurred pill.
+    // No blur: near-opaque, there is nothing to blur.
     expect(menu.classList.contains('backdrop-blur-sm')).toBe(false);
   });
 });

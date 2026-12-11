@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { AA_NORMAL, composite, contrastRatio, parseColor, type Rgba } from '@/utils/contrast';
-import { VIEWER_CHROME_BACKDROP, VIEWER_CHROME_WASH_ALPHA } from '@/utils/viewerToolbarLogic';
+import { AA_LARGE, AA_NORMAL, composite, contrastRatio, parseColor, type Rgba } from '@/utils/contrast';
+import { VIEWER_CHROME_BACKDROP, VIEWER_CHROME_WASH_ALPHA, VIEWER_PILL_SURFACE_ALPHA } from '@/utils/viewerToolbarLogic';
 import { KeyChipButton } from './KeyChipButton';
 
 /**
@@ -22,6 +22,11 @@ import { KeyChipButton } from './KeyChipButton';
  * Contrast failures are fixed in the foreground, never by deepening the wash
  * (docs/decisions.md 2026-09-18). The floor is AA for body text even though
  * the label is 19px bold, matching the other floating-chrome tests.
+ *
+ * Since 2026-12-08 (round 2) the PDF viewer's pill is its own surface: white
+ * at 72%, no blur, under the `.viewer-pill-ink` scope, so the chip's label is
+ * the ember ink there. The last block measures that pill; the black/25 blocks
+ * above now stand for the paged BarStock toolbar alone.
  */
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '');
 const themeCss = strip(readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8'));
@@ -131,6 +136,39 @@ describe('the key chip label on the floating toolbar (#737)', () => {
         const onHover = contrastRatio(label, hover);
         expect(atRest, `at rest ${atRest.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_NORMAL);
         expect(onHover, `on hover ${onHover.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_NORMAL);
+      });
+    }
+  }
+});
+
+// The PDF viewer's pill (ruled 2026-12-08, round 2): the chip's label takes
+// the ember ink of `.viewer-pill-ink`, its fill keeps the studio accent tint,
+// over white at 72% over the page. Over the white sheet it must clear AA for
+// body text; over the studio ground (the dark margin a narrow page leaves
+// beside the pill) the floor is large text, which the 19px bold label is.
+const pillScope = (appearance: string) => ({
+  ...tokens(appearance),
+  ...tokens("[data-ground='studio']"),
+  ...tokens('.viewer-pill-ink {'),
+});
+const PILL_GROUNDS = [
+  ['the PDF sheet (bg-white)', '#ffffff', AA_NORMAL],
+  ['the studio ground', STUDIO_GROUND ?? 'missing', AA_LARGE],
+] as const;
+
+describe('the key chip label on the PDF toolbar pill (white 72%, ember ink)', () => {
+  for (const [appearance, selector] of APPEARANCES) {
+    for (const [ground, under, floor] of PILL_GROUNDS) {
+      it(`${appearance} appearance, over ${ground}: label clears ${floor}:1 at rest and on hover`, () => {
+        const t = pillScope(selector);
+        const surface = composite({ r: 255, g: 255, b: 255, a: VIEWER_PILL_SURFACE_ALPHA }, color(under, ground));
+        const label = color(t[LABEL], LABEL);
+        const rest = composite(color(t[FILL], FILL), surface);
+        const hover = composite(color(t[FILL], FILL), composite(color(t[HOVER], HOVER), surface));
+        const atRest = contrastRatio(label, rest);
+        const onHover = contrastRatio(label, hover);
+        expect(atRest, `at rest ${atRest.toFixed(2)}:1`).toBeGreaterThanOrEqual(floor);
+        expect(onHover, `on hover ${onHover.toFixed(2)}:1`).toBeGreaterThanOrEqual(floor);
       });
     }
   }

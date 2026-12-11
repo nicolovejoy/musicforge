@@ -289,6 +289,9 @@ test.describe('top controls clear the status bar of a phone with a notch', () =>
     await requireNotch(page);
     await expectReachable(page.locator('[data-viewer-close]'), 'PDF viewer Close');
     await expectTopOfPageReachable(page, '[data-viewer-toolbar]', 'PDF viewer toolbar');
+    // The pill sits 24px below the safe area (ruled 2026-12-08, round 2).
+    const pillTop = await page.getByTestId('pdf-toolbar-pill').evaluate((el) => el.getBoundingClientRect().top);
+    expect(pillTop, 'PDF toolbar pill: 24px below the inset').toBeCloseTo(INSET + 24, 0);
   });
 
   test('BarStock viewer: Close and the toolbar', async ({ page }) => {

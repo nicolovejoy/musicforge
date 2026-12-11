@@ -7,15 +7,16 @@ interface GrooveSyncJoinBadgeProps {
   onFollow: (session: GrooveSyncSession) => void;
   /** Multi-leader: go where every leader is listed (Home). */
   onChoose: () => void;
-  /** True while a chart is open. Moves the badge up to `top-2` so it clears
-   *  the viewer toolbar (which starts at 4.5rem) instead of the `top-14`
-   *  slot used elsewhere, under the fixed TopNav (#382 follow-up). */
+  /** True while a chart is open. Moves the badge below the viewer's toolbar
+   *  pill (24 to 92px below the safe area; `joinBadgeTopClass`) instead of
+   *  the `top-14` slot used elsewhere, under the fixed TopNav (#382
+   *  follow-up). */
   inViewer: boolean;
 }
 
 /** #382: a small semi-opaque capsule. Two vertical slots depending on
- *  context: under the top nav on ordinary pages, or hugging the top edge
- *  inside the chart viewer so it clears the toolbar row. It has no dismiss
+ *  context: under the top nav on ordinary pages, or below the toolbar pill
+ *  inside the chart viewer so the two do not overlap. It has no dismiss
  *  control on purpose — it is a view of live sessions, and it never covers
  *  the chart the way the old modal did. */
 export function GrooveSyncJoinBadge({ state, onFollow, onChoose, inViewer }: GrooveSyncJoinBadgeProps) {

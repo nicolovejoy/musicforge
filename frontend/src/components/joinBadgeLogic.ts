@@ -43,11 +43,19 @@ export function joinBadgeAriaLabel(state: Exclude<JoinBadgeState, null>): string
   return 'Choose a leader';
 }
 
-/** Vertical slot: under the fixed TopNav on ordinary pages; hugging the top
- *  edge inside the chart viewer, where the toolbar row starts at 4.5rem and
- *  the badge must end above it (#382 follow-up). */
+/** Vertical slot: under the fixed TopNav on ordinary pages; below the
+ *  toolbar pill inside the chart viewer (#382 follow-up). Since 2026-12-08
+ *  (round 2) the PDF pill starts 24px (1.5rem) below the safe area and is
+ *  68px tall (a 56px button, 4px padding and a 2px border each side), so it
+ *  covers 24 to 92px; the badge starts 8px under it, at 100px (6.25rem). The
+ *  old `top-2` ended above a pill at 4.5rem, which no longer exists. 100px
+ *  also clears the paged BarStock toolbar row (0 to 80px). The PDF viewer's
+ *  key capsule (KeyChangeCapsule) takes the same slot,
+ *  VIEWER_BELOW_PILL_TOP_CLASS, so the two still share one place. */
+export const VIEWER_BELOW_PILL_TOP_CLASS = 'top-[6.25rem]';
+
 export function joinBadgeTopClass(inViewer: boolean): string {
-  return inViewer ? 'top-2' : 'top-14';
+  return inViewer ? VIEWER_BELOW_PILL_TOP_CLASS : 'top-14';
 }
 
 /** #554: the badge's button is the only tap target it has, so it carries
