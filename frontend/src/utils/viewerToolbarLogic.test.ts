@@ -3,10 +3,18 @@ import {
   fitToolbarRow,
   pdfToolbarLayout,
   barstockToolbarLayout,
+  viewerChromeLayout,
+  menuRows,
+  closeTapAction,
+  isMenuOnlyViewerItem,
   PDF_ROW_GEOMETRY,
   BARSTOCK_ROW_GEOMETRY,
+  VIEWER_PILL_GEOMETRY,
+  VIEWER_ITEM_PRIORITY,
   type PdfToolbarInput,
   type BarstockToolbarInput,
+  type ViewerChromeInput,
+  type ViewerToolbarItem,
 } from './viewerToolbarLogic';
 
 describe('fitToolbarRow (#340)', () => {
@@ -362,4 +370,194 @@ describe('versions in the viewer rows (chart import Phase 3)', () => {
       expect([...bar.inline, ...bar.overflow]).not.toContain('versions');
     });
   }
+});
+
+describe('shared viewer toolbar: layout, menu order, Close', () => {
+  const ROW_ITEMS: ViewerToolbarItem[] = ['returnToSession', 'share', 'metronome', 'print', 'addToSetlist'];
+  const MENU_ONLY: ViewerToolbarItem[] = ['listen', 'shareLink', 'bandNote', 'chordChart', 'sheetMusic', 'versions'];
+  const allPresent: ViewerChromeInput['present'] = Object.fromEntries(
+    VIEWER_ITEM_PRIORITY.map(i => [i, true]),
+  ) as ViewerChromeInput['present'];
+  const rowOnly: ViewerChromeInput['present'] = Object.fromEntries(ROW_ITEMS.map(i => [i, true]));
+
+  const layout = (over: Partial<ViewerChromeInput>) =>
+    viewerChromeLayout({ chartWidth: 1366, keyChip: true, inSetlist: false, present: allPresent, ...over });
+
+  it('priority order and which items are menu-only', () => {
+    expect(VIEWER_ITEM_PRIORITY).toEqual([
+      'returnToSession', 'share', 'metronome', 'print', 'addToSetlist',
+      'listen', 'shareLink', 'bandNote', 'chordChart', 'sheetMusic', 'versions',
+    ]);
+    for (const i of ROW_ITEMS) expect(isMenuOnlyViewerItem(i)).toBe(false);
+    for (const i of MENU_ONLY) expect(isMenuOnlyViewerItem(i)).toBe(true);
+  });
+
+  it('the geometry is the PDF pill\'s, plus the count label', () => {
+    expect(VIEWER_PILL_GEOMETRY).toEqual({ ...PDF_ROW_GEOMETRY, count: 56 });
+  });
+
+  it('metronome and print are present whatever `present` says', () => {
+    const l = layout({ chartWidth: 820, present: {} });
+    expect([...l.inline]).toEqual(['metronome', 'print']);
+    expect(l.overflow).toEqual([]);
+  });
+
+  describe('at 390 px, a 16 px root, with the key chip', () => {
+    it('fits the same buttons in and out of a setlist', () => {
+      const out = layout({ chartWidth: 390, present: rowOnly, inSetlist: false });
+      const inn = layout({ chartWidth: 390, present: rowOnly, inSetlist: true });
+      expect([...inn.inline]).toEqual([...out.inline]);
+      expect([...out.inline]).toEqual(['returnToSession', 'share']);
+      expect(inn.overflow).toEqual(['metronome', 'print', 'addToSetlist']);
+      expect(inn.count).toBe(false);
+      expect(out.count).toBe(false);
+    });
+
+    it('a 20 px root fits fewer buttons than a 16 px root', () => {
+      const at16 = layout({ chartWidth: 390, present: rowOnly, remPx: 16 });
+      const at20 = layout({ chartWidth: 390, present: rowOnly, remPx: 20 });
+      expect(at20.inline.size).toBeLessThan(at16.inline.size);
+    });
+  });
+
+  it('820 and 1366 fit all five row items, in and out of a setlist', () => {
+    for (const chartWidth of [820, 1366]) {
+      for (const inSetlist of [false, true]) {
+        const l = layout({ chartWidth, inSetlist, present: rowOnly });
+        expect([...l.inline]).toEqual(ROW_ITEMS);
+        expect(l.overflow).toEqual([]);
+      }
+    }
+  });
+
+  it('count is on only in a setlist wider than a phone', () => {
+    expect(layout({ chartWidth: 390, inSetlist: true }).count).toBe(false);
+    expect(layout({ chartWidth: 600, inSetlist: true }).count).toBe(false);
+    expect(layout({ chartWidth: 820, inSetlist: true }).count).toBe(true);
+    expect(layout({ chartWidth: 820, inSetlist: false }).count).toBe(false);
+  });
+
+  it('docked: a 600 px chart from a 1000 px window fits all five and shows no count', () => {
+    const l = layout({ chartWidth: 600, inSetlist: true, present: rowOnly });
+    expect([...l.inline]).toEqual(ROW_ITEMS);
+    expect(l.count).toBe(false);
+  });
+
+  it('menu-only items are always in the overflow, never inline; absent items are in neither', () => {
+    for (const chartWidth of [390, 600, 820, 1366]) {
+      const l = layout({ chartWidth });
+      for (const i of MENU_ONLY) {
+        expect(l.inline.has(i)).toBe(false);
+        expect(l.overflow).toContain(i);
+      }
+      const some = layout({ chartWidth, present: { ...rowOnly, listen: true, versions: true } });
+      expect([...some.inline, ...some.overflow]).not.toContain('bandNote');
+      expect([...some.inline, ...some.overflow]).not.toContain('chordChart');
+    }
+  });
+
+  it('the overflow is in priority order, row items that did not fit first', () => {
+    const l = layout({ chartWidth: 390 });
+    expect(l.overflow).toEqual(VIEWER_ITEM_PRIORITY.filter(i => !l.inline.has(i)));
+    expect(l.overflow.slice(0, 3)).toEqual(['metronome', 'print', 'addToSetlist']);
+  });
+
+  it('the widths add up: slots, reserve, chip, count and ⋯ never exceed the chart width', () => {
+    const g = VIEWER_PILL_GEOMETRY;
+    for (const chartWidth of [390, 600, 820, 1366]) {
+      for (const remPx of [16, 20]) {
+        for (const inSetlist of [false, true]) {
+          for (const keyChip of [false, true]) {
+            const l = layout({ chartWidth, remPx, inSetlist, keyChip, present: allPresent });
+            const k = remPx / 16;
+            const used = (l.inline.size * g.slot + g.reserve + (keyChip ? g.chartOptions : 0)
+              + (l.count ? g.count : 0) + g.overflowTrigger) * k;
+            expect(used, `${chartWidth}px ${remPx}px root setlist=${inSetlist} chip=${keyChip}`)
+              .toBeLessThanOrEqual(chartWidth);
+          }
+        }
+      }
+    }
+  });
+
+  describe('menuRows', () => {
+    const everything = {
+      overflow: ['listen', 'versions'] as ViewerToolbarItem[],
+      inSetlist: true, fullscreen: true, download: true, editDetails: true, feedback: true, delete: true,
+    };
+
+    it('the full order with everything on', () => {
+      expect(menuRows(everything)).toEqual([
+        'prevSong', 'nextSong', 'divider',
+        'listen', 'versions', 'divider',
+        'fullscreen', 'download', 'editDetails', 'feedback', 'divider',
+        'delete',
+      ]);
+    });
+
+    it('BarStock\'s shape: no fullscreen, download or edit details', () => {
+      expect(menuRows({ ...everything, fullscreen: false, download: false, editDetails: false })).toEqual([
+        'prevSong', 'nextSong', 'divider',
+        'listen', 'versions', 'divider',
+        'feedback', 'divider',
+        'delete',
+      ]);
+    });
+
+    it('no leading divider outside a setlist', () => {
+      expect(menuRows({ ...everything, inSetlist: false })[0]).toBe('listen');
+    });
+
+    it('no trailing divider when delete is off', () => {
+      const rows = menuRows({ ...everything, delete: false });
+      expect(rows[rows.length - 1]).toBe('feedback');
+    });
+
+    it('no doubled divider when the overflow is empty', () => {
+      expect(menuRows({ ...everything, overflow: [] })).toEqual([
+        'prevSong', 'nextSong', 'divider',
+        'fullscreen', 'download', 'editDetails', 'feedback', 'divider',
+        'delete',
+      ]);
+    });
+
+    it('a follower (no feedback, no delete) ends on the overflow group', () => {
+      expect(menuRows({
+        overflow: ['listen'], inSetlist: true, fullscreen: false, download: false, editDetails: false,
+        feedback: false, delete: false,
+      })).toEqual(['prevSong', 'nextSong', 'divider', 'listen']);
+    });
+
+    it('never a leading, trailing or doubled divider, whatever is on', () => {
+      for (let mask = 0; mask < 128; mask++) {
+        const rows = menuRows({
+          overflow: mask & 1 ? ['listen'] : [],
+          inSetlist: !!(mask & 2), fullscreen: !!(mask & 4), download: !!(mask & 8),
+          editDetails: !!(mask & 16), feedback: !!(mask & 32), delete: !!(mask & 64),
+        });
+        expect(rows[0]).not.toBe('divider');
+        expect(rows[rows.length - 1]).not.toBe('divider');
+        rows.forEach((r, i) => { if (r === 'divider') expect(rows[i + 1]).not.toBe('divider'); });
+      }
+    });
+
+    it('nothing on gives an empty menu', () => {
+      expect(menuRows({
+        overflow: [], inSetlist: false, fullscreen: false, download: false, editDetails: false,
+        feedback: false, delete: false,
+      })).toEqual([]);
+    });
+  });
+
+  describe('closeTapAction', () => {
+    it('the three results', () => {
+      expect(closeTapAction({ metronomeOverlay: true, chartOptions: false })).toBe('dismiss-metronome');
+      expect(closeTapAction({ metronomeOverlay: false, chartOptions: true })).toBe('dismiss-chart-options');
+      expect(closeTapAction({ metronomeOverlay: false, chartOptions: false })).toBe('close');
+    });
+
+    it('the metronome overlay wins when both are open', () => {
+      expect(closeTapAction({ metronomeOverlay: true, chartOptions: true })).toBe('dismiss-metronome');
+    });
+  });
 });

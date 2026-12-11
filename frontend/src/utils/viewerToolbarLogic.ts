@@ -354,3 +354,115 @@ export function barstockToolbarLayout(input: BarstockToolbarInput): RowFit<Barst
   const overflow = presentItems.filter(k => !fit.inline.has(k));
   return { inline: fit.inline, overflow };
 }
+
+// --- Shared by both viewers -------------------------------------------------
+
+/** The one pill both viewers draw (the PDF viewer's, adopted by BarStock).
+ *  The first five are row-capable; the rest live only in ⋯. */
+export type ViewerToolbarItem =
+  | 'returnToSession' | 'share' | 'metronome' | 'print' | 'addToSetlist'
+  | 'listen' | 'shareLink' | 'bandNote' | 'chordChart' | 'sheetMusic' | 'versions';
+
+/** Row priority, highest first; the last six are menu-only. */
+export const VIEWER_ITEM_PRIORITY: readonly ViewerToolbarItem[] = [
+  'returnToSession', 'share', 'metronome', 'print', 'addToSetlist',
+  'listen', 'shareLink', 'bandNote', 'chordChart', 'sheetMusic', 'versions',
+];
+
+const ROW_CAPABLE_VIEWER_ITEMS: readonly ViewerToolbarItem[] = VIEWER_ITEM_PRIORITY.slice(0, 5);
+
+export const isMenuOnlyViewerItem = (item: ViewerToolbarItem): boolean =>
+  !ROW_CAPABLE_VIEWER_ITEMS.includes(item);
+
+/** The pill's geometry in CSS px at a 16px root font size: the PDF pill's
+ *  numbers. `count` is the setlist position label's reserved width with its
+ *  gap, taken off the budget only when the count is drawn. */
+export const VIEWER_PILL_GEOMETRY = {
+  slot: 62,
+  chartOptions: 86,
+  reserve: 20 + 16 + 56 + 10 + 12,
+  overflowTrigger: 56,
+  count: 56,
+} as const;
+
+export interface ViewerChromeInput {
+  /** The width of the chart area the pill floats over (not the window: a
+   *  docked chart is narrower). */
+  chartWidth: number;
+  /** The document's root font size in px (16 when unset). */
+  remPx?: number;
+  /** The key chip (Chart Options) is in the row. */
+  keyChip: boolean;
+  inSetlist: boolean;
+  /** Which controls this chart has at all. `metronome` and `print` are
+   *  always present, whatever this says. */
+  present: Partial<Record<ViewerToolbarItem, boolean>>;
+}
+
+export interface ViewerChromeLayout {
+  inline: ReadonlySet<ViewerToolbarItem>;
+  /** Every present item not inline, in priority order (menu-only included). */
+  overflow: readonly ViewerToolbarItem[];
+  /** Draw the setlist position label. */
+  count: boolean;
+}
+
+export function viewerChromeLayout({ chartWidth, remPx, keyChip, inSetlist, present }: ViewerChromeInput): ViewerChromeLayout {
+  const k = remScale(remPx);
+  const g = VIEWER_PILL_GEOMETRY;
+  // A setlist costs no width at phone width: the label is not drawn there.
+  const count = inSetlist && chartWidth > PHONE_MAX_WIDTH;
+  const presentItems = VIEWER_ITEM_PRIORITY.filter(
+    item => item === 'metronome' || item === 'print' || !!present[item],
+  );
+  const candidates = presentItems
+    .filter(item => !isMenuOnlyViewerItem(item))
+    .map(item => ({ key: item, width: g.slot * k }));
+  const budget = chartWidth - (g.reserve + (keyChip ? g.chartOptions : 0) + (count ? g.count : 0)) * k;
+  const fit = fitToolbarRow(candidates, budget, g.overflowTrigger * k, true);
+  return { inline: fit.inline, overflow: presentItems.filter(item => !fit.inline.has(item)), count };
+}
+
+export type ViewerMenuRow =
+  | ViewerToolbarItem
+  | 'prevSong' | 'nextSong' | 'fullscreen' | 'download' | 'editDetails' | 'feedback' | 'delete' | 'divider';
+
+/** The ⋯ menu's rows, top to bottom: song paging (in a setlist), the items
+ *  that did not fit the row, the chart's own actions, Delete. One divider
+ *  between adjacent non-empty groups, never at either end. */
+export function menuRows(input: {
+  overflow: readonly ViewerToolbarItem[];
+  inSetlist: boolean;
+  fullscreen: boolean;
+  download: boolean;
+  editDetails: boolean;
+  feedback: boolean;
+  delete: boolean;
+}): ViewerMenuRow[] {
+  const groups: ViewerMenuRow[][] = [
+    input.inSetlist ? ['prevSong', 'nextSong'] : [],
+    [...input.overflow],
+    [
+      ...(input.fullscreen ? (['fullscreen'] as const) : []),
+      ...(input.download ? (['download'] as const) : []),
+      ...(input.editDetails ? (['editDetails'] as const) : []),
+      ...(input.feedback ? (['feedback'] as const) : []),
+    ],
+    input.delete ? ['delete'] : [],
+  ];
+  const rows: ViewerMenuRow[] = [];
+  for (const group of groups.filter(g => g.length > 0)) {
+    if (rows.length > 0) rows.push('divider');
+    rows.push(...group);
+  }
+  return rows;
+}
+
+/** What a tap on Close does: an open metronome overlay is dismissed first,
+ *  then an open Chart Options, and only then the viewer closes. */
+export function closeTapAction(open: { metronomeOverlay: boolean; chartOptions: boolean }):
+  'dismiss-metronome' | 'dismiss-chart-options' | 'close' {
+  if (open.metronomeOverlay) return 'dismiss-metronome';
+  if (open.chartOptions) return 'dismiss-chart-options';
+  return 'close';
+}
