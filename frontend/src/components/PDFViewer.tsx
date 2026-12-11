@@ -33,6 +33,7 @@ import { canSharePdfFile, buildPdfShareFile, isUserCancelledShare } from '@/lib/
 import { sameKey } from '@/utils/keyMode';
 import { keyChangeCapsuleLabel, KEY_CHANGE_CAPSULE_MS, chartOpenCapsuleLabel, CHART_OPEN_CAPSULE_MS } from '@/utils/keyChangeCapsuleLogic';
 import { KeyChangeCapsule } from './KeyChangeCapsule';
+import { VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
 import { ChartOptionsModal } from './ChartOptionsModal';
 import { AddToSetlistModal } from './AddToSetlistModal';
 import { FeedbackModal } from './FeedbackModal';
@@ -1398,8 +1399,12 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
           says what the note actually IS, then collapses to a quiet icon on its
           own. Read-only: editing stays on the toolbar button.
 
-          Top-LEFT, deliberately: the toolbar is top-right, so the two
-          cannot collide even when the chrome is up. Below the toolbar's z-[70]
+          Top-LEFT, chosen when the toolbar sat top-right at 4.5rem so the
+          two could not collide. Since the pill moved up to 24px (2026-12-08,
+          round 2) they DO collide at phone width while the badge is expanded:
+          at 390px the expanded badge (16 to 356 by 16 to 88) lies under the
+          pill (48 to 304 by 24 to 92) and the Close button. Awaits a ruling;
+          the badge is not moved yet. Below the toolbar's z-[70]
           so an open note panel or menu covers it rather than the reverse, and
           it sits outside the toolbar's opacity wrapper because being visible
           while the chrome is hidden is the entire point.
@@ -1952,7 +1957,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       <p role="status" data-testid="viewer-transition-status" className="sr-only">{isTransitioning ? (transitionLabel ?? 'Loading next song...') : ''}</p>
 
       {/* #389: one-second key-change confirmation, top centre, never interactive. */}
-      {keyChangeLabel && <KeyChangeCapsule label={keyChangeLabel} />}
+      {keyChangeLabel && <KeyChangeCapsule label={keyChangeLabel} topClass={VIEWER_BELOW_PILL_TOP_CLASS} />}
     </div>
     {/* End of the chart region. The panels below float over it, or dock
         beside it (#660, `docked`). */}

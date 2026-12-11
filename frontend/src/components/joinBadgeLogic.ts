@@ -49,9 +49,13 @@ export function joinBadgeAriaLabel(state: Exclude<JoinBadgeState, null>): string
  *  68px tall (a 56px button, 4px padding and a 2px border each side), so it
  *  covers 24 to 92px; the badge starts 8px under it, at 100px (6.25rem). The
  *  old `top-2` ended above a pill at 4.5rem, which no longer exists. 100px
- *  also clears the paged BarStock toolbar row (0 to 80px). */
+ *  also clears the paged BarStock toolbar row (0 to 80px). The PDF viewer's
+ *  key capsule (KeyChangeCapsule) takes the same slot,
+ *  VIEWER_BELOW_PILL_TOP_CLASS, so the two still share one place. */
+export const VIEWER_BELOW_PILL_TOP_CLASS = 'top-[6.25rem]';
+
 export function joinBadgeTopClass(inViewer: boolean): string {
-  return inViewer ? 'top-[6.25rem]' : 'top-14';
+  return inViewer ? VIEWER_BELOW_PILL_TOP_CLASS : 'top-14';
 }
 
 /** #554: the badge's button is the only tap target it has, so it carries

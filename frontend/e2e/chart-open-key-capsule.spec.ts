@@ -68,4 +68,34 @@ test.describe('chart-open key capsule (#452)', () => {
     await openLushLife(page);
     await expect(page.getByTestId('key-change-capsule')).toHaveText('Concert A♭');
   });
+
+  // The toolbar starts visible on open and its pill sits 24 to 92px below the
+  // safe area (ruled 2026-12-08, round 2), so in the PDF viewer the capsule
+  // opens below it (VIEWER_BELOW_PILL_TOP_CLASS), clear of the pill and Close.
+  for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {
+    test(`${viewport.width}px: the capsule does not touch the toolbar pill or Close`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await seedInstrument(page, 'trumpet');
+      await installMocks(page);
+      await openLushLife(page);
+      const capsule = page.getByTestId('key-change-capsule');
+      await expect(capsule).toBeVisible();
+      await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/\bopacity-100\b/);
+      const boxes = await page.evaluate(() => {
+        const box = (sel: string) => {
+          const r = document.querySelector(sel)!.getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        };
+        return {
+          capsule: box('[data-testid="key-change-capsule"]'),
+          pill: box('[data-testid="pdf-toolbar-pill"]'),
+          close: box('[data-viewer-close]'),
+        };
+      });
+      type Box = typeof boxes.capsule;
+      const intersects = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      expect(intersects(boxes.capsule, boxes.pill), `capsule ${JSON.stringify(boxes.capsule)} against pill ${JSON.stringify(boxes.pill)}`).toBe(false);
+      expect(intersects(boxes.capsule, boxes.close), `capsule ${JSON.stringify(boxes.capsule)} against Close ${JSON.stringify(boxes.close)}`).toBe(false);
+    });
+  }
 });
