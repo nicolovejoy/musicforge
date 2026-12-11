@@ -27,7 +27,7 @@ Both viewers, every width: one translucent pill at the top right with Close besi
 
 - `viewerChromeLayout` returns `inline`, `overflow` and `count: boolean` only. With no arrows to reserve, a phone in a setlist fits the same buttons as outside one.
 - The wrapper's top is `calc(env(safe-area-inset-top, 0px) + 1.5rem)`.
-- The pill's surface is a new constant in `frontend/src/utils/viewerToolbarLogic.ts`, beside `VIEWER_CHROME_BACKDROP`, used by the toolbar pill alone. `VIEWER_CHROME_BACKDROP` itself is not edited: the page count toast, the page pill, the metronome control and the setlist note surface keep it (see open question 3).
+- The pill's surface is a new constant in `frontend/src/utils/viewerToolbarLogic.ts`, beside `VIEWER_CHROME_BACKDROP`, used by the toolbar pill alone. `VIEWER_CHROME_BACKDROP` itself is not edited: the page count toast, the page pill, the metronome control and the setlist note surface keep it (see question 3).
 - The pill's ink is a new scope in `frontend/src/styles/theme.css` (a sibling of `.viewer-floating-ink`) that points the text tokens at the ember ink, so the buttons need no per-element colour.
 - Each viewer keeps one `h1` with the chart's title, visually hidden (`sr-only`), so a screen reader still gets a heading. BarStock's visible `h1` goes; the PDF viewer gains the hidden one.
 
@@ -37,7 +37,7 @@ Both viewers, every width: one translucent pill at the top right with Close besi
 2. **The count on a dark letterbox.** The count sits outside the pill, on whatever is under it. Ember with a white halo on `#14110E` will not read. It takes the existing light/dark switch (`pagedChromeInk`), measured at its own midline.
 3. **Where the pill lands at 24 px.** With the pill 68 px tall, it covers 24 to 92 px below the safe area. Measure on three real charts per viewer at 390, 820 and 1366 px what that covers (title, composer line, first chord row). The mock says: title on a chord chart, title plus the first chord symbols on a PDF.
 4. **The installed app's top strip.** Since the blur fix of 12-04 no backdrop-filter may sit in the strip under the status bar. Ink C has no blur and the pill starts 24 px below the inset, so this should be clear; confirm on the installed app after PR 1.
-5. **Tests that press Previous song or Next song.** `frontend/e2e/barstock-paged-setlist-note.spec.ts` (lines 88, 94, 123) and `BarstockViewer.toolbarWidth.test.tsx` (the `SETLIST_NAV_BUTTON` case) find the arrows by name. They move to the arrow keys or to the ⋯ rows of open question 1. Grep again for both names before cutting tasks.
+5. **Tests that press Previous song or Next song.** `frontend/e2e/barstock-paged-setlist-note.spec.ts` (lines 88, 94, 123) and `BarstockViewer.toolbarWidth.test.tsx` (the `SETLIST_NAV_BUTTON` case) find the arrows by name. They move to the arrow keys or to the ⋯ rows of question 1. Grep again for both names before cutting tasks.
 
 ## The four PRs
 
@@ -77,7 +77,9 @@ The visible change for the chords view.
 
 As the spec's PR 3, unchanged: the inner chart region, the Fullscreen row, `f` and Escape through `keyboardAction`, no Download. By eye: Fullscreen from ⋯ on a laptop, Escape leaves it and a second Escape closes the chart; Print from fullscreen prints no toolbar.
 
-## Open questions for Nico
+## Questions for Nico (ruled 2026-12-11)
+
+All four ruled by Nico on 2026-12-11, in session, as recommended; the lines are in `docs/decisions.md`. Question 2 is still picked by eye in PR 2; question 3 is looked at again after PR 2.
 
 1. **A way to change song without a swipe or a keyboard.** With the arrows gone, a person using VoiceOver or switch control on a tablet has no control to press. Recommended: "Previous song" and "Next song" as two rows in ⋯ when the chart is open from a setlist. They cost no width and keep the tests that press them.
 2. **Where the count sits.** Nico's note on the mock: "maybe left align with the print button or the red dot". Read here as: at the top left beside the song note badge. Recommended: draw it both ways in PR 2's review screenshots (left of the pill; top left by the badge) and pick by eye. In catalog browse there is a count and no badge, so the top-left place must stand alone too.
