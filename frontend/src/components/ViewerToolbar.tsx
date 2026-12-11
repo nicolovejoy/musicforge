@@ -1,0 +1,368 @@
+import { Fragment, type ReactNode, type Ref } from 'react';
+import type { IconType } from 'react-icons';
+import { GiLadybug } from 'react-icons/gi';
+import {
+  PiBroadcastFill,
+  PiCaretLeftBold,
+  PiCaretRightBold,
+  PiCornersInBold,
+  PiCornersOutBold,
+  PiDotsThreeVerticalBold,
+  PiExportBold,
+  PiListPlusBold,
+  PiMetronomeFill,
+  PiPrinterFill,
+  PiTrashFill,
+  PiXBold,
+} from 'react-icons/pi';
+import { KeyChipButton } from './KeyChipButton';
+import { ReturnToSessionButton } from './ReturnToSessionButton';
+import { Tooltip } from './Tooltip';
+import type { KeyChipParts } from '@/utils/keyChipLogic';
+import {
+  TOOLBAR_BUTTON,
+  TOOLBAR_ICON,
+  VIEWER_MENU_SURFACE,
+  VIEWER_PILL_BORDER,
+  VIEWER_PILL_SURFACE,
+  VIEWER_TOOLBAR_PLACE,
+  menuRows,
+  type ViewerChromeLayout,
+  type ViewerToolbarItem,
+} from '@/utils/viewerToolbarLogic';
+
+/** A ⋯ row that is an icon, a label and an action. The label is the row's
+ *  text and its accessible name. `busy` disables the row while it works. */
+export interface ViewerMenuAction {
+  label: string;
+  icon: IconType;
+  onPress: () => void;
+  busy?: boolean;
+}
+
+/** A ⋯ row the viewer draws itself (the setlist note's row carries its own
+ *  state). It gets the menu's row class and a callback that closes the menu. */
+export type ViewerMenuRender = (rowClass: string, closeMenu: () => void) => ReactNode;
+
+/** The menu-only rows each viewer owns. */
+export type ViewerMenuItems = { bandNote?: ViewerMenuRender }
+  & Partial<Record<'listen' | 'shareLink' | 'chordChart' | 'sheetMusic' | 'versions', ViewerMenuAction>>;
+
+export interface ViewerToolbarProps {
+  /** `${prefix}-toolbar`, `${prefix}-toolbar-pill`. */
+  testIdPrefix: 'pdf' | 'barstock';
+  visible: boolean;
+  /** Any touch in the pill (pointerdown and click); never Close, never the count. */
+  onInteract: () => void;
+  layer: 'z-[70]' | 'z-30';
+  layout: ViewerChromeLayout;
+  /** The setlist position; null outside a setlist. */
+  count: { n: number; of: number } | null;
+  countInk: 'viewer-floating-ink' | 'viewer-floating-ink-light';
+  /** Previous song / Next song, ⋯ rows; null outside a setlist. */
+  songNav: { onPrev: () => void; onNext: () => void } | null;
+  keyChip: { chip: KeyChipParts; tooltip: string; onOpen: () => void } | null;
+  returnToSession: { leaderName: string | undefined; onReturn: () => void } | null;
+  /** `panel` (a ViewerSharePanel) shows while `open`, off whichever trigger is on screen. */
+  share: {
+    open: boolean;
+    onToggle: () => void;
+    onOpenFromMenu: () => void;
+    isLeading: boolean;
+    leadingGroupName: string | null;
+    panel: ReactNode;
+  } | null;
+  metronome: { onPress: () => void; sessionActive: boolean; iconTone: string };
+  print: { onPress: () => void; disabled: boolean; busy: boolean };
+  addToSetlist: { onOpen: () => void; expanded: boolean } | null;
+  menu: {
+    open: boolean;
+    onToggle: () => void;
+    onClose: () => void;
+    triggerRef: Ref<HTMLButtonElement>;
+    panelRef: Ref<HTMLDivElement>;
+    header?: ReactNode;
+  };
+  menuItems: ViewerMenuItems;
+  tail: {
+    fullscreen: { active: boolean; onToggle: () => void } | null;
+    download: ViewerMenuAction | null;
+    editDetails: ViewerMenuAction | null;
+    feedback: (() => void) | null;
+    delete: { label: 'Delete chart' | 'Delete song'; onDelete: () => void } | null;
+  };
+  /** The viewer's whole Close handler (it calls closeTapAction itself). */
+  onClose: () => void;
+  /** Portaled surfaces (AddToSetlistModal, SetlistNotePanel), rendered inside the pill. */
+  children?: ReactNode;
+}
+
+const MENU_ROW = 'w-full flex items-center gap-3 px-3 py-2.5 text-ink-strong hover:bg-black/20 transition-colors text-left';
+/** A row in another ink (live, danger) swaps the row's own, so the two never compete. */
+const menuRowClass = (tone?: string) => (tone ? MENU_ROW.replace('text-ink-strong', tone) : MENU_ROW);
+
+/** One control, drawn by the row renderer or the menu renderer from the same
+ *  fields, so folding it into ⋯ cannot rename or re-wire it. */
+interface Control {
+  /** The accessible name, in the row and in ⋯. */
+  label: string;
+  /** The row's tooltip and the ⋯ row's text. */
+  text: string;
+  Icon: IconType;
+  iconTone?: string;
+  onPress: () => void;
+  /** Share opens its panel from ⋯ through its own handler. */
+  onMenuPress?: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  popup?: 'menu' | 'dialog';
+  /** Row only: the open state of what it opens. */
+  expanded?: boolean;
+  rowTone?: string;
+  menuTone?: string;
+}
+
+function PillButton({ c }: { c: Control }) {
+  return (
+    <Tooltip label={c.text}>
+      <button
+        onClick={c.onPress}
+        disabled={c.disabled}
+        aria-busy={c.busy || undefined}
+        className={`${TOOLBAR_BUTTON} ${c.rowTone ?? ''} disabled:opacity-50`}
+        aria-label={c.label}
+        aria-haspopup={c.popup}
+        aria-expanded={c.expanded}
+      >
+        <c.Icon className={`${TOOLBAR_ICON} ${c.iconTone ?? ''}`} />
+      </button>
+    </Tooltip>
+  );
+}
+
+function MenuButton({ c, closeMenu }: { c: Control; closeMenu: () => void }) {
+  return (
+    <button
+      onClick={() => {
+        closeMenu();
+        (c.onMenuPress ?? c.onPress)();
+      }}
+      disabled={c.disabled}
+      aria-busy={c.busy || undefined}
+      className={`${menuRowClass(c.menuTone)} disabled:opacity-50`}
+      aria-label={c.label}
+      aria-haspopup={c.popup}
+    >
+      <c.Icon className={c.iconTone} />
+      <span className="text-sm">{c.text}</span>
+    </button>
+  );
+}
+
+const actionControl = (a: ViewerMenuAction): Control => ({
+  label: a.label, text: a.label, Icon: a.icon, onPress: a.onPress, disabled: a.busy, busy: a.busy,
+});
+
+/**
+ * The chart viewers' floating toolbar: the setlist count, the pill and Close,
+ * top right over the chart. Which controls sit in the pill and which fold
+ * into ⋯ is `layout`'s (viewerChromeLayout); the ⋯ rows' order is
+ * `menuRows`'. Ember ink on white at 72%, no blur (viewer-pill-ink, ruled
+ * 2026-12-08 round 2): nothing blurred sits in the installed app's top strip
+ * (#1142). The drop-downs carry viewer-floating-ink themselves, so their ink
+ * stays dark.
+ */
+export function ViewerToolbar(props: ViewerToolbarProps) {
+  const { testIdPrefix, layout, count, songNav, keyChip, returnToSession, share, metronome, print, addToSetlist, menu, menuItems, tail } = props;
+  // Taken apart up front: the refs lint treats every read of an object that
+  // holds a ref as a ref read during render.
+  const { open: menuOpen, onToggle: toggleMenu, onClose: closeMenu, triggerRef, panelRef, header: menuHeader } = menu;
+
+  const shareText = share?.isLeading && share.leadingGroupName ? `Sharing with ${share.leadingGroupName}` : 'Share with band';
+  const controls: Partial<Record<'share' | 'metronome' | 'print' | 'addToSetlist', Control>> = {
+    share: share ? {
+      label: share.isLeading ? 'Sharing' : 'Share with band',
+      text: shareText,
+      Icon: share.isLeading ? PiBroadcastFill : PiExportBold,
+      onPress: share.onToggle,
+      onMenuPress: share.onOpenFromMenu,
+      popup: 'menu',
+      expanded: share.open,
+      rowTone: share.isLeading ? 'text-live' : 'text-ink-strong',
+      menuTone: share.isLeading ? 'text-live' : undefined,
+    } : undefined,
+    metronome: {
+      label: 'Metronome', text: 'Metronome', Icon: PiMetronomeFill, iconTone: metronome.iconTone,
+      onPress: metronome.onPress, rowTone: metronome.sessionActive ? 'bg-surface-active' : undefined,
+    },
+    print: {
+      label: 'Print', text: 'Print', Icon: PiPrinterFill, iconTone: 'text-ink-strong',
+      onPress: print.onPress, disabled: print.disabled, busy: print.busy,
+    },
+    addToSetlist: addToSetlist ? {
+      label: 'Add to Setlist', text: 'Add to Setlist', Icon: PiListPlusBold, iconTone: 'text-ink-strong',
+      onPress: addToSetlist.onOpen, popup: 'dialog', expanded: addToSetlist.expanded,
+    } : undefined,
+  };
+
+  const has = (item: ViewerToolbarItem): boolean =>
+    item === 'returnToSession' ? returnToSession != null
+      : item === 'share' || item === 'metronome' || item === 'print' || item === 'addToSetlist' ? controls[item] != null
+        : menuItems[item] != null;
+  const inPill = (item: ViewerToolbarItem) => layout.inline.has(item) && has(item);
+  const shareInPill = inPill('share');
+
+  const renderMenuItem = (item: ViewerToolbarItem): ReactNode => {
+    if (item === 'returnToSession') {
+      return returnToSession && (
+        <ReturnToSessionButton
+          variant="menu"
+          className={MENU_ROW}
+          leaderName={returnToSession.leaderName}
+          onReturn={() => {
+            closeMenu();
+            returnToSession.onReturn();
+          }}
+        />
+      );
+    }
+    if (item === 'share' || item === 'metronome' || item === 'print' || item === 'addToSetlist') {
+      const c = controls[item];
+      return c && <MenuButton c={c} closeMenu={closeMenu} />;
+    }
+    if (item === 'bandNote') return menuItems.bandNote?.(MENU_ROW, closeMenu);
+    const action = menuItems[item];
+    return action && <MenuButton c={actionControl(action)} closeMenu={closeMenu} />;
+  };
+
+  const fullscreen = tail.fullscreen != null && !!document.fullscreenEnabled;
+  const rows = menuRows({
+    overflow: layout.overflow.filter(has),
+    inSetlist: songNav != null,
+    fullscreen,
+    download: tail.download != null,
+    editDetails: tail.editDetails != null,
+    feedback: tail.feedback != null,
+    delete: tail.delete != null,
+  });
+  const renderRow = (row: (typeof rows)[number], i: number): ReactNode => {
+    switch (row) {
+      case 'divider': return <div key={`divider-${i}`} data-menu-divider className="border-t border-line" />;
+      case 'prevSong':
+        return songNav && <MenuButton key={row} closeMenu={closeMenu} c={{ label: 'Previous song', text: 'Previous song', Icon: PiCaretLeftBold, onPress: songNav.onPrev }} />;
+      case 'nextSong':
+        return songNav && <MenuButton key={row} closeMenu={closeMenu} c={{ label: 'Next song', text: 'Next song', Icon: PiCaretRightBold, onPress: songNav.onNext }} />;
+      case 'fullscreen': {
+        const f = tail.fullscreen;
+        if (!f) return null;
+        const text = f.active ? 'Exit Fullscreen' : 'Fullscreen';
+        return <MenuButton key={row} closeMenu={closeMenu} c={{ label: text, text, Icon: f.active ? PiCornersInBold : PiCornersOutBold, onPress: f.onToggle }} />;
+      }
+      case 'download':
+        return tail.download && <MenuButton key={row} closeMenu={closeMenu} c={actionControl(tail.download)} />;
+      case 'editDetails':
+        return tail.editDetails && <MenuButton key={row} closeMenu={closeMenu} c={actionControl(tail.editDetails)} />;
+      case 'feedback':
+        return tail.feedback && <MenuButton key={row} closeMenu={closeMenu} c={{ label: 'Send feedback', text: 'Send feedback', Icon: GiLadybug, onPress: tail.feedback }} />;
+      case 'delete':
+        return tail.delete && (
+          <MenuButton key={row} closeMenu={closeMenu} c={{ label: tail.delete.label, text: tail.delete.label, Icon: PiTrashFill, onPress: tail.delete.onDelete, menuTone: 'text-danger' }} />
+        );
+      default:
+        return <Fragment key={row}>{renderMenuItem(row)}</Fragment>;
+    }
+  };
+
+  const sharePanel = share?.open ? share.panel : null;
+
+  return (
+    <div
+      data-testid={`${testIdPrefix}-toolbar`}
+      data-viewer-toolbar
+      className={`absolute flex items-center gap-2.5 transition-opacity duration-300 print:hidden ${props.layer} ${
+        props.visible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
+      style={VIEWER_TOOLBAR_PLACE}
+    >
+      {/* The setlist position: a plain label, no surface, drawn only where the
+          layout has room for it; the hidden line reads at every width. */}
+      {count && layout.count && (
+        <span aria-hidden="true" className={`${props.countInk} text-sm font-medium tabular-nums text-ink-strong viewer-floating-halo pointer-events-none select-none`}>
+          {`${count.n}/${count.of}`}
+        </span>
+      )}
+      {count && <span className="sr-only">{`Song ${count.n} of ${count.of}`}</span>}
+
+      {/* Any touch inside the pill (menus inside it included) extends the
+          linger; Close, deliberately, does not. */}
+      <div
+        data-testid={`${testIdPrefix}-toolbar-pill`}
+        className={`flex items-center gap-1.5 viewer-pill-ink ${VIEWER_PILL_SURFACE} rounded-full p-1 ${VIEWER_PILL_BORDER}`}
+        onPointerDown={props.onInteract}
+        onClick={props.onInteract}
+      >
+        {/* #825: Return to a minimized Groove Sync session, before Share. */}
+        {returnToSession && inPill('returnToSession') && (
+          <ReturnToSessionButton variant="toolbar" leaderName={returnToSession.leaderName} onReturn={returnToSession.onReturn} />
+        )}
+
+        {/* #309: click-latched; tagged data-share-menu so an outside tap closes it. */}
+        {controls.share && shareInPill && (
+          <div className="relative" data-share-menu>
+            <PillButton c={controls.share} />
+            {sharePanel}
+          </div>
+        )}
+
+        {/* The key chip: the one opener of Chart Options, never folded. */}
+        {keyChip && <KeyChipButton chip={keyChip.chip} tooltip={keyChip.tooltip} onClick={keyChip.onOpen} />}
+
+        {controls.metronome && inPill('metronome') && <PillButton c={controls.metronome} />}
+        {controls.print && inPill('print') && <PillButton c={controls.print} />}
+        {controls.addToSetlist && inPill('addToSetlist') && <PillButton c={controls.addToSetlist} />}
+
+        {props.children}
+
+        {/* ⋯, always present. Click-latched, see the viewer's data-overflow-menu
+            effect. z-[60] on the panel: above the metronome's floating control
+            (fixed z-50), below its panel (z-90). Near-opaque
+            (VIEWER_MENU_SURFACE, ruled 2026-10-30), so no blur. */}
+        <div className="relative" data-overflow-menu>
+          <Tooltip label="More options">
+            <button
+              ref={triggerRef}
+              onClick={toggleMenu}
+              className={TOOLBAR_BUTTON}
+              aria-label="More options"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+            >
+              <PiDotsThreeVerticalBold className={`text-ink-strong ${TOOLBAR_ICON}`} />
+            </button>
+          </Tooltip>
+          {share && !shareInPill && sharePanel}
+          {menuOpen && (
+            <div
+              ref={panelRef}
+              className={`absolute top-full right-0 mt-1 z-[60] viewer-floating-ink ${VIEWER_MENU_SURFACE} border-2 border-line-strong rounded-none shadow-xl min-w-[220px] max-h-[75vh] overflow-y-auto`}
+            >
+              {menuHeader}
+              {rows.map(renderRow)}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Tooltip label="Close">
+        <button
+          data-viewer-close
+          onClick={props.onClose}
+          className="w-14 h-14 flex items-center justify-center bg-accent-press hover:bg-accent-strong rounded-full text-on-accent shadow-lg transition-colors"
+          aria-label="Close"
+        >
+          <PiXBold className={TOOLBAR_ICON} />
+        </button>
+      </Tooltip>
+    </div>
+  );
+}

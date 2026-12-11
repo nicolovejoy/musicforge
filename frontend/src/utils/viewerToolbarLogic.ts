@@ -385,6 +385,13 @@ export const VIEWER_PILL_GEOMETRY = {
   count: 56,
 } as const;
 
+/** The shared toolbar's place, as inline style: 24px below the safe area
+ *  (ruled 2026-12-08, round 2), 20px or the safe area from the right. */
+export const VIEWER_TOOLBAR_PLACE = {
+  top: 'calc(env(safe-area-inset-top, 0px) + 1.5rem)',
+  right: 'max(1.25rem, env(safe-area-inset-right, 0px))',
+} as const;
+
 export interface ViewerChromeInput {
   /** The width of the chart area the pill floats over (not the window: a
    *  docked chart is narrower). */
