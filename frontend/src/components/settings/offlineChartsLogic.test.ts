@@ -258,6 +258,17 @@ describe('clearConfirmText with kept PDFs', () => {
       .toBe('Remove all 3 cached charts and 1 kept PDF from this device, including 1 saved offline? A saved-offline setlist will need Save offline again before it opens without a network.');
   });
 
+  it('with the tick, drops "all" when the first count named is 1', () => {
+    expect(clearConfirmText({ total: 1, pinned: 1, unpinned: 0, bytes: 0 }, true, { total: 1, pinned: 1, unpinned: 0, bytes: 0 }))
+      .toBe('Remove 1 cached chart and 1 kept PDF from this device, including 2 saved offline? A saved-offline setlist will need Save offline again before it opens without a network.');
+    expect(clearConfirmText({ total: 1, pinned: 1, unpinned: 0, bytes: 0 }, true))
+      .toBe('Remove 1 cached chart from this device, including 1 saved offline? A saved-offline setlist will need Save offline again before it opens without a network.');
+    expect(clearConfirmText({ total: 0, pinned: 0, unpinned: 0, bytes: 0 }, true, { total: 1, pinned: 1, unpinned: 0, bytes: 0 }))
+      .toBe('Remove 1 kept PDF from this device, including 1 saved offline? A saved-offline setlist will need Save offline again before it opens without a network.');
+    expect(clearConfirmText({ total: 1, pinned: 1, unpinned: 0, bytes: 0 }, true, { total: 3, pinned: 0, unpinned: 3, bytes: 0 }))
+      .toBe('Remove 1 cached chart and 3 kept PDFs from this device, including 1 saved offline? A saved-offline setlist will need Save offline again before it opens without a network.');
+  });
+
   it('with the tick and nothing saved, falls to the plain shape', () => {
     expect(clearConfirmText({ total: 3, pinned: 0, unpinned: 3, bytes: 0 }, true, { total: 2, pinned: 0, unpinned: 2, bytes: 0 }))
       .toBe('Remove 3 cached charts and 2 kept PDFs from this device? No charts are saved offline.');

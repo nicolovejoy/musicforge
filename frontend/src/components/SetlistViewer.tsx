@@ -83,7 +83,7 @@ import { readerName, sharedByLine } from './sharedByLogic';
 import { driveWaitLine } from '@/storage/driveReconnectLogic';
 import { useKeptPdfs } from '@/contexts/KeptPdfsContext';
 import { useScoreMirror } from '@/contexts/MirrorContext';
-import { hasPdfLine, keptSizeBytes, pdfRowRef, type PdfRowRef } from '@/utils/offlinePdfLogic';
+import { hasPdfLine, keptSizeBytes, keptSizeShown, pdfRowRef, type PdfRowRef } from '@/utils/offlinePdfLogic';
 import { approxSizeLabel } from './settings/offlineChartsLogic';
 import type { PdfHead } from '@/storage/scoreMirrorLogic';
 import offlineCopy from '@/content/offlinePdfs.json';
@@ -1601,8 +1601,9 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
       return ref ? [ref] : [];
     });
   }, [keepsPdfs, cacheableIndices, items, catalog, driveListed, standIn]);
-  const keptSizeLine = keptPdfRows.length > 0 && (offlineState.status === 'saved' || offlineState.status === 'partial')
-    ? offlineCopy.setlist.keptSize.replace('{size}', approxSizeLabel(keptSizeBytes(keptPdfRows, keptHeads)))
+  const keptBytes = keptSizeBytes(keptPdfRows, keptHeads);
+  const keptSizeLine = keptSizeShown(offlineState.status, keptBytes)
+    ? offlineCopy.setlist.keptSize.replace('{size}', approxSizeLabel(keptBytes))
     : null;
 
   // The exact Cache API keys this setlist needs offline — the same signature

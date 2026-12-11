@@ -49,8 +49,10 @@ export function visibleDriveListError(error: string | null, reconnectIsNeeded: b
 }
 
 /** The stripe belongs where the catalog is (Home since #1019) and on SongForge (#481's ruling),
- *  nowhere else. */
-export function showReconnectStripe(pathname: string): boolean {
+ *  nowhere else. Never while the device is offline (ruled 2026-12-11): the probe fails for want
+ *  of a network, Drive is still connected, and Connect could do nothing. */
+export function showReconnectStripe(pathname: string, online = true): boolean {
+  if (!online) return false;
   return pathname === '/' || pathname === '/songforge' || pathname === '/songwriter';
 }
 

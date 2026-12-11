@@ -7,6 +7,7 @@ import { isViewerCovered } from './components/pdfViewerLogic';
 import { getSessionLiveness } from './services/grooveSyncService';
 import { HistoryView } from './components/HistoryView';
 import { useHistory } from './hooks/useHistory';
+import { useOnline } from './hooks/useOnline';
 import { PDFViewer } from './components/PDFViewer';
 import { BarstockViewer } from './components/BarstockViewer';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -283,6 +284,7 @@ export function SetlistDetail({ instrument, catalog, driveListed, standInReady, 
 function App() {
   const navigate = useNavigate();
   const location = useLocation();
+  const online = useOnline();
   // Wide Home's two panes fill the screen under the nav (#1019); see the <main> below.
   const wideScreen = useWideLayout();
   // #410: Sign Out lives in the Settings Account sheet, which calls useAuth
@@ -1545,7 +1547,7 @@ function App() {
         <DriveListFailedBanner error={visibleDriveListError(driveListError, storage.reconnectNeeded)} onRetry={retryDrive} />
         {/* #481: a remembered Drive connection whose silent refresh failed. Home (the catalog) and SongForge (#481, #1019). */}
         <DriveReconnectBanner
-          show={storage.reconnectNeeded && showReconnectStripe(location.pathname)}
+          show={storage.reconnectNeeded && showReconnectStripe(location.pathname, online)}
           connecting={storage.status === 'connecting'}
           error={storage.error}
           onConnect={() => { void storage.connect().catch(() => {}); }}

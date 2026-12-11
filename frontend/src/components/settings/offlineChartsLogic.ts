@@ -148,7 +148,9 @@ export function clearConfirmText(s: OfflineChartsSummary, includePinned: boolean
     const what = p === 0
       ? cachedCharts(s.total)
       : s.total === 0 ? onlyPdfsGo(p) : `${cachedCharts(s.total)} ${pdfsGo(p)}`;
-    return `Remove all ${what} from this device, including ${savedAll} saved offline? `
+    // "all 1 cached chart" reads wrong: no "all" when the first count named is 1.
+    const all = (s.total === 0 ? p : s.total) === 1 ? '' : 'all ';
+    return `Remove ${all}${what} from this device, including ${savedAll} saved offline? `
       + 'A saved-offline setlist will need Save offline again before it opens without a network.';
   }
   // Reaching here the tick is off or nothing is saved, so saved PDFs stay exactly when there are some.

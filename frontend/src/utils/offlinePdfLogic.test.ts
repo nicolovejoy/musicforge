@@ -6,6 +6,7 @@ import {
   keptFileIds,
   keptPdfTitleOf,
   keptSizeBytes,
+  keptSizeShown,
   pdfRowOfflineState,
   pdfRowRef,
   pdfRowSaved,
@@ -148,5 +149,20 @@ describe('samePdfHeads', () => {
     const other = { ...head, fileId: 'f2' };
     expect(samePdfHeads([head, other], [other, head])).toBe(false);
     expect(samePdfHeads([head], [head, other])).toBe(false);
+  });
+});
+
+describe('keptSizeShown', () => {
+  it('shows the size line on a saved or partly saved setlist that keeps some bytes', () => {
+    expect(keptSizeShown('saved', 2 * MB)).toBe(true);
+    expect(keptSizeShown('partial', 1)).toBe(true);
+  });
+  it('hides it when nothing is kept, so it never reads "about 0 KB"', () => {
+    expect(keptSizeShown('saved', 0)).toBe(false);
+    expect(keptSizeShown('partial', 0)).toBe(false);
+  });
+  it('hides it in every other state', () => {
+    expect(keptSizeShown('idle', 2 * MB)).toBe(false);
+    expect(keptSizeShown('caching', 2 * MB)).toBe(false);
   });
 });

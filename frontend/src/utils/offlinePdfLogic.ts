@@ -119,3 +119,8 @@ export function samePdfHeads(a: readonly PdfHead[], b: readonly PdfHead[]): bool
       && h.lastUsedAt === o.lastUsedAt && h.pinnedAt === o.pinnedAt && h.title === o.title;
   });
 }
+
+/** The "PDFs kept for this setlist" line shows on a saved or partly saved setlist, and only when some bytes are kept. */
+export function keptSizeShown(status: string, keptBytes: number): boolean {
+  return (status === 'saved' || status === 'partial') && keptBytes > 0;
+}
