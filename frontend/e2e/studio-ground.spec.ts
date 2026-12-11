@@ -76,7 +76,7 @@ test('a fresh shell paints Paper ground and ink', async ({ page }) => {
 });
 
 for (const theme of ['light', 'dark']) {
-  test(`PDF toolbar descendants take the floating-chrome dark ink under ${theme} appearance`, async ({ page }) => {
+  test(`PDF toolbar descendants take the pill's ember ink under ${theme} appearance`, async ({ page }) => {
     await installMocks(page);
     await page.goto('/');
     const search = page.getByLabel('Search the catalog');
@@ -89,18 +89,18 @@ for (const theme of ['light', 'dark']) {
 
     const pill = page.getByTestId('pdf-toolbar-pill');
     await expect(pill).toBeVisible();
-    // A real toolbar icon proves that the pill's `viewer-floating-ink` block
-    // (dark ink, ruled 2026-09-25) reaches inside its buttons, and that the
-    // light/dark appearance toggle does not disturb it: the ink is chosen by
-    // the white sheet beneath, not by the app theme.
+    // A real toolbar icon proves that the pill's `viewer-pill-ink` block
+    // (ember ink on white at 72%, ruled 2026-12-08 round 2) reaches inside its
+    // buttons, and that the light/dark appearance toggle does not disturb it:
+    // the ink is chosen by the pill's own white surface, not by the app theme.
     const icon = pill.getByRole('button', { name: 'More options', exact: true }).locator('svg');
     await expect(icon).toBeVisible();
-    await expect(icon).toHaveCSS('color', 'rgb(17, 17, 17)');
+    await expect(icon).toHaveCSS('color', 'rgb(138, 61, 30)');
     expect(await icon.evaluate((element) => ({
       ground: element.closest('[data-ground]')?.getAttribute('data-ground'),
       strong: getComputedStyle(element).getPropertyValue('--mf-text-strong').trim().toUpperCase(),
       appearance: document.documentElement.getAttribute('data-theme'),
-    }))).toEqual({ ground: 'studio', strong: '#111111', appearance: theme });
+    }))).toEqual({ ground: 'studio', strong: '#8A3D1E', appearance: theme });
   });
 }
 

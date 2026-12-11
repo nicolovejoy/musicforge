@@ -73,8 +73,13 @@ describe('joinBadgeAriaLabel', () => {
 });
 
 describe('joinBadgeTopClass', () => {
-  it('hugs the top edge inside the chart viewer', () => {
-    expect(joinBadgeTopClass(true)).toBe('top-2');
+  it('sits below the toolbar pill inside the chart viewer', () => {
+    // The pill: 1.5rem from the safe area, then 3.5rem (h-14) + 0.5rem (p-1
+    // twice) + 4px of border. The badge must start below its bottom edge.
+    const pillBottomPx = (1.5 + 3.5 + 0.5) * 16 + 4;
+    expect(pillBottomPx).toBe(92);
+    expect(joinBadgeTopClass(true)).toBe('top-[6.25rem]');
+    expect(6.25 * 16).toBeGreaterThan(pillBottomPx);
   });
 
   it('sits under the TopNav elsewhere', () => {

@@ -122,3 +122,39 @@ describe('.viewer-pill-ink in theme.css', () => {
     }
   });
 });
+
+describe('the pill children that bring their own colours', () => {
+  const white: Rgba = { r: 255, g: 255, b: 255, a: 1 };
+  const studioBody = /\[data-ground='studio'\]\s*\{([^}]*)\}/.exec(THEME_CSS)?.[1] ?? '';
+  const studio = color(propertyValue(studioBody, '--mf-bg-a'));
+  const pill = scopeBody('viewer-pill-ink');
+  const surface = (under: Rgba) => composite({ ...white, a: VIEWER_PILL_SURFACE_ALPHA }, under);
+
+  // Every pill button can take keyboard focus; index.css paints a 2px
+  // --mf-focus outline 2px outside it, on the pill surface (UI floor 3:1).
+  it('the focus ring reads on the pill over a white page and over the studio ground', () => {
+    const ring = color(propertyValue(pill, '--mf-focus'));
+    expect(contrastRatio(ring, surface(white))).toBeGreaterThanOrEqual(AA_LARGE);
+    expect(contrastRatio(ring, surface(studio))).toBeGreaterThanOrEqual(AA_LARGE);
+  });
+
+  // Return to session (ReturnToSessionButton, toolbar variant): text-live on
+  // the studio live tint, which the pill scope does not re-point. Its hover
+  // darkens the border, not the fill, so rest is the only fill to measure.
+  // The glyph is a 28px icon: the UI floor over the studio ground, AA for
+  // body text over the white page.
+  it('Return to session: ember on the live tint reads over a white page and over the studio ground', () => {
+    const ink = color(propertyValue(pill, '--mf-live'));
+    const tint = color(propertyValue(studioBody, '--mf-live-tint'));
+    expect(contrastRatio(ink, composite(tint, surface(white)))).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(contrastRatio(ink, composite(tint, surface(studio)))).toBeGreaterThanOrEqual(AA_LARGE);
+  });
+
+  // A plain pill button under its hover or pressed fill (TOOLBAR_BUTTON's
+  // hover:bg-surface-active, the metronome's bg-surface-active).
+  it('ember stays readable under the pill buttons\' hover fill over a white page', () => {
+    const ink = color(VIEWER_PILL_INK);
+    const active = color(propertyValue(pill, '--mf-surface-active'));
+    expect(contrastRatio(ink, composite(active, surface(white)))).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+});

@@ -18,7 +18,7 @@ import pdfDetailsCopy from '@/content/pdfDetails.json';
 import versionsCopy from '@/content/songVersions.json';
 import manySongsPdfCopy from '@/content/manySongsPdf.json';
 import { KeyChipButton } from './KeyChipButton';
-import { pdfToolbarLayout, type PdfToolbarItem, TOOLBAR_BUTTON, TOOLBAR_ICON, VIEWER_CHROME_BACKDROP, VIEWER_MENU_SURFACE } from '@/utils/viewerToolbarLogic';
+import { pdfToolbarLayout, type PdfToolbarItem, TOOLBAR_BUTTON, TOOLBAR_ICON, VIEWER_CHROME_BACKDROP, VIEWER_MENU_SURFACE, VIEWER_PILL_BORDER, VIEWER_PILL_SURFACE } from '@/utils/viewerToolbarLogic';
 import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useViewportWidth';
 import { keyChipParts, keyChipTooltip } from '@/utils/keyChipLogic';
 import type { PdfMetadata, SetlistNavigation } from '@/types/app';
@@ -1286,8 +1286,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // or ⋯ when Share has folded into the menu (#340). Tagged data-share-menu
   // either way, so the outside-tap handler above keeps it open while in use.
   // Near-opaque (VIEWER_MENU_SURFACE, ruled 2026-10-30): band names must read
-  // over the notation. No backdrop-blur of its own — it sits inside the pill,
-  // which already blurs (see the ⋯ panel's note).
+  // over the notation. No backdrop-blur: at 95% white there is nothing to
+  // blur, and the pill it hangs off has none either since 2026-12-08.
   const sharePanel = showShareMenu ? (
     <div data-share-menu className={`absolute top-full right-0 mt-1 viewer-floating-ink ${VIEWER_MENU_SURFACE} border-2 border-line-strong rounded-none shadow-xl overflow-hidden min-w-[200px] max-h-[300px] overflow-y-auto`}>
       <div className="px-3 py-2 border-b border-line text-xs text-ink-muted uppercase tracking-wide">
@@ -1437,20 +1437,25 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       <div
         data-testid="pdf-toolbar"
         data-viewer-toolbar
-        className={`absolute top-[4.5rem] right-5 flex items-center gap-2.5 transition-opacity duration-300 z-[70] ${
+        className={`absolute top-6 right-5 flex items-center gap-2.5 transition-opacity duration-300 z-[70] ${
           showNav ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
-        // 4.5rem, not 1rem: on older iPads (and Safari with no safe-area inset)
-        // a pill hugging the top edge fought the browser chrome and the page-turn
-        // tap zones. Nico asked for it a further half inch down (2026-09-02).
-        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 4.5rem)' }}
+        // 24px below the safe area, ruled 2026-12-08 (round 2 of the toolbar
+        // pill). It supersedes the half inch further down of 2026-09-02
+        // (4.5rem). GrooveSyncJoinBadge's viewer
+        // slot (joinBadgeLogic.ts) sits below the 68px pill this places.
+        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 1.5rem)' }}
       >
         {/* Primary Actions. Any touch inside the pill (menus rendered inside
             it included) extends the linger; the Close button next to it,
-            deliberately, does not. */}
+            deliberately, does not. Ember ink on white at 72%, no blur
+            (viewer-pill-ink, VIEWER_PILL_SURFACE, ruled 2026-12-08 round 2).
+            The drop-downs hung off it carry viewer-floating-ink themselves,
+            which re-points every token this scope sets, so their ink stays
+            dark. */}
         <div
           data-testid="pdf-toolbar-pill"
-          className={`flex items-center gap-1.5 viewer-floating-ink ${VIEWER_CHROME_BACKDROP} rounded-full p-1 border-2 border-line`}
+          className={`flex items-center gap-1.5 viewer-pill-ink ${VIEWER_PILL_SURFACE} rounded-full p-1 ${VIEWER_PILL_BORDER}`}
           onPointerDown={extendNavLinger}
           onClick={extendNavLinger}
         >
@@ -1541,10 +1546,11 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
             </Tooltip>
           )}
           {/* Portaled for the note panel's reason (below): this pill's
-              backdrop-blur-sm makes it the containing block for a fixed
-              descendant, so in place the modal's "fixed inset-0" backdrop
-              was pill-sized and a tap beside the panel never closed it
-              (#309). floatingSurfaceHost keeps it visible in fullscreen.
+              backdrop-blur-sm (gone since 2026-12-08) made it the containing
+              block for a fixed descendant, so in place the modal's "fixed
+              inset-0" backdrop was pill-sized and a tap beside the panel
+              never closed it (#309). Kept portaled so the pill's look cannot
+              bring that back. floatingSurfaceHost keeps it visible in fullscreen.
               The wrapper re-stamps the studio ground the portal leaves
               behind (the note panel does the same), and its z-[85] sits
               above the z-70 toolbar in fullscreen, below the z-90
@@ -1591,10 +1597,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
             </button>
             {inMenu('share') && sharePanel}
 
-            {/* No backdrop-blur-sm on the menu below: it is nested inside the
-                toolbar pill (line ~986), which already carries its own
-                backdrop-filter — a second blur on a descendant samples an
-                already-blurred backdrop and changes nothing visible. */}
+            {/* No backdrop-blur-sm on the menu below: it is near-opaque
+                (VIEWER_MENU_SURFACE), so a blur would change nothing visible. */}
             {showOverflowMenu && (
               <div ref={overflowMenuRef} className={`absolute top-full right-0 mt-1 viewer-floating-ink ${VIEWER_MENU_SURFACE} border-2 border-line-strong rounded-none shadow-xl overflow-hidden min-w-[180px]`}>
                 {/* Items folded out of the pill — the row has no room at this

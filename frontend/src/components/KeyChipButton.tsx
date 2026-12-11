@@ -26,6 +26,11 @@ import { KEY_CHIP_BUTTON } from '@/utils/viewerToolbarLogic';
  * sheet — so it takes the same ink label. `keyChipContrast.test.ts` measures
  * it over both viewers' sheets, in every appearance, at rest and on hover.
  *
+ * Since 2026-12-08 (round 2) the PDF pill is white at 72% under
+ * `.viewer-pill-ink`, so there the label is ember (#8A3D1E) on the same
+ * accent tint: 6.91:1 over the white page, 3.89:1 over the studio ground
+ * (keyChipContrast.test.ts measures both). The BarStock toolbar is unchanged.
+ *
  * Below sm the chip's padding is px-2, not px-3: on a phone with BarStock
  * setlist paging the 8px it saves keeps the row from overlapping (#737 final
  * review). The PDF pill's geometry still budgets the wider chip.
