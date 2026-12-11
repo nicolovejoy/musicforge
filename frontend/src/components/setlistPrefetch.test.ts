@@ -3,6 +3,8 @@ import { getSongItems, buildBatches, buildInitialStatus, computePrefetchWindow, 
 import { routeRow } from './setlistRowLogic';
 import type { SetlistItem } from '@/types/setlist';
 import type { Instrument, SongSummary } from '@/types/catalog';
+import type { PdfHead } from '@/storage/scoreMirrorLogic';
+import type { PdfRowRef } from '@/utils/offlinePdfLogic';
 import { layoutToOptions } from '@/utils/chartLayout';
 import { personalRenderParamsFrom } from '@/utils/personalRenderParams';
 import { preferredVersion, type SongGroup } from '@/utils/songVersionsLogic';
@@ -633,6 +635,42 @@ describe('selectCacheableSongIndices', () => {
     expect(selectCacheableSongIndices(items, catalog, engravesHere)).toEqual([0, 1]);
   });
 
+  describe('uploaded PDFs, counted when the account keeps them', () => {
+    const pdfSong = (song_id: string, title: string, extra: Pick<Partial<SongSummary>, 'pdf_pages' | 'collection_id' | 'collection_entry_id'> = {}) =>
+      song(title, { song_id, format: 'pdf-upload', pdf_file_id: song_id.slice(4).split('#')[0], default_key: '', ...extra });
+    const coll = (title: string, entryId: string) =>
+      pdfSong(`drv:coll#p1-2.${entryId}`, title, { pdf_pages: { first: 1, last: 2 }, collection_id: 'coll', collection_entry_id: entryId });
+    const row = (title: string, songID: string) => ({ ...item(title), songID });
+    const pdfItems = [row('One', 'drv:coll#p1-2.e1'), row('Two', 'drv:coll#p1-2.e2'), row('Solo', 'drv:solo')];
+    const pdfCatalog = [coll('One', 'e1'), coll('Two', 'e2'), pdfSong('drv:solo', 'Solo')];
+
+    it('three PDF lines, two songs of one collection, are three indices with keepsPdfs and none without', () => {
+      expect(selectCacheableSongIndices(pdfItems, pdfCatalog, undefined, { driveListed: true, keepsPdfs: true })).toEqual([0, 1, 2]);
+      expect(selectCacheableSongIndices(pdfItems, pdfCatalog, undefined, { driveListed: true })).toEqual([]);
+      expect(selectCacheableSongIndices(pdfItems, pdfCatalog, undefined, { driveListed: true, keepsPdfs: false })).toEqual([]);
+    });
+    it('a mixed setlist gives the union of hosted charts and PDFs', () => {
+      const items = [item('Std'), ...pdfItems, item('Chart')];
+      const catalog = [song('Std'), barstock('Chart'), ...pdfCatalog];
+      expect(selectCacheableSongIndices(items, catalog, undefined, { driveListed: true, keepsPdfs: true })).toEqual([0, 1, 2, 3]);
+      expect(selectCacheableSongIndices(items, catalog, undefined, { driveListed: true })).toEqual([0]);
+    });
+    it('a PDF line the reader does not hold (not-held) is never counted', () => {
+      const items = [row('Theirs', 'drv:someone-elses-file'), ...pdfItems];
+      expect(selectCacheableSongIndices(items, pdfCatalog, undefined, { driveListed: true, keepsPdfs: true })).toEqual([1, 2, 3]);
+    });
+    it('a stand-in PDF line is counted with keepsPdfs and a standIn context', () => {
+      const standIn = {
+        pick: (group: SongGroup) => preferredVersion(group, { instrument: { transposition: 'C', clef: 'treble' }, uid: 'reader', publisher: null, pinnedSongId: null }),
+        uid: 'reader',
+        publisher: null,
+      };
+      const items = [row('Solo', 'drv:someone-elses-file')];
+      expect(selectCacheableSongIndices(items, [pdfSong('drv:solo', 'Solo')], undefined, { driveListed: true, standIn, keepsPdfs: true })).toEqual([0]);
+      expect(selectCacheableSongIndices(items, [pdfSong('drv:solo', 'Solo')], undefined, { driveListed: true, standIn })).toEqual([]);
+    });
+  });
+
   describe('a row the reader\'s own chart stands in for (chart import Phase 3, Part B)', () => {
     const standIn = {
       pick: (group: SongGroup) => preferredVersion(group, { instrument: { transposition: 'C', clef: 'treble' }, uid: 'reader', publisher: null, pinnedSongId: null }),
@@ -789,6 +827,41 @@ describe('summarizeOfflineCache', () => {
     const s = summarizeOfflineCache(expected, new Set());
     expect(s.status).toBe('partial');
     expect(s.done).toBe(0);
+  });
+
+  it('a third argument of no heads changes nothing for entries with a key', () => {
+    expect(summarizeOfflineCache(expected, new Set(['/__pdf-cache/a']), [])).toEqual(summarizeOfflineCache(expected, new Set(['/__pdf-cache/a'])));
+  });
+
+  describe('with uploaded PDFs (an entry with pdf, key empty)', () => {
+    const score = (index: number, key: string) => ({ index, title: `Score ${index}`, key });
+    const pdfEntry = (index: number, title: string, pdf: PdfRowRef) => ({ index, title, key: '', pdf });
+    const heads: PdfHead[] = [{ fileId: 'coll', version: 'v2', bytes: 10, lastUsedAt: 1, pinnedAt: 3 }];
+
+    it('two scores in the cache and two songs of one saved collection are saved, 4 of 4', () => {
+      const entries = [score(0, '/__pdf-cache/a'), score(1, '/__pdf-cache/b'), pdfEntry(2, 'One', { fileId: 'coll', version: 'v2' }), pdfEntry(3, 'Two', { fileId: 'coll', version: 'v2' })];
+      const s = summarizeOfflineCache(entries, new Set(['/__pdf-cache/a', '/__pdf-cache/b']), heads);
+      expect(s).toEqual({ status: 'saved', done: 4, total: 4, misses: [] });
+      expect(offlineCacheLabel(s)).toBe('Saved offline (4)');
+    });
+    it('a saved copy of an older version than the row\'s is a miss named by its title', () => {
+      const entries = [score(0, '/__pdf-cache/a'), pdfEntry(1, 'One', { fileId: 'coll', version: 'v3' })];
+      const s = summarizeOfflineCache(entries, new Set(['/__pdf-cache/a']), heads);
+      expect(s).toEqual({ status: 'partial', done: 1, total: 2, misses: [{ index: 1, title: 'One' }] });
+    });
+    it('an unsaved copy (kept on open, no pinnedAt) is a miss', () => {
+      const unsaved: PdfHead[] = [{ fileId: 'coll', version: 'v2', bytes: 10, lastUsedAt: 1 }];
+      const s = summarizeOfflineCache([pdfEntry(0, 'One', { fileId: 'coll', version: 'v2' })], new Set(), unsaved);
+      expect(s.misses).toEqual([{ index: 0, title: 'One' }]);
+    });
+    it('a row with no version and any saved copy is present', () => {
+      const s = summarizeOfflineCache([pdfEntry(0, 'One', { fileId: 'coll' })], new Set(), heads);
+      expect(s.status).toBe('saved');
+    });
+    it('a PDF entry is judged by the heads, never by the cache keys (its key is empty)', () => {
+      const s = summarizeOfflineCache([pdfEntry(0, 'One', { fileId: 'coll' })], new Set(['']), []);
+      expect(s.status).toBe('partial');
+    });
   });
 });
 

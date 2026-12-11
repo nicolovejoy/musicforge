@@ -34,7 +34,7 @@ export function driveWaitLine(input: {
   return input.reconnectNeeded ? 'reconnect' : 'waiting';
 }
 
-export const RECONNECT_STRIPE_TEXT = 'Google Drive needs to be reconnected. Your Drive charts and drafts are hidden until then.';
+export const RECONNECT_STRIPE_TEXT = 'Google Drive needs to be reconnected.';
 
 /**
  * #491: the "Couldn't load your Drive charts" banner (#476) is for a list

@@ -80,8 +80,9 @@ export default defineConfig({
         // offline; never hand HTML to API / PDF / internal cache-key requests,
         // nor to /engine/: the source-offer page must stay reachable and a
         // missing engine file must stay a 404 (as vercel.json does, #834).
+        // Nor to /assets/: a missing hashed build file is a 404 there too.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/generated\//, /^\/pdf\//, /^\/__/, /^\/engine\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/generated\//, /^\/pdf\//, /^\/__/, /^\/engine\//, /^\/assets\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

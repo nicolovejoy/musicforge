@@ -44,7 +44,32 @@ export const PENDING_TTL_MS = 60 * 60 * 1000;
 
 export interface MirroredInclude { includeVersion: string; release?: number; files: Readonly<Record<string, string>> }
 
-export interface MirroredPdf { fileId: string; version?: string; blob: Blob; lastUsedAt: number }
+export interface MirroredPdf {
+  fileId: string;
+  version?: string;
+  blob: Blob;
+  lastUsedAt: number;
+  /** Epoch ms Save offline marked this copy; a marked copy is never evicted. */
+  pinnedAt?: number;
+  /** The chart's title when it was saved offline. */
+  title?: string;
+  /** The file's size when known; absent on a record written before, where the blob's size stands. */
+  bytes?: number;
+}
+
+/** A kept PDF without its blob: what a caller needs to list what the device holds. */
+export interface PdfHead { fileId: string; version?: string; bytes: number; lastUsedAt: number; pinnedAt?: number; title?: string }
+
+export function pdfHeadOf(pdf: MirroredPdf): PdfHead {
+  return {
+    fileId: pdf.fileId,
+    ...(pdf.version !== undefined ? { version: pdf.version } : {}),
+    bytes: pdf.bytes ?? pdf.blob.size,
+    lastUsedAt: pdf.lastUsedAt,
+    ...(pdf.pinnedAt !== undefined ? { pinnedAt: pdf.pinnedAt } : {}),
+    ...(pdf.title !== undefined ? { title: pdf.title } : {}),
+  };
+}
 
 /**
  * A score fetched from Drive as the fill writes it over the mirror's copy:
@@ -112,8 +137,42 @@ function isFreshPending(head: MirrorHead, now: number): boolean {
   return Number.isFinite(since) && now - since < PENDING_TTL_MS;
 }
 
-/** The entries to evict so at most `max` remain, oldest lastUsedAt first. */
-export function pdfsToEvict(pdfs: readonly Pick<MirroredPdf, 'fileId' | 'lastUsedAt'>[], max: number): string[] {
-  if (pdfs.length <= max) return [];
-  return [...pdfs].sort((a, b) => a.lastUsedAt - b.lastUsedAt).slice(0, pdfs.length - max).map(p => p.fileId);
+/**
+ * The entries to evict so at most `max` unsaved remain, oldest lastUsedAt
+ * first. A record with a `pinnedAt` is neither counted nor returned.
+ */
+export function pdfsToEvict(pdfs: readonly Pick<MirroredPdf, 'fileId' | 'lastUsedAt' | 'pinnedAt'>[], max: number): string[] {
+  const unsaved = pdfs.filter(p => p.pinnedAt === undefined);
+  if (unsaved.length <= max) return [];
+  return [...unsaved].sort((a, b) => a.lastUsedAt - b.lastUsedAt).slice(0, unsaved.length - max).map(p => p.fileId);
+}
+
+/** 'quota' when the error, or an error it carries as `cause` (up to three deep), is the browser's QuotaExceededError; else 'failed'. */
+export function saveFailureOf(err: unknown): 'quota' | 'failed' {
+  let e: unknown = err;
+  for (let depth = 0; depth < 3 && e !== null && e !== undefined; depth++) {
+    const { name, cause } = e as { name?: unknown; cause?: unknown };
+    if (name === 'QuotaExceededError') return 'quota';
+    e = cause;
+  }
+  return 'failed';
+}
+
+/** The record Save offline leaves: marked at `now` unless already marked, titled; bytes and the rest as held. */
+export function pinnedPdf(held: MirroredPdf, title: string, now: number): MirroredPdf {
+  return { ...held, pinnedAt: held.pinnedAt ?? now, title };
+}
+
+/**
+ * The record a putPdf writes over `held`: an incoming record with no `pinnedAt` takes the held
+ * one's mark and, unless it brings its own, its title. A record that sets `pinnedAt` (savePdf)
+ * is written as given. So no putPdf can unpin a copy saved offline.
+ */
+export function carriedPdf(incoming: MirroredPdf, held: MirroredPdf | undefined): MirroredPdf {
+  if (incoming.pinnedAt !== undefined || !held) return incoming;
+  return {
+    ...incoming,
+    ...(held.pinnedAt !== undefined ? { pinnedAt: held.pinnedAt } : {}),
+    ...(incoming.title === undefined && held.title !== undefined ? { title: held.title } : {}),
+  };
 }

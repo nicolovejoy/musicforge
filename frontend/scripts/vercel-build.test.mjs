@@ -99,7 +99,7 @@ test('a rejected engine fetch rejects the build', async () => {
   }
 });
 
-test('vercel.json serves the engine immutable and keeps it out of the SPA fallback', async () => {
+test('vercel.json serves the engine immutable and keeps it and /assets/ out of the SPA fallback', async () => {
   const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.deepEqual(config.headers, [{
     source: '/engine/lilypond/(.*)',
@@ -107,13 +107,17 @@ test('vercel.json serves the engine immutable and keeps it out of the SPA fallba
   }]);
   const sources = config.rewrites.map((rule) => rule.source);
   const fallback = config.rewrites.at(-1);
-  assert.deepEqual(fallback, { source: '/((?!engine/).*)', destination: '/index.html' });
+  assert.deepEqual(fallback, { source: '/((?!engine/|assets/).*)', destination: '/index.html' });
   assert.ok(sources.indexOf('/api/:path*') < sources.length - 1, '/api/ stays above the fallback');
   assert.ok(sources.indexOf('/__/auth/:path*') < sources.length - 1, '/__/auth/ stays above the fallback');
   assert.ok(!sources.includes('/:path*'), 'the old catch-all is gone');
   const spa = new RegExp(`^${fallback.source}$`);
   for (const path of ['/', '/setlist/abc', '/song/x', '/engineering', '/how-it-works.html']) assert.ok(spa.test(path), `${path} reaches the shell`);
+  for (const path of ['/setlist/abc', '/settings', '/song/Some%20Title', '/assetsmith']) assert.ok(spa.test(path), `${path} reaches the shell`);
   for (const path of ['/engine/lilypond/0.2.0-mf2/nope.wasm', '/engine/x']) assert.ok(!spa.test(path), `${path} is not the shell`);
+  // A hashed build asset missing from this deployment must be a real 404, not the shell:
+  // a service worker installing across a deploy would otherwise store index.html under a .css/.js URL.
+  for (const path of ['/assets/main-abc123.css', '/assets/x.js', '/assets/missing/deep.wasm']) assert.ok(!spa.test(path), `${path} is a 404, not the shell`);
 });
 
 test('vercel.json invokes the build wrapper', async () => {

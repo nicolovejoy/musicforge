@@ -57,8 +57,9 @@ describe('vercel.json auth rewrite', () => {
     readFileSync(resolve(__dirname, '../vercel.json'), 'utf-8')
   ) as { rewrites: { source: string; destination: string }[] };
   const sources = config.rewrites.map((r) => r.source);
-  // The SPA catch-all: every path but /engine/ (a missing engine file is a 404, #834).
-  const SPA_CATCH_ALL = '/((?!engine/).*)';
+  // The SPA catch-all: every path but /engine/ (a missing engine file is a 404, #834)
+  // and /assets/ (a missing hashed build file is a 404, so a worker cannot precache the shell as a stylesheet).
+  const SPA_CATCH_ALL = '/((?!engine/|assets/).*)';
 
   it('proxies the auth handoff to the Firebase host that implements it', () => {
     const rule = config.rewrites.find((r) => r.source.startsWith(AUTH_HANDOFF_PREFIX));

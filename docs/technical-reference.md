@@ -203,7 +203,7 @@ Vercel auto-deploys when you push to main. After deploy, test:
 5. Browser back → closes the chart, returns to Home
 6. `/browse` → replaces itself with `/`, the catalog in view (the Browse tab is gone, #1019)
 
-SPA routing configured in `frontend/vercel.json` (rewrites all paths to index.html).
+SPA routing configured in `frontend/vercel.json` (rewrites all paths to index.html, except `/engine/` and `/assets/`, where a missing file is a real 404; otherwise a service worker installing across a deploy stores the app page as a stylesheet).
 
 ## Tools
 

@@ -77,8 +77,9 @@ describe.each(SHELLS)('$file link-preview shell', ({ file, route, image }) => {
   it('is what Vercel serves at its route, ahead of the SPA catch-all', () => {
     const sources = vercel.rewrites.map((r) => r.source);
     const idx = sources.indexOf(route);
-    // The SPA catch-all: every path but /engine/ (a missing engine file is a 404, #834).
-    const catchAll = sources.indexOf('/((?!engine/).*)');
+    // The SPA catch-all: every path but /engine/ (a missing engine file is a 404, #834)
+    // and /assets/ (a missing hashed build file is a 404).
+    const catchAll = sources.indexOf('/((?!engine/|assets/).*)');
     expect(idx).toBeGreaterThanOrEqual(0);
     expect(vercel.rewrites[idx].destination).toBe(`/${file}`);
     expect(idx).toBeLessThan(catchAll);

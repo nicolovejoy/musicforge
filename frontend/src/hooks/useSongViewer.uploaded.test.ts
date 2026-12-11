@@ -36,6 +36,7 @@ import { InMemoryScoreMirror } from '@/storage/scoreMirror';
 import { MirrorProvider } from '@/contexts/MirrorContext';
 import { DriveError } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
+import copy from '@/content/offlinePdfs.json';
 
 beforeEach(() => {
   storage.store = null;
@@ -49,7 +50,7 @@ afterEach(() => {
 
 describe('openUploadedPdfAction', () => {
   it('builds an OPEN_PDF action with uploaded metadata and an object URL', async () => {
-    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const getPdfBlob = vi.fn(async () => ({ blob: new Blob(['%PDF']), lastSaved: false }));
     const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as never;
     const action = await openUploadedPdfAction(song, getPdfBlob, { from: 'catalog', catalogIndex: 3 }, 3, 10);
     expect(getPdfBlob).toHaveBeenCalledWith('f1');
@@ -60,7 +61,7 @@ describe('openUploadedPdfAction', () => {
   });
 
   it('an entry of a PDF with many songs opens that PDF with its page range on the metadata', async () => {
-    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const getPdfBlob = vi.fn(async () => ({ blob: new Blob(['%PDF']), lastSaved: false }));
     const song = {
       title: 'Second Song', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'col1', song_id: 'drv:col1#p7-12',
       pdf_pages: { first: 7, last: 12 }, collection_id: 'col1', collection_entry_id: 'e2',
@@ -73,7 +74,7 @@ describe('openUploadedPdfAction', () => {
   });
 
   it('a plain uploaded PDF opens with no page range', async () => {
-    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    const getPdfBlob = vi.fn(async () => ({ blob: new Blob(['%PDF']), lastSaved: false }));
     const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as never;
     const action = await openUploadedPdfAction(song, getPdfBlob, { from: 'catalog', catalogIndex: 0 });
     expect(action.metadata).not.toHaveProperty('pageRange');
@@ -93,7 +94,8 @@ describe('openUploadedPdfAction', () => {
     const chart = await store.uploadPdf('Blue Bossa', new Blob(['%PDF']));
     const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: chart.id, song_id: `drv:${chart.id}` } as never;
 
-    await expect(openUploadedPdfAction(song, store.getPdfBlob, { from: 'catalog', catalogIndex: 0 }))
+    const detached = store.getPdfBlob;
+    await expect(openUploadedPdfAction(song, (id) => detached(id).then((blob) => ({ blob, lastSaved: false })), { from: 'catalog', catalogIndex: 0 }))
       .rejects.toThrow();
   });
 
@@ -102,8 +104,16 @@ describe('openUploadedPdfAction', () => {
     const chart = await store.uploadPdf('Blue Bossa', new Blob(['%PDF']));
     const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: chart.id, song_id: `drv:${chart.id}` } as never;
 
-    const action = await openUploadedPdfAction(song, (id) => store.getPdfBlob(id), { from: 'catalog', catalogIndex: 0 });
+    const action = await openUploadedPdfAction(song, (id) => store.getPdfBlob(id).then((blob) => ({ blob, lastSaved: false })), { from: 'catalog', catalogIndex: 0 });
     expect(action).toMatchObject({ type: 'OPEN_PDF', metadata: { uploaded: true, songTitle: 'Blue Bossa' } });
+  });
+
+  it('sets metadata.shownAsLastSaved only when the reader said lastSaved', async () => {
+    const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as never;
+    const last = await openUploadedPdfAction(song, async () => ({ blob: new Blob(['%PDF']), lastSaved: true }), { from: 'catalog', catalogIndex: 0 });
+    expect(last.metadata.shownAsLastSaved).toBe(true);
+    const current = await openUploadedPdfAction(song, async () => ({ blob: new Blob(['%PDF']), lastSaved: false }), { from: 'catalog', catalogIndex: 0 });
+    expect(current.metadata).not.toHaveProperty('shownAsLastSaved');
   });
 });
 
@@ -159,6 +169,158 @@ describe('useSongViewer: an uploaded PDF opens from the kept copy when Drive can
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(hook.result.current.readUploadedPdf(song)).rejects.toThrow('Connect your storage to open this chart.');
     expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+  });
+
+  it('readUploadedPdf with neither storage nor a copy, offline, rejects with the not-saved text', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { hook, onOpenError } = render(new InMemoryScoreMirror());
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(hook.result.current.readUploadedPdf(song)).rejects.toThrow(copy.viewer.notSaved);
+    expect(onOpenError).toHaveBeenCalledWith(copy.viewer.notSaved);
+  });
+
+  it('readUploadedPdf with render on device off (no mirror), offline, keeps the connect sentence', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { hook, onOpenError } = render(null);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(hook.result.current.readUploadedPdf(song)).rejects.toThrow('Connect your storage to open this chart.');
+    expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+  });
+
+  it('catalog next onto a PDF that cannot be read reports it and ends the transition', async () => {
+    const other = { ...song, title: 'Cherokee', pdf_file_id: 'f2', song_id: 'drv:f2' } as SongSummary;
+    const onOpenError = vi.fn();
+    const mirror = await heldMirror();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(MirrorProvider, { mirror, children });
+    const hook = renderHook(() => useSongViewer({
+      instrument: { id: 'concert', label: 'Piano', transposition: 'C', clef: 'treble' },
+      catalog: [song, other],
+      navigate: vi.fn() as never,
+      location: { pathname: '/browse', search: '', hash: '', state: null, key: 'k' } as never,
+      addHistoryEntry: vi.fn(),
+      getPreferredKey: () => '',
+      setPreferredKey: vi.fn().mockResolvedValue(undefined),
+      updateSetlistItem: vi.fn().mockResolvedValue(undefined),
+      buildMetadata: vi.fn() as never,
+      onOpenError,
+    }), { wrapper });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await act(async () => { await hook.result.current.openFromCatalog(0); });
+    expect(hook.result.current.viewer).toMatchObject({ kind: 'pdf', metadata: { songTitle: 'Blue Bossa' } });
+
+    await act(async () => { hook.result.current.navigation!.onNextSong(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+    expect(hook.result.current.isTransitioning).toBe(false);
+    expect(hook.result.current.viewer).toMatchObject({ kind: 'pdf', metadata: { songTitle: 'Blue Bossa' } });
+  });
+
+  it('a failed open from the catalog calls onOpenError with the text', async () => {
+    const { hook, onOpenError } = render(null);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await act(async () => { await hook.result.current.openFromCatalog(0); });
+    expect(onOpenError).toHaveBeenCalledWith('Connect your storage to open this chart.');
+    expect(hook.result.current.viewer).toBeNull();
+  });
+});
+
+describe('useSongViewer: saveUploadedPdfOffline (Save offline on a setlist)', () => {
+  const V = 'v'.repeat(64);
+  const songOf = (title: string, extra: Partial<SongSummary> = {}) => ({
+    title, default_key: 'c', format: 'pdf-upload', pdf_file_id: 'col1', song_id: `drv:col1#${title}`, chart_sha256: V, ...extra,
+  }) as unknown as SongSummary;
+
+  function render(mirror: InMemoryScoreMirror | null) {
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(MirrorProvider, { mirror, children });
+    return renderHook(() => useSongViewer({
+      instrument: { id: 'concert', label: 'Piano', transposition: 'C', clef: 'treble' },
+      catalog: [],
+      navigate: vi.fn() as never,
+      location: { pathname: '/browse', search: '', hash: '', state: null, key: 'k' } as never,
+      addHistoryEntry: vi.fn(),
+      getPreferredKey: () => '',
+      setPreferredKey: vi.fn().mockResolvedValue(undefined),
+      updateSetlistItem: vi.fn().mockResolvedValue(undefined),
+      buildMetadata: vi.fn() as never,
+      onOpenError: vi.fn(),
+    }), { wrapper });
+  }
+
+  it('saveUploadedPdfOffline for two songs of one PDF at once reads Drive once', async () => {
+    const getPdfBlob = vi.fn(async () => new Blob(['%PDF book']));
+    storage.store = { getPdfBlob };
+    const mirror = new InMemoryScoreMirror();
+    const hook = render(mirror);
+    let outcomes: string[] = [];
+    await act(async () => {
+      outcomes = await Promise.all([
+        hook.result.current.saveUploadedPdfOffline(songOf('First Song')),
+        hook.result.current.saveUploadedPdfOffline(songOf('Second Song')),
+      ]);
+    });
+    expect(outcomes).toEqual(['saved', 'saved']);
+    expect(getPdfBlob).toHaveBeenCalledTimes(1);
+    expect(getPdfBlob).toHaveBeenCalledWith('col1');
+    const heads = await mirror.listPdfHeads();
+    expect(heads).toHaveLength(1);
+    expect(heads[0]).toMatchObject({ fileId: 'col1', version: V });
+    expect(heads[0].pinnedAt).toBeDefined();
+  });
+
+  it('a PDF opened online is kept under its title, a collection song\'s under the PDF\'s', async () => {
+    storage.store = { getPdfBlob: vi.fn(async () => new Blob(['%PDF book'])) };
+    const mirror = new InMemoryScoreMirror();
+    const hook = render(mirror);
+    await act(async () => {
+      await hook.result.current.readUploadedPdf(songOf('Second Song', { collection_id: 'col1', collection_title: 'Real Book Vol 1' }));
+      await hook.result.current.readUploadedPdf(songOf('Solo', { pdf_file_id: 'f9', song_id: 'drv:f9' }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect((await mirror.getPdf('col1'))?.title).toBe('Real Book Vol 1');
+    expect((await mirror.getPdf('f9'))?.title).toBe('Solo');
+    expect((await mirror.getPdf('f9'))?.pinnedAt).toBeUndefined();
+  });
+
+  it('saved offline, then opened with no store: each song opens from the copy kept', async () => {
+    const blobs: Record<string, Blob> = { col1: new Blob(['%PDF book']), f9: new Blob(['%PDF solo']) };
+    const getPdfBlob = vi.fn(async (id: string) => blobs[id]);
+    storage.store = { getPdfBlob };
+    const mirror = new InMemoryScoreMirror();
+    const hook = render(mirror);
+    const first = songOf('First Song', { collection_id: 'col1', collection_title: 'Gig Book' });
+    const second = songOf('Second Song', { collection_id: 'col1', collection_title: 'Gig Book' });
+    const solo = songOf('Solo', { pdf_file_id: 'f9', song_id: 'drv:f9' });
+    let outcomes: string[] = [];
+    await act(async () => {
+      outcomes = await Promise.all([first, second, solo].map((s) => hook.result.current.saveUploadedPdfOffline(s)));
+    });
+    expect(outcomes).toEqual(['saved', 'saved', 'saved']);
+
+    storage.store = null;
+    hook.rerender();
+    const seen = vi.mocked(URL.createObjectURL);
+    seen.mockClear();
+    for (const s of [first, second, solo]) {
+      await act(async () => { await hook.result.current.readUploadedPdf(s); });
+    }
+    const opened = seen.mock.calls.map(([b]) => b);
+    expect(opened).toHaveLength(3);
+    // The in-memory mirror holds the very Blob Drive answered with.
+    expect(opened[0]).toBe(blobs.col1);
+    expect(opened[1]).toBe(blobs.col1);
+    expect(opened[2]).toBe(blobs.f9);
+    expect(getPdfBlob).toHaveBeenCalledTimes(2);
+  });
+
+  it('a collection song is saved under the PDF\'s title', async () => {
+    storage.store = { getPdfBlob: vi.fn(async () => new Blob(['%PDF book'])) };
+    const mirror = new InMemoryScoreMirror();
+    const hook = render(mirror);
+    await act(async () => {
+      await hook.result.current.saveUploadedPdfOffline(songOf('Second Song', { collection_id: 'col1', collection_title: 'Real Book Vol 1' }));
+    });
+    const heads = await mirror.listPdfHeads();
+    expect(heads[0]?.title).toBe('Real Book Vol 1');
   });
 });
 

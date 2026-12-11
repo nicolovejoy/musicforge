@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filledScore, planMirrorSync, mirrorKeyOf, orderByPristineThenKey, PENDING_TTL_MS, isReleaseKey, releaseKeyOf } from './scoreMirrorLogic';
+import { carriedPdf, filledScore, pdfHeadOf, pdfsToEvict, saveFailureOf, planMirrorSync, mirrorKeyOf, orderByPristineThenKey, PENDING_TTL_MS, isReleaseKey, releaseKeyOf } from './scoreMirrorLogic';
 import type { StoredChart } from './driveTypes';
 import type { MirrorHead, MirroredScore } from './scoreMirrorLogic';
 
@@ -122,5 +122,73 @@ describe('filledScore (the Drive fill over what the mirror holds, Task 2.10)', (
     expect(filledScore(fetched, { ...bundled, version: 'h-old' })).toEqual(fetched);
     expect(filledScore({ ...fetched, version: '' }, { ...bundled, version: '' })).toEqual({ ...fetched, version: '' });
     expect(filledScore(fetched, undefined)).toEqual(fetched);
+  });
+});
+
+describe('pdfsToEvict (the saved mark)', () => {
+  const rec = (fileId: string, lastUsedAt: number, pinnedAt?: number) => ({ fileId, lastUsedAt, ...(pinnedAt !== undefined ? { pinnedAt } : {}) });
+
+  it('45 unsaved and 10 saved at max 40: the 5 oldest unsaved, never a saved one', () => {
+    const unsaved = Array.from({ length: 45 }, (_, i) => rec(`u${i}`, 100 + i));
+    const saved = Array.from({ length: 10 }, (_, i) => rec(`s${i}`, i, 1));
+    expect(pdfsToEvict([...saved, ...unsaved], 40).sort()).toEqual(['u0', 'u1', 'u2', 'u3', 'u4']);
+  });
+
+  it('40 unsaved and 200 saved: nothing to evict', () => {
+    const unsaved = Array.from({ length: 40 }, (_, i) => rec(`u${i}`, 100 + i));
+    const saved = Array.from({ length: 200 }, (_, i) => rec(`s${i}`, i, 1));
+    expect(pdfsToEvict([...saved, ...unsaved], 40)).toEqual([]);
+  });
+
+  it('a saved record older than every unsaved one is never returned', () => {
+    const out = pdfsToEvict([rec('old-saved', 1, 5), rec('a', 10), rec('b', 20), rec('c', 30)], 2);
+    expect(out).toEqual(['a']);
+  });
+});
+
+describe('pdfHeadOf (the saved mark)', () => {
+  it('copies pinnedAt and title, and prefers a stored bytes over the blob size', () => {
+    const h = pdfHeadOf({ fileId: 'f', blob: new Blob(['abc']), lastUsedAt: 1, pinnedAt: 9, title: 'Wave', bytes: 77 });
+    expect(h).toEqual({ fileId: 'f', bytes: 77, lastUsedAt: 1, pinnedAt: 9, title: 'Wave' });
+  });
+  it('falls back to the blob size and leaves absent fields out', () => {
+    expect(pdfHeadOf({ fileId: 'f', blob: new Blob(['abc']), lastUsedAt: 1 })).toEqual({ fileId: 'f', bytes: 3, lastUsedAt: 1 });
+  });
+});
+
+describe('saveFailureOf', () => {
+  it('names a quota error, one carried as a cause, and everything else', () => {
+    const quota = new DOMException('full', 'QuotaExceededError');
+    expect(saveFailureOf(quota)).toBe('quota');
+    expect(saveFailureOf(new Error('wrapped', { cause: quota }))).toBe('quota');
+    expect(saveFailureOf(new Error('boom'))).toBe('failed');
+    expect(saveFailureOf(undefined)).toBe('failed');
+    expect(saveFailureOf(null)).toBe('failed');
+  });
+  it('does not loop on a cause that points back', () => {
+    const a: { name: string; cause?: unknown } = { name: 'x' };
+    a.cause = a;
+    expect(saveFailureOf(a)).toBe('failed');
+  });
+});
+
+describe('carriedPdf: a putPdf never unpins', () => {
+  const blob = new Blob(['x']);
+  it('an unmarked record over a saved one takes its mark and title', () => {
+    expect(carriedPdf({ fileId: 'f', blob, lastUsedAt: 9 }, { fileId: 'f', blob, lastUsedAt: 1, pinnedAt: 5, title: 'T' }))
+      .toEqual({ fileId: 'f', blob, lastUsedAt: 9, pinnedAt: 5, title: 'T' });
+  });
+  it('an incoming title wins over the held one', () => {
+    expect(carriedPdf({ fileId: 'f', blob, lastUsedAt: 9, title: 'New' }, { fileId: 'f', blob, lastUsedAt: 1, pinnedAt: 5, title: 'Old' }))
+      .toEqual({ fileId: 'f', blob, lastUsedAt: 9, pinnedAt: 5, title: 'New' });
+  });
+  it('a record that sets its own mark, or one with nothing held, is written as given', () => {
+    const saved = { fileId: 'f', blob, lastUsedAt: 9, pinnedAt: 9 };
+    expect(carriedPdf(saved, { fileId: 'f', blob, lastUsedAt: 1, pinnedAt: 5, title: 'T' })).toBe(saved);
+    const plain = { fileId: 'f', blob, lastUsedAt: 9 };
+    expect(carriedPdf(plain, undefined)).toBe(plain);
+  });
+  it('over an unsaved record with no title it stays unmarked', () => {
+    expect(carriedPdf({ fileId: 'f', blob, lastUsedAt: 9 }, { fileId: 'f', blob, lastUsedAt: 1 })).toEqual({ fileId: 'f', blob, lastUsedAt: 9 });
   });
 });

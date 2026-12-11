@@ -6,6 +6,10 @@ import { rankVersions, songGroupKey, type SongGroup } from '@/utils/songVersions
 
 const piano = INSTRUMENTS.find((i) => i.id === 'piano') as Instrument;
 
+// The kept-PDFs context reaches AuthContext, which reaches src/firebase.ts: neither is under test.
+vi.mock('@/firebase', () => ({ db: { __db: true } }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+
 const hook = vi.hoisted(() => ({
   pinned: null as string | null,
   publisher: null as string | null,

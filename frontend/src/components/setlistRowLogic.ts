@@ -7,6 +7,8 @@ import { chartPublisher, driveFileIdOf, entryIdOfSongId, isDriveSongId, refFromR
 import { capabilitiesOf, holdingKind, type HoldingKind } from '@/types/songFormat';
 import { findShelfEntry, holdingOf, resolveChart, type ShelfHolding } from '@/utils/chartHolding';
 import { standInFor, type StandIn, type StandInContext } from '@/utils/standInLogic';
+import { pdfRowOfflineState } from '@/utils/offlinePdfLogic';
+import type { DriveListingSource } from '@/storage/keptListingLogic';
 
 /**
  * Why a row does not open. `unlisted`: a Drive file whose list has not come
@@ -185,4 +187,12 @@ export function rowSpins(route: RowRoute): boolean {
   if (route.route === 'missing' || route.route === 'refuse') return false;
   if (!route.entry) return false;
   return route.kind ? capabilitiesOf(route.kind).spin : true;
+}
+
+/**
+ * Whether a row that would open an uploaded PDF (its own, or the reader's standing in for it) cannot: the list
+ * on screen is the kept listing and the device holds no copy. `kept` goes straight to `pdfRowOfflineState`.
+ */
+export function routeNotSaved(route: RowRoute, kept: ReadonlySet<string> | null, source: DriveListingSource): boolean {
+  return route.route === 'pdf' && pdfRowOfflineState(route.entry, kept, source) === 'notSaved';
 }

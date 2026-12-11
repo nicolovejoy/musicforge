@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { LibraryStorageSheet } from './LibraryStorageSheet';
 import { RenderSwitchContext } from '@/contexts/RenderSwitchContext';
 import { __resetDialogStack } from '@/utils/dialogStack';
+import { InMemoryScoreMirror } from '@/storage/scoreMirror';
+import { MirrorProvider } from '@/contexts/MirrorContext';
+import { KeptPdfsProvider } from '@/contexts/KeptPdfsContext';
 
 const storage = vi.hoisted(() => ({
   status: 'disconnected' as string, store: null as object | null, error: null, remembered: null as boolean | null, hasConnectedBefore: false,
@@ -95,6 +98,24 @@ describe('LibraryStorageSheet', () => {
     fireEvent.click(connectButton);
     expect(storage.connect).toHaveBeenCalledTimes(1);
     const offline = screen.getByRole('region', { name: 'Offline charts' });
+    await waitFor(() => expect(offline.textContent).not.toContain('Checking this device'));
+  });
+
+  it('shows the Kept PDFs part in the Offline charts panel when the device has a mirror', async () => {
+    const mirror = new InMemoryScoreMirror();
+    await mirror.putPdf({ fileId: 'f1', blob: new Blob(['%PDF']), lastUsedAt: 1, pinnedAt: 2, title: 'Fake Book', bytes: 1024 * 1024 });
+    render(
+      <RenderSwitchContext.Provider value={false}>
+        <MirrorProvider mirror={mirror}>
+          <KeptPdfsProvider source="kept">
+            <BrowserRouter><LibraryStorageSheet onClose={vi.fn()} catalog={[]} shelfReady={false} /></BrowserRouter>
+          </KeptPdfsProvider>
+        </MirrorProvider>
+      </RenderSwitchContext.Provider>,
+    );
+    const offline = screen.getByRole('region', { name: 'Offline charts' });
+    expect(await within(offline).findByRole('heading', { name: 'Kept PDFs' })).toBeTruthy();
+    expect(within(offline).getByText('Fake Book')).toBeTruthy();
     await waitFor(() => expect(offline.textContent).not.toContain('Checking this device'));
   });
 

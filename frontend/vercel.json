@@ -9,7 +9,7 @@
     { "source": "/api/:path*", "destination": "https://musicforge.fly.dev/api/:path*" },
     { "source": "/__/auth/:path*", "destination": "https://jazz-picker.firebaseapp.com/__/auth/:path*" },
     { "source": "/how-it-works", "destination": "/how-it-works.html" },
-    { "source": "/((?!engine/).*)", "destination": "/index.html" }
+    { "source": "/((?!engine/|assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
