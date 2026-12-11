@@ -52,9 +52,13 @@ describe('the toolbar pill surface', () => {
     expect(VIEWER_PILL_BORDER).not.toContain('backdrop-blur');
   });
 
-  it('the border is the ember ink at 55%', () => {
+  it('the border is 2px, drawn from --mf-pill-border: the ember ink at 55%', () => {
+    expect(VIEWER_PILL_BORDER).toContain('border-2');
+    expect(VIEWER_PILL_BORDER).toContain('border-[var(--mf-pill-border)]');
+    const border = color(propertyValue(scopeBody('viewer-pill-ink'), '--mf-pill-border'));
     const ink = color(VIEWER_PILL_INK);
-    expect(VIEWER_PILL_BORDER).toContain(`rgba(${ink.r},${ink.g},${ink.b},0.55)`);
+    expect({ r: border.r, g: border.g, b: border.b }).toEqual({ r: ink.r, g: ink.g, b: ink.b });
+    expect(border.a).toBe(0.55);
   });
 });
 
@@ -79,8 +83,11 @@ describe('.viewer-pill-ink in theme.css', () => {
   const floating = scopeBody('viewer-floating-ink');
   const pill = scopeBody('viewer-pill-ink');
 
-  it('defines every custom property .viewer-floating-ink defines', () => {
-    expect(propertyNames(pill)).toEqual(propertyNames(floating));
+  it('defines every custom property .viewer-floating-ink defines, and only --mf-pill-border besides', () => {
+    const have = propertyNames(pill);
+    const want = propertyNames(floating);
+    expect(want.filter((p) => !have.includes(p))).toEqual([]);
+    expect(have.filter((p) => !want.includes(p))).toEqual(['--mf-pill-border']);
   });
 
   it('puts the ember ink on every text tier, the accent and live', () => {

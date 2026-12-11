@@ -34,6 +34,5 @@
   "frontend/src/components/TopNav.tsx": 2,
   "frontend/src/e2e/GrooveSyncEndHarness.tsx": 3,
   "frontend/src/routes/RouteHandlers.tsx": 3,
-  "frontend/src/styles/rawColorGuardLogic.ts": 2,
-  "frontend/src/utils/viewerToolbarLogic.ts": 1
+  "frontend/src/styles/rawColorGuardLogic.ts": 2
 }

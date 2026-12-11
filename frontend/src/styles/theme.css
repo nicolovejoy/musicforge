@@ -329,6 +329,7 @@
   --mf-focus: #1B1815;
   --mf-surface-raised: rgba(138, 61, 30, 0.12);
   --mf-surface-active: rgba(138, 61, 30, 0.2);
+  --mf-pill-border: rgba(138, 61, 30, 0.55); /* the pill's 2px border, VIEWER_PILL_BORDER: the ember ink at 55% */
 }
 
 /* Light ink for floating chrome whose ground is dark: the paged Barstock

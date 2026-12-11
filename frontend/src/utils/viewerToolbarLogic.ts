@@ -67,13 +67,14 @@ export const VIEWER_CHROME_BACKDROP_FLAT = 'bg-black/25';
  *
  * Tailwind needs the literal class strings, so `VIEWER_PILL_SURFACE` repeats
  * `VIEWER_PILL_SURFACE_ALPHA` by hand (0.72 -> `[0.72]`); `viewerPillInk.test.ts`
- * asserts the two agree and that neither string blurs. The ink is the scope
- * `.viewer-pill-ink` in theme.css.
+ * asserts the two agree and that neither string blurs. The ink, and the
+ * border's colour (`--mf-pill-border`, the ink at 55%, a token so the raw-colour
+ * ratchet is not raised), come from the scope `.viewer-pill-ink` in theme.css.
  */
 export const VIEWER_PILL_SURFACE_ALPHA = 0.72;
 export const VIEWER_PILL_SURFACE = 'bg-white/[0.72]';
 export const VIEWER_PILL_INK = '#8A3D1E';
-export const VIEWER_PILL_BORDER = 'border-2 border-[rgba(138,61,30,0.55)]';
+export const VIEWER_PILL_BORDER = 'border-2 border-[var(--mf-pill-border)]';
 
 /**
  * Surface for the drop-down menus hung off a viewer toolbar: the PDF and
