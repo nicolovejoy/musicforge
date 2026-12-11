@@ -2,6 +2,8 @@
 
 DRAFT 1, 2026-12-08. Platform: **Web**. No Backend work. Nothing is built. The five rulings below were made on 2026-12-08; every other decision in this spec is listed under "Calls made in this spec" at the end, each one open to overrule.
 
+**Changed by round 2 (2026-12-08, Nico, after the mock).** There is no top-left cluster, the pill takes an ember ink on a white tint with no blur, and the pill sits 24 px below the safe area. Every section below that describes the cluster, the title in the chrome, the Previous/Next buttons, the 4.5rem line or the `bg-black/25 backdrop-blur-sm` pill is superseded. The build plan, `docs/superpowers/plans/2026-12-08-viewer-toolbar-pill.md`, says what stands and what goes. The shared component, the merge of the two layouts, Close's form, "Auto-converted" in ⋯ and Fullscreen all stand.
+
 ## Why
 
 The BarStock viewer (and the chords view, which is the BarStock viewer) carries a full-width band at the top of the screen. On a phone it covers the chart's title for about 2.5 s on open. The PDF viewer carries a floating pill at the top right with Close beside it. The two viewers share UX patterns by project rule, and the band is the largest place where they differ.
