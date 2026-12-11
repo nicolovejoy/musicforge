@@ -66,6 +66,11 @@ describe('showReconnectStripe', () => {
     expect(showReconnectStripe('/setlists')).toBe(false);
     expect(showReconnectStripe('/history')).toBe(false);
   });
+  it('never shows while the device is offline: Drive is connected, only the network is gone', () => {
+    expect(showReconnectStripe('/', false)).toBe(false);
+    expect(showReconnectStripe('/songforge', false)).toBe(false);
+    expect(showReconnectStripe('/', true)).toBe(true);
+  });
 });
 
 describe('visibleDriveListError (#491)', () => {
