@@ -150,11 +150,15 @@ describe('derived chart -> sheet control', () => {
     expect(screen.queryByText('Auto-converted')).toBeNull();
   });
 
-  it('returns to the sheet and marks the chart as converted', () => {
+  it('returns to the sheet and marks the chart as converted, in ⋯ only', () => {
     const onBackToSheet = vi.fn();
     renderChart({ derived: true, onBackToSheet });
-    expect(screen.queryByText('Auto-converted')).not.toBeNull();
+    // No visible tag in the chrome: the line heads the ⋯ menu, at every width.
+    expect(screen.queryByText('Auto-converted')).toBeNull();
     fireEvent.click(screen.getByLabelText('More options'));
+    const menu = screen.getByLabelText('More options').closest('[data-overflow-menu]') as HTMLElement;
+    const header = within(menu).getByText('Auto-converted');
+    expect(header.className).not.toContain('sm:hidden');
     fireEvent.click(screen.getByLabelText('Sheet music'));
     expect(onBackToSheet).toHaveBeenCalledTimes(1);
   });

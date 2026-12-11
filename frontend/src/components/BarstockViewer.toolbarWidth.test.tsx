@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 //
 // #340: the Barstock toolbar at phone and iPad widths. Which controls sit in
-// the row is decided in viewerToolbarLogic from the window width; these pin
-// that the viewer renders that decision and that a control folded into ⋯
-// still does its job. Mock scaffold follows BarstockViewer.feedback.test.tsx.
+// the pill is decided in viewerToolbarLogic (viewerChromeLayout) from the
+// chart's width; these pin that the viewer renders that decision and that a
+// control folded into ⋯ still does its job. Mock scaffold follows
+// BarstockViewer.feedback.test.tsx.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { BarstockViewer } from './BarstockViewer';
 import type { Setlist } from '@/types/setlist';
-import { TOOLBAR_BUTTON, SETLIST_NAV_BUTTON, KEY_CHIP_BUTTON } from '@/utils/viewerToolbarLogic';
+import { TOOLBAR_BUTTON, KEY_CHIP_BUTTON } from '@/utils/viewerToolbarLogic';
 
 const originalWidth = window.innerWidth;
 const setWidth = (w: number) => {
@@ -93,14 +94,18 @@ function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>>
 }
 
 const toolbar = () => screen.getByTestId('barstock-toolbar');
+const pill = () => screen.getByTestId('barstock-toolbar-pill');
+/** A button in the pill itself, not a row in ⋯. */
 const inRow = (label: string) =>
-  Array.from(toolbar().querySelectorAll('button')).find(
+  Array.from(pill().querySelectorAll('button')).find(
     b => b.getAttribute('aria-label') === label && !b.closest('[data-overflow-menu]'),
   );
+const closeButton = () => toolbar().querySelector('[data-viewer-close]') as HTMLButtonElement | null;
 const openMenu = () => {
   fireEvent.click(screen.getByLabelText('More options'));
   return within(screen.getByLabelText('More options').closest('[data-overflow-menu]') as HTMLElement);
 };
+const nav = () => ({ currentIndex: 0, totalSongs: 3, onPrevSong: vi.fn(), onNextSong: vi.fn() });
 
 describe('Barstock toolbar row by width (#340)', () => {
   it('desktop width: Metronome, Print and Add to Setlist inline; Listen and feedback only in ⋯', () => {
@@ -126,10 +131,14 @@ describe('Barstock toolbar row by width (#340)', () => {
     setWidth(390);
     renderChart();
     expect(inRow('Metronome')).toBeTruthy();
-    expect(inRow('Close (Esc)')).toBeTruthy();
+    expect(inRow('Print')).toBeTruthy();
+    expect(inRow('Add to Setlist')).toBeUndefined();
     expect(inRow('Send feedback')).toBeUndefined();
+    // Close sits beside the pill, never in it, at every width.
+    expect(closeButton()?.getAttribute('aria-label')).toBe('Close');
+    expect(pill().contains(closeButton())).toBe(false);
     const menu = openMenu();
-    expect(menu.getByLabelText('Print')).toBeTruthy();
+    expect(menu.getByLabelText('Add to Setlist')).toBeTruthy();
     fireEvent.click(menu.getByLabelText('Send feedback'));
     expect(screen.getByRole('form', { name: 'Send feedback' })).toBeTruthy();
     // Choosing a row closes ⋯.
@@ -150,24 +159,22 @@ describe('Barstock toolbar row by width (#340)', () => {
   });
 });
 
-// #737: the key chip (Chart Options) moved from beside the title into the
-// controls row, as the same round button the PDF pill carries.
-describe('the key chip is a round button in the controls row (#737)', () => {
+// #737: the key chip (Chart Options) is the same round button the PDF pill
+// carries, in the pill.
+describe('the key chip is a round button in the pill (#737)', () => {
   const chip = () => screen.getByRole('button', { name: 'Chart Options' });
-  const controlsRow = () => toolbar().lastElementChild as HTMLElement;
   const rowLabels = () =>
-    Array.from(controlsRow().querySelectorAll('button'))
+    Array.from(pill().querySelectorAll('button'))
       .filter(b => !b.closest('[data-overflow-menu] > div'))
       .map(b => b.getAttribute('aria-label'));
 
-  it.each([390, 820, 1192, 1440])('at %ipx it sits in the controls row, never beside the title or in ⋯', (w) => {
+  it.each([390, 820, 1192, 1440])('at %ipx it sits in the pill, never in ⋯, and nothing else is named "Chart Options"', (w) => {
     setWidth(w);
-    renderChart({ setlistNav: { currentIndex: 0, totalSongs: 2, onPrevSong: vi.fn(), onNextSong: vi.fn() } });
+    renderChart({ setlistNav: nav() });
     expect(screen.getAllByRole('button', { name: 'Chart Options' })).toHaveLength(1);
-    expect(controlsRow().contains(chip())).toBe(true);
+    expect(screen.getAllByLabelText('Chart Options')).toHaveLength(1);
+    expect(pill().contains(chip())).toBe(true);
     expect(chip().closest('[data-overflow-menu]')).toBeNull();
-    const titleGroup = screen.getByRole('heading', { name: 'All of Me' }).parentElement as HTMLElement;
-    expect(titleGroup.contains(chip())).toBe(false);
   });
 
   it('is the PDF pill\'s round chip button, class for class', () => {
@@ -195,18 +202,12 @@ describe('the key chip is a round button in the controls row (#737)', () => {
     expect(screen.queryByText(/\(was/)).toBeNull();
   });
 
-  it('the phone row drops the n/N counter and the chip tightens below sm (#737 final review)', () => {
+  it('the chip tightens below sm (#737 final review)', () => {
     setWidth(390);
-    renderChart({ setlistNav: { currentIndex: 0, totalSongs: 3, onPrevSong: vi.fn(), onNextSong: vi.fn() } });
-    const counter = screen.getByText('1/3');
-    expect(counter.className).toContain('hidden');
-    expect(counter.className).toContain('sm:inline');
+    renderChart({ setlistNav: nav() });
     const label = chip().querySelector('span') as HTMLElement;
     expect(label.className).toContain('px-2');
     expect(label.className).toContain('sm:px-3');
-    const titleGroup = screen.getByRole('heading', { name: 'All of Me' }).parentElement as HTMLElement;
-    expect(titleGroup.className).toContain('gap-2');
-    expect(titleGroup.className).toContain('sm:gap-3');
   });
 
   it('a chart with no key reads "Key"', () => {
@@ -219,10 +220,10 @@ describe('the key chip is a round button in the controls row (#737)', () => {
 // #638: PDF-sized (56px/28px) targets — the Barstock toolbar's buttons share
 // the PDF pill's TOOLBAR_BUTTON class exactly, not a lookalike class string.
 describe('Barstock toolbar buttons carry TOOLBAR_BUTTON (#638)', () => {
-  it('every visible row button (metronome, print, add to setlist, close) is a TOOLBAR_BUTTON-sized target', () => {
+  it('every visible pill button (metronome, print, add to setlist) is a TOOLBAR_BUTTON-sized target', () => {
     setWidth(1440);
     renderChart();
-    const labels = ['Metronome', 'Print', 'Add to Setlist', 'Close (Esc)'];
+    const labels = ['Metronome', 'Print', 'Add to Setlist'];
     for (const label of labels) {
       const button = inRow(label);
       expect(button, label).toBeTruthy();
@@ -236,33 +237,62 @@ describe('Barstock toolbar buttons carry TOOLBAR_BUTTON (#638)', () => {
     const metronome = inRow('Metronome');
     expect(metronome!.className.startsWith(TOOLBAR_BUTTON)).toBe(true);
   });
+});
 
-  it('the Barstock toolbar controls row uses gap-2, not the old cramped gap-1', () => {
+// The shared pill has no top-left cluster: no visible title, no Previous song
+// / Next song buttons. The title is a heading for assistive tech only; song
+// paging is the first rows of ⋯.
+describe('no title or song arrows in the chrome; paging is in ⋯', () => {
+  it('the viewer has exactly one h1 outside the page, the song title, visually hidden', () => {
     setWidth(1440);
-    renderChart();
-    const controlsRow = toolbar().lastElementChild as HTMLElement;
-    expect(controlsRow.className).toContain('gap-2');
-    expect(controlsRow.className).not.toMatch(/(^|\s)gap-1(\s|$)/);
+    renderChart({ setlistNav: nav() });
+    // The page's own header (songbookLayout's .sb-head) draws the title as
+    // part of the sheet; the chrome adds one heading and no visible title.
+    const headings = Array.from(document.querySelectorAll('h1')).filter(h => !h.closest('.sb-head'));
+    expect(headings).toHaveLength(1);
+    expect(headings[0].textContent).toBe('All of Me');
+    expect(headings[0].classList.contains('sr-only')).toBe(true);
   });
 
-  // The setlist-paging arrows join every other header button at the new
-  // 56px `sm:` size, but stay compact below the `sm` breakpoint so a phone
-  // with setlist paging doesn't push the key badge under ⋯.
-  // jsdom/happy-dom doesn't evaluate the `sm:` media query, so this checks
-  // the class string itself rather than a computed size.
-  it('the setlist Previous/Next song buttons carry SETLIST_NAV_BUTTON (compact by default, TOOLBAR_BUTTON-sized from `sm` up)', () => {
+  it.each([390, 1440])('at %ipx Previous song and Next song are rows in ⋯ in a setlist and call the handlers', (w) => {
+    setWidth(w);
+    const n = nav();
+    renderChart({ setlistNav: n });
+    expect(screen.queryByRole('button', { name: 'Previous song' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next song' })).toBeNull();
+    let menu = openMenu();
+    const panelButtons = () => Array.from(
+      (screen.getByLabelText('More options').closest('[data-overflow-menu]') as HTMLElement).querySelectorAll('button'),
+    ).filter(b => b.getAttribute('aria-label') !== 'More options').map(b => b.getAttribute('aria-label'));
+    expect(panelButtons().slice(0, 2)).toEqual(['Previous song', 'Next song']);
+    fireEvent.click(menu.getByRole('button', { name: 'Previous song' }));
+    expect(n.onPrevSong).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('More options').getAttribute('aria-expanded')).toBe('false');
+    menu = openMenu();
+    fireEvent.click(menu.getByRole('button', { name: 'Next song' }));
+    expect(n.onNextSong).toHaveBeenCalledTimes(1);
+  });
+
+  it('outside a setlist there are no song rows', () => {
     setWidth(1440);
-    renderChart({
-      setlistNav: { currentIndex: 0, totalSongs: 2, onPrevSong: vi.fn(), onNextSong: vi.fn() },
-    });
-    for (const label of ['Previous song', 'Next song']) {
-      const button = inRow(label);
-      expect(button, label).toBeTruthy();
-      expect(button!.className, label).toBe(SETLIST_NAV_BUTTON);
-      expect(button!.className, label).not.toBe(TOOLBAR_BUTTON);
-      expect(button!.className, label).toContain('sm:w-14');
-      expect(button!.className, label).toContain('sm:h-14');
-    }
+    renderChart();
+    const menu = openMenu();
+    expect(menu.queryByRole('button', { name: 'Previous song' })).toBeNull();
+    expect(menu.queryByRole('button', { name: 'Next song' })).toBeNull();
+  });
+
+  it('the setlist count: "1/3" beside the pill from 640 px up, hidden from assistive tech; "Song 1 of 3" at every width', () => {
+    setWidth(820);
+    renderChart({ setlistNav: nav() });
+    const count = screen.getByText('1/3');
+    expect(count.getAttribute('aria-hidden')).toBe('true');
+    expect(pill().contains(count)).toBe(false);
+    expect(screen.getByText('Song 1 of 3')).toBeTruthy();
+    cleanup();
+    setWidth(390);
+    renderChart({ setlistNav: nav() });
+    expect(screen.queryByText('1/3')).toBeNull();
+    expect(screen.getByText('Song 1 of 3')).toBeTruthy();
   });
 });
 
@@ -273,7 +303,7 @@ describe('Return to a minimized session in the paged viewer (#825)', () => {
     isFollowing: true, showFollowerView: false, leaderName: 'Nico', onReturnToFollower: vi.fn(), ...patch,
   });
   const rowLabels = () =>
-    Array.from((toolbar().lastElementChild as HTMLElement).querySelectorAll('button'))
+    Array.from(pill().querySelectorAll('button'))
       .filter(b => !b.closest('[data-overflow-menu]'))
       .map(b => b.getAttribute('aria-label'));
 
@@ -310,8 +340,8 @@ describe('Return to a minimized session in the paged viewer (#825)', () => {
     expect(button.classList.contains('hover:bg-surface-active')).toBe(false);
   });
 
-  // Every earlier case still fits with Return added: the row is decided by
-  // barstockToolbarLayout, whose sweep with Return present is pinned in
+  // Every earlier case still fits with Return added: the pill is decided by
+  // viewerChromeLayout, whose width sums are pinned in
   // viewerToolbarLogic.test.ts. Here: what each width renders.
   it.each([1440, 1192, 820])('at %ipx Return is in the row and the three row buttons stay inline', (w) => {
     setWidth(w);
@@ -320,15 +350,20 @@ describe('Return to a minimized session in the paged viewer (#825)', () => {
     for (const label of ['Metronome', 'Print', 'Add to Setlist']) expect(inRow(label), label).toBeTruthy();
   });
 
-  it('phone (390) with setlist paging: Return folds into ⋯ as "Return to session", and that row returns', () => {
+  it('phone (390) at a 20px root with setlist paging: Return folds into ⋯ as "Return to session", and that row returns', () => {
     setWidth(390);
-    groupsState.groups = [{ id: 'g1', name: 'Test Band' }];
-    const props = follow({ setlistNav: { currentIndex: 0, totalSongs: 2, onPrevSong: vi.fn(), onNextSong: vi.fn() } });
-    renderChart(props);
-    expect(inRow("Return to Nico's session")).toBeUndefined();
-    const menu = openMenu();
-    fireEvent.click(menu.getByRole('button', { name: 'Return to session' }));
-    expect(props.onReturnToFollower).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText('More options').getAttribute('aria-expanded')).toBe('false');
+    document.documentElement.style.fontSize = '20px';
+    try {
+      groupsState.groups = [{ id: 'g1', name: 'Test Band' }];
+      const props = follow({ setlistNav: nav() });
+      renderChart(props);
+      expect(inRow("Return to Nico's session")).toBeUndefined();
+      const menu = openMenu();
+      fireEvent.click(menu.getByRole('button', { name: 'Return to session' }));
+      expect(props.onReturnToFollower).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText('More options').getAttribute('aria-expanded')).toBe('false');
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
   });
 });

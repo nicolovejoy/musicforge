@@ -200,6 +200,25 @@ function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>>
 const phone = () => setViewport(390, 844);
 const scrollPane = (c: HTMLElement) => c.querySelector('.overflow-y-auto');
 const indicator = () => screen.queryByTestId('barstock-page-indicator')?.textContent;
+/** The inline style React was given for `el`. happy-dom drops a declaration
+ *  holding env() from the element's style, so the DOM cannot show these
+ *  values; React's props on the node still hold what the viewer passed. */
+const styleProp = (el: HTMLElement): Record<string, unknown> | undefined => {
+  const key = Object.keys(el).find(k => k.startsWith('__reactProps$'));
+  expect(key, 'React props on the node').toBeDefined();
+  return (el as unknown as Record<string, { style?: Record<string, unknown> }>)[key!].style;
+};
+/** The shared toolbar's wrapper: absolute, its top and right as inline style
+ *  (24px below the safe area, 20px or the safe area from the right). */
+const expectToolbarPlace = () => {
+  const toolbar = screen.getByTestId('barstock-toolbar');
+  expect(toolbar.classList.contains('absolute')).toBe(true);
+  expect(styleProp(toolbar)).toEqual({
+    top: 'calc(env(safe-area-inset-top, 0px) + 1.5rem)',
+    right: 'max(1.25rem, env(safe-area-inset-right, 0px))',
+  });
+};
+const closeButton = () => screen.getByTestId('barstock-toolbar').querySelector('[data-viewer-close]') as HTMLButtonElement;
 
 const setlistNav = (over: Partial<SetlistNavigation> = {}): SetlistNavigation => ({
   setlistId: 's1',
@@ -247,16 +266,15 @@ describe('BarstockViewer paged mode: which viewer renders', () => {
     const dock = screen.getByTestId('barstock-phone-dock');
     expect(within(dock).getByTestId('barstock-page-indicator')).toBeTruthy();
     expect(within(body).queryByTestId('barstock-page-indicator')).toBeNull();
-    // The toolbar floats over the page top, as on iPad.
-    expect(screen.getByTestId('barstock-toolbar').className).toContain('absolute top-[env(safe-area-inset-top)]');
+    // The toolbar floats over the page top, as on iPad, at the shared place.
+    expectToolbarPlace();
     // The root keeps the body and the dock inside the safe area (notch,
     // status bar), and the floating toolbar keeps its controls clear of a
-    // notch on its own; jsdom cannot evaluate env(), so this pins the classes.
+    // notch on its own; the DOM cannot evaluate env(), so this pins the values.
     const root = body.closest('[data-testid="barstock-viewer-root"]') as HTMLElement;
     expect(root.className).toContain('pt-[env(safe-area-inset-top)]');
     expect(root.className).toContain('pl-[env(safe-area-inset-left)]');
     expect(root.className).toContain('pr-[env(safe-area-inset-right)]');
-    expect(screen.getByTestId('barstock-toolbar').className).toContain('pl-[max(1rem,env(safe-area-inset-left))]');
   });
 
   it('at 1024 by 768 (iPad): the root keeps the strip under the status bar clear, and the toolbar starts below it (#1142)', () => {
@@ -265,7 +283,16 @@ describe('BarstockViewer paged mode: which viewer renders', () => {
     const root = container.querySelector('[data-testid="barstock-viewer-root"]') as HTMLElement;
     expect(root.className).toContain('pt-[env(safe-area-inset-top)]');
     expect(root.className).not.toContain('safe-area-inset-left');
-    expect(screen.getByTestId('barstock-toolbar').className).toContain('absolute top-[env(safe-area-inset-top)]');
+    expectToolbarPlace();
+  });
+
+  it('the song note badge sits in one box at the PDF viewer\'s place, top left', () => {
+    renderChart();
+    const box = screen.getByTestId('barstock-note-badge');
+    expect(box.className.split(/\s+/)).toEqual(expect.arrayContaining(['absolute', 'z-30', 'print:hidden']));
+    expect(styleProp(box)).toEqual({ left: '1rem', top: 'calc(env(safe-area-inset-top, 0px) + 1rem)' });
+    // The value the DOM can hold reaches the element too.
+    expect(box.style.left).toBe('1rem');
   });
 
   it('at 844 by 390 (phone, landscape): the phone page layout renders with two columns', () => {
@@ -285,8 +312,8 @@ describe('BarstockViewer paged mode: which viewer renders', () => {
   });
 
   it('phone: the metronome floating control sits in the dock, not fixed over the page', async () => {
-    // Landscape, where the row still holds the Metronome button (at 390 it
-    // folds into ⋯, and opening ⋯ closes the panel: one surface at a time).
+    // Landscape, where the pill holds the Metronome button (opening ⋯ would
+    // close the panel: one surface at a time).
     setViewport(844, 390);
     renderChart({ tempoBpm: 120, timeSignature: '4/4' });
     // Open the panel, then start the session (the panel closes): the mini control shows.
@@ -302,7 +329,7 @@ describe('BarstockViewer paged mode: which viewer renders', () => {
     const { container } = renderChart({ isFollowing: true, onClose });
     expect(screen.getByTestId('barstock-paged-body')).toBeTruthy();
     expect(scrollPane(container)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close (Esc)' }));
+    fireEvent.click(closeButton());
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
@@ -349,19 +376,23 @@ describe('BarstockViewer paged mode: chrome', () => {
     renderChart({ onClose });
     fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
     expect(screen.getByText('Your view')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close (Esc)' }));
+    fireEvent.click(closeButton());
     expect(screen.queryByText('Your view')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Close (Esc)' }));
+    fireEvent.click(closeButton());
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('the toolbar floats over the page on the translucent backdrop', () => {
+  it('the toolbar floats over the page as the shared pill: no band, no wash, no blur (#1142)', () => {
     renderChart();
     const toolbar = screen.getByTestId('barstock-toolbar');
     expect(toolbar.classList.contains('absolute')).toBe(true);
-    expect(toolbar.classList.contains('bg-black/25')).toBe(true);
-    expect(toolbar.classList.contains('bg-panel')).toBe(false);
+    expect(toolbar.classList.contains('z-30')).toBe(true);
+    expect(toolbar.classList.contains('inset-x-0')).toBe(false);
+    expect(toolbar.classList.contains('bg-black/25')).toBe(false);
+    expect(toolbar.querySelector('[class*="backdrop-blur"]')).toBeNull();
+    expect(toolbar.className).not.toContain('backdrop-blur');
+    expect(screen.getByTestId('barstock-toolbar-pill').classList.contains('viewer-pill-ink')).toBe(true);
   });
 
   it('has no Spacing control, no zoom buttons and no auto-scroll, in the row or in the menu', () => {
@@ -772,8 +803,8 @@ describe('BarstockViewer paged mode: metronome dot', () => {
     it('tap Chart Options then its Close (focus on Close): Space starts a session', async () => {
       renderChart({ chartContent: LOOP_CHART, tempoBpm: 240, timeSignature: '4/4' });
       tap(screen.getByRole('button', { name: 'Chart Options' }));
-      tap(screen.getByRole('button', { name: 'Close (Esc)' }));
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close (Esc)' }));
+      tap(closeButton());
+      expect(document.activeElement).toBe(closeButton());
       const event = space();
       await act(async () => { await Promise.resolve(); });
       expect(event.defaultPrevented).toBe(true);
@@ -890,7 +921,7 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     expect(document.querySelector('[data-chart-options-frame]')).not.toBeNull();
     expect(screen.getByText('Your view')).toBeTruthy();
     // The viewer Close dismisses it first (#658).
-    fireEvent.click(screen.getByRole('button', { name: 'Close (Esc)' }));
+    fireEvent.click(closeButton());
     expect(document.querySelector('[data-chart-options-frame]')).toBeNull();
     expect(root().style.right).toBe('');
   });

@@ -9,7 +9,7 @@ import {
   type ShareableRendition,
 } from './shareSongLinkLogic';
 import { resolveRouteParams } from '@/routes/songRouteLogic';
-import { pdfToolbarLayout, barstockToolbarLayout } from './viewerToolbarLogic';
+import { pdfToolbarLayout, viewerChromeLayout } from './viewerToolbarLogic';
 
 const abort = () => Object.assign(new Error('cancelled'), { name: 'AbortError' });
 const DATA = { title: 'Lush Life', url: 'https://www.musicforge.org/song/lush-life?key=af' };
@@ -225,13 +225,13 @@ describe('Share link in the viewer toolbar model', () => {
     }
   });
 
-  it('the BarStock row holds it in ⋯ only, at every width, when the chart has an address', () => {
-    for (let w = 390; w <= 1440; w += 40) {
-      const l = barstockToolbarLayout({
-        viewportWidth: w,
-        present: { share: true, sheetMusic: false, feedback: true, delete: false, bandNote: false, shareLink: true },
-        setlistNav: false,
-        derived: false,
+  it('the shared pill (BarStock) holds it in ⋯ only, at every width, when the chart has an address', () => {
+    for (let w = 320; w <= 1440; w += 40) {
+      const l = viewerChromeLayout({
+        chartWidth: w,
+        keyChip: true,
+        inSetlist: false,
+        present: { share: true, addToSetlist: true, listen: true, shareLink: true },
       });
       expect(l.inline.has('shareLink'), `width ${w}`).toBe(false);
       expect(l.overflow, `width ${w}`).toContain('shareLink');
@@ -244,11 +244,11 @@ describe('Share link in the viewer toolbar model', () => {
       present: { share: false, addToSetlist: true, chordChart: false, bandNote: false, listen: true, chartOptions: false },
     });
     expect([...pdf.inline, ...pdf.overflow]).not.toContain('shareLink');
-    const bar = barstockToolbarLayout({
-      viewportWidth: 1024,
-      present: { share: false, sheetMusic: false, feedback: true, delete: false, bandNote: false, shareLink: false },
-      setlistNav: false,
-      derived: false,
+    const bar = viewerChromeLayout({
+      chartWidth: 1024,
+      keyChip: true,
+      inSetlist: false,
+      present: { share: false, addToSetlist: true, listen: true, shareLink: false },
     });
     expect([...bar.inline, ...bar.overflow]).not.toContain('shareLink');
   });

@@ -2,10 +2,9 @@
  * BarstockViewer — renders barstock chord charts directly in the browser.
  * Replaces the PDF pipeline for user-authored charts. Transposition is instant.
  */
-import { Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { resolveBarlineStyle, type BarlineStyle } from '@/lib/songbookBarlines';
-import { PiXBold, PiPrinterFill, PiTrashFill, PiCaretLeftBold, PiCaretRightBold, PiMetronomeFill, PiListPlusBold, PiExportBold, PiBroadcastFill, PiUserFill, PiMusicNotesFill, PiHeadphonesFill, PiDotsThreeVerticalBold, PiLinkBold, PiStackBold } from 'react-icons/pi';
-import { GiLadybug } from 'react-icons/gi';
+import { PiMusicNotesFill, PiHeadphonesFill, PiLinkBold, PiStackBold } from 'react-icons/pi';
 import versionsCopy from '@/content/songVersions.json';
 import { parseChart } from '@/lib/chartParser';
 import { deriveFollowerNames, chartHasLyrics, chordNamesShown, type ChordNamesTap } from './barstockViewerLogic';
@@ -22,7 +21,6 @@ import {
 } from '@/utils/grooveSyncLeaderPlayhead';
 import { useMetronome, MetronomeOverlay, MetronomeFloatingControl } from './Metronome';
 import { floatingControlInset, pagedControlGround } from './metronomeControlLogic';
-import { Tooltip } from './Tooltip';
 import { useBarstockPrint } from './print/useBarstockPrint';
 import { Toast } from './ui/Toast';
 import { ShareLinkStatusDock } from './ShareLinkStatusDock';
@@ -74,15 +72,15 @@ import { lineRowStarts, loopedMeasure, rowStartForMeasure, totalMeasures } from 
 import type { SongbookRowMark } from '@/components/print/songbookLayout';
 import { barstockViewerMode, clampPage, pagedChromeInk, pagedToolbarGround, swipeCloseBlocked } from './barstockPagedLogic';
 import { ChartOptionsModal } from './ChartOptionsModal';
-import { KeyChipButton } from './KeyChipButton';
 import { keyChipTooltip, splitKeyLabel } from '@/utils/keyChipLogic';
 import { buildPrintChart } from '@/lib/printChartModel';
 import { resolvePageTextStep } from '@/lib/songbookTextStep';
 import { capturesArrowKeys } from '@/utils/textEntry';
 import { hasCommandModifier } from '@/utils/keyModifiers';
-import { ReturnToSessionButton } from './ReturnToSessionButton';
 import { showReturnToSession } from '@/utils/grooveSyncReturnLogic';
-import { barstockToolbarLayout, type BarstockToolbarItem, TOOLBAR_BUTTON, TOOLBAR_ICON, SETLIST_NAV_BUTTON, SETLIST_NAV_ICON, VIEWER_CHROME_BACKDROP, VIEWER_MENU_SURFACE } from '@/utils/viewerToolbarLogic';
+import { closeTapAction, viewerChromeLayout, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
+import { ViewerToolbar } from './ViewerToolbar';
+import { ViewerSharePanel } from './ViewerSharePanel';
 
 interface BarstockViewerProps {
   /** #886: the setlist write outcome toast; the print status wins if both exist. */
@@ -154,7 +152,7 @@ interface BarstockViewerProps {
    *  rendering during a Groove Sync follow (ruling 4). */
   isFollowing?: boolean;
   /** #825: with `isFollowing`, whether the follower view is up. Minimized
-   *  (false), the row carries Return to the session before Share. */
+   *  (false), the pill carries Return to the session before Share. */
   showFollowerView?: boolean;
   /** #830: the follower view is up over this viewer; its key and click
    *  routers do nothing. App passes `isFollowing && showFollowerView`. */
@@ -305,8 +303,9 @@ export function BarstockViewer({
   // Share link (⋯ menu): the chart's address for a band mate, shared with the
   // PDF viewer through shareSongLinkLogic and useShareSongLink.
   const shareSongLinkAction = useShareSongLink();
-  // #340: the ⋯ menu holds whatever the header row has no room for at this
-  // width (barstockToolbarLayout). Click-latched like the PDF viewer's: a
+  // #340: the ⋯ menu, always in the pill, holds song paging in a setlist,
+  // whatever the pill has no room for at this width (viewerChromeLayout) and
+  // the menu-only rows. Click-latched like the PDF viewer's: a
   // pointerdown outside `data-overflow-menu` closes it. #676: the dismissing
   // tap is spent on the dismissal — its click is swallowed so it does not
   // reach the window listener as a chart tap and hide the toolbar too.
@@ -968,141 +967,37 @@ export function BarstockViewer({
     );
   }, [listenService, songTitle, tempoSource]);
 
-  // #340: one header row at every width. Which controls sit in the row and
-  // which fold into ⋯ is decided in viewerToolbarLogic from the window width
-  // (the same rule the PDF pill follows); this shell only renders it. Each
-  // control's own availability gate is unchanged — the layout only moves a
-  // control between the row and the menu.
+  // #340: which controls sit in the pill and which fold into ⋯ is decided in
+  // viewerToolbarLogic (viewerChromeLayout, the rule both viewers follow);
+  // ViewerToolbar only renders it. Each control's own availability gate is
+  // unchanged — the layout only moves a control between the pill and ⋯.
   // Only a hosted chart has an address a band mate can open; a chart held in
   // the person's Drive does not.
   const shareLinkUrl = hasShareableAddress(viewKind)
     ? buildSongShareUrl({ origin: window.location.origin, rendition: viewRendition, form: 'barstock', catalogDefaults: catalogTempo })
     : null;
-  const row = barstockToolbarLayout({
-    // #660: the row's budget is the chart region (the root's inset width), not
+  const canShareWithBand = groups.length > 0 && canShare;
+  const returnToSession = !!onReturnToFollower && showReturnToSession(isFollowing, showFollowerView);
+  const layout = viewerChromeLayout({
+    // #660: the pill's budget is the chart region (the root's inset width), not
     // the window; panelWidth is 0 when not split.
-    viewportWidth: viewportWidth - panelWidth,
+    chartWidth: viewportWidth - panelWidth,
     remPx: rootFontPx,
+    keyChip: true,
+    inSetlist: !!setlistNav,
     present: {
-      share: groups.length > 0 && canShare,
-      sheetMusic: !!onBackToSheet,
-      versions: !!onShowVersions,
-      feedback: !isFollowing,
-      delete: !!canDelete,
+      share: canShareWithBand,
+      addToSetlist: true,
+      listen: true,
+      shareLink: !!shareLinkUrl,
       // #742: the Setlist note, behind the #603 reader gate; menu-only.
       bandNote: setlistNote.available,
-      shareLink: !!shareLinkUrl,
-      returnToSession: !!onReturnToFollower && showReturnToSession(isFollowing, showFollowerView),
+      sheetMusic: !!onBackToSheet,
+      versions: !!onShowVersions,
+      returnToSession,
     },
-    setlistNav: !!setlistNav,
-    derived: !!derived,
   });
-  const inRow = (item: BarstockToolbarItem) => row.inline.has(item);
-  const inMenu = (item: BarstockToolbarItem) => row.overflow.includes(item);
-  const menuRow = 'w-full flex items-center gap-3 px-3 py-2.5 text-ink-strong hover:bg-black/20 transition-colors text-left';
-  const renderMenuItem = (item: BarstockToolbarItem): ReactNode => {
-    switch (item) {
-      case 'returnToSession':
-        return (
-          <ReturnToSessionButton
-            variant="menu"
-            className={menuRow}
-            leaderName={leaderName}
-            onReturn={fromMenu(() => onReturnToFollower?.())}
-          />
-        );
-      case 'share':
-        return (
-          <button
-            onClick={fromMenu(() => openSurface('share-menu'))}
-            className={`${menuRow} ${isLeading ? 'text-live' : ''}`}
-            aria-label={isLeading ? 'Sharing' : 'Share with band'}
-          >
-            {isLeading ? <PiBroadcastFill /> : <PiExportBold />}
-            <span className="text-sm">{isLeading && leadingGroup ? `Sharing with ${leadingGroup.name}` : 'Share with band'}</span>
-          </button>
-        );
-      case 'metronome':
-        return (
-          <button onClick={fromMenu(handleMetronomeButton)} className={menuRow} aria-label="Metronome">
-            <PiMetronomeFill className={metronomeIconTone} />
-            <span className="text-sm">Metronome</span>
-          </button>
-        );
-      case 'bandNote':
-        return (
-          <SetlistNoteMenuItem note={setlistNote} className={menuRow} onOpen={fromMenu(() => openSurface('note-panel'))} />
-        );
-      case 'addToSetlist':
-        return (
-          <button onClick={fromMenu(() => openSurface('add-to-setlist'))} className={menuRow} aria-label="Add to Setlist" aria-haspopup="dialog">
-            <PiListPlusBold />
-            <span className="text-sm">Add to Setlist</span>
-          </button>
-        );
-      case 'sheetMusic':
-        if (!onBackToSheet) return null;
-        return (
-          <button onClick={fromMenu(onBackToSheet)} className={menuRow} aria-label="Sheet music">
-            <PiMusicNotesFill />
-            <span className="text-sm">Sheet music</span>
-          </button>
-        );
-      case 'versions':
-        if (!onShowVersions) return null;
-        return (
-          <button onClick={fromMenu(onShowVersions)} className={menuRow} aria-label={versionsCopy.menuRow}>
-            <PiStackBold />
-            <span className="text-sm">{versionsCopy.menuRow}</span>
-          </button>
-        );
-      case 'listen':
-        return (
-          <button onClick={fromMenu(handleListen)} className={menuRow} aria-label="Listen">
-            <PiHeadphonesFill />
-            <span className="text-sm">Listen</span>
-          </button>
-        );
-      case 'shareLink':
-        if (!shareLinkUrl) return null;
-        return (
-          <button onClick={fromMenu(() => { void shareSongLinkAction.share(songTitle, shareLinkUrl); })} className={menuRow} aria-label="Share link">
-            <PiLinkBold />
-            <span className="text-sm">Share link</span>
-          </button>
-        );
-      case 'print':
-        return (
-          <button
-            onClick={fromMenu(handlePrint)}
-            disabled={printPreparing}
-            aria-busy={printPreparing || undefined}
-            className={`${menuRow} disabled:opacity-50`}
-            aria-label="Print"
-          >
-            <PiPrinterFill />
-            <span className="text-sm">Print</span>
-          </button>
-        );
-      case 'feedback':
-        if (isFollowing) return null;
-        return (
-          <button onClick={fromMenu(() => openSurface('feedback'))} className={menuRow} aria-label="Send feedback">
-            <GiLadybug />
-            <span className="text-sm">Send feedback</span>
-          </button>
-        );
-      case 'delete':
-        if (!canDelete) return null;
-        return (
-          <button onClick={fromMenu(handleDeleteSong)} className={`${menuRow} text-danger`} aria-label="Delete song">
-            <PiTrashFill />
-            <span className="text-sm">Delete song</span>
-          </button>
-        );
-    }
-  };
-  // Shared by the row button and its ⋯ row, so folding it cannot change what it does.
+  // Shared by the pill button and its ⋯ row, so folding it cannot change what it does.
   const handleMetronomeButton = () => {
     const action = metronomeButtonAction(showMetronomeOverlay, metronome.sessionActive, metronomeAutoStart, metronome.tempoLoaded, metronome.catalogBpm);
     switch (action) {
@@ -1127,57 +1022,24 @@ export function BarstockViewer({
     if (metronome.isPlaying) metronome.stop();
     onClose();
   };
-  /** A ⋯ row: close the menu, then do what the row button does. */
-  const fromMenu = (action: () => void) => () => {
-    setShowOverflowMenu(false);
-    action();
+  // #658: Close dismisses an open metronome first (its own pointerdown
+  // listener does this for a tap and eats the click; this covers the keyboard,
+  // where Enter/Space fire no pointerdown), then Chart Options (defensive: its
+  // scrim, fixed inset-0 z-50, covers this z-30 toolbar in a real browser),
+  // and only then closes the chart.
+  const handleCloseTap = () => {
+    switch (closeTapAction({ metronomeOverlay: showMetronomeOverlay, chartOptions: chartOptionsOpen })) {
+      case 'dismiss-metronome':
+        setShowMetronomeOverlay(false);
+        return;
+      case 'dismiss-chart-options':
+        setShowChartOptionsModal(false);
+        return;
+      case 'close':
+        if (metronome.isPlaying) metronome.stop();
+        onClose();
+    }
   };
-
-  // Hangs off the row's Share button, or off ⋯ when Share has folded into it.
-  const sharePanel = showShareMenu ? (
-                <div data-share-panel data-share-menu className={`absolute top-full right-0 mt-1 viewer-floating-ink ${VIEWER_MENU_SURFACE} border-2 border-line-strong rounded-none shadow-xl overflow-hidden min-w-[200px] max-h-[300px] overflow-y-auto`}>
-                  <div className="px-3 py-2 border-b border-line text-xs text-ink-muted uppercase tracking-wide">
-                    {isLeading ? 'Groove Sync' : 'Share with Band'}
-                  </div>
-                  {isLeading && leadingGroup ? (
-                    <>
-                      <div className="px-3 py-2 text-live text-sm flex items-center gap-2">
-                        <PiBroadcastFill className="animate-pulse" />
-                        <span>Sharing with {leadingGroup.name}</span>
-                      </div>
-                      {followers.length > 0 && (
-                        <div className="px-3 py-2 border-t border-line">
-                          <div className="text-xs text-ink-muted mb-1">{followers.length} following</div>
-                          {followers.map((name, i) => (
-                            <div key={i} className="text-sm text-ink-hover flex items-center gap-2 py-0.5">
-                              <PiUserFill className="text-xs text-ink-dim" />
-                              {name}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <button
-                        onClick={() => { stopSharing(); setShowShareMenu(false); }}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 text-danger hover:bg-black/20 transition-colors text-left border-t border-line"
-                      >
-                        <PiXBold />
-                        <span className="text-sm">Stop Sharing</span>
-                      </button>
-                    </>
-                  ) : (
-                    groups.map(group => (
-                      <button
-                        key={group.id}
-                        onClick={() => handleShare(group.id)}
-                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-ink-strong hover:bg-black/20 transition-colors text-left"
-                      >
-                        <span className="text-sm truncate">{group.name}</span>
-                        <PiExportBold className="text-ink-muted flex-shrink-0" />
-                      </button>
-                    ))
-                  )}
-                </div>
-  ) : null;
 
   // #830: the follower view covers this viewer. Inert takes its controls out
   // of the tab order and out of Space/Enter activation; this effect drops the
@@ -1198,14 +1060,15 @@ export function BarstockViewer({
       // inside the safe area, so a notch or the status bar never covers a
       // column once the toolbar has faded (`index.html` sets
       // viewport-fit=cover). The body measures its own box, so the inset
-      // must sit on this root, outside it. The toolbar is absolute and
-      // carries its own inset below.
+      // must sit on this root, outside it. The toolbar and the song note
+      // badge are absolute and set their own place below the safe area.
       data-testid="barstock-viewer-root"
       // #1142: the top inset is on every layout, not the phone's alone. In
       // the installed app the page runs under the status bar, and iPadOS 26
       // blurs the top of the web view unless the strip under the status bar
-      // is this root's own opaque ground: no page, and no toolbar with a
-      // backdrop-filter, may sit in it. The PDF viewer keeps the same strip.
+      // is this root's own opaque ground: no page, and nothing with a
+      // backdrop-filter, may sit in it. The toolbar pill sits below the strip
+      // and carries no blur. The PDF viewer keeps the same strip.
       className={`fixed inset-0 z-40 bg-deep flex flex-col pt-[env(safe-area-inset-top)] print:static print:block print:bg-white print:pt-0${
         phoneLayout ? ' pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]' : ''
       }`}
@@ -1214,279 +1077,150 @@ export function BarstockViewer({
       // viewer needs an inner region for that reason).
       style={split ? { right: panelWidth } : undefined}
     >
-      {/* Toolbar — hidden when printing, auto-hidden after inactivity (#469).
-          Opacity/pointer-events, not display:none: stays in flow so the song
-          note badge strip right below (anchored to "wherever the toolbar
-          actually ends", see its own comment) never has to re-measure. */}
-      <div
-        data-testid="barstock-toolbar"
-        data-viewer-toolbar
-        // Floats over the page top, translucent (docs/decisions.md
-        // 2026-09-18); the phone toolbar (#728) keeps clear of a notch.
-        // The ink follows what is under its text line (pagedToolbarGround):
-        // the sheet, or the dark letterbox above a portrait page shorter
-        // than the body, where the dark ink measured 1.02:1 (834×1194).
-        className={`flex items-center justify-between px-4 py-3 absolute top-[env(safe-area-inset-top)] inset-x-0 z-30 ${
-          phoneLayout ? 'pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]' : ''
-        } ${pagedChromeInk(pagedToolbarGround(pagedLetterbox))} ${VIEWER_CHROME_BACKDROP} print:hidden transition-opacity duration-300 ${
-          showToolbar ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-        onPointerDown={extendToolbarLinger}
-        onClick={extendToolbarLinger}
-      >
-        {/* #737 final review: below sm the left gap is gap-2 and the n/N
-            counter is dropped, so on a phone with setlist paging the chip
-            (painted on top) never covers Next song and the title keeps
-            width; barstockToolbarLayout's setlistNavPhone matches. */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          {/* Setlist nav */}
-          {setlistNav && (
-            <div className="flex items-center gap-1">
-              <Tooltip label="Previous song">
-                <button
-                  onClick={setlistNav.onPrevSong}
-                  className={SETLIST_NAV_BUTTON}
-                >
-                  <PiCaretLeftBold className={`text-ink-strong ${SETLIST_NAV_ICON}`} />
-                </button>
-              </Tooltip>
-              <span className="hidden sm:inline text-xs text-ink-muted viewer-floating-halo">
-                {setlistNav.currentIndex + 1}/{setlistNav.totalSongs}
-              </span>
-              <Tooltip label="Next song">
-                <button
-                  onClick={setlistNav.onNextSong}
-                  className={SETLIST_NAV_BUTTON}
-                >
-                  <PiCaretRightBold className={`text-ink-strong ${SETLIST_NAV_ICON}`} />
-                </button>
-              </Tooltip>
-            </div>
-          )}
+      {/* The title, for assistive tech only: the chrome draws none (the
+          shared pill has no top-left cluster, ruled 2026-12-08 round 2). */}
+      <h1 className="sr-only">{songTitle}</h1>
 
-          {/* Title. The toolbar labels carry viewer-floating-halo (theme.css):
-              at an in-between letterbox their glyphs straddle the sheet edge. */}
-          <h1 className="text-ink-strong font-medium truncate viewer-floating-halo">{songTitle}</h1>
-
-          {/* #267 P3: say where this chart came from — it was converted from
-              the engraved score, not authored, and can't be edited here. */}
-          {derived && (
-            <span className="hidden sm:inline-block text-[10px] uppercase tracking-wide text-ink-dim border border-line px-2 py-1 shrink-0 viewer-floating-halo">
+      {/* The toolbar (ViewerToolbar, shared with the PDF viewer): the setlist
+          count, the pill and Close, floating top right over the page. Hidden
+          when printing, auto-hidden after inactivity (#469). The pill takes
+          viewer-pill-ink on every ground; the count, a plain label, takes its
+          ink from what is under its midline (pagedToolbarGround): the sheet,
+          or the dark letterbox above a portrait page shorter than the body. */}
+      <ViewerToolbar
+        testIdPrefix="barstock"
+        layer="z-30"
+        visible={showToolbar}
+        onInteract={extendToolbarLinger}
+        layout={layout}
+        count={setlistNav ? { n: setlistNav.currentIndex + 1, of: setlistNav.totalSongs } : null}
+        countInk={pagedChromeInk(pagedToolbarGround(pagedLetterbox, rootFontPx))}
+        songNav={setlistNav ? { onPrev: setlistNav.onPrevSong, onNext: setlistNav.onNextSong } : null}
+        // The key chip opens Chart Options; its slot is reserved, so it never folds into ⋯ (#737).
+        keyChip={{
+          chip: splitKeyLabel(formatKey(displayKey)),
+          tooltip: keyChipTooltip(null),
+          onOpen: () => openSurface('chart-options'),
+        }}
+        // #825: Return to a minimized Groove Sync session, before Share. It
+        // brings the follower view up over this viewer, which stays open.
+        returnToSession={returnToSession && onReturnToFollower ? { leaderName, onReturn: onReturnToFollower } : null}
+        // Groove Sync Share, on every chart (#683): a Drive-held chart goes
+        // out by reference. #309: click-latched, never hover; an outside tap
+        // (the data-share-menu effect) or Escape closes it.
+        share={canShareWithBand ? {
+          open: showShareMenu,
+          onToggle: toggleShareMenu,
+          onOpenFromMenu: () => openSurface('share-menu'),
+          isLeading,
+          leadingGroupName: leadingGroup?.name ?? null,
+          panel: (
+            <ViewerSharePanel
+              isLeading={isLeading}
+              leadingGroupName={leadingGroup?.name ?? null}
+              followers={followers}
+              groups={groups}
+              onShare={handleShare}
+              onStop={() => { stopSharing(); setShowShareMenu(false); }}
+            />
+          ),
+        } : null}
+        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone }}
+        print={{ onPress: handlePrint, disabled: printPreparing, busy: printPreparing }}
+        addToSetlist={{ onOpen: () => openSurface('add-to-setlist'), expanded: showAddToSetlistModal }}
+        menu={{
+          open: showOverflowMenu,
+          onToggle: () => (showOverflowMenu ? setShowOverflowMenu(false) : openSurface('overflow-menu')),
+          onClose: () => setShowOverflowMenu(false),
+          triggerRef: overflowTriggerRef,
+          panelRef: overflowMenuRef,
+          // #267 P3: say where this chart came from — it was converted from
+          // the engraved score, not authored, and can't be edited here.
+          header: derived ? (
+            <div className="px-3 py-2 border-b border-line text-[10px] uppercase tracking-wide text-ink-dim">
               Auto-converted
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {/* #825: Return to a minimized Groove Sync session, in the Groove
-              Sync slot before Share. Tapping it brings the follower view up
-              over this viewer, which stays open underneath. */}
-          {inRow('returnToSession') && (
-            <ReturnToSessionButton variant="toolbar" leaderName={leaderName} onReturn={onReturnToFollower} />
-          )}
-
-          {/* Groove Sync Share — shown on every chart (#683). A Drive-held
-              chart (#drv) goes out by reference; each follower opens their
-              own copy or is told they do not hold it. */}
-          {groups.length > 0 && canShare && inRow('share') && (
-            // #309: click-latched, never hover. Hover-open plus the click
-            // toggle meant a touch tap (synthesized hover, then click) opened
-            // and shut it in one go; an outside tap (the data-share-menu
-            // effect) or Escape closes it, like ⋯.
-            <div className="relative" data-share-menu>
-              <Tooltip label={isLeading && leadingGroup ? `Sharing with ${leadingGroup.name}` : 'Share with band'}>
-                <button
-                  onClick={toggleShareMenu}
-                  aria-haspopup="menu"
-                  aria-expanded={showShareMenu}
-                  className={`${TOOLBAR_BUTTON} ${isLeading ? 'text-live' : 'text-ink-strong'}`}
-                >
-                  {isLeading ? <PiBroadcastFill className={TOOLBAR_ICON} /> : <PiExportBold className={TOOLBAR_ICON} />}
-                </button>
-              </Tooltip>
-
-              {sharePanel}
             </div>
-          )}
-
-          {/* Key chip — opens Chart Options. The PDF pill's own round chip,
-              in the same place in the row (after Share, before
-              Metronome); its slot is reserved, so it never folds into ⋯ (#737). */}
-          <KeyChipButton
-            chip={splitKeyLabel(formatKey(displayKey))}
-            tooltip={keyChipTooltip(null)}
-            onClick={() => openSurface('chart-options')}
-            halo
-          />
-
-          {/* Metronome */}
-          {inRow('metronome') && (
-          <Tooltip label="Metronome">
-            <button
-              onClick={handleMetronomeButton}
-              className={`${TOOLBAR_BUTTON} ${metronome.sessionActive ? 'bg-surface-active' : ''}`}
-            >
-              <PiMetronomeFill className={`${TOOLBAR_ICON} ${metronomeIconTone}`} />
-            </button>
-          </Tooltip>
-          )}
-
-          {/* Print */}
-          {inRow('print') && (
-          <Tooltip label="Print">
-            <button
-              onClick={handlePrint}
-              disabled={printPreparing}
-              aria-busy={printPreparing || undefined}
-              className={`${TOOLBAR_BUTTON} disabled:opacity-50`}
-            >
-              <PiPrinterFill className={`text-ink-strong ${TOOLBAR_ICON}`} />
-            </button>
-          </Tooltip>
-          )}
-
-          {/* Add to Setlist */}
-          {inRow('addToSetlist') && (
-          <Tooltip label="Add to Setlist">
-            <button
-              onClick={() => openSurface('add-to-setlist')}
-              className={TOOLBAR_BUTTON}
-              aria-label="Add to Setlist"
-              aria-haspopup="dialog"
-              aria-expanded={showAddToSetlistModal}
-            >
-              <PiListPlusBold className={`text-ink-strong ${TOOLBAR_ICON}`} />
-            </button>
-          </Tooltip>
-          )}
-          {/* #693: portaled out of the toolbar, as the PDF viewer does. In paged
-              mode the toolbar has `backdrop-blur-sm`, and a `backdrop-filter`
-              ancestor is the containing block for a `position: fixed`
-              descendant, so inline the modal's inset-0 backdrop covered only
-              the toolbar's 80px band and the panel sat half off-screen. The
-              toolbar's `viewer-floating-ink` scope also pointed the panel's
-              ink dark while `bg-surface` stayed studio-dark. Outside both,
-              on the floating host, it is the same modal the PDF viewer shows.
-              The auto-hide guard keys on state, not the DOM, so it still
-              holds the toolbar open while this is up. */}
-          {showAddToSetlistModal && createPortal(
-            <div data-ground="studio" className="relative z-[85]">
-              <AddToSetlistModal
-                songTitle={songTitle}
-                songID={songID}
-                chartId={chartId}
-                rendition={viewRendition}
-                catalogTempo={catalogTempo}
-                currentSetlist={setlistNav?.setlistId && setlistNav.itemId ? { setlistId: setlistNav.setlistId, itemId: setlistNav.itemId } : null}
-                onClose={() => setShowAddToSetlistModal(false)}
-              />
-            </div>,
-            floatingSurfaceHost(document)
-          )}
-
-          {/* The Setlist note panel (#742): portaled to the floating host like
-              the modal above, for the same backdrop-filter reason; a sibling
-              of whichever trigger opened it (#611). */}
-          <SetlistNotePanel note={setlistNote} songTitle={songTitle} />
-
-          {/* ⋯ (#340) — only when something did not fit. Click-latched, see
-              the data-overflow-menu effect. The panel floats over the chart,
-              so it is translucent like the share panel: the music reads
-              through it (docs/decisions.md 2026-09-18). */}
-          {/* z-[60] on the panel: above the metronome floating control
-              (fixed z-50, later in the DOM), which would otherwise paint over
-              the panel's bottom rows on a short screen; below the metronome
-              panel's z90 (the two never share the screen anyway, #626). */}
-          {row.overflow.length > 0 && (
-            <div className="relative" data-overflow-menu>
-              <Tooltip label="More options">
-                <button
-                  ref={overflowTriggerRef}
-                  onClick={() => (showOverflowMenu ? setShowOverflowMenu(false) : openSurface('overflow-menu'))}
-                  className={TOOLBAR_BUTTON}
-                  aria-label="More options"
-                  aria-haspopup="menu"
-                  aria-expanded={showOverflowMenu}
-                >
-                  <PiDotsThreeVerticalBold className={`text-ink-strong ${TOOLBAR_ICON}`} />
-                </button>
-              </Tooltip>
-              {inMenu('share') && sharePanel}
-              {showOverflowMenu && (
-                <div ref={overflowMenuRef} className={`absolute top-full right-0 mt-1 z-[60] viewer-floating-ink ${VIEWER_MENU_SURFACE} border-2 border-line-strong rounded-none shadow-xl overflow-hidden min-w-[220px] max-h-[75vh] overflow-y-auto`}>
-                  {derived && (
-                    <div className="sm:hidden px-3 py-2 border-b border-line text-[10px] uppercase tracking-wide text-ink-dim">
-                      Auto-converted
-                    </div>
-                  )}
-                  {/* Send feedback and Delete each get a divider above, the
-                      same shape as the PDF menu (Nico, 2026-11-03). Rows that
-                      render nothing are dropped first, so no divider is orphaned. */}
-                  {row.overflow
-                    .map(item => ({ item, el: renderMenuItem(item) }))
-                    .filter(({ el }) => el != null)
-                    .map(({ item, el }, i) => (
-                      <Fragment key={item}>
-                        {i > 0 && (item === 'feedback' || item === 'delete') && <div className="border-t border-line" />}
-                        {el}
-                      </Fragment>
-                    ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Close */}
-          <Tooltip label="Close (Esc)">
-            <button
-              data-viewer-close
-              onClick={() => {
-                // #658: an open metronome is dismissed by its own pointerdown
-                // listener, which also eats this click; the check below covers
-                // the keyboard (Enter/Space fire no pointerdown).
-                if (showMetronomeOverlay) {
-                  setShowMetronomeOverlay(false);
-                  return;
-                }
-                // Defensive: the Chart Options scrim (fixed inset-0 z-50) covers
-                // this z-30 toolbar in a real browser, so the scrim takes the tap.
-                if (chartOptionsOpen) {
-                  setShowChartOptionsModal(false);
-                  return;
-                }
-                if (metronome.isPlaying) metronome.stop();
-                onClose();
+          ) : undefined,
+        }}
+        menuItems={{
+          listen: { label: 'Listen', icon: PiHeadphonesFill, onPress: handleListen },
+          shareLink: shareLinkUrl
+            ? { label: 'Share link', icon: PiLinkBold, onPress: () => { void shareSongLinkAction.share(songTitle, shareLinkUrl); } }
+            : undefined,
+          bandNote: (rowClass, closeMenu) => (
+            <SetlistNoteMenuItem
+              note={setlistNote}
+              className={rowClass}
+              onOpen={() => {
+                closeMenu();
+                openSurface('note-panel');
               }}
-              className={TOOLBAR_BUTTON}
-            >
-              <PiXBold className={`text-ink-strong ${TOOLBAR_ICON}`} />
-            </button>
-          </Tooltip>
-        </div>
-      </div>
+            />
+          ),
+          sheetMusic: onBackToSheet ? { label: 'Sheet music', icon: PiMusicNotesFill, onPress: onBackToSheet } : undefined,
+          versions: onShowVersions ? { label: versionsCopy.menuRow, icon: PiStackBold, onPress: onShowVersions } : undefined,
+        }}
+        tail={{
+          fullscreen: null,
+          download: null,
+          editDetails: null,
+          // #391: no Send feedback while following a Groove Sync leader.
+          feedback: isFollowing ? null : () => openSurface('feedback'),
+          delete: canDelete ? { label: 'Delete song', onDelete: handleDeleteSong } : null,
+        }}
+        onClose={handleCloseTap}
+      >
+        {/* #693: portaled out of the toolbar, as the PDF viewer does. Inline,
+            the old band's backdrop-filter made the modal's fixed backdrop
+            cover only the band, and the toolbar's ink scope re-pointed the
+            modal's ink (the pill's viewer-pill-ink would too). On the
+            floating host it is the same modal the PDF viewer shows. The
+            auto-hide guard keys on state, not the DOM, so it still holds the
+            toolbar open while this is up. */}
+        {showAddToSetlistModal && createPortal(
+          <div data-ground="studio" className="relative z-[85]">
+            <AddToSetlistModal
+              songTitle={songTitle}
+              songID={songID}
+              chartId={chartId}
+              rendition={viewRendition}
+              catalogTempo={catalogTempo}
+              currentSetlist={setlistNav?.setlistId && setlistNav.itemId ? { setlistId: setlistNav.setlistId, itemId: setlistNav.itemId } : null}
+              onClose={() => setShowAddToSetlistModal(false)}
+            />
+          </div>,
+          floatingSurfaceHost(document)
+        )}
+
+        {/* The Setlist note panel (#742): portaled to the floating host like
+            the modal above, for the same reasons; a sibling of whichever
+            trigger opened it (#611). */}
+        <SetlistNotePanel note={setlistNote} songTitle={songTitle} />
+      </ViewerToolbar>
 
       {/* Song note badge (#288/#290): says what the setlist note is, then
-          collapses to a quiet icon on its own. Read-only. The toolbar floats
-          (absolute), so the strip is absolute too and clears it by hand
-          (top-20). */}
-      <div className="absolute inset-x-0 top-20 z-30 print:hidden">
-        <div className="absolute left-4 top-3">
-          <SongNoteBadge
-            band={gigNote.target ? gigNote.note : null}
-            docId={annotationDocId({ songID, title: songTitle })}
-            gigTargetKey={
-              gigNote.target
-                ? gigNoteTargetKey(gigNote.target.setlistId, gigNote.target.itemId)
-                : null
-            }
-            // The editor is the note panel; the badge would otherwise sit
-            // beside it redrawing itself on every autosave (#742).
-            suppressed={setlistNote.open}
-            warned={setlistNote.warning}
-            // `ground="dark"` — the chart renders on bg-deep.
-            ground="dark"
-          />
-        </div>
+          collapses to a quiet icon on its own. Read-only. Top left, where the
+          PDF viewer has it; the toolbar is top right, so nothing to clear. */}
+      <div
+        data-testid="barstock-note-badge"
+        className="absolute z-30 print:hidden"
+        style={VIEWER_NOTE_BADGE_PLACE}
+      >
+        <SongNoteBadge
+          band={gigNote.target ? gigNote.note : null}
+          docId={annotationDocId({ songID, title: songTitle })}
+          gigTargetKey={
+            gigNote.target
+              ? gigNoteTargetKey(gigNote.target.setlistId, gigNote.target.itemId)
+              : null
+          }
+          // The editor is the note panel; the badge would otherwise sit
+          // beside it redrawing itself on every autosave (#742).
+          suppressed={setlistNote.open}
+          warned={setlistNote.warning}
+          // `ground="dark"` — the chart renders on bg-deep.
+          ground="dark"
+        />
       </div>
 
       {/* Chart content: one page at a time. Keyed by song so the body's page

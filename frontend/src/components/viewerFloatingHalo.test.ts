@@ -52,12 +52,9 @@ describe('the floating halo', () => {
     }
   });
 
-  it('the BarStock toolbar labels carry it: the n/N counter, the title, the Auto-converted badge, the key chip', () => {
-    const viewer = source('src/components/BarstockViewer.tsx');
-    expect(viewer).toContain('<span className="hidden sm:inline text-xs text-ink-muted viewer-floating-halo">');
-    expect(viewer).toContain('<h1 className="text-ink-strong font-medium truncate viewer-floating-halo">');
-    expect(viewer).toMatch(/text-ink-dim border border-line px-2 py-1 shrink-0 viewer-floating-halo">\s*Auto-converted/);
-    expect(viewer).toMatch(/<KeyChipButton[\s\S]*?\n\s+halo\n\s+\/>/);
+  it('the toolbar\'s setlist count carries it (a plain label, no surface of its own)', () => {
+    const toolbar = source('src/components/ViewerToolbar.tsx');
+    expect(toolbar).toMatch(/aria-hidden="true" className=\{`\$\{props\.countInk\} text-sm font-medium tabular-nums text-ink-strong viewer-floating-halo pointer-events-none select-none`\}/);
   });
 
   it('the key chip takes the halo only when asked (the PDF pill does not)', () => {

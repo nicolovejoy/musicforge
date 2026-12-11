@@ -231,6 +231,15 @@ describe('ViewerToolbar', () => {
     expect(within(pill()).queryByRole('button', { name: 'Share with band' })).toBeNull();
     expect(document.querySelector('[data-overflow-menu] [data-share-panel]')).not.toBeNull();
   });
+
+  it('hangs no share panel off ⋯ when the layout has Share in neither the pill nor ⋯', () => {
+    const share = {
+      open: true, onToggle: vi.fn(), onOpenFromMenu: vi.fn(), isLeading: false, leadingGroupName: null,
+      panel: <ViewerSharePanel isLeading={false} leadingGroupName={null} followers={[]} groups={[{ id: 'g1', name: 'Band' }]} onShare={vi.fn()} onStop={vi.fn()} />,
+    };
+    render(<Harness {...baseProps({ share, layout: layoutOf(['metronome', 'print']) })} />);
+    expect(document.querySelector('[data-share-panel]')).toBeNull();
+  });
 });
 
 describe('ViewerSharePanel', () => {

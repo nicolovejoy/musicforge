@@ -340,7 +340,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
               <PiDotsThreeVerticalBold className={`text-ink-strong ${TOOLBAR_ICON}`} />
             </button>
           </Tooltip>
-          {share && !shareInPill && sharePanel}
+          {layout.overflow.includes('share') && sharePanel}
           {menuOpen && (
             <div
               ref={panelRef}

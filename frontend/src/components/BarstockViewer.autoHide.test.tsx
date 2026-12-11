@@ -207,10 +207,10 @@ describe('BarstockViewer toolbar auto-hide (#469)', () => {
     expect(toolbarOpacity()).toContain('opacity-100');
   });
 
-  it('touching the toolbar itself grants the +NAV_INTERACT_EXTEND_MS extension', () => {
+  it('touching the pill grants the +NAV_INTERACT_EXTEND_MS extension', () => {
     renderChart();
     act(() => {
-      fireEvent.pointerDown(screen.getByTestId('barstock-toolbar'));
+      fireEvent.pointerDown(screen.getByTestId('barstock-toolbar-pill'));
     });
     act(() => {
       vi.advanceTimersByTime(NAV_HIDE_MS);
@@ -550,8 +550,9 @@ describe('BarstockViewer: one floating surface at a time (#626)', () => {
 // (Chart Options is paged-only; its Close case is in BarstockViewer.paged.test.tsx.)
 describe('BarstockViewer Close with the metronome open (#658)', () => {
   const overlayOpen = () => document.querySelector('[data-metronome-overlay]') !== null;
+  const closeButton = () => screen.getByTestId('barstock-toolbar').querySelector('[data-viewer-close]') as HTMLButtonElement;
   const tapClose = () => {
-    const close = screen.getByRole('button', { name: 'Close (Esc)' });
+    const close = closeButton();
     fireEvent.pointerDown(close);
     fireEvent.click(close);
   };
@@ -573,7 +574,7 @@ describe('BarstockViewer Close with the metronome open (#658)', () => {
     renderChart({ onClose });
     fireEvent.click(screen.getByLabelText('Metronome'));
     expect(overlayOpen()).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Close (Esc)' }));
+    fireEvent.click(closeButton());
     expect(overlayOpen()).toBe(false);
     expect(onClose).not.toHaveBeenCalled();
   });
