@@ -306,6 +306,31 @@
   --mf-surface-active: rgba(0, 0, 0, 0.2);
 }
 
+/* Ember ink for the toolbar pill alone, on its white 72% surface with no blur
+   (VIEWER_PILL_SURFACE in viewerToolbarLogic.ts; ruled 2026-12-08, round 2).
+   A sibling of .viewer-floating-ink: it re-points every token that scope does,
+   so a child that reads any of them lands on ember. Text, accent and live are
+   all #8A3D1E; danger, the halo and focus keep the dark ink's values. The
+   surface tokens become ember tints at the same alphas, so hover and pressed
+   states stay translucent over the pill. */
+.viewer-pill-ink {
+  --mf-floating-halo: #FFFFFF;
+  --mf-accent: #8A3D1E;
+  --mf-accent-ink: #8A3D1E;
+  --mf-live: #8A3D1E;
+  --mf-danger: #7F1D1D;
+  --mf-text-strong: #8A3D1E;
+  --mf-text: #8A3D1E;
+  --mf-text-hover: #8A3D1E;
+  --mf-text-muted: #8A3D1E;
+  --mf-text-dim: #8A3D1E;
+  --mf-text-faint: #8A3D1E;
+  --mf-border-strong: #8A3D1E;
+  --mf-focus: #1B1815;
+  --mf-surface-raised: rgba(138, 61, 30, 0.12);
+  --mf-surface-active: rgba(138, 61, 30, 0.2);
+}
+
 /* Light ink for floating chrome whose ground is dark: the paged Barstock
    viewer's toolbar and page pill when they sit in the dark letterbox above
    or below a portrait page shorter than the body (black/25 wash over the

@@ -60,6 +60,22 @@ export const VIEWER_CHROME_BACKDROP = 'bg-black/25 backdrop-blur-sm';
 export const VIEWER_CHROME_BACKDROP_FLAT = 'bg-black/25';
 
 /**
+ * The toolbar pill's own surface, ink and border: white at 72% with a 2px
+ * ember border and ember ink, no blur. Used by the toolbar pill alone; ruled
+ * 2026-12-08 (round 2). There is no `backdrop-blur` on purpose, so nothing
+ * blurred sits in the installed app's top strip.
+ *
+ * Tailwind needs the literal class strings, so `VIEWER_PILL_SURFACE` repeats
+ * `VIEWER_PILL_SURFACE_ALPHA` by hand (0.72 -> `[0.72]`); `viewerPillInk.test.ts`
+ * asserts the two agree and that neither string blurs. The ink is the scope
+ * `.viewer-pill-ink` in theme.css.
+ */
+export const VIEWER_PILL_SURFACE_ALPHA = 0.72;
+export const VIEWER_PILL_SURFACE = 'bg-white/[0.72]';
+export const VIEWER_PILL_INK = '#8A3D1E';
+export const VIEWER_PILL_BORDER = 'border-2 border-[rgba(138,61,30,0.55)]';
+
+/**
  * Surface for the drop-down menus hung off a viewer toolbar: the PDF and
  * Barstock ⋯ menus and the Groove Sync share menus. Near-opaque, with
  * medium-weight labels. Ruled 2026-10-30 (Nico): on the translucent wash the
