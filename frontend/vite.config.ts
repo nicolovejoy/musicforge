@@ -48,6 +48,13 @@ export default defineConfig({
       // HMR and hermetic tests are untouched.
       devOptions: { enabled: false },
       workbox: {
+        // The precache's name. Renamed 2026-12-11 from the default: a device that
+        // updated during the 12-09 deploys may hold the app page under a hashed
+        // asset address, and a file already in the precache is never fetched
+        // again. A new name fetches the whole shell fresh; cleanupOutdatedCaches
+        // below deletes the old cache. Bump the number to force that again.
+        // The engine cache keeps its own name and is not fetched again.
+        cacheId: 'musicforge-shell-2',
         globPatterns: ['**/*.{js,css,html,mjs,wasm}'],
         // App icons + manifest so an installed PWA opens offline. Big decorative
         // background JPGs (public/images, ~16MB) are intentionally NOT precached.

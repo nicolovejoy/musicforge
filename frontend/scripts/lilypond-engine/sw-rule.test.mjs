@@ -32,6 +32,16 @@ test('the built service worker never answers an /assets/ navigation with the app
   assert.ok(denylist[1].includes('assets'), `the navigation denylist names assets: ${denylist[1]}`)
 })
 
+test('the built service worker keeps the app shell in the renamed precache', async () => {
+  // 2026-12-11: the default name (workbox-precache-v2-...) may hold the app page stored under a
+  // hashed asset address on devices that updated during the 12-09 deploys. A file already in the
+  // precache is never fetched again, so the fix is a new cache name: everything is fetched fresh
+  // and cleanupOutdatedCaches deletes the old cache.
+  const sw = await readFile(new URL('dist/sw.js', FRONTEND), 'utf8')
+  assert.ok(sw.includes('setCacheNameDetails({prefix:"musicforge-shell-2"})'), 'dist/sw.js names the precache prefix')
+  assert.ok(sw.includes('cleanupOutdatedCaches()'), 'dist/sw.js deletes the old precache')
+})
+
 for (const served of [`public/engine/lilypond/${pin.build}/`, `dist/engine/lilypond/${pin.build}/`]) {
   test(`${served} holds the page-start include, listed in its manifest`, async () => {
     const dir = new URL(served, FRONTEND)
