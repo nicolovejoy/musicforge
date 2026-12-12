@@ -286,6 +286,21 @@ describe('BarstockViewer paged mode: which viewer renders', () => {
     expectToolbarPlace();
   });
 
+  it.each([
+    ['the paged view', false],
+    ['the chords view', true],
+  ])('in %s the one level-1 heading is the page\'s own title; the chrome adds none', (_view, derived) => {
+    renderChart({ derived });
+    // The hidden measuring passes (aria-hidden) draw a header too; they are
+    // not in the accessibility tree.
+    const headings = Array.from(document.querySelectorAll('h1')).filter(h => !h.closest('[aria-hidden="true"]'));
+    expect(headings).toHaveLength(1);
+    expect(headings[0].textContent).toBe('All of Me');
+    expect(headings[0].closest('.sbv-page .sb-head')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toBe(headings[0]);
+    expect(document.querySelectorAll('h1.sr-only')).toHaveLength(0);
+  });
+
   it('the song note badge sits in one box at the PDF viewer\'s place, top left', () => {
     renderChart();
     const box = screen.getByTestId('barstock-note-badge');

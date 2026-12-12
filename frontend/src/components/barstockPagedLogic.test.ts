@@ -1,41 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   PHONE_PAGE_TYPE_SCALE, barstockViewerMode, clampPage, pageForAnchor, pageForMeasure, pageForRow, pagedViewerFits, swipeCloseBlocked, swipeCloses, swipeDirection,
-  topRowOf, turnPage, pagedChromeGround, pagedChromeInk, pagedPillGround, pagedToolbarGround, PAGED_TOOLBAR_MIDLINE_REM,
+  topRowOf, turnPage, pagedChromeGround, pagedChromeInk, pagedPillGround,
 } from './barstockPagedLogic';
 import { letterboxBelowPage, viewerGeometry } from '@/lib/songbookGeometry';
 
 describe('paged chrome ground (readability sweep, 2026-10-29)', () => {
   const letterbox = (w: number, h: number) => letterboxBelowPage(viewerGeometry(w, h, w), h);
-
-  it('the toolbar count\'s midline is the pill\'s centre: 1.5rem + 34px, 3.625rem (58px at a 16px root)', () => {
-    expect(PAGED_TOOLBAR_MIDLINE_REM).toBe(3.625);
-    expect(PAGED_TOOLBAR_MIDLINE_REM * 16).toBe(24 + 34);
-  });
-
-  it('at 834×1194 the 57px letterbox stops short of the count\'s 58px midline: the count is over the sheet', () => {
-    expect(letterbox(834, 1194)).toBeCloseTo(57.35, 2);
-    expect(letterbox(834, 1194)).toBeLessThan(58);
-    expect(pagedToolbarGround(letterbox(834, 1194), 16)).toBe('sheet');
-    expect(pagedToolbarGround(letterbox(826, 1110), 16)).toBe('sheet');
-  });
-
-  it('a 120px letterbox puts the count over the ground; the midline itself is the ground', () => {
-    expect(pagedToolbarGround(120, 16)).toBe('ground');
-    expect(pagedToolbarGround(58, 16)).toBe('ground');
-    expect(pagedToolbarGround(57.9, 16)).toBe('sheet');
-  });
-
-  it('a 20px root moves the midline to 72.5px', () => {
-    expect(pagedToolbarGround(72.5, 20)).toBe('ground');
-    expect(pagedToolbarGround(72, 20)).toBe('sheet');
-    expect(pagedToolbarGround(120, 20)).toBe('ground');
-    // The 58px that is the ground at a 16px root is the sheet at 20px.
-    expect(pagedToolbarGround(58, 20)).toBe('sheet');
-    // An unreadable root size counts as 16px.
-    expect(pagedToolbarGround(58, Number.NaN)).toBe('ground');
-    expect(pagedToolbarGround(57, 0)).toBe('sheet');
-  });
 
   it('the one-page pill follows the same two grounds; the tall pill needs a deeper letterbox', () => {
     expect(pagedPillGround(letterbox(834, 1194), false)).toBe('ground');
@@ -45,8 +16,8 @@ describe('paged chrome ground (readability sweep, 2026-10-29)', () => {
   });
 
   it('landscape and an unknown letterbox are the sheet', () => {
-    expect(pagedToolbarGround(letterbox(1194, 834), 16)).toBe('sheet');
-    expect(pagedToolbarGround(Number.NaN, 16)).toBe('sheet');
+    expect(pagedPillGround(letterbox(1194, 834), false)).toBe('sheet');
+    expect(pagedPillGround(Number.NaN, false)).toBe('sheet');
     expect(pagedChromeGround(Number.NaN, 1)).toBe('sheet');
     expect(pagedChromeGround(40, 40)).toBe('ground');
   });

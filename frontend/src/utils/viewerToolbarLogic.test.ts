@@ -241,8 +241,17 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
     for (const i of MENU_ONLY) expect(isMenuOnlyViewerItem(i)).toBe(true);
   });
 
-  it('the geometry is the PDF pill\'s, plus the count label', () => {
-    expect(VIEWER_PILL_GEOMETRY).toEqual({ ...PDF_ROW_GEOMETRY, count: 56 });
+  it('the geometry is the PDF pill\'s, plus the count on its own surface', () => {
+    // "12/12" measured 82px wide in headless Edge at a 16px root (19px bold
+    // type, px-3, a 2px border), plus the toolbar's 10px gap.
+    expect(VIEWER_PILL_GEOMETRY).toEqual({ ...PDF_ROW_GEOMETRY, count: 82 + 10 });
+  });
+
+  it('a 640 px chart in a setlist folds the fifth row item to make room for the count', () => {
+    const l = layout({ chartWidth: 640, inSetlist: true, present: rowOnly });
+    expect(l.count).toBe(true);
+    expect([...l.inline]).toEqual(ROW_ITEMS.slice(0, 4));
+    expect(l.overflow).toEqual(['addToSetlist']);
   });
 
   it('metronome and print are present whatever `present` says', () => {

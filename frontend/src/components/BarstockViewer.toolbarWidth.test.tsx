@@ -240,18 +240,14 @@ describe('Barstock toolbar buttons carry TOOLBAR_BUTTON (#638)', () => {
 });
 
 // The shared pill has no top-left cluster: no visible title, no Previous song
-// / Next song buttons. The title is a heading for assistive tech only; song
-// paging is the first rows of ⋯.
+// / Next song buttons. The title's one level-1 heading is the page's own;
+// song paging is the first rows of ⋯.
 describe('no title or song arrows in the chrome; paging is in ⋯', () => {
-  it('the viewer has exactly one h1 outside the page, the song title, visually hidden', () => {
+  it('the chrome draws no heading of its own (the page\'s title is the h1, BarstockViewer.paged.test.tsx)', () => {
     setWidth(1440);
     renderChart({ setlistNav: nav() });
-    // The page's own header (songbookLayout's .sb-head) draws the title as
-    // part of the sheet; the chrome adds one heading and no visible title.
-    const headings = Array.from(document.querySelectorAll('h1')).filter(h => !h.closest('.sb-head'));
-    expect(headings).toHaveLength(1);
-    expect(headings[0].textContent).toBe('All of Me');
-    expect(headings[0].classList.contains('sr-only')).toBe(true);
+    const outsidePage = Array.from(document.querySelectorAll('h1')).filter(h => !h.closest('.sb-head'));
+    expect(outsidePage).toHaveLength(0);
   });
 
   it.each([390, 1440])('at %ipx Previous song and Next song are rows in ⋯ in a setlist and call the handlers', (w) => {

@@ -126,42 +126,25 @@ export function topRowOf(pages: number[][], page: number): number | null {
  * in the body, so a page shorter than the body leaves the same dark letterbox
  * (`letterboxBelowPage`) above it as below it. Chrome whose text line sits in
  * that letterbox is over the studio ground (`bg-deep`); chrome whose text line
- * is lower (or higher, for the bottom pill) is over the near-white sheet.
+ * is higher (the bottom page pill) is over the near-white sheet.
  *
  * No single ink reads on both. Over the page pill's black/25 wash, AA on the
  * ground needs an ink at relative luminance 0.19 or more and AA on the sheet
- * needs 0.075 or less; the toolbar's setlist count, a plain label with no
- * surface of its own, sits straight on the dark ground or the white sheet,
- * further apart still. So the pill's backdrop stays translucent
+ * needs 0.075 or less. So the pill's backdrop stays translucent
  * (docs/decisions.md 2026-09-18) and the ink follows the ground, as the
  * metronome's control already does (`pagedControlGround`). The toolbar pill
- * itself takes `viewer-pill-ink` on every ground and is not decided here. At
- * an iPad Pro 11 in a browser tab (834×1194) the
- * letterbox is 57px, 1px short of the toolbar count's 58px midline, so the
- * count is over the sheet; at 826×1110 it is 20px, the sheet too. Landscape
- * and the phone page fill the body (0px): always the sheet.
+ * and its setlist count take `viewer-pill-ink` on their own white tint on
+ * every ground and are not decided here. Landscape and the phone page fill
+ * the body (0px): always the sheet.
  */
 export type PagedChromeGround = 'sheet' | 'ground';
 
-/** The toolbar's setlist count is centred on the pill: the toolbar sits 1.5rem
- *  below the body's top edge and the pill is 34px to its middle (a 56px
- *  `TOOLBAR_BUTTON` inside `p-1` and a 2px border) at a 16px root, so the
- *  count's midline is 3.625rem down (58px at 16px). The pill itself carries
- *  `viewer-pill-ink` on every ground; only the count picks its ink here. */
-export const PAGED_TOOLBAR_MIDLINE_REM = 3.625;
 /** The one-page pill, "(1 page)": `text-xs` (16px line) and `py-0.5`, 20px
  *  tall, PAGE_INDICATOR_BOTTOM_PX above the body's bottom edge. */
 export const PAGED_PILL_SMALL_HEIGHT_PX = 20;
 
 export function pagedChromeGround(letterboxPx: number, textMidlinePx: number): PagedChromeGround {
   return Number.isFinite(letterboxPx) && letterboxPx >= textMidlinePx ? 'ground' : 'sheet';
-}
-
-/** The toolbar count's ground: its midline measured down from the body's top,
- *  at the document's root font size (16px when it cannot be read). */
-export function pagedToolbarGround(letterboxPx: number, remPx: number): PagedChromeGround {
-  const rem = Number.isFinite(remPx) && remPx > 0 ? remPx : 16;
-  return pagedChromeGround(letterboxPx, PAGED_TOOLBAR_MIDLINE_REM * rem);
 }
 
 /** The page pill's ground: its text line measured up from the body's bottom.

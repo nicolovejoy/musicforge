@@ -281,8 +281,8 @@
    7.18 (4.63 even under a row's hover:bg-black/20), danger 5.45,
    accent/live 5.54, border-strong 4.02, focus 9.61.
    Only for chrome whose chart beneath is known-white: the PDF sheet, and
-   the paged Barstock sheet (#FFFDF9) under its toolbar's setlist count, page
-   pill and ⋯ / share panels (the toolbar pill itself takes .viewer-pill-ink). Dark ink over the Barstock viewer's studio ground
+   the paged Barstock sheet (#FFFDF9) under its page pill and ⋯ / share
+   panels (the toolbar pill and its setlist count take .viewer-pill-ink). Dark ink over the Barstock viewer's studio ground
    (#14110E) is ~1:1, so chrome that sits in that letterbox takes
    .viewer-floating-ink-light below.
    #626 round 3: muted/dim/faint stay collapsed to one tone; hierarchy on
