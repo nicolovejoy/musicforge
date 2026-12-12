@@ -7,6 +7,7 @@ import { showViewerToolbar } from './viewerChrome.js';
 import {
   ALL_OF_ME_CHANGES,
   EVERY_MORNING_SONG,
+  EVERY_MORNING_TITLE,
   WAYFARING_STRANGER,
   WAYFARING_STRANGER_TITLE,
 } from './fixtures/barstockSongs';
@@ -98,6 +99,13 @@ async function openPdfViewer(page: Page) {
 
 async function openBarstockViewer(page: Page) {
   await page.goto('/song/wayfaring-stranger');
+  await expect(page.locator('.sbv-page').first()).toBeVisible({ timeout: 30_000 });
+}
+
+/** Every Morning from the hermetic setlist (between two other rows, so "2/3"). */
+async function openBarstockInSetlist(page: Page) {
+  await page.goto('/setlist/e2e-setlist-note');
+  await page.getByText(EVERY_MORNING_TITLE, { exact: true }).first().click();
   await expect(page.locator('.sbv-page').first()).toBeVisible({ timeout: 30_000 });
 }
 
@@ -303,13 +311,42 @@ const SURFACES: Surface[] = [
     expects: ['Song not found', 'Go to the catalog'],
   },
   ...viewerSurfaces('PDF', openPdfViewer, ['(1 page)']),
-  ...viewerSurfaces('BarStock', openBarstockViewer, [WAYFARING_STRANGER_TITLE, '(1 page)']),
+  // The BarStock toolbar is the shared pill (white at 72%, ember ink, no
+  // title of its own): the only text it paints is the key chip's "Am", so the
+  // sweep must sample "A" and "m". The title is the page head's.
+  ...viewerSurfaces('BarStock', openBarstockViewer, [WAYFARING_STRANGER_TITLE, '(1 page)', 'A', 'm']),
+  {
+    // A phone: the pill and Close at the top right, the title the page
+    // head's (there is no title in the chrome), no count at this width.
+    name: 'BarStock viewer at 390',
+    viewport: { width: 390, height: 844 },
+    open: async (page) => {
+      await openBarstockViewer(page);
+      await wakeToolbar(page);
+    },
+    scope: (page) => page.locator('body'),
+    expects: [WAYFARING_STRANGER_TITLE, 'A', 'm'],
+  },
+  {
+    // A tablet in a setlist: the count "2/3" left of the pill, its ink
+    // following the ground under the pill's midline. The pill's icons are not
+    // text; the test after this list measures them.
+    name: 'BarStock viewer in a setlist at 820×1180',
+    viewport: { width: 820, height: 1180 },
+    open: async (page) => {
+      await openBarstockInSetlist(page);
+      await wakeToolbar(page);
+    },
+    scope: (page) => page.locator('body'),
+    expects: [EVERY_MORNING_TITLE, '2/3'],
+  },
   {
     // The other ground. At 834×1194 the portrait page leaves a 57px letterbox
-    // above and below it, so the toolbar's text and the page pill sit on the
-    // dark studio ground; at 826×1110 (the prod smoke's window) the letterbox
-    // is 20px and both sit over the sheet. The ink follows the ground
-    // (pagedChromeGround, barstockPagedLogic.ts), so both sizes are swept.
+    // above and below it; at 826×1110 (the prod smoke's window) the letterbox
+    // is 20px. The count's ink follows the ground under the pill's midline,
+    // 3.625rem (58px) below the body's top (pagedToolbarGround,
+    // barstockPagedLogic.ts), so the sheet in both of these; both sizes are
+    // swept.
     name: 'BarStock viewer, sheet under the chrome',
     viewport: { width: 826, height: 1110 },
     open: async (page) => {
@@ -321,11 +358,12 @@ const SURFACES: Surface[] = [
   },
   {
     // An in-between letterbox: at 834×1150 it is about 35px, so the sheet's
-    // top edge cuts through the toolbar's text line (32-48px). The ink follows
-    // the midline (the sheet here); the glyphs' tops sit on the dark band,
-    // which the 1px halo (theme.css .viewer-floating-halo) covers. The sampler
-    // does not model text-shadow, so this case asserts the labels are sampled
-    // and read at their midline; viewerFloatingHalo.test.ts pins the halo.
+    // top edge cuts through the pill (24-92px). The count's ink follows the
+    // pill's midline (58px, the sheet here); its 1px halo (theme.css
+    // .viewer-floating-halo) covers any edge. The pill carries one ink on
+    // every ground. The sampler does not model text-shadow, so this case
+    // asserts the labels are sampled and read at their midline;
+    // viewerFloatingHalo.test.ts pins the halo.
     name: 'BarStock viewer, letterbox through the toolbar text',
     viewport: { width: 834, height: 1150 },
     open: async (page) => {
@@ -389,6 +427,84 @@ test.describe('sampler maths', () => {
     expect(washed['Under a wash']).toBeCloseTo(either(rgb(85, 85, 85), wash), 3);
   });
 });
+
+/**
+ * The BarStock pill's icons are not text, so the sampler skips them: measured
+ * here against what is really under each one (the button's own fill, the
+ * pill's white at 72%, the first painted ground beneath), as non-text
+ * contrast (WCAG 1.4.11, 3:1). The count is text and must clear AA (4.5:1).
+ * Both grounds: at 826×1110 the letterbox is 20px, so the sheet is under the
+ * pill's midline; at 820×1400 the letterbox is taller than the pill, so the
+ * studio ground is. 820×1180, the iPad the brief names, has a letterbox just
+ * over the 58px midline: the studio ground there too.
+ */
+for (const appearance of ['light', 'dark'] as const) {
+  const mode = appearance === 'light' ? 'Paper' : 'Studio';
+  for (const [viewport, ground] of [
+    [{ width: 826, height: 1110 }, 'sheet'],
+    [{ width: 820, height: 1180 }, 'studio ground'],
+    [{ width: 820, height: 1400 }, 'studio ground'],
+  ] as const) {
+    test(`BarStock pill icons and the count over the ${ground} (${viewport.width}×${viewport.height}, in a setlist) under ${mode}`, async ({ page }, info) => {
+      await page.setViewportSize(viewport);
+      await installMocks(page, appearance);
+      await openBarstockInSetlist(page);
+      await wakeToolbar(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', appearance);
+      await settle(page);
+      const measured = await page.getByTestId('barstock-toolbar').evaluate((bar) => {
+        const pill = bar.querySelector('[data-testid="barstock-toolbar-pill"]') as HTMLElement;
+        const painted = (el: Element) => !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(el).backgroundColor);
+        const groundAt = (x: number, y: number) => {
+          const under = document.elementsFromPoint(x, y).find((el) => !bar.contains(el) && painted(el));
+          return {
+            color: under ? getComputedStyle(under).backgroundColor : 'none',
+            is: under ? (under.classList.contains('sb-sheet') ? 'sheet' : `${under.tagName.toLowerCase()}[${under.getAttribute('data-testid') ?? ''}]`) : 'none',
+          };
+        };
+        const icons = [...pill.querySelectorAll('button')].filter((b) => !b.closest('[data-overflow-menu] > div')).map((button) => {
+          const svg = button.querySelector('svg');
+          const r = (svg ?? button).getBoundingClientRect();
+          return {
+            name: button.getAttribute('aria-label') ?? '',
+            hasIcon: !!svg,
+            ink: svg ? getComputedStyle(svg).color : getComputedStyle(button).color,
+            fill: getComputedStyle(button).backgroundColor,
+            ground: groundAt(r.left + r.width / 2, r.top + r.height / 2),
+          };
+        });
+        const countEl = bar.querySelector(':scope > span[aria-hidden="true"]') as HTMLElement | null;
+        const cr = countEl?.getBoundingClientRect();
+        return {
+          pill: getComputedStyle(pill).backgroundColor,
+          icons,
+          count: countEl && cr ? { text: countEl.textContent, ink: getComputedStyle(countEl).color, ground: groundAt(cr.left + cr.width / 2, cr.top + cr.height / 2) } : null,
+        };
+      });
+      const { composite, contrastRatio, parseColor } = contrast;
+      const lines: string[] = [];
+      const failures: string[] = [];
+      const iconsWithSvg = measured.icons.filter((i) => i.hasIcon);
+      expect(iconsWithSvg.map((i) => i.name)).toEqual(expect.arrayContaining(['Metronome', 'Print', 'More options']));
+      for (const icon of iconsWithSvg) {
+        expect(icon.ground.is, `${icon.name}: ground under the icon`).toBe(ground === 'sheet' ? 'sheet' : 'div[barstock-viewer-root]');
+        const surface = composite(parseColor(icon.fill)!, composite(parseColor(measured.pill)!, parseColor(icon.ground.color)!));
+        const ratio = contrastRatio(parseColor(icon.ink)!, surface);
+        lines.push(`${icon.name}: ${ratio.toFixed(2)}:1 (ink ${icon.ink} on ${icon.ground.is})`);
+        if (ratio < 3) failures.push(lines[lines.length - 1]);
+      }
+      expect(measured.count, 'the count is drawn at 820').not.toBeNull();
+      const count = measured.count!;
+      expect(count.text).toBe('2/3');
+      const countRatio = contrastRatio(parseColor(count.ink)!, parseColor(count.ground.color)!);
+      lines.push(`count "${count.text}": ${countRatio.toFixed(2)}:1 (ink ${count.ink} on ${count.ground.is})`);
+      if (countRatio < 4.5) failures.push(lines[lines.length - 1]);
+      console.log(`[pill ${ground} ${mode}] ${lines.join('; ')}`);
+      info.annotations.push({ type: 'ratios', description: lines.join('; ') });
+      expect(failures).toEqual([]);
+    });
+  }
+}
 
 for (const appearance of ['light', 'dark'] as const) {
   const mode = appearance === 'light' ? 'Paper' : 'Studio';

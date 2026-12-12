@@ -49,6 +49,17 @@ async function expectNoNoteInMenu(page: Page) {
 }
 const noteControls = (page: Page) => page.getByRole('button', { name: /note about this song/i });
 
+/** The viewer's title: no visible title in the chrome, one sr-only h1 in the viewer root. */
+const viewerTitle = (page: Page) => page.locator('h1.sr-only');
+
+/** Previous song / Next song are ⋯'s first rows in a setlist, not toolbar buttons. */
+async function changeSong(page: Page, name: 'Previous song' | 'Next song') {
+  await more(page).dispatchEvent('click');
+  await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('[data-overflow-menu]').getByRole('button', { name, exact: true }).click();
+  await expect(more(page)).toHaveAttribute('aria-expanded', 'false');
+}
+
 /** The toolbar auto-hides and ignores real clicks when faded; dispatch the open. */
 async function openNoteFromMenu(page: Page, label: RegExp) {
   await more(page).dispatchEvent('click');
@@ -85,14 +96,14 @@ test('owner: ⋯ → Setlist note, type, close, reopen — the text is there, on
   await panel(page).getByRole('button', { name: 'Close the note panel' }).click();
 
   // Next song, then back: the note stayed on the BarStock row, not the neighbour.
-  await page.getByRole('button', { name: 'Next song' }).dispatchEvent('click');
-  await expect(page.locator('[data-viewer-toolbar] h1')).toHaveText(ALL_OF_ME_CHANGES_TITLE);
+  await changeSong(page, 'Next song');
+  await expect(viewerTitle(page)).toHaveText(ALL_OF_ME_CHANGES_TITLE);
   await expect(page.getByTestId('song-note-badge')).toHaveCount(0);
   await more(page).dispatchEvent('click');
   await expect(page.locator('[data-overflow-menu] > div').getByRole('button', { name: /^Add a note about this song/ })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Previous song' }).dispatchEvent('click');
-  await expect(page.locator('[data-viewer-toolbar] h1')).toHaveText(EVERY_MORNING_TITLE);
+  await changeSong(page, 'Previous song');
+  await expect(viewerTitle(page)).toHaveText(EVERY_MORNING_TITLE);
   await expect(page.getByTestId('song-note-badge')).toContainText('smoke 742');
 });
 
@@ -120,8 +131,8 @@ test('reader with a note: the control shows a read-only panel; reader with no no
 
   // The neighbour row has no note and the reader does not own the setlist:
   // nothing to tap, in the row or in ⋯ (which is always present but holds no note row).
-  await page.getByRole('button', { name: 'Next song' }).dispatchEvent('click');
-  await expect(page.locator('[data-viewer-toolbar] h1')).toHaveText(ALL_OF_ME_CHANGES_TITLE);
+  await changeSong(page, 'Next song');
+  await expect(viewerTitle(page)).toHaveText(ALL_OF_ME_CHANGES_TITLE);
   await expect(noteControls(page)).toHaveCount(0);
   await expectNoNoteInMenu(page);
 });

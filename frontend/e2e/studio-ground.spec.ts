@@ -225,6 +225,10 @@ test('the paged BarStock viewer is identical under Studio and Paper appearances'
         if (!parent || !text) continue;
         const rect = parent.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) continue;
+        // Screen-reader-only text (the viewer's h1 title, "Song n of N") is
+        // clipped to a 1px box and paints nothing; it inherits the shell's
+        // ink, which is not chart ink.
+        if (parent.closest('.sr-only')) continue;
         const s = getComputedStyle(parent);
         if (s.visibility !== 'visible') continue;
         texts.push(`${text} | ${s.color} | ${s.backgroundColor}`);
