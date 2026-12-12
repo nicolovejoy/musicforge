@@ -20,6 +20,8 @@ import { decodeFromSetlistItem, type ChartRendition } from '@/types/chartRenditi
 import { normalizeKeyToApi } from '@/utils/keyConvert';
 import type { WrittenRowPointer } from '@/types/chartRef';
 import { rowPointer } from '@/utils/chartRowPointer';
+import type { CollectionEntry } from '@/storage/driveTypes';
+import { rewriteLinesForMoves, type EntryMove } from '@/utils/contentsLineRewriteLogic';
 import { applyReorder } from './setlistReorderLogic';
 import {
   buildShareKeys,
@@ -471,6 +473,21 @@ export async function updateItem(
   patch: RenditionPatch
 ): Promise<void> {
   await mutateItems(setlistId, patchItemRendition(itemId, patch), { refuseBookBound: false });
+}
+
+/**
+ * Move the lines of one setlist that name a song of a PDF with many songs onto
+ * the song's new pages (chart import's contents editor). A pointer repair is
+ * neither membership nor order, so a setlist with a `sourceBook` is rewritten
+ * too. The lines come from the transaction's own read.
+ */
+export async function rewriteCollectionLines(
+  setlistId: string,
+  collectionId: string,
+  before: readonly CollectionEntry[],
+  moves: readonly EntryMove[]
+): Promise<void> {
+  await mutateItems(setlistId, rewriteLinesForMoves(collectionId, before, moves), { refuseBookBound: false });
 }
 
 /** Thrown when a gig-note write is refused because the setlist follows a book. */
