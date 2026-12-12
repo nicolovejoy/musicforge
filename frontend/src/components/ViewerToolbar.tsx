@@ -50,7 +50,7 @@ export type ViewerMenuItems = { bandNote?: ViewerMenuRender }
   & Partial<Record<'listen' | 'shareLink' | 'chordChart' | 'sheetMusic' | 'versions', ViewerMenuAction>>;
 
 export interface ViewerToolbarProps {
-  /** `${prefix}-toolbar`, `${prefix}-toolbar-pill`. */
+  /** `${prefix}-toolbar`, `${prefix}-toolbar-pill`, `${prefix}-toolbar-count`. */
   testIdPrefix: 'pdf' | 'barstock';
   visible: boolean;
   /** Any touch in the pill (pointerdown and click); never Close, never the count. */
@@ -326,8 +326,13 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         {props.children}
 
         {/* ⋯, always present. Click-latched, see the viewer's data-overflow-menu
-            effect. z-[60] on the panel: above the metronome's floating control
-            (fixed z-50), below its panel (z-90). Near-opaque
+            effect. z-[60] on the panel orders it only inside the toolbar's own
+            stacking context (the wrapper's `layer`), over the rest of the
+            toolbar. Against the viewer's other chrome the whole toolbar
+            stacks at `layer`: in BarStock (z-30) the metronome's floating
+            control (fixed z-50) paints over the panel where they meet; at
+            z-[70] (the PDF viewer's layer, once it mounts this) the panel is
+            above it. Near-opaque
             (VIEWER_MENU_SURFACE, ruled 2026-10-30), so no blur. */}
         <div className="relative" data-overflow-menu>
           <Tooltip label="More options">

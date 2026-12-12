@@ -475,8 +475,12 @@ describe.each([
  * footer and the header's "·" separators, drawn by printLayouts.css on the
  * near-white `.sb-sheet` in every appearance and in print. One value in every
  * block, so the sheet prints as it reads. Held to AA on the sheet and under
- * the viewer toolbar's black/25 wash, which floats over the sheet header when
- * the page reaches under the toolbar.
+ * the floating chrome's black/25 wash (VIEWER_CHROME_BACKDROP): the setlist
+ * note panel wears it, and on a phone that panel is a bottom sheet over the
+ * page's foot, where the footer is. The toolbar pill (white at 72%, PR 2) no
+ * longer wears it and is not what this certifies; the page pill and the
+ * metronome control sit in the band the page reserves for them, clear of the
+ * footer (#740).
  */
 describe('chart meta ink on the paged sheet', () => {
   const sheetCss = readFileSync(resolve(process.cwd(), 'src/components/print/printLayouts.css'), 'utf8')
@@ -498,7 +502,7 @@ describe('chart meta ink on the paged sheet', () => {
     }
   });
 
-  it.each(BLOCKS)('clears AA on the sheet and under the toolbar wash (%s)', (selector) => {
+  it.each(BLOCKS)('clears AA on the sheet and under the note panel\'s black/25 wash (%s)', (selector) => {
     const ink = color(blockTokens(selector), '--mf-chart-meta');
     const wash = { r: 0, g: 0, b: 0, a: VIEWER_CHROME_WASH_ALPHA };
     expect(contrastRatio(ink, sheet)).toBeGreaterThanOrEqual(AA_NORMAL);

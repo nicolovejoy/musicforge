@@ -47,7 +47,8 @@ export function bpmStepForKey(key: string, shift: boolean): number | null {
  * - `sheet`: a white or near-white chart beneath — the PDF viewer's page, the
  *   paged BarStock viewer's page when it reaches the control's band (the
  *   band the page reserves at its foot, beside the page indicator pill) and
- *   the Groove Sync follower's chart. The toolbar's black/25 wash and the
+ *   the Groove Sync follower's chart. The floating chrome's black/25 wash
+ *   (VIEWER_CHROME_BACKDROP; the toolbar pill no longer wears it) and the
  *   dark floating ink, 10:1 over white.
  * - `ground`: the paged BarStock viewer's dark ground (`bg-deep`), which is
  *   what lies under the control when a portrait letter page is shorter than

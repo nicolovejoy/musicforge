@@ -128,11 +128,15 @@ export function topRowOf(pages: number[][], page: number): number | null {
  * that letterbox is over the studio ground (`bg-deep`); chrome whose text line
  * is lower (or higher, for the bottom pill) is over the near-white sheet.
  *
- * No single ink reads on both: over the black/25 wash, AA on the ground needs
- * an ink at relative luminance 0.19 or more and AA on the sheet needs 0.075
- * or less. So the backdrop stays translucent (docs/decisions.md 2026-09-18) and
- * the ink follows the ground, as the metronome's control already does
- * (`pagedControlGround`). At an iPad Pro 11 in a browser tab (834×1194) the
+ * No single ink reads on both. Over the page pill's black/25 wash, AA on the
+ * ground needs an ink at relative luminance 0.19 or more and AA on the sheet
+ * needs 0.075 or less; the toolbar's setlist count, a plain label with no
+ * surface of its own, sits straight on the dark ground or the white sheet,
+ * further apart still. So the pill's backdrop stays translucent
+ * (docs/decisions.md 2026-09-18) and the ink follows the ground, as the
+ * metronome's control already does (`pagedControlGround`). The toolbar pill
+ * itself takes `viewer-pill-ink` on every ground and is not decided here. At
+ * an iPad Pro 11 in a browser tab (834×1194) the
  * letterbox is 57px, 1px short of the toolbar count's 58px midline, so the
  * count is over the sheet; at 826×1110 it is 20px, the sheet too. Landscape
  * and the phone page fill the body (0px): always the sheet.
