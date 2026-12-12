@@ -49,8 +49,9 @@ async function expectNoNoteInMenu(page: Page) {
 }
 const noteControls = (page: Page) => page.getByRole('button', { name: /note about this song/i });
 
-/** The viewer's title: no visible title in the chrome, one sr-only h1 in the viewer root. */
-const viewerTitle = (page: Page) => page.locator('h1.sr-only');
+/** The viewer's title: no title in the chrome; the viewer's one level-1
+ *  heading is the page's own (the setlist page under the viewer keeps its own). */
+const viewerTitle = (page: Page) => page.getByTestId('barstock-viewer-root').getByRole('heading', { level: 1 });
 
 /** Previous song / Next song are ⋯'s first rows in a setlist, not toolbar buttons. */
 async function changeSong(page: Page, name: 'Previous song' | 'Next song') {

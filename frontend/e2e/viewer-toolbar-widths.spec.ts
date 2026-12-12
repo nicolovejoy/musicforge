@@ -403,4 +403,27 @@ test('barstock at 820×1180 in a setlist: the count is visible, left of the pill
     }).map((o) => o.getAttribute('data-testid'));
   });
   expect(hits).toEqual([]);
+  // The count is the pill's height, so the two read as a pair.
+  expect(Math.abs(c.height - pill.height)).toBeLessThanOrEqual(0.5);
+});
+
+// The count used to take its ink from the ground under its midline, and that
+// flipped on a 1px margin between 834×1194 (sheet) and 820×1180 (studio
+// ground). On its own surface it is the same ink on the same tint at both.
+test('barstock in a setlist: the count\'s ink and surface are the same at 834×1194 and 820×1180', async ({ page }) => {
+  const looks: string[] = [];
+  for (const viewport of [{ width: 834, height: 1194 }, { width: 820, height: 1180 }]) {
+    await page.setViewportSize(viewport);
+    if (looks.length === 0) await openPagingTwo(page);
+    const count = page.getByTestId('barstock-toolbar-count');
+    await expect(count).toBeVisible();
+    const look = await count.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { ink: s.color, fill: s.backgroundColor, border: s.borderTopColor, weight: s.fontWeight, size: s.fontSize };
+    });
+    expect(look.ink).toBe('rgb(138, 61, 30)');
+    expect(parseColor(look.fill)!.a).toBeCloseTo(0.72, 2);
+    looks.push(JSON.stringify(look));
+  }
+  expect(looks[1]).toBe(looks[0]);
 });
