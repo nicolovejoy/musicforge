@@ -164,6 +164,66 @@ test('phone (390×844): the panel is a bottom sheet inside the viewport, and the
   await expect(panel(page)).toBeVisible();
 });
 
+// On a phone the open note badge (top left, up to 340 px wide) reaches under
+// the pill and Close. The badge sits under the toolbar's layer, so a tap there
+// lands on the toolbar, not on the badge (which stops the tap and toggles
+// itself). With the toolbar hidden the badge is still on top and tappable.
+test('phone (390×844): where the open note badge meets the toolbar, the toolbar takes the tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openBarstockRow(page, SHARED);
+  const badge = page.getByTestId('song-note-badge');
+  await expect(badge).toContainText(NOTE_FROM_OWNER);
+  const toolbar = page.locator('[data-viewer-toolbar]');
+  const hits = await page.evaluate(() => {
+    type R = { left: number; right: number; top: number; bottom: number };
+    const box = (sel: string): R => {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    };
+    const meet = (a: R, b: R): R | null => {
+      const o = { left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) };
+      return o.left < o.right && o.top < o.bottom ? o : null;
+    };
+    const badgeBox = box('[data-testid="song-note-badge"]');
+    const closeBox = box('[data-viewer-close]');
+    const chipBox = box('[data-testid="barstock-toolbar-pill"] [aria-label="Chart Options"]');
+    const atClose = meet(badgeBox, closeBox);
+    // The key chip's upper half only.
+    const atChip = meet(badgeBox, { ...chipBox, bottom: (chipBox.top + chipBox.bottom) / 2 });
+    const hit = (o: R | null) => {
+      if (!o) return null;
+      const el = document.elementFromPoint((o.left + o.right) / 2, (o.top + o.bottom) / 2);
+      return {
+        inClose: !!el?.closest('[data-viewer-close]'),
+        inPill: !!el?.closest('[data-testid="barstock-toolbar-pill"]'),
+        inBadge: !!el?.closest('[data-testid="song-note-badge"]'),
+      };
+    };
+    return {
+      toolbarShowing: document.querySelector('[data-viewer-toolbar]')!.classList.contains('opacity-100'),
+      badgeStage: document.querySelector('[data-testid="song-note-badge"]')!.getAttribute('data-badge-stage'),
+      badgeBox, closeBox, chipBox,
+      atClose: hit(atClose),
+      atChip: hit(atChip),
+    };
+  });
+  const why = JSON.stringify(hits);
+  // Both shown at the moment of measuring: the note text and the toolbar.
+  expect(hits.toolbarShowing, why).toBe(true);
+  expect(hits.badgeStage, why).not.toBe('pill');
+  expect(hits.atClose, why).toEqual({ inClose: true, inPill: false, inBadge: false });
+  expect(hits.atChip, why).toEqual({ inClose: false, inPill: true, inBadge: false });
+
+  // The toolbar hides on its own; the badge (now its icon) is on top and takes a tap.
+  await expect(toolbar).toHaveClass(/opacity-0/, { timeout: 5000 });
+  await expect(badge).toHaveAttribute('data-badge-stage', 'pill', { timeout: 5000 });
+  const atBadge = await badge.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[data-testid="song-note-badge"]');
+  });
+  expect(atBadge).toBe(true);
+});
+
 // Ruling 4: the panel floats over the chart on the shared translucent wash;
 // its ink is measured on what is actually beneath it in this viewer.
 for (const theme of ['light', 'dark'] as const) {

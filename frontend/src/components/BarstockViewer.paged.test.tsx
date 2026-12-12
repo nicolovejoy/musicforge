@@ -289,10 +289,22 @@ describe('BarstockViewer paged mode: which viewer renders', () => {
   it('the song note badge sits in one box at the PDF viewer\'s place, top left', () => {
     renderChart();
     const box = screen.getByTestId('barstock-note-badge');
-    expect(box.className.split(/\s+/)).toEqual(expect.arrayContaining(['absolute', 'z-30', 'print:hidden']));
+    expect(box.className.split(/\s+/)).toEqual(expect.arrayContaining(['absolute', 'print:hidden']));
     expect(styleProp(box)).toEqual({ left: '1rem', top: 'calc(env(safe-area-inset-top, 0px) + 1rem)' });
     // The value the DOM can hold reaches the element too.
     expect(box.style.left).toBe('1rem');
+  });
+
+  it('the song note badge sits under the toolbar\'s layer, so an open note never takes a tap meant for the pill or Close', () => {
+    renderChart();
+    const layer = (el: Element) => {
+      const z = el.className.split(/\s+/).map((c) => /^z-(\d+)$/.exec(c)?.[1]).filter(Boolean);
+      expect(z, el.className).toHaveLength(1);
+      return Number(z[0]);
+    };
+    const badge = layer(screen.getByTestId('barstock-note-badge'));
+    const toolbar = layer(screen.getByTestId('barstock-toolbar'));
+    expect(badge).toBeLessThan(toolbar);
   });
 
   it('at 844 by 390 (phone, landscape): the phone page layout renders with two columns', () => {

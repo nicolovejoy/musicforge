@@ -1200,10 +1200,14 @@ export function BarstockViewer({
 
       {/* Song note badge (#288/#290): says what the setlist note is, then
           collapses to a quiet icon on its own. Read-only. Top left, where the
-          PDF viewer has it; the toolbar is top right, so nothing to clear. */}
+          PDF viewer has it. On a phone the open badge (up to 340px) reaches
+          under the pill and Close, and it stops and keeps every tap it gets,
+          so it sits one layer under the toolbar (z-20 under z-30, as the PDF
+          viewer's z-[60] under z-[70]): there the toolbar takes the tap. A
+          hidden toolbar is pointer-events-none, so the badge then takes it. */}
       <div
         data-testid="barstock-note-badge"
-        className="absolute z-30 print:hidden"
+        className="absolute z-20 print:hidden"
         style={VIEWER_NOTE_BADGE_PLACE}
       >
         <SongNoteBadge
