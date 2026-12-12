@@ -33,5 +33,31 @@
     "noEntries": "Include at least one song, or import it as one chart",
     "sameSong": "A song above has this title and these pages: change one, or leave one out",
     "noFileTitle": "Give this PDF a title"
+  },
+  "editor": {
+    "heading": "Songs in {pdf}",
+    "hint": "Tap the page where a song starts, then type its title. A song runs to the page before the next one starts.",
+    "loading": "Opening the PDF…",
+    "openFailed": "This PDF could not be opened.",
+    "pageLabel": "Page {page}",
+    "startHere": "A song starts here",
+    "startHereName": "A song starts on page {page}",
+    "anotherHere": "Another song starts on this page",
+    "titleName": "Title of the song that starts on page {page}",
+    "titlePlaceholder": "Song title",
+    "startsOnPage": "Starts on page",
+    "removeStart": "Remove the song that starts on page {page}",
+    "pageFailed": "This page could not be drawn. You can still mark it.",
+    "goToPage": "Go to page",
+    "count": { "none": "No songs marked", "one": "1 song", "many": "{count} songs" },
+    "notes": { "sameSong": "Another song on these pages has this title", "noSongs": "Mark at least one song" },
+    "removedWarning": {
+      "one": "1 song will be removed. Setlist lines that open it will show as missing.",
+      "many": "{count} songs will be removed. Setlist lines that open them will show as missing."
+    },
+    "discard": "Discard the songs you marked?",
+    "use": "Use these songs",
+    "save": "Save songs",
+    "cancel": "Cancel"
   }
 }
