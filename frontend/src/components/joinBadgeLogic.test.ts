@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { joinBadgeState, joinBadgeLabel, joinBadgeAriaLabel, joinBadgeTopClass, VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
+import { joinBadgeState, joinBadgeLabel, joinBadgeAriaLabel, joinBadgeTopClass, VIEWER_BELOW_PILL_TOP_CLASS, VIEWER_BELOW_PILL_TOP_REM } from './joinBadgeLogic';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 
 const session = (leaderId: string, leaderName: string): GrooveSyncSession => ({
@@ -87,5 +87,11 @@ describe('joinBadgeTopClass', () => {
 
   it('sits under the TopNav elsewhere', () => {
     expect(joinBadgeTopClass(false)).toBe('top-14');
+  });
+});
+
+describe('the below-the-pill slot', () => {
+  it('the class and the rem number are the same place (Tailwind needs the literal class)', () => {
+    expect(VIEWER_BELOW_PILL_TOP_CLASS).toBe(`top-[${VIEWER_BELOW_PILL_TOP_REM}rem]`);
   });
 });

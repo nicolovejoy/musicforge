@@ -11,6 +11,8 @@
  * Pure: both viewers read their layout from this file.
  */
 
+import { VIEWER_BELOW_PILL_TOP_REM } from '@/components/joinBadgeLogic';
+
 /**
  * One toolbar icon button. 56px squares with 28px glyphs: people on older
  * iPads were missing the individual icons, so the tap target is ~30% wider
@@ -298,6 +300,23 @@ export const VIEWER_NOTE_BADGE_PLACE = {
   left: '1rem',
   top: 'calc(env(safe-area-inset-top, 0px) + 1rem)',
 } as const;
+
+/**
+ * Where the song note badge sits, in both viewers. `open` is the badge showing
+ * its text (clamped or expanded); closed, it is its 30px icon. On a phone (under
+ * 640px) the open badge, up to 340px wide, would run under the toolbar pill
+ * and Close (24 to 92px below the safe area) for the seconds the toolbar shows
+ * on open, so it opens below them, at the Groove Sync join badge's slot (100px
+ * below the safe area, VIEWER_BELOW_PILL_TOP_REM). The icon, and every open
+ * badge from 640px up, keep the top-left place.
+ */
+export function viewerNoteBadgePlace({ viewportWidth, open }: { viewportWidth: number; open: boolean }):
+  { left: string; top: string } {
+  if (open && viewportWidth <= PHONE_MAX_WIDTH) {
+    return { left: VIEWER_NOTE_BADGE_PLACE.left, top: `calc(env(safe-area-inset-top, 0px) + ${VIEWER_BELOW_PILL_TOP_REM}rem)` };
+  }
+  return VIEWER_NOTE_BADGE_PLACE;
+}
 
 export interface ViewerChromeInput {
   /** The width of the chart area the pill floats over (not the window: a

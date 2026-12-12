@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { VIEWER_BELOW_PILL_TOP_REM } from '@/components/joinBadgeLogic';
 import {
   fitToolbarRow,
   pdfToolbarLayout,
@@ -9,6 +10,8 @@ import {
   PDF_ROW_GEOMETRY,
   VIEWER_PILL_GEOMETRY,
   VIEWER_ITEM_PRIORITY,
+  VIEWER_NOTE_BADGE_PLACE,
+  viewerNoteBadgePlace,
   type PdfToolbarInput,
   type ViewerChromeInput,
   type ViewerToolbarItem,
@@ -422,5 +425,28 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
     it('the metronome overlay wins when both are open', () => {
       expect(closeTapAction({ metronomeOverlay: true, chartOptions: true })).toBe('dismiss-metronome');
     });
+  });
+});
+
+describe('viewerNoteBadgePlace: the song note badge below the pill on a phone', () => {
+  const BELOW_PILL = { left: '1rem', top: 'calc(env(safe-area-inset-top, 0px) + 6.25rem)' };
+
+  it('the collapsed badge stays at the top left at every width', () => {
+    for (const viewportWidth of [320, 390, 639, 640, 820, 1366]) {
+      expect(viewerNoteBadgePlace({ viewportWidth, open: false })).toEqual(VIEWER_NOTE_BADGE_PLACE);
+    }
+  });
+
+  it('under 640 px an open note (its text showing) goes to the join badge\'s slot, 100 px below the safe area', () => {
+    expect(VIEWER_BELOW_PILL_TOP_REM * 16).toBe(100);
+    for (const viewportWidth of [320, 390, 639]) {
+      expect(viewerNoteBadgePlace({ viewportWidth, open: true })).toEqual(BELOW_PILL);
+    }
+  });
+
+  it('from 640 px up an open note stays where it was', () => {
+    for (const viewportWidth of [640, 820, 1366]) {
+      expect(viewerNoteBadgePlace({ viewportWidth, open: true })).toEqual(VIEWER_NOTE_BADGE_PLACE);
+    }
   });
 });

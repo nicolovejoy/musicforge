@@ -207,6 +207,21 @@ function renderChart(nav: SetlistNavigation | null = NAV) {
 
 const badge = () => screen.queryByTestId('song-note-badge');
 
+function setViewportWidth(w: number) {
+  Object.defineProperty(window, 'innerWidth', { value: w, configurable: true, writable: true });
+}
+const DEFAULT_WIDTH = window.innerWidth;
+
+/** The inline style React was given for `el`. happy-dom drops a declaration
+ *  holding env() from the element's style; React's props still hold it. */
+const styleProp = (el: HTMLElement): Record<string, unknown> | undefined => {
+  const key = Object.keys(el).find(k => k.startsWith('__reactProps$'));
+  expect(key, 'React props on the node').toBeDefined();
+  return (el as unknown as Record<string, { style?: Record<string, unknown> }>)[key!].style;
+};
+const TOP_LEFT = { left: '1rem', top: 'calc(env(safe-area-inset-top, 0px) + 1rem)' };
+const BELOW_PILL = { left: '1rem', top: 'calc(env(safe-area-inset-top, 0px) + 6.25rem)' };
+
 describe.each([
   ['PDF viewer', renderPdf] as const,
   ['barstock viewer', renderChart] as const,
@@ -330,6 +345,37 @@ describe.each([
     seedBandNote('skip the second chorus');
     renderViewer();
     expect(badge()!.className).toContain('print:hidden');
+  });
+});
+
+describe.each([
+  ['PDF viewer', renderPdf, 'pdf-note-badge'] as const,
+  ['barstock viewer', renderChart, 'barstock-note-badge'] as const,
+])('the note badge\'s place in the %s', (_name, renderViewer, boxId) => {
+  afterEach(() => setViewportWidth(DEFAULT_WIDTH));
+  const box = () => screen.getByTestId(boxId);
+
+  it('at 390 px an open note sits below the pill; zipped to its icon it goes back to the top left', () => {
+    setViewportWidth(390);
+    seedBandNote('skip the second chorus');
+    renderViewer();
+    expect(badge()!.getAttribute('data-badge-stage')).toBe('clamped');
+    expect(styleProp(box())).toEqual(BELOW_PILL);
+    fireEvent.click(screen.getByLabelText('Show the whole note'));
+    expect(styleProp(box())).toEqual(BELOW_PILL);
+    fireEvent.click(screen.getByLabelText('Collapse the note to an icon'));
+    expect(badge()!.getAttribute('data-badge-stage')).toBe('pill');
+    expect(styleProp(box())).toEqual(TOP_LEFT);
+    fireEvent.click(screen.getByLabelText(/Tap to read it/));
+    expect(styleProp(box())).toEqual(BELOW_PILL);
+  });
+
+  it('at 820 px an open note stays at the top left', () => {
+    setViewportWidth(820);
+    seedBandNote('skip the second chorus');
+    renderViewer();
+    expect(badge()!.getAttribute('data-badge-stage')).toBe('clamped');
+    expect(styleProp(box())).toEqual(TOP_LEFT);
   });
 });
 
