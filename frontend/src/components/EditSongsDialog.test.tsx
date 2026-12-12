@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   store: null as unknown as import('@/storage/chartStore').InMemoryChartStore | null,
   setlists: [] as import('@/types/setlist').Setlist[],
   rewrite: vi.fn(),
+  repoint: vi.fn(),
 }));
 vi.mock('@/contexts/StorageContext', () => ({
   useStorage: () => ({ store: h.store, mutate: (fn: (s: unknown) => Promise<unknown>) => fn(h.store) }),
@@ -25,46 +26,66 @@ vi.mock('@/hooks/usePublisher', () => ({
 }));
 vi.mock('@/services/setlistFirestoreService', () => ({
   rewriteCollectionLines: (...args: unknown[]) => h.rewrite(...args),
+  repointCollectionLines: (...args: unknown[]) => h.repoint(...args),
 }));
 
 const editorProps = vi.hoisted(() => ({ last: null as unknown }));
-vi.mock('./ContentsEditorDialog', () => ({
-  ContentsEditorDialog: (props: ContentsEditorDialogProps) => {
-    editorProps.last = props;
-    return (
-      <div role="dialog" aria-label="Contents editor stub">
-        <p>{`title: ${props.pdfTitle}`}</p>
-        <p>{`seeds: ${props.seeds.map((s) => `${s.entryId} ${s.title} ${s.first}-${s.last}`).join(', ')}`}</p>
-        <p>{`done label: ${props.doneLabel}`}</p>
-        <p>{`busy: ${String(props.busy ?? false)}`}</p>
-        <p>{`pdf url: ${props.pdfUrl}`}</p>
-        <div data-testid="notice">{props.notice}</div>
-        <button type="button" onClick={props.onCancel}>Stub cancel</button>
-        <button
-          type="button"
-          onClick={() => props.onDone(
-            [
-              { key: 'k1', entryId: 'e1', title: 'All of Me', first: 2, last: 3 },
-              { key: 'k2', entryId: 'e2', title: 'Wave', first: 8, last: 12 },
-            ],
-            12,
-          )}
-        >
-          Stub done, collection
-        </button>
-        <button
-          type="button"
-          onClick={() => props.onDone(
-            [{ key: 'k1', title: 'Wave', first: 2, last: 3 }, { key: 'k2', title: 'Corcovado', first: 4, last: 6 }],
-            6,
-          )}
-        >
-          Stub done, split
-        </button>
-      </div>
-    );
-  },
-}));
+vi.mock('./ContentsEditorDialog', async () => {
+  const { useState } = await import('react');
+  return {
+    ContentsEditorDialog: (props: ContentsEditorDialogProps) => {
+      editorProps.last = props;
+      // What the person has marked: state of the editor itself, so a test can tell a kept editor from a reseeded one.
+      const [marked, setMarked] = useState(0);
+      return (
+        <div role="dialog" aria-label="Contents editor stub">
+          <p>{`title: ${props.pdfTitle}`}</p>
+          <p>{`seeds: ${props.seeds.map((s) => `${s.entryId} ${s.title} ${s.first}-${s.last}`).join(', ')}`}</p>
+          <p>{`done label: ${props.doneLabel}`}</p>
+          <p>{`busy: ${String(props.busy ?? false)}`}</p>
+          <p>{`pdf url: ${props.pdfUrl}`}</p>
+          <p>{`marked: ${marked}`}</p>
+          <button type="button" onClick={() => setMarked((n) => n + 1)}>Stub mark a song</button>
+          <div data-testid="notice">{props.notice}</div>
+          <button type="button" onClick={props.onCancel}>Stub cancel</button>
+          <button
+            type="button"
+            onClick={() => props.onDone(
+              [
+                { key: 'k1', entryId: 'e1', title: 'All of Me', first: 2, last: 3 },
+                { key: 'k2', entryId: 'e2', title: 'Wave', first: 8, last: 12 },
+              ],
+              12,
+            )}
+          >
+            Stub done, collection
+          </button>
+          <button
+            type="button"
+            onClick={() => props.onDone(
+              [{ key: 'k1', title: 'Wave', first: 2, last: 3 }, { key: 'k2', title: 'Corcovado', first: 4, last: 6 }],
+              6,
+            )}
+          >
+            Stub done, split
+          </button>
+          <button
+            type="button"
+            onClick={() => props.onDone(
+              [
+                { key: 'k1', entryId: 'e1', title: 'Wave', first: 2, last: 3 },
+                { key: 'k2', entryId: 'e2', title: 'Corcovado', first: 4, last: 6 },
+              ],
+              6,
+            )}
+          >
+            Stub done, split with entry ids
+          </button>
+        </div>
+      );
+    },
+  };
+});
 
 import { EditSongsDialog } from './EditSongsDialog';
 
@@ -112,6 +133,8 @@ beforeEach(() => {
   h.setlists = [];
   h.rewrite.mockReset();
   h.rewrite.mockResolvedValue(undefined);
+  h.repoint.mockReset();
+  h.repoint.mockResolvedValue(undefined);
   editorProps.last = null;
   // A setlist that fails to rewrite is logged by the save; the cases that make one fail expect it.
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -244,7 +267,7 @@ describe('EditSongsDialog, a one-chart PDF', () => {
     renderDialog(row);
     await editor();
     expect(screen.getByTestId('notice').textContent).toContain(
-      '2 setlist lines open this PDF as one chart. After you save, they will show as missing.',
+      '2 setlist lines open this PDF as one chart. When you save, you choose a song for them.',
     );
   });
 
@@ -254,7 +277,7 @@ describe('EditSongsDialog, a one-chart PDF', () => {
     renderDialog(row);
     await editor();
     expect(screen.getByTestId('notice').textContent).toContain(
-      '1 setlist line opens this PDF as one chart. After you save, it will show as missing.',
+      '1 setlist line opens this PDF as one chart. When you save, you choose a song for it.',
     );
   });
 
@@ -273,5 +296,185 @@ describe('EditSongsDialog, a one-chart PDF', () => {
     );
     expect((await h.store!.listCollections())[0].entries.map((e) => e.title)).toEqual(['Wave', 'Corcovado']);
     expect(h.rewrite).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditSongsDialog, a one-chart PDF that setlist lines open whole', () => {
+  const WHOLE_STEP = 'Setlist lines that open this PDF as one chart';
+  const LEAVE = 'Leave them. They will show as missing.';
+
+  /** Two lines of the owner's in Friday and Saturday, one in another person's setlist, one in a setlist with none. */
+  async function withLines() {
+    const { id, row } = await heldOneChart();
+    h.setlists = [
+      setlist('Friday', 'u1', [line('i1', 'Gig Book', `drv:${id}`)]),
+      setlist('Saturday', 'u1', [line('i2', 'Gig Book', `drv:${id}`), line('i4', 'Other', 'drv:other#p1-1', '1-1')]),
+      setlist('Theirs', 'u2', [line('i3', 'Gig Book', `drv:${id}`)]),
+    ];
+    return { id, row };
+  }
+  const reachStep = async (done = 'Stub done, split') => {
+    await editor();
+    press(done);
+    await screen.findByRole('heading', { name: WHOLE_STEP });
+  };
+
+  it('shows the step instead of saving: the heading, a row per line, one radio per song and one to leave them', async () => {
+    const { row } = await withLines();
+    const split = vi.spyOn(h.store!, 'splitPdfIntoCollection');
+    renderDialog(row);
+    await editor();
+    expect(screen.getByTestId('notice').textContent).toContain(
+      '2 setlist lines open this PDF as one chart. When you save, you choose a song for them.',
+    );
+    press('Stub done, split');
+    expect(await screen.findByRole('heading', { name: WHOLE_STEP })).toBeTruthy();
+
+    expect(split).not.toHaveBeenCalled();
+    expect(h.repoint).not.toHaveBeenCalled();
+    expect(screen.getByText('Gig Book, in Friday')).toBeTruthy();
+    expect(screen.getByText('Gig Book, in Saturday')).toBeTruthy();
+    expect(screen.queryByText('Gig Book, in Theirs')).toBeNull();
+    const group = screen.getByRole('radiogroup', { name: 'Point them at' });
+    const radios = Array.from(group.querySelectorAll('input[type="radio"]')) as HTMLInputElement[];
+    expect(radios).toHaveLength(3);
+    expect(radios.every((r) => !r.checked)).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Wave pp. 2–3' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Corcovado pp. 4–6' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: LEAVE })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save songs' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Back to the songs' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Contents editor stub' })).toBeNull();
+  });
+
+  it('choosing a song and saving splits once, then repoints each setlist that holds a line, then calls onSaved', async () => {
+    const { id, row } = await withLines();
+    const split = vi.spyOn(h.store!, 'splitPdfIntoCollection');
+    const { onSaved } = renderDialog(row);
+    await reachStep();
+    fireEvent.click(screen.getByRole('radio', { name: 'Wave pp. 2–3' }));
+    press('Save songs');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+
+    expect(split).toHaveBeenCalledTimes(1);
+    const wave = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Wave')!;
+    expect(h.repoint).toHaveBeenCalledTimes(2);
+    expect(h.repoint).toHaveBeenNthCalledWith(1, 'Friday', id, wave);
+    expect(h.repoint).toHaveBeenNthCalledWith(2, 'Saturday', id, wave);
+    expect(split.mock.invocationCallOrder[0]).toBeLessThan(h.repoint.mock.invocationCallOrder[0]);
+    expect(h.rewrite).not.toHaveBeenCalled();
+  });
+
+  it('sends the store songs without an entry id, whatever the editor handed over', async () => {
+    const { id, row } = await withLines();
+    const split = vi.spyOn(h.store!, 'splitPdfIntoCollection');
+    const { onSaved } = renderDialog(row);
+    await reachStep('Stub done, split with entry ids');
+    fireEvent.click(screen.getByRole('radio', { name: 'Corcovado pp. 4–6' }));
+    press('Save songs');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    const sent = split.mock.calls[0][1];
+    expect(sent).toEqual([{ title: 'Wave', first: 2, last: 3 }, { title: 'Corcovado', first: 4, last: 6 }]);
+    expect(sent.every((song) => !('entryId' in song))).toBe(true);
+    expect(split.mock.calls[0][0]).toBe(id);
+  });
+
+  it('leaving the lines saves the split and repoints nothing', async () => {
+    const { row } = await withLines();
+    const split = vi.spyOn(h.store!, 'splitPdfIntoCollection');
+    const { onSaved } = renderDialog(row);
+    await reachStep();
+    fireEvent.click(screen.getByRole('radio', { name: LEAVE }));
+    press('Save songs');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(split).toHaveBeenCalledTimes(1);
+    expect(h.repoint).not.toHaveBeenCalled();
+  });
+
+  it('Back to the songs shows the editor with what was marked, saves nothing, and asks again for a choice', async () => {
+    const { row } = await withLines();
+    const split = vi.spyOn(h.store!, 'splitPdfIntoCollection');
+    const { onSaved } = renderDialog(row);
+    await editor();
+    press('Stub mark a song');
+    expect(screen.getByText('marked: 1')).toBeTruthy();
+    press('Stub done, split');
+    await screen.findByRole('heading', { name: WHOLE_STEP });
+    fireEvent.click(screen.getByRole('radio', { name: LEAVE }));
+
+    press('Back to the songs');
+    expect(screen.queryByRole('heading', { name: WHOLE_STEP })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Contents editor stub' })).toBeTruthy();
+    expect(screen.getByText('marked: 1')).toBeTruthy();
+    expect(split).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+
+    press('Stub done, split');
+    await screen.findByRole('heading', { name: WHOLE_STEP });
+    expect((screen.getByRole('radio', { name: LEAVE }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole('button', { name: 'Save songs' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('a store that rejects keeps the step open with the error, and repoints nothing', async () => {
+    const { row } = await withLines();
+    vi.spyOn(h.store!, 'splitPdfIntoCollection').mockRejectedValue(new Error('drive down'));
+    const { onSaved } = renderDialog(row);
+    await reachStep();
+    fireEvent.click(screen.getByRole('radio', { name: 'Wave pp. 2–3' }));
+    press('Save songs');
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't save the songs: drive down");
+    expect(screen.getByRole('heading', { name: WHOLE_STEP })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save songs' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(h.repoint).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('a failed repoint says the songs are saved; Try again repoints that setlist only, and Close calls onSaved', async () => {
+    const { id, row } = await withLines();
+    h.repoint.mockImplementation(async (setlistId: string) => { if (setlistId === 'Saturday') throw new Error('contention'); });
+    const split = vi.spyOn(h.store!, 'splitPdfIntoCollection');
+    const { onSaved } = renderDialog(row);
+    await reachStep();
+    fireEvent.click(screen.getByRole('radio', { name: 'Wave pp. 2–3' }));
+    press('Save songs');
+    expect(await screen.findByText('The songs are saved. 1 setlist could not be updated.')).toBeTruthy();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(h.repoint).toHaveBeenCalledTimes(2);
+
+    h.repoint.mockClear();
+    press('Try again');
+    await waitFor(() => expect(h.repoint).toHaveBeenCalledTimes(1));
+    const wave = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Wave')!;
+    expect(h.repoint).toHaveBeenCalledWith('Saturday', id, wave);
+    expect(h.rewrite).not.toHaveBeenCalled();
+    expect(split).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('The songs are saved. 1 setlist could not be updated.')).toBeTruthy();
+
+    press('Close');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('a retry that works calls onSaved', async () => {
+    const { row } = await withLines();
+    h.repoint.mockRejectedValueOnce(new Error('contention'));
+    const { onSaved } = renderDialog(row);
+    await reachStep();
+    fireEvent.click(screen.getByRole('radio', { name: 'Wave pp. 2–3' }));
+    press('Save songs');
+    await screen.findByText('The songs are saved. 1 setlist could not be updated.');
+    press('Try again');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(h.repoint).toHaveBeenCalledTimes(3);
+  });
+
+  it('with no line that opens the PDF whole, done saves at once and no step shows', async () => {
+    const { row } = await heldOneChart();
+    h.setlists = [setlist('Friday', 'u1', [line('i1', 'Other', 'drv:other#p1-1', '1-1')])];
+    const { onSaved } = renderDialog(row);
+    await editor();
+    press('Stub done, split');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('heading', { name: WHOLE_STEP })).toBeNull();
+    expect(h.repoint).not.toHaveBeenCalled();
   });
 });

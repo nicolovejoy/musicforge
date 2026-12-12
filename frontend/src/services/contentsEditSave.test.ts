@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { InMemoryChartStore, type ChartStore } from '@/storage/chartStore';
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { Setlist, SetlistItem } from '@/types/setlist';
-import { rewriteMovedLines, saveContentsEdit, type ContentsEditDeps } from './contentsEditSave';
-import type { rewriteCollectionLines } from './setlistFirestoreService';
+import { repointWholeLines, rewriteMovedLines, saveContentsEdit, type ContentsEditDeps } from './contentsEditSave';
+import type { repointCollectionLines, rewriteCollectionLines } from './setlistFirestoreService';
 
 type Rewrite = typeof rewriteCollectionLines;
+type Repoint = typeof repointCollectionLines;
 
 const UID = 'u1';
 
@@ -30,7 +31,7 @@ function setlist(id: string, ownerId: string, items: SetlistItem[]): Setlist {
   return { id, name: id, ownerId, shares: [], createdAt: new Date(0), updatedAt: new Date(0), items };
 }
 
-type Deps = ContentsEditDeps & { rewriteLines: ReturnType<typeof vi.fn<Rewrite>> };
+type Deps = ContentsEditDeps & { rewriteLines: ReturnType<typeof vi.fn<Rewrite>>; repointLines: ReturnType<typeof vi.fn<Repoint>> };
 
 /** The deps of a save: the store's own `mutate`, a `rewriteLines` spy, the owner's two setlists and another person's. */
 function deps(store: ChartStore, collectionId: string, over: Partial<ContentsEditDeps> = {}): Deps {
@@ -38,6 +39,7 @@ function deps(store: ChartStore, collectionId: string, over: Partial<ContentsEdi
   return {
     mutate: (fn) => fn(store),
     rewriteLines: vi.fn<Rewrite>(async () => {}),
+    repointLines: vi.fn<Repoint>(async () => {}),
     setlists: [
       setlist('mine-with-wave', UID, [wave]),
       setlist('mine-without', UID, [line('i2', 'All of Me', `drv:${collectionId}#p2-3.e1`, '2-3')]),
@@ -148,5 +150,82 @@ describe('saveContentsEdit, a one-chart PDF', () => {
     expect(saved.collection.id).toBe(chart.id);
     expect(saved.collection.entries.map((e) => e.title)).toEqual(['Wave', 'Corcovado']);
     expect(d.rewriteLines).not.toHaveBeenCalled();
+  });
+});
+
+describe('saveContentsEdit, a one-chart PDF whose whole-PDF lines are pointed at a song', () => {
+  async function oneChart() {
+    const store = new InMemoryChartStore();
+    const chart = await store.uploadPdf('Gig Book', new Blob(['%PDF-1'], { type: 'application/pdf' }), { sha256: 'h', writtenFor: 'Eb', publisherSlug: 'nico' });
+    const whole = (id: string): SetlistItem => ({ id, songTitle: 'Gig Book', songID: `drv:${chart.id}`, position: 0, notes: null });
+    const setlists = [
+      setlist('a', UID, [whole('i1'), whole('i2')]),
+      setlist('b', 'u2', [whole('i3')]),
+      setlist('c', UID, [line('i4', 'Other', 'drv:other#p1-1', '1-1')]),
+      setlist('d', UID, [whole('i5')]),
+    ];
+    const songs = [{ title: 'Wave', first: 2, last: 3 }, { title: ' Corcovado ', first: 4, last: 6 }];
+    return { store, chart, setlists, songs };
+  }
+  const target = (chartId: string) => ({ kind: 'chart' as const, chartId, pages: 6 });
+
+  it('splits, then repoints once per setlist of the owner that has a whole-PDF line, at the saved entry', async () => {
+    const { store, chart, setlists, songs } = await oneChart();
+    const d = deps(store, chart.id, { setlists });
+    const saved = await saveContentsEdit({ ...target(chart.id), pointWholeLinesAt: { title: 'Corcovado', first: 4, last: 6 } }, songs, d);
+
+    const entry = saved.collection.entries.find((e) => e.title === 'Corcovado')!;
+    expect(saved.repointedTo).toEqual(entry);
+    expect(saved.failedSetlists).toEqual([]);
+    expect(d.repointLines).toHaveBeenCalledTimes(2);
+    expect(d.repointLines).toHaveBeenNthCalledWith(1, 'a', chart.id, entry);
+    expect(d.repointLines).toHaveBeenNthCalledWith(2, 'd', chart.id, entry);
+    expect(d.rewriteLines).not.toHaveBeenCalled();
+  });
+
+  it('never repoints when no song is named', async () => {
+    const { store, chart, setlists, songs } = await oneChart();
+    const d = deps(store, chart.id, { setlists });
+    const saved = await saveContentsEdit(target(chart.id), songs, d);
+    expect(saved.repointedTo).toBeUndefined();
+    expect(d.repointLines).not.toHaveBeenCalled();
+  });
+
+  it('a store that rejects ends the save and repoints nothing', async () => {
+    const { store, chart, setlists, songs } = await oneChart();
+    const d = deps(store, chart.id, { setlists, mutate: async () => { throw new Error('drive down'); } });
+    await expect(saveContentsEdit({ ...target(chart.id), pointWholeLinesAt: { title: 'Wave', first: 2, last: 3 } }, songs, d))
+      .rejects.toThrow('drive down');
+    expect(d.repointLines).not.toHaveBeenCalled();
+  });
+
+  it('a setlist that fails to repoint is named, the collection stays saved, and a retry writes only the lines', async () => {
+    const { store, chart, setlists, songs } = await oneChart();
+    const failing = vi.fn<Repoint>(async (id) => { if (id === 'd') throw new Error('contention'); });
+    let mutations = 0;
+    const mutate: ContentsEditDeps['mutate'] = (fn) => { mutations += 1; return fn(store); };
+    const d = deps(store, chart.id, { setlists, repointLines: failing, mutate });
+    const saved = await saveContentsEdit({ ...target(chart.id), pointWholeLinesAt: { title: 'Wave', first: 2, last: 3 } }, songs, d);
+
+    expect(saved.failedSetlists).toEqual(['d']);
+    expect(failing).toHaveBeenCalledTimes(2);
+    expect((await store.listCollections())[0].entries.map((e) => e.title)).toEqual(['Wave', 'Corcovado']);
+    expect(mutations).toBe(1);
+
+    const retry = vi.fn<Repoint>(async () => {});
+    const again = await repointWholeLines(chart.id, saved.repointedTo!, saved.failedSetlists, retry);
+    expect(again).toEqual([]);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledWith('d', chart.id, saved.repointedTo);
+    expect(mutations).toBe(1);
+  });
+});
+
+describe('repointWholeLines', () => {
+  it('runs the setlists one after another and collects the ids that fail, never throwing', async () => {
+    const entry = { id: 'e1', title: 'Wave', first: 2, last: 3 };
+    const repoint = vi.fn<Repoint>(async (id) => { if (id === 'b') throw new Error('x'); });
+    expect(await repointWholeLines('c', entry, ['a', 'b', 'c2'], repoint)).toEqual(['b']);
+    expect(repoint.mock.calls.map((c) => c[0])).toEqual(['a', 'b', 'c2']);
   });
 });

@@ -67,8 +67,15 @@
     "cancel": "Cancel",
     "splitNote": "Saving turns this PDF into its songs. It will no longer open as one chart.",
     "splitWarning": {
-      "one": "1 setlist line opens this PDF as one chart. After you save, it will show as missing.",
-      "many": "{count} setlist lines open this PDF as one chart. After you save, they will show as missing."
+      "one": "1 setlist line opens this PDF as one chart. When you save, you choose a song for it.",
+      "many": "{count} setlist lines open this PDF as one chart. When you save, you choose a song for them."
+    },
+    "wholeLines": {
+      "heading": "Setlist lines that open this PDF as one chart",
+      "line": "{title}, in {setlist}",
+      "pointAt": "Point them at",
+      "leave": "Leave them. They will show as missing.",
+      "back": "Back to the songs"
     },
     "saveFailed": "Couldn't save the songs: {reason}",
     "linesNotUpdated": {

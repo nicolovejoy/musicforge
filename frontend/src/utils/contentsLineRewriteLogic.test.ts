@@ -7,8 +7,10 @@ import {
   entryMoves,
   entryOfLine,
   linesNamingWholePdf,
+  repointWholePdfLines,
   rewriteLinesForMoves,
   setlistsToRewrite,
+  wholePdfLines,
   type EntryMove,
 } from './contentsLineRewriteLogic';
 
@@ -122,6 +124,61 @@ describe('linesNamingWholePdf', () => {
       setlist('s3', 'u', [line('e', 'drv:xyz')]),
     ];
     expect(linesNamingWholePdf(lists, 'u', 'abc')).toBe(2);
+  });
+});
+
+describe('wholePdfLines', () => {
+  const line = (id: string, songID: string, songTitle = 'T'): SetlistItem => ({ id, songTitle, songID, position: 0, notes: null });
+  const lists = [
+    setlist('s1', 'u', [line('a', 'drv:abc', 'Gig Book'), line('b', 'drv:abc#p2-3.e1'), line('c', 'drv:abc#Old Title', 'Old Title')]),
+    setlist('s2', 'v', [line('d', 'drv:abc')]),
+    setlist('s3', 'u', [line('e', 'drv:xyz'), line('f', 'drv:abc', 'Gig Book')]),
+  ];
+
+  it('names each line that opens the file whole, with its setlist and title, in setlist then line order', () => {
+    expect(wholePdfLines(lists, 'u', 'abc')).toEqual([
+      { setlistId: 's1', setlistName: 's1', itemId: 'a', songTitle: 'Gig Book' },
+      { setlistId: 's1', setlistName: 's1', itemId: 'c', songTitle: 'Old Title' },
+      { setlistId: 's3', setlistName: 's3', itemId: 'f', songTitle: 'Gig Book' },
+    ]);
+  });
+
+  it('names nothing for another owner, and agrees with linesNamingWholePdf', () => {
+    expect(wholePdfLines(lists, 'w', 'abc')).toEqual([]);
+    expect(linesNamingWholePdf(lists, 'u', 'abc')).toBe(wholePdfLines(lists, 'u', 'abc').length);
+  });
+});
+
+describe('repointWholePdfLines', () => {
+  const whole: SetlistItem = {
+    id: 'i1', songTitle: 'Gig Book', songID: 'drv:abc', chartId: 'nico/gig-book', pdfSha256: 'h', position: 0, notes: 'vamp',
+    rendition: { title: 'Gig Book', concertKey: 'c', octaveOffset: 0 },
+  };
+  const ranged: SetlistItem = { id: 'i2', songTitle: 'Wave', songID: 'drv:abc#p2-3.e1', pdfPages: '2-3', position: 1, notes: null };
+  const other: SetlistItem = { id: 'i3', songTitle: 'Other', songID: 'drv:xyz', position: 2, notes: null };
+  const wave: CollectionEntry = { id: 'e2', title: 'Wave', first: 7, last: 12, chartId: 'nico/wave' };
+
+  it('points the whole-PDF line at the entry and touches nothing else on it', () => {
+    const next = repointWholePdfLines('abc', wave)([whole, ranged, other])!;
+    expect(next[0]).toEqual({ ...whole, songID: 'drv:abc#p7-12.e2', pdfPages: '7-12', songTitle: 'Wave', chartId: 'nico/wave' });
+    expect(next[1]).toBe(ranged);
+    expect(next[2]).toBe(other);
+  });
+
+  it('drops the line\'s chart id when the entry has none', () => {
+    const next = repointWholePdfLines('abc', { id: 'e2', title: 'Wave', first: 7, last: 12 })([whole])!;
+    expect('chartId' in next[0]).toBe(false);
+    expect(next[0]).toMatchObject({ songID: 'drv:abc#p7-12.e2', pdfPages: '7-12', songTitle: 'Wave', notes: 'vamp', pdfSha256: 'h' });
+  });
+
+  it('repoints a line that names the file by a title, too', () => {
+    const titled = { ...whole, songID: 'drv:abc#Old Title' };
+    expect(repointWholePdfLines('abc', wave)([titled])![0].songID).toBe('drv:abc#p7-12.e2');
+  });
+
+  it('answers null when no line opens the file whole', () => {
+    expect(repointWholePdfLines('abc', wave)([ranged, other])).toBeNull();
+    expect(repointWholePdfLines('abc', wave)([])).toBeNull();
   });
 });
 

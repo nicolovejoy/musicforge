@@ -21,7 +21,7 @@ import { normalizeKeyToApi } from '@/utils/keyConvert';
 import type { WrittenRowPointer } from '@/types/chartRef';
 import { rowPointer } from '@/utils/chartRowPointer';
 import type { CollectionEntry } from '@/storage/driveTypes';
-import { rewriteLinesForMoves, type EntryMove } from '@/utils/contentsLineRewriteLogic';
+import { repointWholePdfLines, rewriteLinesForMoves, type EntryMove } from '@/utils/contentsLineRewriteLogic';
 import { applyReorder } from './setlistReorderLogic';
 import {
   buildShareKeys,
@@ -488,6 +488,20 @@ export async function rewriteCollectionLines(
   moves: readonly EntryMove[]
 ): Promise<void> {
   await mutateItems(setlistId, rewriteLinesForMoves(collectionId, before, moves), { refuseBookBound: false });
+}
+
+/**
+ * Point the lines of one setlist that open a one-chart PDF whole at one song of
+ * it, after the PDF was split into songs. Same terms as `rewriteCollectionLines`:
+ * a setlist with a `sourceBook` is repointed, and the lines come from the
+ * transaction's own read.
+ */
+export async function repointCollectionLines(
+  setlistId: string,
+  fileId: string,
+  entry: CollectionEntry
+): Promise<void> {
+  await mutateItems(setlistId, repointWholePdfLines(fileId, entry), { refuseBookBound: false });
 }
 
 /** Thrown when a gig-note write is refused because the setlist follows a book. */

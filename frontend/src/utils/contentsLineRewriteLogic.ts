@@ -97,14 +97,54 @@ export function setlistsToRewrite(
   return setlists.filter((s) => s.ownerId === uid && rewrite(s.items) !== null).map((s) => s.id);
 }
 
-/** Lines in setlists `uid` owns that open the file as one chart (`drv:<fileId>` with no page range). */
-export function linesNamingWholePdf(setlists: readonly Setlist[], uid: string, fileId: string): number {
-  let count = 0;
+/** A line that opens a whole PDF as one chart, with what the save step shows of it. */
+export interface WholePdfLine { setlistId: string; setlistName: string; itemId: string; songTitle: string }
+
+/** Whether a line opens the file as one chart (`drv:<fileId>` with no page range). One test for the list, the count and the repoint. */
+function opensWhole(item: Pick<SetlistItem, 'songID'>, fileId: string): boolean {
+  return driveFileIdOf(item.songID) === fileId && pageRangeOfSongId(item.songID) === null;
+}
+
+/** Lines in setlists `uid` owns that open the file as one chart, in setlist order then line order. */
+export function wholePdfLines(setlists: readonly Setlist[], uid: string, fileId: string): WholePdfLine[] {
+  const lines: WholePdfLine[] = [];
   for (const s of setlists) {
     if (s.ownerId !== uid) continue;
     for (const item of s.items) {
-      if (driveFileIdOf(item.songID) === fileId && pageRangeOfSongId(item.songID) === null) count += 1;
+      if (opensWhole(item, fileId)) lines.push({ setlistId: s.id, setlistName: s.name, itemId: item.id, songTitle: item.songTitle });
     }
   }
-  return count;
+  return lines;
+}
+
+/** How many lines in setlists `uid` owns open the file as one chart. */
+export function linesNamingWholePdf(setlists: readonly Setlist[], uid: string, fileId: string): number {
+  return wholePdfLines(setlists, uid, fileId).length;
+}
+
+/**
+ * The mutation that points every line that opens `fileId` as one chart at `entry`: its song id, pages and title are the
+ * entry's, and its chart id is the entry's or gone (the old one was the whole PDF's, which the split retires, and a line
+ * with a chart id is resolved by it first). Everything else on the line stays. Applied by `mutateItems` to the items it
+ * reads itself. Null when no line changes.
+ */
+export function repointWholePdfLines(fileId: string, entry: CollectionEntry): ItemsMutation {
+  const range = { first: entry.first, last: entry.last };
+  return (fresh) => {
+    let changed = false;
+    const next = fresh.map((item) => {
+      if (!opensWhole(item, fileId)) return item;
+      changed = true;
+      const repointed: SetlistItem = {
+        ...item,
+        songID: collectionEntrySongId(fileId, range, entry.id),
+        pdfPages: formatPageRange(range),
+        songTitle: entry.title,
+      };
+      if (entry.chartId) repointed.chartId = entry.chartId;
+      else delete repointed.chartId;
+      return repointed;
+    });
+    return changed ? next : null;
+  };
 }
