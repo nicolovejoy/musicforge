@@ -28,7 +28,6 @@ function baseProps(over: Partial<ViewerToolbarProps> = {}): ViewerToolbarProps {
     layer: 'z-30',
     layout: layoutOf(['metronome', 'print']),
     count: null,
-    countInk: 'viewer-floating-ink',
     songNav: null,
     keyChip: null,
     returnToSession: null,
@@ -137,6 +136,26 @@ describe('ViewerToolbar', () => {
       expect(screen.getByText('Song 3 of 12').className).toContain('sr-only');
       expect(screen.queryByText('3/12')).toBeNull();
       expect(screen.queryByTestId('barstock-toolbar-count')).toBeNull();
+    });
+
+    it('draws the count on the pill\'s own surface, in the pill\'s ember ink, whatever the ground', () => {
+      render(<Harness {...inSetlist(true)} />);
+      const cls = screen.getByTestId('barstock-toolbar-count').className;
+      expect(cls).toContain('viewer-pill-ink');
+      expect(cls).toContain(VIEWER_PILL_SURFACE);
+      expect(cls).toContain(VIEWER_PILL_BORDER);
+      expect(cls).toContain('rounded-full');
+      expect(cls).not.toContain('backdrop-blur');
+      // No ground-chosen ink any more.
+      expect(cls).not.toMatch(/viewer-floating-ink/);
+      expect(cls).not.toContain('viewer-floating-halo');
+      // The key chip's type: 19px bold, so it is large text (3:1) on the tint.
+      expect(cls).toContain('font-bold');
+      expect(cls).toContain('text-[19px]');
+      // The pill's height: a 56px box, 4px padding and a 2px border each side.
+      expect(cls).toContain('box-content');
+      expect(cls).toContain('h-14');
+      expect(cls).toContain('py-1');
     });
 
     it('⋯ leads with Previous song then Next song; each acts and closes the menu', () => {

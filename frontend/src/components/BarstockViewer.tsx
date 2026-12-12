@@ -70,7 +70,7 @@ import { reportHandledError } from '@/services/errorCapture';
 import { BarstockPagedBody } from './BarstockPagedBody';
 import { lineRowStarts, loopedMeasure, rowStartForMeasure, totalMeasures } from './barstockPagedPlayhead';
 import type { SongbookRowMark } from '@/components/print/songbookLayout';
-import { barstockViewerMode, clampPage, pagedChromeInk, pagedToolbarGround, swipeCloseBlocked } from './barstockPagedLogic';
+import { barstockViewerMode, clampPage, swipeCloseBlocked } from './barstockPagedLogic';
 import { ChartOptionsModal } from './ChartOptionsModal';
 import { keyChipTooltip, splitKeyLabel } from '@/utils/keyChipLogic';
 import { buildPrintChart } from '@/lib/printChartModel';
@@ -1083,10 +1083,8 @@ export function BarstockViewer({
 
       {/* The toolbar (ViewerToolbar, shared with the PDF viewer): the setlist
           count, the pill and Close, floating top right over the page. Hidden
-          when printing, auto-hidden after inactivity (#469). The pill takes
-          viewer-pill-ink on every ground; the count, a plain label, takes its
-          ink from what is under its midline (pagedToolbarGround): the sheet,
-          or the dark letterbox above a portrait page shorter than the body. */}
+          when printing, auto-hidden after inactivity (#469). The pill and the
+          count take viewer-pill-ink on their own white tint on every ground. */}
       <ViewerToolbar
         testIdPrefix="barstock"
         layer="z-30"
@@ -1094,7 +1092,6 @@ export function BarstockViewer({
         onInteract={extendToolbarLinger}
         layout={layout}
         count={setlistNav ? { n: setlistNav.currentIndex + 1, of: setlistNav.totalSongs } : null}
-        countInk={pagedChromeInk(pagedToolbarGround(pagedLetterbox, rootFontPx))}
         songNav={setlistNav ? { onPrev: setlistNav.onPrevSong, onNext: setlistNav.onNextSong } : null}
         // The key chip opens Chart Options; its slot is reserved, so it never folds into ⋯ (#737).
         keyChip={{

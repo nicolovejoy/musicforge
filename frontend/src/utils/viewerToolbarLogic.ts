@@ -271,14 +271,18 @@ export const isMenuOnlyViewerItem = (item: ViewerToolbarItem): boolean =>
   !ROW_CAPABLE_VIEWER_ITEMS.includes(item);
 
 /** The pill's geometry in CSS px at a 16px root font size: the PDF pill's
- *  numbers. `count` is the setlist position label's reserved width with its
- *  gap, taken off the budget only when the count is drawn. */
+ *  numbers. `count` is the setlist count's reserved width with its gap, taken
+ *  off the budget only when the count is drawn: "12/12" on its own surface
+ *  (19px bold, px-3, a 2px border) measured 82px in headless Edge, plus the
+ *  toolbar's 10px gap. Its type is in px, so scaling the whole reserve by the
+ *  root font over-reserves at a larger root, never under. A three-digit
+ *  setlist ("100/120", 105px) runs 23px past the reserve. */
 export const VIEWER_PILL_GEOMETRY = {
   slot: 62,
   chartOptions: 86,
   reserve: 20 + 16 + 56 + 10 + 12,
   overflowTrigger: 56,
-  count: 56,
+  count: 82 + 10,
 } as const;
 
 /** The shared toolbar's place, as inline style: 24px below the safe area

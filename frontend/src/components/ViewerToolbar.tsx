@@ -59,7 +59,6 @@ export interface ViewerToolbarProps {
   layout: ViewerChromeLayout;
   /** The setlist position; null outside a setlist. */
   count: { n: number; of: number } | null;
-  countInk: 'viewer-floating-ink' | 'viewer-floating-ink-light';
   /** Previous song / Next song, ⋯ rows; null outside a setlist. */
   songNav: { onPrev: () => void; onNext: () => void } | null;
   keyChip: { chip: KeyChipParts; tooltip: string; onOpen: () => void } | null;
@@ -286,10 +285,19 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
       }`}
       style={VIEWER_TOOLBAR_PLACE}
     >
-      {/* The setlist position: a plain label, no surface, drawn only where the
-          layout has room for it; the hidden line reads at every width. */}
+      {/* The setlist position, drawn only where the layout has room for it;
+          the hidden line reads at every width. It is the pill's own surface,
+          border and ember ink, at the pill's height (a 56px box, p-1, a 2px
+          border), so the two read as a pair and its ink never depends on the
+          ground under it: at 820×1180 the sheet's top edge runs through it.
+          The key chip's type (19px bold) makes it large text, which ember on
+          white at 72% clears over the studio ground too (3:1). */}
       {count && layout.count && (
-        <span data-testid={`${testIdPrefix}-toolbar-count`} aria-hidden="true" className={`${props.countInk} text-sm font-medium tabular-nums text-ink-strong viewer-floating-halo pointer-events-none select-none`}>
+        <span
+          data-testid={`${testIdPrefix}-toolbar-count`}
+          aria-hidden="true"
+          className={`box-content h-14 py-1 px-3 flex items-center rounded-full viewer-pill-ink ${VIEWER_PILL_SURFACE} ${VIEWER_PILL_BORDER} text-ink-strong font-bold text-[19px] leading-none tabular-nums pointer-events-none select-none`}
+        >
           {`${count.n}/${count.of}`}
         </span>
       )}

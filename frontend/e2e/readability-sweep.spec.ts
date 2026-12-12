@@ -406,9 +406,9 @@ const SURFACES: Surface[] = [
     expects: [WAYFARING_STRANGER_TITLE, 'Key of Am', '♩ = 84', '4/4'],
   },
   {
-    // A tablet in a setlist: the count "2/3" left of the pill, its ink
-    // following the ground under the pill's midline. The pill's icons are not
-    // text; the test after this list measures them.
+    // A tablet in a setlist: the count "2/3" left of the pill, on the pill's
+    // own surface in its ember ink. The pill's icons are not text; the test
+    // after this list measures them.
     name: 'BarStock viewer in a setlist at 820×1180',
     viewport: { width: 820, height: 1180 },
     open: async (page) => {
@@ -422,10 +422,8 @@ const SURFACES: Surface[] = [
   {
     // The other ground. At 834×1194 the portrait page leaves a 57px letterbox
     // above and below it; at 826×1110 (the prod smoke's window) the letterbox
-    // is 20px. The count's ink follows the ground under the pill's midline,
-    // 3.625rem (58px) below the body's top (pagedToolbarGround,
-    // barstockPagedLogic.ts), so the sheet in both of these; both sizes are
-    // swept.
+    // is 20px, so the sheet is under the pill's midline (58px below the
+    // body's top) in both; both sizes are swept.
     name: 'BarStock viewer, sheet under the chrome',
     viewport: { width: 826, height: 1110 },
     open: async (page) => {
@@ -445,12 +443,9 @@ const SURFACES: Surface[] = [
   },
   {
     // An in-between letterbox: at 834×1150 it is about 35px, so the sheet's
-    // top edge cuts through the pill (24-92px). The count's ink follows the
-    // pill's midline (58px, the sheet here); its 1px halo (theme.css
-    // .viewer-floating-halo) covers any edge. The pill carries one ink on
-    // every ground. The sampler does not model text-shadow, so this case
-    // asserts the labels are sampled and read at their midline;
-    // viewerFloatingHalo.test.ts pins the halo.
+    // top edge cuts through the pill (24-92px). The pill and the count carry
+    // one ink on their own white tint on every ground, so this case asserts
+    // the labels are sampled and read at their midline.
     name: 'BarStock viewer, letterbox through the toolbar text',
     viewport: { width: 834, height: 1150 },
     open: async (page) => {
@@ -527,7 +522,8 @@ test.describe('sampler maths', () => {
  * The BarStock pill's icons are not text, so the sampler skips them: measured
  * here against what is really under each one (the button's own fill, the
  * pill's white at 72%, the first painted ground beneath), as non-text
- * contrast (WCAG 1.4.11, 3:1). The count is text and must clear AA (4.5:1).
+ * contrast (WCAG 1.4.11, 3:1). The count is text on the pill's own surface
+ * (white at 72%), 19px bold, so large text: AA is 3:1 for it.
  * Both grounds: at 826×1110 the letterbox is 20px, so the sheet is under the
  * pill's midline; at 820×1400 the letterbox is taller than the pill, so the
  * studio ground is. 820×1180, the iPad the brief names, has a letterbox just
@@ -573,7 +569,14 @@ for (const appearance of ['light', 'dark'] as const) {
         return {
           pill: getComputedStyle(pill).backgroundColor,
           icons,
-          count: countEl && cr ? { text: countEl.textContent, ink: getComputedStyle(countEl).color, ground: groundAt(cr.left + cr.width / 2, cr.top + cr.height / 2) } : null,
+          count: countEl && cr ? {
+            text: countEl.textContent,
+            ink: getComputedStyle(countEl).color,
+            fill: getComputedStyle(countEl).backgroundColor,
+            fontSize: parseFloat(getComputedStyle(countEl).fontSize),
+            fontWeight: Number(getComputedStyle(countEl).fontWeight) || 400,
+            ground: groundAt(cr.left + cr.width / 2, cr.top + cr.height / 2),
+          } : null,
         };
       });
       const { composite, contrastRatio, parseColor } = contrast;
@@ -591,9 +594,14 @@ for (const appearance of ['light', 'dark'] as const) {
       expect(measured.count, 'the count is drawn at 820').not.toBeNull();
       const count = measured.count!;
       expect(count.text).toBe('2/3');
-      const countRatio = contrastRatio(parseColor(count.ink)!, parseColor(count.ground.color)!);
+      // The count is on its own surface, the pill's white at 72%, over the ground.
+      expect(parseColor(count.fill)!.a, 'the count has the pill\'s surface').toBeCloseTo(0.72, 2);
+      const countRatio = contrastRatio(parseColor(count.ink)!, composite(parseColor(count.fill)!, parseColor(count.ground.color)!));
+      // 19px bold is large text (WCAG: 18.66px bold), so its floor is 3:1.
+      const large = count.fontSize >= 24 || (count.fontSize >= 18.66 && count.fontWeight >= 700);
+      expect(large, `the count is large text (${count.fontSize}px, ${count.fontWeight})`).toBe(true);
       lines.push(`count "${count.text}": ${countRatio.toFixed(2)}:1 (ink ${count.ink} on ${count.ground.is})`);
-      if (countRatio < 4.5) failures.push(lines[lines.length - 1]);
+      if (countRatio < (large ? 3 : 4.5)) failures.push(lines[lines.length - 1]);
       console.log(`[pill ${ground} ${mode}] ${lines.join('; ')}`);
       info.annotations.push({ type: 'ratios', description: lines.join('; ') });
       expect(failures).toEqual([]);

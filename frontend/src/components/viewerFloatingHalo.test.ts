@@ -6,7 +6,7 @@ import { AA_NORMAL, contrastRatio, parseColor } from '@/utils/contrast';
 /**
  * The floating halo (readability sweep 2026-10-29, fix round 1).
  *
- * The paged BarStock toolbar's setlist count and page pill pick their floating ink from the
+ * The paged BarStock page pill picks its floating ink from the
  * ground under the text's midline (pagedChromeGround). At an in-between
  * letterbox the glyphs straddle the sheet's edge, so part of each one sits on
  * the other ground. A 1px text-shadow in the OPPOSITE floating ink keeps that
@@ -49,9 +49,11 @@ describe('the floating halo', () => {
     }
   });
 
-  it('the toolbar\'s setlist count carries it (a plain label, no surface of its own)', () => {
+  it('the toolbar\'s setlist count does not: it has the pill\'s surface and ink, on every ground', () => {
     const toolbar = source('src/components/ViewerToolbar.tsx');
-    expect(toolbar).toMatch(/aria-hidden="true" className=\{`\$\{props\.countInk\} text-sm font-medium tabular-nums text-ink-strong viewer-floating-halo pointer-events-none select-none`\}/);
+    expect(toolbar).not.toContain('countInk');
+    const count = toolbar.slice(toolbar.indexOf('-toolbar-count'));
+    expect(count.slice(0, count.indexOf('</span>'))).not.toContain('viewer-floating-halo');
   });
 
   it('the page pill carries it', () => {
