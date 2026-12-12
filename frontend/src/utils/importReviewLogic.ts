@@ -30,6 +30,7 @@ import {
   type PdfInfo,
 } from './importGuessLogic';
 import type { PageGuess } from './pageTextGuessLogic';
+import type { EditorSeed } from './contentsEditorLogic';
 import { COLLECTION_MIN_ENTRIES, entriesFromOutline, type OutlineNode } from './pdfOutlineLogic';
 import {
   concertKeyOfPageKey,
@@ -203,6 +204,8 @@ export interface CollectionDraft {
   makeSetlist: boolean;
   /** Bookmarks that pointed at no page and were left out (entriesFromOutline). */
   dropped: number;
+  /** True when the songs came from the contents editor (MARK_SONGS), false when from the PDF's bookmarks. */
+  marked: boolean;
 }
 
 export interface ReviewRow {
@@ -224,8 +227,10 @@ export interface ReviewRow {
   invalid: InvalidReason | null;
   /** A score row once read: what importMusicXml made of the file. Null for a PDF, or before the read. */
   score: ImportedScore | null;
-  /** A PDF with many songs once read; null for every other row (set by the row factories and READ alone). */
+  /** A PDF with many songs once read; null for every other row (set by the row factories, READ and MARK_SONGS). */
   collection: CollectionDraft | null;
+  /** READ's fileTitle: what the file alone calls itself, kept for MARK_SONGS. Null before the read or when it gave none. */
+  fileTitle: Guessed<string> | null;
 }
 export interface ReviewState {
   rows: readonly ReviewRow[];
@@ -259,7 +264,9 @@ export type ReviewAction =
   | { type: 'ENTRY_EDIT'; id: string; entryKey: string; field: 'title' | 'first' | 'last'; value: string }
   | { type: 'ENTRY_SKIP' | 'ENTRY_INCLUDE'; id: string; entryKey: string }
   | { type: 'AS_ONE'; id: string; asOne: boolean }
-  | { type: 'MAKE_SETLIST'; id: string; on: boolean };
+  | { type: 'MAKE_SETLIST'; id: string; on: boolean }
+  /** The songs the person marked in the contents editor, in page order; an empty list takes them away. */
+  | { type: 'MARK_SONGS'; id: string; songs: readonly { title: string; first: number; last: number }[] };
 
 /** A draft with its marks and the fields the person changed. */
 export interface MarkedDraft {
@@ -330,6 +337,7 @@ function initialScoreRow(file: File, index: number, maxBytes: number): ReviewRow
     invalid,
     score: null,
     collection: null,
+    fileTitle: null,
   };
 }
 
@@ -367,6 +375,7 @@ export function initialReview(
       invalid,
       score: null,
       collection: null,
+      fileTitle: null,
     };
   });
   return { rows };
@@ -401,6 +410,33 @@ function earlierIncluded(rows: readonly ReviewRow[], index: number): TitleClashC
 /** A PDF with many songs that is imported as its songs (not turned back into one chart). Its title is not a chart's. */
 function isCollectionRow(row: ReviewRow): boolean {
   return row.collection !== null && !row.collection.asOne;
+}
+
+/** Whether the row offers "Mark the songs in this PDF": a read PDF of two or more pages that has no bookmarked songs.
+ *  A row whose songs were marked keeps offering it, to change them. */
+export function offersMarkSongs(row: ReviewRow): boolean {
+  return (
+    row.kind === 'pdf' &&
+    row.read === 'done' &&
+    row.invalid === null &&
+    row.pages !== null &&
+    row.pages >= 2 &&
+    (row.collection === null || row.collection.marked)
+  );
+}
+
+/** A marked row's songs as the contents editor starts from them. An entry whose page boxes no longer hold whole
+ *  numbers is left out. */
+export function markSeeds(row: ReviewRow): EditorSeed[] {
+  if (!row.collection?.marked) return [];
+  const seeds: EditorSeed[] = [];
+  for (const e of row.collection.entries) {
+    const first = wholeNumber(e.first);
+    const last = wholeNumber(e.last);
+    if (first === null || last === null) continue;
+    seeds.push({ entryId: e.key, title: e.title, first, last });
+  }
+  return seeds;
 }
 
 /** The title and pages of the songs of a collection: the one place that says what is wrong with an included song.
@@ -501,6 +537,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         pages: action.pages,
         hasText: action.hasText,
         sha256: action.sha256,
+        fileTitle: action.fileTitle ?? null,
         collection: isCollection
           ? {
               entries: built.entries.map((e, i) => ({
@@ -514,6 +551,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
               asOne: false,
               makeSetlist: false,
               dropped: built.dropped,
+              marked: false,
             }
           : null,
       };
@@ -594,6 +632,35 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       if (!current.collection || current.collection.makeSetlist === action.on) return state;
       next = { ...current, collection: { ...current.collection, makeSetlist: action.on } };
       break;
+    case 'MARK_SONGS': {
+      if (!offersMarkSongs(current)) return state;
+      if (action.songs.length === 0) {
+        if (current.collection === null) return state;
+        next = { ...current, collection: null };
+        break;
+      }
+      // A PDF with many songs is titled by the file itself, never by page 1 (R13), unless the person typed a title.
+      const titled = mergeGuess(current, current.fileTitle ? { title: current.fileTitle } : {});
+      next = {
+        ...current,
+        ...titled,
+        collection: {
+          entries: action.songs.map((song, i) => ({
+            key: `e${i}`,
+            title: song.title,
+            first: String(song.first),
+            last: String(song.last),
+            pageKey: '',
+            included: true,
+          })),
+          asOne: false,
+          makeSetlist: current.collection?.makeSetlist ?? false,
+          dropped: 0,
+          marked: true,
+        },
+      };
+      break;
+    }
   }
   return { rows: state.rows.map((r, i) => (i === index ? next : r)) };
 }
@@ -822,6 +889,14 @@ export function noteLine(note: RowNote): string {
 /** A song's note as the list shows it (manySongsPdf.json), `pages` filled in. */
 export function entryNoteLine(note: EntryNote, pages: number | null): string {
   return manySongsCopy.notes[note.kind].replace('{pages}', String(pages ?? ''));
+}
+
+/** The count line over a row's songs: "4 songs found in this PDF" for its bookmarks, "2 songs marked in this PDF" for
+ *  the ones the person marked. */
+export function songsCountLine(collection: CollectionDraft): string {
+  if (!collection.marked) return manySongsCopy.songsFound.replace('{count}', String(collection.entries.length));
+  const { one, many } = manySongsCopy.songsMarked;
+  return collection.entries.length === 1 ? one : many.replace('{count}', String(collection.entries.length));
 }
 
 /** The line under a PDF with many songs for its bookmarks that point at no page: singular for one. */

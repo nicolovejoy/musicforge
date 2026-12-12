@@ -691,6 +691,8 @@ function App() {
   // Chart import Phase 2: the files of the import list while it is open, and a file dropped on the page that the
   // upload dialog starts with.
   const [importFiles, setImportFiles] = useState<File[] | null>(null);
+  // The one-file dialog's "Mark the songs in this PDF": the list opens the contents editor on its file.
+  const [importMarkSongs, setImportMarkSongs] = useState(false);
   const [addChartFile, setAddChartFile] = useState<File | null>(null);
   const closeAddChart = useCallback(() => { setShowAddChart(false); setAddChartFile(null); }, []);
   // A drop with Drive not connected: a line for four seconds (Decision 14).
@@ -1967,7 +1969,7 @@ function App() {
           takenChartIds={shelfChartIds}
           hostedRows={hostedRows}
           initialFile={addChartFile ?? undefined}
-          onPickedMany={(files) => { closeAddChart(); setImportFiles(files); }}
+          onPickedMany={(files, opts) => { closeAddChart(); setImportMarkSongs(!!opts?.markSongs); setImportFiles(files); }}
         />
       )}
       {importFiles && (
@@ -1978,7 +1980,8 @@ function App() {
           hostedRows={hostedRows}
           takenChartIds={shelfChartIds}
           makeSetlist={makeCollectionSetlist}
-          onClose={() => setImportFiles(null)}
+          markSongsOnRead={importMarkSongs}
+          onClose={() => { setImportFiles(null); setImportMarkSongs(false); }}
         />
       )}
       {editingDetails && (

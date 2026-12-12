@@ -10,7 +10,11 @@
 // A PDF with many songs (books Task 11): its row lists the songs its outline gives, each with a title and its pages, a
 // switch to import it as one chart instead, and the offer of a setlist in the PDF's order. The queue saves it; once the
 // queue ends, App's `makeSetlist` makes each setlist asked for, and a failure marks its saved row.
-import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
+// A PDF with no bookmarks (contents editor, Task 5): its row offers "Mark the songs in this PDF". The editor opens over
+// the list on a blob URL made here from the row's file (revoked when it closes) and the songs it hands back become the
+// row's songs (MARK_SONGS), saved as a PDF with many songs. `markSongsOnRead` opens it on the one file as soon as that
+// file is read (the one-file dialog's button), once.
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
 import manySongsCopy from '@/content/manySongsPdf.json';
@@ -38,12 +42,15 @@ import {
   importSummaryLine,
   initialReview,
   isBlockingNote,
+  markSeeds,
   noteLine,
+  offersMarkSongs,
   pageKeyLabel,
   pagesLabel,
   reviewReducer,
   reviewSummary,
   rowNotes,
+  songsCountLine,
   type CollectionEntryDraft,
   type DraftField,
   type EntryNote,
@@ -54,6 +61,11 @@ import {
 import { PAGE_KEY_CHOICES, WRITTEN_FOR_VALUES, writtenForDefault } from '@/utils/pdfDetailsLogic';
 import { Modal } from './Modal';
 import { ToggleSwitch } from './ToggleSwitch';
+
+// The editor draws PDF pages with pdf.js: it is fetched when the first row is marked, not with the list.
+const ContentsEditorDialog = lazy(() =>
+  import('./ContentsEditorDialog').then((m) => ({ default: m.ContentsEditorDialog })),
+);
 
 const NOOP = () => {};
 const NO_SOURCES: readonly StoredSource[] = [];
@@ -96,9 +108,10 @@ interface CollectionHandlers {
   onEntryInclude: (entryKey: string) => void;
   onAsOne: (asOne: boolean) => void;
   onMakeSetlist: (on: boolean) => void;
+  onMarkSongs: () => void;
 }
 
-export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, makeSetlist, onClose }: {
+export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, makeSetlist, markSongsOnRead, onClose }: {
   files: readonly File[];
   instrument: Instrument | null;
   /** App's merged catalog: the person's Drive rows are the duplicate check's held charts. */
@@ -108,6 +121,8 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   /** Makes the setlist of a saved PDF with many songs, in its page order (App, through the setlist context); rejects
    *  when it could not. */
   makeSetlist: (collection: StoredCollection) => Promise<void>;
+  /** The one-file dialog's "Mark the songs" button sent this file: open the contents editor on it once it is read. */
+  markSongsOnRead?: boolean;
   onClose: () => void;
 }) {
   const { store, mutate } = useStorage();
@@ -203,6 +218,32 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
     }
   }, [running, queue.state.items, setlistNotMade]);
 
+  // The row whose songs are being marked, with the blob URL of its file (made on the device, revoked when it closes).
+  const [marking, setMarking] = useState<{ rowId: string; url: string } | null>(null);
+  const markingUrlRef = useRef<string | null>(null);
+  const openMarking = useCallback((row: ReviewRow) => {
+    markingUrlRef.current = URL.createObjectURL(row.file);
+    setMarking({ rowId: row.id, url: markingUrlRef.current });
+  }, []);
+  const closeMarking = useCallback(() => {
+    if (markingUrlRef.current !== null) URL.revokeObjectURL(markingUrlRef.current);
+    markingUrlRef.current = null;
+    setMarking(null);
+  }, []);
+  useEffect(() => () => {
+    if (markingUrlRef.current !== null) URL.revokeObjectURL(markingUrlRef.current);
+  }, []);
+  // The file sent by the one-file dialog: the editor opens by itself the first time its row is read and offers it.
+  const autoMarkedRef = useRef(false);
+  useEffect(() => {
+    if (!markSongsOnRead || autoMarkedRef.current) return;
+    const first = state.rows[0];
+    if (!first || !offersMarkSongs(first)) return;
+    autoMarkedRef.current = true;
+    openMarking(first);
+  }, [markSongsOnRead, state.rows, openMarking]);
+  const markingRow = marking ? state.rows.find((r) => r.id === marking.rowId) : undefined;
+
   const startImport = () => {
     if (!summary.canImport) return;
     queue.start(importItemsOf(state, notes));
@@ -210,6 +251,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   };
 
   return (
+    <>
     <Modal
       onClose={running ? NOOP : onClose}
       closeOnBackdropClick={!running}
@@ -233,6 +275,10 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
             onEntryInclude: (entryKey) => dispatch({ type: 'ENTRY_INCLUDE', id, entryKey }),
             onAsOne: (asOne) => dispatch({ type: 'AS_ONE', id, asOne }),
             onMakeSetlist: (on) => dispatch({ type: 'MAKE_SETLIST', id, on }),
+            onMarkSongs: () => {
+              const target = state.rows.find((r) => r.id === id);
+              if (target) openMarking(target);
+            },
           })}
           onCancel={onClose}
           onImport={startImport}
@@ -250,6 +296,26 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
         />
       )}
     </Modal>
+    {marking && markingRow && (
+      <Suspense fallback={null}>
+      <ContentsEditorDialog
+        pdfUrl={marking.url}
+        pdfTitle={markingRow.draft.title.trim() !== '' ? markingRow.draft.title : markingRow.fileName}
+        seeds={markSeeds(markingRow)}
+        doneLabel={manySongsCopy.editor.use}
+        onCancel={closeMarking}
+        onDone={(songs) => {
+          dispatch({
+            type: 'MARK_SONGS',
+            id: markingRow.id,
+            songs: songs.map(({ title, first, last }) => ({ title, first, last })),
+          });
+          closeMarking();
+        }}
+      />
+      </Suspense>
+    )}
+    </>
   );
 }
 
@@ -508,6 +574,14 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
         </div>
       )}
 
+      {offersMarkSongs(row) && (
+        <div className="col-span-2 md:col-start-2 md:col-span-5">
+          <button type="button" onClick={collection.onMarkSongs} className={BUTTON_SECONDARY}>
+            {manySongsCopy.markSongs}
+          </button>
+        </div>
+      )}
+
       {row.invalid === null && row.collection && (
         <CollectionView row={row} idBase={idBase} handlers={collection} />
       )}
@@ -533,7 +607,7 @@ function CollectionView({ row, idBase, handlers }: { row: ReviewRow; idBase: str
       {!c.asOne && (
         <>
           <p id={countId} className="font-medium text-ink-strong">
-            {manySongsCopy.songsFound.replace('{count}', String(c.entries.length))}
+            {songsCountLine(c)}
           </p>
           {c.dropped > 0 && (
             <p className="text-ink-muted">{droppedLine(c.dropped)}</p>

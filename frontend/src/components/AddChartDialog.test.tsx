@@ -544,4 +544,59 @@ describe('AddChartDialog', () => {
       expect(screen.getByRole('alert').textContent).toBe('Upload failed. Check your connection and try again.');
     });
   });
+
+  describe('one PDF with no bookmarks', () => {
+    const NO_OUTLINE: ReadResult = { pages: 6, hasText: true, guess: {}, sha256: null, outline: null };
+    const gig = () => new File(['%PDF'], 'Gig Book.pdf', { type: 'application/pdf' });
+    const markButton = () => screen.queryByRole('button', { name: 'Mark the songs in this PDF' });
+
+    it('offers "Mark the songs in this PDF" once it is read, and hands the file to the list with markSongs', async () => {
+      reading.readAndGuess.mockResolvedValue(NO_OUTLINE);
+      const onPickedMany = vi.fn();
+      renderDialog({ onPickedMany });
+      expect(markButton()).toBeNull();
+      const file = gig();
+      pickFile(screen.getByLabelText('PDF file'), file);
+      await waitFor(() => expect(markButton()).not.toBeNull());
+      expect(onPickedMany).not.toHaveBeenCalled();
+      fireEvent.click(markButton()!);
+      expect(onPickedMany).toHaveBeenCalledTimes(1);
+      expect(onPickedMany).toHaveBeenCalledWith([file], { markSongs: true });
+      expect(storage.store.uploadPdf).not.toHaveBeenCalled();
+    });
+
+    it('offers it for a dropped file too', async () => {
+      reading.readAndGuess.mockResolvedValue(NO_OUTLINE);
+      renderDialog({ initialFile: gig() });
+      await waitFor(() => expect(markButton()).not.toBeNull());
+    });
+
+    it('is not offered for a 1-page PDF, one whose page count is unknown, or one picked then replaced', async () => {
+      reading.readAndGuess.mockResolvedValue({ ...NO_OUTLINE, pages: 1 });
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), gig());
+      await waitFor(() => expect(screen.getByText(/1 page/)).toBeTruthy());
+      expect(markButton()).toBeNull();
+      cleanup();
+
+      reading.readAndGuess.mockResolvedValue({ ...NO_OUTLINE, pages: null });
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), gig());
+      await waitFor(() => expect(addButton().disabled).toBe(false));
+      expect(markButton()).toBeNull();
+    });
+
+    it('goes away when another file is picked, until that one is read', async () => {
+      reading.readAndGuess.mockResolvedValue(NO_OUTLINE);
+      renderDialog();
+      pickFile(screen.getByLabelText('PDF file'), gig());
+      await waitFor(() => expect(markButton()).not.toBeNull());
+      let land!: (r: ReadResult) => void;
+      reading.readAndGuess.mockReturnValue(new Promise<ReadResult>((r) => { land = r; }));
+      pickFile(screen.getByLabelText('PDF file'), new File(['%PDF'], 'Other.pdf', { type: 'application/pdf' }));
+      expect(markButton()).toBeNull();
+      await act(async () => { land(NO_OUTLINE); });
+      expect(markButton()).not.toBeNull();
+    });
+  });
 });

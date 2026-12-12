@@ -4,6 +4,11 @@
     "many": "pp. {first}–{last}"
   },
   "songsFound": "{count} songs found in this PDF",
+  "markSongs": "Mark the songs in this PDF",
+  "songsMarked": {
+    "one": "1 song marked in this PDF",
+    "many": "{count} songs marked in this PDF"
+  },
   "dropped": {
     "one": "1 bookmark did not point at a page and is left out",
     "many": "{count} bookmarks did not point at a page and are left out"
