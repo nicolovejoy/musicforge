@@ -1,0 +1,171 @@
+import { sameSongOnPages } from '../storage/collectionLogic';
+import type { PageRange } from '../types/chartRef';
+import { rangesFromStarts } from './pdfOutlineLogic';
+
+/** A song already in the contents file. */
+export interface EditorSeed { entryId: string; title: string; first: number; last: number }
+/** One hand-marked "a song starts here". `key` is 'm1', 'm2', … in creation order. */
+export interface SongMark { key: string; page: number; title: string; entryId?: string }
+
+export interface ContentsEditorState {
+  numPages: number;
+  /** Sorted by page; a tie keeps the order the marks were made in. */
+  marks: readonly SongMark[];
+  seeds: readonly EditorSeed[];
+  openKey: string | null;
+  nextKey: number;
+}
+
+export type ContentsEditorAction =
+  | { type: 'TAP_PAGE'; page: number } // no mark on the page: add one and open it; else open the page's first mark
+  | { type: 'ADD_ON_PAGE'; page: number } // a further start on a page that has one
+  | { type: 'SET_TITLE'; key: string; title: string }
+  | { type: 'SET_PAGE'; key: string; page: number } // move a start; keeps the mark's entryId
+  | { type: 'REMOVE'; key: string }
+  | { type: 'OPEN'; key: string }
+  | { type: 'CLOSE' };
+
+export interface EditorSong { key: string; entryId?: string; title: string; first: number; last: number }
+export type EditorNote = 'noTitle' | 'sameSong';
+
+function pageInPdf(page: number, numPages: number): boolean {
+  return Number.isInteger(page) && page >= 1 && page <= numPages;
+}
+
+/** One mark per seed whose first page is in the PDF, in first-page order, then seed order. Keys from m1. */
+function seedMarks(numPages: number, seeds: readonly EditorSeed[]): SongMark[] {
+  const kept = seeds.filter((s) => pageInPdf(s.first, numPages));
+  // Array.prototype.sort is stable: a tie keeps seed order.
+  kept.sort((a, b) => a.first - b.first);
+  return kept.map((s, i): SongMark => ({ key: `m${i + 1}`, page: s.first, title: s.title, entryId: s.entryId }));
+}
+
+export function initialEditor(numPages: number, seeds: readonly EditorSeed[] = []): ContentsEditorState {
+  const marks = seedMarks(numPages, seeds);
+  return { numPages, marks, seeds, openKey: null, nextKey: marks.length + 1 };
+}
+
+/** The marks with `mark` placed after every mark on pages up to its own. */
+function insertMark(marks: readonly SongMark[], mark: SongMark): SongMark[] {
+  let at = marks.length;
+  while (at > 0 && marks[at - 1].page > mark.page) at -= 1;
+  return [...marks.slice(0, at), mark, ...marks.slice(at)];
+}
+
+function addMark(state: ContentsEditorState, page: number): ContentsEditorState {
+  const mark: SongMark = { key: `m${state.nextKey}`, page, title: '' };
+  return { ...state, marks: insertMark(state.marks, mark), openKey: mark.key, nextKey: state.nextKey + 1 };
+}
+
+export function contentsEditorReducer(state: ContentsEditorState, action: ContentsEditorAction): ContentsEditorState {
+  switch (action.type) {
+    case 'TAP_PAGE': {
+      if (!pageInPdf(action.page, state.numPages)) return state;
+      const first = state.marks.find((m) => m.page === action.page);
+      if (!first) return addMark(state, action.page);
+      return state.openKey === first.key ? state : { ...state, openKey: first.key };
+    }
+    case 'ADD_ON_PAGE':
+      return pageInPdf(action.page, state.numPages) ? addMark(state, action.page) : state;
+    case 'SET_TITLE': {
+      const mark = state.marks.find((m) => m.key === action.key);
+      if (!mark || mark.title === action.title) return state;
+      return { ...state, marks: state.marks.map((m) => (m === mark ? { ...m, title: action.title } : m)) };
+    }
+    case 'SET_PAGE': {
+      const mark = state.marks.find((m) => m.key === action.key);
+      if (!mark || mark.page === action.page || !pageInPdf(action.page, state.numPages)) return state;
+      const others = state.marks.filter((m) => m !== mark);
+      return { ...state, marks: insertMark(others, { ...mark, page: action.page }) };
+    }
+    case 'REMOVE': {
+      if (!state.marks.some((m) => m.key === action.key)) return state;
+      return {
+        ...state,
+        marks: state.marks.filter((m) => m.key !== action.key),
+        openKey: state.openKey === action.key ? null : state.openKey,
+      };
+    }
+    case 'OPEN':
+      if (state.openKey === action.key || !state.marks.some((m) => m.key === action.key)) return state;
+      return { ...state, openKey: action.key };
+    case 'CLOSE':
+      return state.openKey === null ? state : { ...state, openKey: null };
+  }
+}
+
+function tidyTitle(title: string): string {
+  return title.replace(/\s+/g, ' ').trim();
+}
+
+function samePages(a: PageRange, b: PageRange): boolean {
+  return a.first === b.first && a.last === b.last;
+}
+
+/**
+ * The songs the marks describe, in page order. Each runs to the page before the next start. A seeded song whose
+ * range is the one `initialEditor` gave it keeps the pages stored in the contents file; once the person changes
+ * what bounds it, it takes the derived range.
+ */
+export function editorSongs(state: ContentsEditorState): EditorSong[] {
+  const derived = rangesFromStarts(state.marks.map((m) => m.page), state.numPages);
+  const baselineMarks = seedMarks(state.numPages, state.seeds);
+  const baselineRanges = rangesFromStarts(baselineMarks.map((m) => m.page), state.numPages);
+  const baseline = new Map<string, PageRange>();
+  baselineMarks.forEach((m, i) => { if (m.entryId !== undefined) baseline.set(m.entryId, baselineRanges[i]); });
+  const stored = new Map(state.seeds.map((s) => [s.entryId, s]));
+
+  return state.marks.map((m, i): EditorSong => {
+    const title = tidyTitle(m.title);
+    const seed = m.entryId === undefined ? undefined : stored.get(m.entryId);
+    const was = m.entryId === undefined ? undefined : baseline.get(m.entryId);
+    if (m.entryId !== undefined && seed && was && samePages(was, derived[i])) {
+      return { key: m.key, entryId: m.entryId, title, first: seed.first, last: seed.last };
+    }
+    const song: EditorSong = { key: m.key, title, first: derived[i].first, last: derived[i].last };
+    if (m.entryId !== undefined) song.entryId = m.entryId;
+    return song;
+  });
+}
+
+/** What is wrong with each mark, by mark key; a mark with nothing wrong is absent. */
+export function editorNotes(state: ContentsEditorState): ReadonlyMap<string, readonly EditorNote[]> {
+  const songs = editorSongs(state);
+  const notes = new Map<string, readonly EditorNote[]>();
+  songs.forEach((song, i) => {
+    const found: EditorNote[] = [];
+    if (!song.title) found.push('noTitle');
+    if (sameSongOnPages(songs.slice(0, i), song)) found.push('sameSong');
+    if (found.length > 0) notes.set(song.key, found);
+  });
+  return notes;
+}
+
+/** At least one mark, and nothing to fix. */
+export function canSaveEditor(state: ContentsEditorState): boolean {
+  return state.marks.length > 0 && editorNotes(state).size === 0;
+}
+
+/** Whether the songs differ from the seeds in id, title or pages. */
+export function isEditorDirty(state: ContentsEditorState): boolean {
+  const songs = editorSongs(state);
+  if (songs.length !== state.seeds.length) return true;
+  const stored = new Map(state.seeds.map((s) => [s.entryId, s]));
+  return songs.some((song) => {
+    const seed = song.entryId === undefined ? undefined : stored.get(song.entryId);
+    return !seed || tidyTitle(seed.title) !== song.title || seed.first !== song.first || seed.last !== song.last;
+  });
+}
+
+/** Seeds with no mark left: removed by the person, or not in the PDF at all. */
+export function removedSeedCount(state: ContentsEditorState): number {
+  const marked = new Set<string>();
+  for (const m of state.marks) if (m.entryId !== undefined) marked.add(m.entryId);
+  return state.seeds.filter((s) => !marked.has(s.entryId)).length;
+}
+
+/** The page thumbnail's box: the list's width less 32, at least 120 and at most 360, in the page's proportions. */
+export function thumbBox(listWidth: number, pageWidthPt: number, pageHeightPt: number): { width: number; height: number } {
+  const width = Math.max(120, Math.min(listWidth - 32, 360));
+  return { width, height: Math.round((width * pageHeightPt) / pageWidthPt) };
+}
