@@ -299,7 +299,7 @@ async function toolbarBoxes(page: Page): Promise<Box[]> {
       if (el.closest('[data-overflow-menu] > div')) continue;
       push(el.getAttribute('aria-label') ?? '', el);
     }
-    const count = bar.querySelector(':scope > span[aria-hidden="true"]');
+    const count = bar.querySelector('[data-testid="barstock-toolbar-count"]');
     if (count) push('count', count);
     return out;
   });
@@ -330,7 +330,7 @@ for (const remPx of [16, 20] as const) {
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${remPx}px`);
     // No song paging and no count in the chrome at phone width.
     await expect(toolbar.getByRole('button', { name: /^(Previous|Next) song$/ })).toHaveCount(0);
-    await expect(toolbar.locator(':scope > span[aria-hidden="true"]')).toHaveCount(0);
+    await expect(page.getByTestId('barstock-toolbar-count')).toHaveCount(0);
     const boxes = await toolbarBoxes(page);
     expect(boxes.map((b) => b.name)).toContain('Close');
     expect(boxes.map((b) => b.name)).toContain('More options');
@@ -356,9 +356,9 @@ for (const remPx of [16, 20] as const) {
 // pill, overlapping nothing.
 test('barstock at 820×1180 in a setlist: the count is visible, left of the pill, overlapping nothing', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
-  const toolbar = await openPagingTwo(page);
+  await openPagingTwo(page);
   await expect(page.getByTestId('barstock-paged-body')).toBeVisible();
-  const count = toolbar.locator(':scope > span[aria-hidden="true"]');
+  const count = page.getByTestId('barstock-toolbar-count');
   await expect(count).toBeVisible();
   await expect(count).toHaveText('2/3');
   const boxes = await toolbarBoxes(page);

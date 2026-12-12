@@ -126,10 +126,12 @@ describe('ViewerToolbar', () => {
       const { unmount } = render(<Harness {...inSetlist(true)} />);
       expect(screen.getByText('Song 3 of 12').className).toContain('sr-only');
       expect(screen.getByText('3/12').getAttribute('aria-hidden')).toBe('true');
+      expect(screen.getByTestId('barstock-toolbar-count')).toBe(screen.getByText('3/12'));
       unmount();
       render(<Harness {...inSetlist(false)} />);
       expect(screen.getByText('Song 3 of 12').className).toContain('sr-only');
       expect(screen.queryByText('3/12')).toBeNull();
+      expect(screen.queryByTestId('barstock-toolbar-count')).toBeNull();
     });
 
     it('⋯ leads with Previous song then Next song; each acts and closes the menu', () => {

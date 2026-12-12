@@ -287,7 +287,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
       {/* The setlist position: a plain label, no surface, drawn only where the
           layout has room for it; the hidden line reads at every width. */}
       {count && layout.count && (
-        <span aria-hidden="true" className={`${props.countInk} text-sm font-medium tabular-nums text-ink-strong viewer-floating-halo pointer-events-none select-none`}>
+        <span data-testid={`${testIdPrefix}-toolbar-count`} aria-hidden="true" className={`${props.countInk} text-sm font-medium tabular-nums text-ink-strong viewer-floating-halo pointer-events-none select-none`}>
           {`${count.n}/${count.of}`}
         </span>
       )}

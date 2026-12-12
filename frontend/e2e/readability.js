@@ -253,6 +253,9 @@ export function sampleReadability(scope) {
         fontSize: parseFloat(s.fontSize),
         fontWeight: Number(s.fontWeight) || 400,
         where: describe(host),
+        // The sampled line's box, so a caller can tell which texts lie under
+        // a given element (readability-sweep.spec.ts, the BarStock pill).
+        box: { left: shown.left, top: shown.top, right: shown.right, bottom: shown.bottom },
         layers: at.layers,
         overlays: at.overlays,
       });
