@@ -89,6 +89,22 @@ export const VIEWER_PILL_BORDER = 'border-2 border-[var(--mf-pill-border)]';
  */
 export const VIEWER_MENU_SURFACE = 'bg-white/95 font-medium';
 
+/** What the Groove Sync share panel hangs off: the pill's Share button, or ⋯
+ *  when Share has folded into the menu. */
+export type SharePanelAnchor = 'share' | 'menu';
+
+/**
+ * The share panel's horizontal anchor. ⋯ is the pill's right end, so off ⋯ the
+ * panel opens leftward from its right edge. Share is the pill's first button:
+ * at 390px it sits about 56 to 112px from the left, so a 200px panel anchored
+ * on its right would start near x −88. Below 640px (Tailwind `sm`) it opens
+ * rightward from Share's left edge instead; wider, the pill is long enough to
+ * keep the right anchor.
+ */
+export function sharePanelPlace(anchor: SharePanelAnchor): string {
+  return anchor === 'share' ? 'left-0 sm:left-auto sm:right-0' : 'right-0';
+}
+
 // ---------------------------------------------------------------------------
 // #340: which controls sit in the row and which fold into ⋯, by width.
 //

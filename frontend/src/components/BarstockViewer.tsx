@@ -1114,8 +1114,9 @@ export function BarstockViewer({
           onOpenFromMenu: () => openSurface('share-menu'),
           isLeading,
           leadingGroupName: leadingGroup?.name ?? null,
-          panel: (
+          panel: (anchor) => (
             <ViewerSharePanel
+              anchor={anchor}
               isLeading={isLeading}
               leadingGroupName={leadingGroup?.name ?? null}
               followers={followers}

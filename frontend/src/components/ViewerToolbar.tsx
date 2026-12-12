@@ -27,6 +27,7 @@ import {
   VIEWER_PILL_SURFACE,
   VIEWER_TOOLBAR_PLACE,
   menuRows,
+  type SharePanelAnchor,
   type ViewerChromeLayout,
   type ViewerToolbarItem,
 } from '@/utils/viewerToolbarLogic';
@@ -63,14 +64,15 @@ export interface ViewerToolbarProps {
   songNav: { onPrev: () => void; onNext: () => void } | null;
   keyChip: { chip: KeyChipParts; tooltip: string; onOpen: () => void } | null;
   returnToSession: { leaderName: string | undefined; onReturn: () => void } | null;
-  /** `panel` (a ViewerSharePanel) shows while `open`, off whichever trigger is on screen. */
+  /** `panel` (a ViewerSharePanel) shows while `open`, off whichever trigger is
+   *  on screen; it is told which (`anchor`) so it opens on the right side. */
   share: {
     open: boolean;
     onToggle: () => void;
     onOpenFromMenu: () => void;
     isLeading: boolean;
     leadingGroupName: string | null;
-    panel: ReactNode;
+    panel: (anchor: SharePanelAnchor) => ReactNode;
   } | null;
   metronome: { onPress: () => void; sessionActive: boolean; iconTone: string };
   print: { onPress: () => void; disabled: boolean; busy: boolean };
@@ -273,7 +275,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
     }
   };
 
-  const sharePanel = share?.open ? share.panel : null;
+  const sharePanel = (anchor: SharePanelAnchor) => (share?.open ? share.panel(anchor) : null);
 
   return (
     <div
@@ -310,7 +312,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         {controls.share && shareInPill && (
           <div className="relative" data-share-menu>
             <PillButton c={controls.share} />
-            {sharePanel}
+            {sharePanel('share')}
           </div>
         )}
 
@@ -340,7 +342,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
               <PiDotsThreeVerticalBold className={`text-ink-strong ${TOOLBAR_ICON}`} />
             </button>
           </Tooltip>
-          {layout.overflow.includes('share') && sharePanel}
+          {layout.overflow.includes('share') && sharePanel('menu')}
           {menuOpen && (
             <div
               ref={panelRef}

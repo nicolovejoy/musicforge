@@ -1,7 +1,9 @@
 import { PiBroadcastFill, PiExportBold, PiUserFill, PiXBold } from 'react-icons/pi';
-import { VIEWER_MENU_SURFACE } from '@/utils/viewerToolbarLogic';
+import { VIEWER_MENU_SURFACE, sharePanelPlace, type SharePanelAnchor } from '@/utils/viewerToolbarLogic';
 
 export interface ViewerSharePanelProps {
+  /** What it hangs off; the toolbar passes it (`sharePanelPlace`). */
+  anchor: SharePanelAnchor;
   isLeading: boolean;
   /** The band being led, when leading. */
   leadingGroupName: string | null;
@@ -17,11 +19,12 @@ export interface ViewerSharePanelProps {
  * either way, so a viewer's outside-tap handler keeps it open while in use.
  * Near-opaque (VIEWER_MENU_SURFACE, ruled 2026-10-30): band names must read
  * over the notation. No backdrop-blur: at 95% white there is nothing to blur.
- * Renders only the panel; the caller decides when it shows.
+ * Renders only the panel; the caller decides when it shows and, through
+ * `anchor`, which edge it opens from.
  */
-export function ViewerSharePanel({ isLeading, leadingGroupName, followers, groups, onShare, onStop }: ViewerSharePanelProps) {
+export function ViewerSharePanel({ anchor, isLeading, leadingGroupName, followers, groups, onShare, onStop }: ViewerSharePanelProps) {
   return (
-    <div data-share-panel data-share-menu className={`absolute top-full right-0 mt-1 viewer-floating-ink ${VIEWER_MENU_SURFACE} border-2 border-line-strong rounded-none shadow-xl overflow-hidden min-w-[200px] max-h-[300px] overflow-y-auto`}>
+    <div data-share-panel data-share-menu className={`absolute top-full ${sharePanelPlace(anchor)} mt-1 viewer-floating-ink ${VIEWER_MENU_SURFACE} border-2 border-line-strong rounded-none shadow-xl overflow-hidden min-w-[200px] max-h-[300px] overflow-y-auto`}>
       <div className="px-3 py-2 border-b border-line text-xs text-ink-muted uppercase tracking-wide">
         {isLeading ? 'Groove Sync' : 'Share with Band'}
       </div>

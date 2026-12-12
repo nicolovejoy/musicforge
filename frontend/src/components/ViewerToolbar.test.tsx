@@ -5,6 +5,7 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 import { PiHeadphonesFill } from 'react-icons/pi';
 import { ViewerToolbar, type ViewerToolbarProps } from './ViewerToolbar';
 import { ViewerSharePanel } from './ViewerSharePanel';
+import type { SharePanelAnchor } from '@/utils/viewerToolbarLogic';
 import {
   VIEWER_MENU_SURFACE,
   VIEWER_PILL_BORDER,
@@ -219,10 +220,14 @@ describe('ViewerToolbar', () => {
     expect(screen.getAllByRole('button', { name: 'Chart Options' })).toHaveLength(1);
   });
 
+  const sharePanel = (anchor: SharePanelAnchor) => (
+    <ViewerSharePanel anchor={anchor} isLeading={false} leadingGroupName={null} followers={[]} groups={[{ id: 'g1', name: 'Band' }]} onShare={vi.fn()} onStop={vi.fn()} />
+  );
+
   it('hangs the share panel off ⋯ when Share has folded into it', () => {
     const share = {
       open: true, onToggle: vi.fn(), onOpenFromMenu: vi.fn(), isLeading: false, leadingGroupName: null,
-      panel: <ViewerSharePanel isLeading={false} leadingGroupName={null} followers={[]} groups={[{ id: 'g1', name: 'Band' }]} onShare={vi.fn()} onStop={vi.fn()} />,
+      panel: sharePanel,
     };
     const { unmount } = render(<Harness {...baseProps({ share, layout: layoutOf(['share', 'metronome', 'print']) })} />);
     const trigger = within(pill()).getByRole('button', { name: 'Share with band' });
@@ -234,10 +239,29 @@ describe('ViewerToolbar', () => {
     expect(document.querySelector('[data-overflow-menu] [data-share-panel]')).not.toBeNull();
   });
 
+  // Share is the pill's first button: on a phone a right-anchored panel would
+  // hang off the screen's left edge, so there it opens from Share's left edge.
+  // ⋯ is the pill's right end, so off ⋯ the panel keeps its right anchor.
+  it('opens the share panel from Share\'s left edge below 640px when Share is in the pill, and off ⋯ from the right', () => {
+    const share = {
+      open: true, onToggle: vi.fn(), onOpenFromMenu: vi.fn(), isLeading: false, leadingGroupName: null,
+      panel: sharePanel,
+    };
+    const { unmount } = render(<Harness {...baseProps({ share, layout: layoutOf(['share', 'metronome', 'print']) })} />);
+    const inPill = document.querySelector('[data-share-panel]')!.className.split(/\s+/);
+    expect(inPill).toEqual(expect.arrayContaining(['absolute', 'top-full', 'left-0', 'sm:left-auto', 'sm:right-0']));
+    expect(inPill).not.toContain('right-0');
+    unmount();
+    render(<Harness {...baseProps({ share, layout: layoutOf(['metronome', 'print'], ['share']) })} />);
+    const offMenu = document.querySelector('[data-overflow-menu] [data-share-panel]')!.className.split(/\s+/);
+    expect(offMenu).toEqual(expect.arrayContaining(['absolute', 'top-full', 'right-0']));
+    expect(offMenu.filter((c) => /left/.test(c))).toEqual([]);
+  });
+
   it('hangs no share panel off ⋯ when the layout has Share in neither the pill nor ⋯', () => {
     const share = {
       open: true, onToggle: vi.fn(), onOpenFromMenu: vi.fn(), isLeading: false, leadingGroupName: null,
-      panel: <ViewerSharePanel isLeading={false} leadingGroupName={null} followers={[]} groups={[{ id: 'g1', name: 'Band' }]} onShare={vi.fn()} onStop={vi.fn()} />,
+      panel: sharePanel,
     };
     render(<Harness {...baseProps({ share, layout: layoutOf(['metronome', 'print']) })} />);
     expect(document.querySelector('[data-share-panel]')).toBeNull();
@@ -247,7 +271,7 @@ describe('ViewerToolbar', () => {
 describe('ViewerSharePanel', () => {
   it('lists the groups and shares to the one tapped', () => {
     const onShare = vi.fn();
-    render(<ViewerSharePanel isLeading={false} leadingGroupName={null} followers={[]} groups={[{ id: 'g1', name: 'Nico Solo' }]} onShare={onShare} onStop={vi.fn()} />);
+    render(<ViewerSharePanel anchor="menu" isLeading={false} leadingGroupName={null} followers={[]} groups={[{ id: 'g1', name: 'Nico Solo' }]} onShare={onShare} onStop={vi.fn()} />);
     expect(screen.queryByText('Share with Band')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Nico Solo' }));
     expect(onShare).toHaveBeenCalledWith('g1');
@@ -255,7 +279,7 @@ describe('ViewerSharePanel', () => {
 
   it('while leading, names the band and the followers, and stops', () => {
     const onStop = vi.fn();
-    const { container } = render(<ViewerSharePanel isLeading leadingGroupName="Nico Solo" followers={['Bill', 'Dee']} groups={[]} onShare={vi.fn()} onStop={onStop} />);
+    const { container } = render(<ViewerSharePanel anchor="menu" isLeading leadingGroupName="Nico Solo" followers={['Bill', 'Dee']} groups={[]} onShare={vi.fn()} onStop={onStop} />);
     const root = container.firstElementChild!;
     expect(root.hasAttribute('data-share-panel')).toBe(true);
     expect(root.hasAttribute('data-share-menu')).toBe(true);

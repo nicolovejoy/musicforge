@@ -160,6 +160,25 @@ for (const format of ['standard', 'barstock'] as const) {
   });
 }
 
+// With a band, Share is the pill's first button at 390; its Groove Sync panel
+// opens from Share's left edge there, so it stays on screen (a right-anchored
+// 200px panel would start near x −88).
+test('barstock at 390 with a band: the share panel off the pill\'s Share stays inside the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('e2e-groups', JSON.stringify([{ id: 'g1', name: 'Friday Band' }])));
+  const toolbar = await openChart(page, 'barstock', {});
+  const share = toolbar.getByTestId('barstock-toolbar-pill').getByRole('button', { name: 'Share with band', exact: true });
+  await expect(share).toHaveCount(1);
+  // The toolbar auto-hides and ignores real clicks when faded; dispatch it.
+  await share.dispatchEvent('click');
+  const panel = page.locator('[data-share-panel]');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Friday Band' })).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+});
+
 // #660: with a panel docked the toolbar's budget is the chart region, not the
 // window. A 1024×768 iPad in landscape splits (≥1000px) and leaves the chart
 // 604px — the tightest region the split allows — so a crowded row at a 20px
