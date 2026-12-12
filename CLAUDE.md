@@ -42,7 +42,7 @@ The current state lives in the private repo `nicolovejoy/musicforge-ops`, as `~/
 
 All under `docs/`: designs in `superpowers/specs/`, plans in `superpowers/plans/`, one line per deleted file in `archive.md`. Start with `roadmap.md`, `decisions.md` (one line per decision), `architecture.md` and `data-model.md`.
 
-<!-- SHARED-CONVENTIONS:BEGIN v=633863b706bb — auto-managed, do not edit here; source: prompt-lab/workflow/claude-md-shared.md (edit + re-sync) -->
+<!-- SHARED-CONVENTIONS:BEGIN v=ca40cc916ccf — auto-managed, do not edit here; source: prompt-lab/workflow/claude-md-shared.md (edit + re-sync) -->
 ## Shared conventions
 
 <!-- These are Nico's cross-repo output rules. They're materialized into each repo's
@@ -53,7 +53,7 @@ Reasons and incidents: `prompt-lab/docs/shared-conventions-detail.md`.
 
 - **Bare URLs.** Print the full `https://…` or `http://localhost:…` URL. Never a page name alone, never a markdown `[label](url)` link.
 
-- **Number multiple questions** (1., 2., 3.). A single question needs no number.
+- **Number multiple questions** (1., 2., 3.). A single question needs no number. Ask no more than 3 to 5 at a time when they are complicated.
 
 - **Never ask Nico to recall a past event.** Look it up (history DB, git, logs), then propose something concrete. This overrides the brainstorming skill's "walk me through the last time" questions.
 
