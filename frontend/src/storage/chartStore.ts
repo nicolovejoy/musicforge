@@ -109,15 +109,10 @@ export class DuplicateCollectionError extends Error {
 export function newCollectionEntries(
   input: CollectionSaveInput, charts: readonly StoredChart[], collections: readonly StoredCollection[],
 ): Pick<StoredCollection, 'entries' | 'nextEntry'> {
-  const slug = input.publisherSlug;
-  const minting = !!slug && isCanonicalChartId(`${slug}/x`);
-  const taken = new Set<string>(input.takenChartIds);
-  for (const c of charts) if (c.chartId) taken.add(c.chartId);
-  for (const col of collections) for (const e of col.entries) if (e.chartId) taken.add(e.chartId);
+  const mint = chartIdMinter(input, charts, collections);
   const { ids, nextEntry } = entryIds(1, input.entries.length);
   const entries = input.entries.map((e, i): CollectionEntry => {
-    const chartId = minting ? mintChartId(slug!, e.title, taken) : undefined;
-    if (chartId) taken.add(chartId);
+    const chartId = mint(e.title);
     return {
       id: ids[i], title: e.title.trim(), first: e.first, last: e.last, // trimmed, as parseContents reads it back
       ...(chartId ? { chartId } : {}),
