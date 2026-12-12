@@ -18,7 +18,7 @@ import pdfDetailsCopy from '@/content/pdfDetails.json';
 import versionsCopy from '@/content/songVersions.json';
 import manySongsPdfCopy from '@/content/manySongsPdf.json';
 import { KeyChipButton } from './KeyChipButton';
-import { pdfToolbarLayout, type PdfToolbarItem, TOOLBAR_BUTTON, TOOLBAR_ICON, VIEWER_CHROME_BACKDROP, VIEWER_MENU_SURFACE, VIEWER_PILL_BORDER, VIEWER_PILL_SURFACE, viewerNoteBadgePlace } from '@/utils/viewerToolbarLogic';
+import { pdfToolbarLayout, type PdfToolbarItem, TOOLBAR_BUTTON, TOOLBAR_ICON, VIEWER_CHROME_BACKDROP, VIEWER_MENU_SURFACE, VIEWER_PILL_BORDER, VIEWER_PILL_SURFACE } from '@/utils/viewerToolbarLogic';
 import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useViewportWidth';
 import { keyChipParts, keyChipTooltip } from '@/utils/keyChipLogic';
 import type { PdfMetadata, SetlistNavigation } from '@/types/app';
@@ -300,9 +300,6 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
   const rootFontPx = useRootFontPx();
-  // The song note badge shows its text (not its icon): on a phone it then
-  // sits below the toolbar pill (viewerNoteBadgePlace).
-  const [noteBadgeOpen, setNoteBadgeOpen] = useState(false);
   // #290: the BAND note on this song's setlist item, when the song was opened
   // from a setlist. Subscribed here rather than inside the panel so the toolbar
   // icon and the editor share one listener on the setlist document.
@@ -1404,10 +1401,10 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
           Top-LEFT, chosen when the toolbar sat top-right at 4.5rem so the
           two could not collide. Since the pill moved up to 24px (2026-12-08,
-          round 2) an open badge (up to 340px) on a phone would lie under the
-          pill and Close, so under 640px, while its text shows, it sits below
-          them at the join badge's 100px slot (viewerNoteBadgePlace, shared
-          with BarStock); its icon stays top left. Below the toolbar's z-[70]
+          round 2) they DO collide at phone width while the badge is expanded:
+          at 390px the expanded badge (16 to 356 by 16 to 88) lies under the
+          pill (48 to 304 by 24 to 92) and the Close button. Awaits a ruling;
+          the badge is not moved yet. Below the toolbar's z-[70]
           so an open note panel or menu covers it rather than the reverse, and
           it sits outside the toolbar's opacity wrapper because being visible
           while the chrome is hidden is the entire point.
@@ -1415,9 +1412,11 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
           `ground="light"` — a PDF page is white sheet music in every theme. */}
       {metadata && (
         <div
-          data-testid="pdf-note-badge"
           className="absolute z-[60] print:hidden"
-          style={viewerNoteBadgePlace({ viewportWidth, open: noteBadgeOpen })}
+          style={{
+            left: '1rem',
+            top: 'calc(env(safe-area-inset-top, 0px) + 1rem)',
+          }}
         >
           <SongNoteBadge
             band={gigNote.target ? gigNote.note : null}
@@ -1432,7 +1431,6 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
             suppressed={showNotePanel}
             warned={noteWarning}
             ground="light"
-            onOpenChange={setNoteBadgeOpen}
             // The badge stops its own taps from reaching the window-level
             // interaction listeners above — see its `stopTap` comment — so a
             // twiddle tap does not slide the toolbar in over the music.

@@ -78,7 +78,7 @@ import { resolvePageTextStep } from '@/lib/songbookTextStep';
 import { capturesArrowKeys } from '@/utils/textEntry';
 import { hasCommandModifier } from '@/utils/keyModifiers';
 import { showReturnToSession } from '@/utils/grooveSyncReturnLogic';
-import { closeTapAction, viewerChromeLayout, viewerNoteBadgePlace } from '@/utils/viewerToolbarLogic';
+import { closeTapAction, viewerChromeLayout, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
 import { ViewerToolbar } from './ViewerToolbar';
 import { ViewerSharePanel } from './ViewerSharePanel';
 
@@ -234,9 +234,6 @@ export function BarstockViewer({
   const [page, setPage] = useState(0);
   // #710: the gap under the centred page, from BarstockPagedBody; picks the floating control's ink.
   const [pagedLetterbox, setPagedLetterbox] = useState(0);
-  // The song note badge shows its text (not its icon): on a phone it then
-  // sits below the toolbar pill (viewerNoteBadgePlace).
-  const [noteBadgeOpen, setNoteBadgeOpen] = useState(false);
   const [numPages, setNumPages] = useState(1);
   // Session 2. The armed start is a tap while idle; null means
   // the top. Reset with the page on a song change.
@@ -1201,16 +1198,15 @@ export function BarstockViewer({
 
       {/* Song note badge (#288/#290): says what the setlist note is, then
           collapses to a quiet icon on its own. Read-only. Top left, where the
-          PDF viewer has it; on a phone, while its text shows, below the pill
-          and Close (viewerNoteBadgePlace), so the two never cover each other.
-          It stops and keeps every tap it gets, so it still sits one layer
-          under the toolbar (z-20 under z-30, as the PDF viewer's z-[60] under
-          z-[70]): where they meet, the toolbar takes the tap. A hidden toolbar
-          is pointer-events-none, so the badge then takes it. */}
+          PDF viewer has it. On a phone the open badge (up to 340px) reaches
+          under the pill and Close, and it stops and keeps every tap it gets,
+          so it sits one layer under the toolbar (z-20 under z-30, as the PDF
+          viewer's z-[60] under z-[70]): there the toolbar takes the tap. A
+          hidden toolbar is pointer-events-none, so the badge then takes it. */}
       <div
         data-testid="barstock-note-badge"
         className="absolute z-20 print:hidden"
-        style={viewerNoteBadgePlace({ viewportWidth, open: noteBadgeOpen })}
+        style={VIEWER_NOTE_BADGE_PLACE}
       >
         <SongNoteBadge
           band={gigNote.target ? gigNote.note : null}
@@ -1226,7 +1222,6 @@ export function BarstockViewer({
           warned={setlistNote.warning}
           // `ground="dark"` — the chart renders on bg-deep.
           ground="dark"
-          onOpenChange={setNoteBadgeOpen}
         />
       </div>
 

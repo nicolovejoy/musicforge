@@ -51,11 +51,7 @@ export function joinBadgeAriaLabel(state: Exclude<JoinBadgeState, null>): string
  *  shared ViewerToolbar); the badge starts 8px under it, at 100px (6.25rem).
  *  The old `top-2` ended above a pill at 4.5rem, which no longer exists. The PDF viewer's
  *  key capsule (KeyChangeCapsule) takes the same slot,
- *  VIEWER_BELOW_PILL_TOP_CLASS, so the two still share one place, and an open
- *  song note on a phone takes it too (viewerNoteBadgePlace, as inline style,
- *  from VIEWER_BELOW_PILL_TOP_REM). Tailwind needs the literal class, so the
- *  class repeats the number by hand; joinBadgeLogic.test.ts asserts they agree. */
-export const VIEWER_BELOW_PILL_TOP_REM = 6.25;
+ *  VIEWER_BELOW_PILL_TOP_CLASS, so the two still share one place. */
 export const VIEWER_BELOW_PILL_TOP_CLASS = 'top-[6.25rem]';
 
 export function joinBadgeTopClass(inViewer: boolean): string {

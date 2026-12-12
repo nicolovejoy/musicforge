@@ -36,7 +36,7 @@
  * clears WCAG AA against each; `songNoteBadgeContrast.test.ts` measures the
  * rendered selection so a future token sweep cannot silently dim this.
  */
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PiArrowLineLeftBold, PiCaretDownBold, PiCaretRightBold, PiNoteFill } from 'react-icons/pi';
 import { NoteWarningMark } from './NoteWarningMark';
 import {
@@ -103,13 +103,6 @@ interface SongNoteBadgeProps {
    * NOT a theme concern — the PDF page is white in every theme.
    */
   ground: 'light' | 'dark';
-  /**
-   * Told whether the badge is showing its text (clamped or expanded) rather
-   * than its icon or nothing. The viewers place the box from it
-   * (`viewerNoteBadgePlace`): on a phone an open note sits below the toolbar
-   * pill. Called before paint, so the badge never draws a frame in the old place.
-   */
-  onOpenChange?: (open: boolean) => void;
 }
 
 export function SongNoteBadge({
@@ -120,7 +113,6 @@ export function SongNoteBadge({
   suppressed = false,
   warned = false,
   ground,
-  onOpenChange,
 }: SongNoteBadgeProps) {
   const content = badgeContent(band, mine);
   const sections = badgeSections(content);
@@ -168,11 +160,6 @@ export function SongNoteBadge({
     // is the design: `reduceBadge` is the one thing that decides whether an
     // elapsed clock still means anything.
   }, [clockKey, suppressed]);
-
-  const open = !suppressed && !isBadgeContentEmpty(content) && showsNoteText(state);
-  useLayoutEffect(() => {
-    onOpenChange?.(open);
-  }, [open, onOpenChange]);
 
   if (suppressed || isBadgeContentEmpty(content)) return null;
 
