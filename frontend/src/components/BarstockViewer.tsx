@@ -1080,9 +1080,9 @@ export function BarstockViewer({
       // viewer needs an inner region for that reason).
       style={split ? { right: panelWidth } : undefined}
     >
-      {/* The title, for assistive tech only: the chrome draws none (the
-          shared pill has no top-left cluster, ruled 2026-12-08 round 2). */}
-      <h1 className="sr-only">{songTitle}</h1>
+      {/* No title in the chrome (the shared pill has no top-left cluster,
+          ruled 2026-12-08 round 2): the page's own header (songbookLayout's
+          SongbookHeader) is the one h1, in the paged view and the chords view. */}
 
       {/* The toolbar (ViewerToolbar, shared with the PDF viewer): the setlist
           count, the pill and Close, floating top right over the page. Hidden
