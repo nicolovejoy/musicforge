@@ -132,8 +132,10 @@
   /* The paged BarStock sheet's own small print: the "Forged on MusicForge"
      footer and the header's "·" separators (printLayouts.css). The sheet is
      near-white (#FFFDF9) in every appearance and in print, so this one is
-     the same in every block. 5.76:1 on the sheet, 4.65:1 under the viewer
-     toolbar's black/25 wash. Was #8A8375 (3.70:1) and #B8AC8E (2.22:1). */
+     the same in every block. 5.76:1 on the sheet, 4.65:1 under the floating
+     chrome's black/25 wash (the setlist note panel, which on a phone is a
+     bottom sheet over the page's foot; the toolbar pill no longer wears it).
+     Was #8A8375 (3.70:1) and #B8AC8E (2.22:1). */
   --mf-chart-meta: #6B6457;
 
   /* No shadows. Hairline rules are the only separator. */
@@ -279,8 +281,8 @@
    7.18 (4.63 even under a row's hover:bg-black/20), danger 5.45,
    accent/live 5.54, border-strong 4.02, focus 9.61.
    Only for chrome whose chart beneath is known-white: the PDF sheet, and
-   the paged Barstock sheet (#FFFDF9) under its toolbar, page pill and
-   ⋯ / share panels. Dark ink over the Barstock viewer's studio ground
+   the paged Barstock sheet (#FFFDF9) under its toolbar's setlist count, page
+   pill and ⋯ / share panels (the toolbar pill itself takes .viewer-pill-ink). Dark ink over the Barstock viewer's studio ground
    (#14110E) is ~1:1, so chrome that sits in that letterbox takes
    .viewer-floating-ink-light below.
    #626 round 3: muted/dim/faint stay collapsed to one tone; hierarchy on
@@ -333,9 +335,10 @@
 }
 
 /* Light ink for floating chrome whose ground is dark: the paged Barstock
-   viewer's toolbar and page pill when they sit in the dark letterbox above
-   or below a portrait page shorter than the body (black/25 wash over the
-   studio ground #14110E, where every tier clears 13:1; the viewer picks the
+   viewer's toolbar setlist count (a plain label) and page pill when they sit
+   in the dark letterbox above or below a portrait page shorter than the body
+   (the studio ground #14110E, bare under the count, under black/25 for the
+   page pill, where every tier clears 13:1; the viewer picks the
    ink from the letterbox, `pagedChromeGround` in barstockPagedLogic.ts,
    because no single ink reads on both that ground and the sheet), the
    metronome's floating control on that same ground, and its viewer panel, which floats
@@ -360,7 +363,7 @@
 
 /* A foreground halo for floating labels whose text can straddle two grounds
    (readability sweep, 2026-10-29, fix round 1): the paged BarStock toolbar's
-   labels and its page pill. Their ink follows the letterbox under the text's
+   setlist count and its page pill. Their ink follows the letterbox under the text's
    midline (pagedChromeGround), but at an in-between letterbox (about 25-55px
    for the toolbar, 14-30px for the pill; iPad Safari portrait leaves ~20px)
    part of each glyph sits on the other ground. A 1px shadow in the OPPOSITE

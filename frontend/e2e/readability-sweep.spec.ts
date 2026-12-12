@@ -7,6 +7,7 @@ import { showViewerToolbar } from './viewerChrome.js';
 import {
   ALL_OF_ME_CHANGES,
   EVERY_MORNING_SONG,
+  EVERY_MORNING_TITLE,
   WAYFARING_STRANGER,
   WAYFARING_STRANGER_TITLE,
 } from './fixtures/barstockSongs';
@@ -101,11 +102,27 @@ async function openBarstockViewer(page: Page) {
   await expect(page.locator('.sbv-page').first()).toBeVisible({ timeout: 30_000 });
 }
 
+/** Every Morning from the hermetic setlist (between two other rows, so "2/3"). */
+async function openBarstockInSetlist(page: Page) {
+  await page.goto('/setlist/e2e-setlist-note');
+  await page.getByText(EVERY_MORNING_TITLE, { exact: true }).first().click();
+  await expect(page.locator('.sbv-page').first()).toBeVisible({ timeout: 30_000 });
+}
+
 /** Wait out entrance fades and slides (a capsule, a modal), so the sampled
  *  opacity is the resting one. Infinite animations (spinners) are ignored. */
 async function settle(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) =>
     a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+}
+
+/** Open the BarStock viewer and wait out the toolbar's own fade, so nothing of
+ *  the chrome lies over the sheet: the pair of a toolbar-showing surface. */
+async function withToolbarHidden(page: Page, openViewer: (page: Page) => Promise<void>) {
+  await openViewer(page);
+  await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/\bopacity-0\b/, { timeout: 10_000 });
+  await settle(page);
+  await expect.poll(() => page.locator('[data-viewer-toolbar]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
 }
 
 interface Surface {
@@ -116,11 +133,69 @@ interface Surface {
   expects: string[];
   drafts?: boolean;
   viewport?: { width: number; height: number };
+  /**
+   * A BarStock surface measured with the toolbar showing. 'head': some sheet
+   * text lies under the pill or Close, and all of it is in the page head
+   * (measured); 'none': no sheet text lies under them. Either way the sheet
+   * text under them is exempt, and a paired toolbar-hidden surface at the
+   * same viewport holds all of it to AA.
+   */
+  underChrome?: 'head' | 'none';
+}
+
+type SheetTextUnderChrome = { text: string; where: string; inHead: boolean; box: { left: number; top: number; right: number; bottom: number } };
+
+/**
+ * Runs in the page: every text of the BarStock sheet (`.sbv-page`) whose
+ * first line's box intersects the box of the toolbar pill or of Close, read
+ * from the live layout. Text runs and `where` are formed as the sampler forms
+ * them (readability.js), so a sample can be matched to its node. Chrome text
+ * is never inside the sheet, so it is never listed.
+ */
+function sheetTextUnderChrome(): SheetTextUnderChrome[] {
+  const pill = document.querySelector('[data-testid="barstock-toolbar-pill"]');
+  const close = document.querySelector('[data-viewer-close]');
+  const sheet = document.querySelector('.sbv-page');
+  if (!pill || !close || !sheet) throw new Error('sheetTextUnderChrome: no pill, Close or sheet');
+  const chrome = [pill.getBoundingClientRect(), close.getBoundingClientRect()];
+  const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const describe = (el: Element) => {
+    const testId = el.getAttribute('data-testid');
+    const cls = typeof el.className === 'string' ? el.className.trim().replace(/\s+/g, '.') : '';
+    return `${el.tagName.toLowerCase()}${testId ? `[data-testid=${testId}]` : ''}${cls ? `.${cls}` : ''}`.slice(0, 160);
+  };
+  const out: SheetTextUnderChrome[] = [];
+  const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    let last: Node = node;
+    while (last.nextSibling?.nodeType === Node.TEXT_NODE) last = last.nextSibling;
+    const first = node;
+    let raw = '';
+    for (let t: Node | null = first; t; t = t.nextSibling) { raw += t.textContent ?? ''; if (t === last) break; }
+    walker.currentNode = last;
+    node = last;
+    const text = raw.trim();
+    let host = first.parentElement;
+    while (host && getComputedStyle(host).display === 'contents') host = host.parentElement;
+    if (!text || !host) continue;
+    range.setStartBefore(first);
+    range.setEndAfter(last);
+    const line = Array.from(range.getClientRects()).find((r) => r.width > 0 && r.height > 0);
+    if (!line || !chrome.some((c) => hit(line, c))) continue;
+    out.push({ text, where: describe(host), inHead: !!host.closest('.sb-head'), box: { left: line.left, top: line.top, right: line.right, bottom: line.bottom } });
+  }
+  return out;
 }
 
 const main = (page: Page) => page.locator('main');
 
-const viewerSurfaces = (kind: 'PDF' | 'BarStock', openViewer: (page: Page) => Promise<void>, expects: string[]): Surface[] => [
+const viewerSurfaces = (
+  kind: 'PDF' | 'BarStock',
+  openViewer: (page: Page) => Promise<void>,
+  expects: string[],
+  underChrome?: Surface['underChrome'],
+): Surface[] => [
   {
     name: `${kind} viewer`,
     open: async (page) => {
@@ -129,6 +204,7 @@ const viewerSurfaces = (kind: 'PDF' | 'BarStock', openViewer: (page: Page) => Pr
     },
     scope: (page) => page.locator('body'),
     expects,
+    ...(underChrome ? { underChrome } : {}),
   },
   {
     name: `${kind} viewer: Chart Options`,
@@ -303,13 +379,53 @@ const SURFACES: Surface[] = [
     expects: ['Song not found', 'Go to the catalog'],
   },
   ...viewerSurfaces('PDF', openPdfViewer, ['(1 page)']),
-  ...viewerSurfaces('BarStock', openBarstockViewer, [WAYFARING_STRANGER_TITLE, '(1 page)']),
+  // The BarStock toolbar is the shared pill (white at 72%, ember ink, no
+  // title of its own): the only text it paints is the key chip's "Am", so the
+  // sweep must sample "A" and "m". The title is the page head's.
+  ...viewerSurfaces('BarStock', openBarstockViewer, [WAYFARING_STRANGER_TITLE, '(1 page)', 'A', 'm'], 'none'),
+  {
+    // A phone: the pill and Close at the top right, the title the page
+    // head's (there is no title in the chrome), no count at this width.
+    name: 'BarStock viewer at 390',
+    viewport: { width: 390, height: 844 },
+    open: async (page) => {
+      await openBarstockViewer(page);
+      await wakeToolbar(page);
+    },
+    scope: (page) => page.locator('body'),
+    expects: [WAYFARING_STRANGER_TITLE, 'A', 'm'],
+    underChrome: 'head',
+  },
+  {
+    // The pair of the case above: the toolbar faded, every sheet text,
+    // the title and the key/tempo line included, at AA.
+    name: 'BarStock viewer at 390, toolbar hidden',
+    viewport: { width: 390, height: 844 },
+    open: (page) => withToolbarHidden(page, openBarstockViewer),
+    scope: (page) => page.locator('body'),
+    expects: [WAYFARING_STRANGER_TITLE, 'Key of Am', '♩ = 84', '4/4'],
+  },
+  {
+    // A tablet in a setlist: the count "2/3" left of the pill, its ink
+    // following the ground under the pill's midline. The pill's icons are not
+    // text; the test after this list measures them.
+    name: 'BarStock viewer in a setlist at 820×1180',
+    viewport: { width: 820, height: 1180 },
+    open: async (page) => {
+      await openBarstockInSetlist(page);
+      await wakeToolbar(page);
+    },
+    scope: (page) => page.locator('body'),
+    expects: [EVERY_MORNING_TITLE, '2/3'],
+    underChrome: 'none',
+  },
   {
     // The other ground. At 834×1194 the portrait page leaves a 57px letterbox
-    // above and below it, so the toolbar's text and the page pill sit on the
-    // dark studio ground; at 826×1110 (the prod smoke's window) the letterbox
-    // is 20px and both sit over the sheet. The ink follows the ground
-    // (pagedChromeGround, barstockPagedLogic.ts), so both sizes are swept.
+    // above and below it; at 826×1110 (the prod smoke's window) the letterbox
+    // is 20px. The count's ink follows the ground under the pill's midline,
+    // 3.625rem (58px) below the body's top (pagedToolbarGround,
+    // barstockPagedLogic.ts), so the sheet in both of these; both sizes are
+    // swept.
     name: 'BarStock viewer, sheet under the chrome',
     viewport: { width: 826, height: 1110 },
     open: async (page) => {
@@ -318,14 +434,23 @@ const SURFACES: Surface[] = [
     },
     scope: (page) => page.locator('body'),
     expects: [WAYFARING_STRANGER_TITLE, '(1 page)', 'Forged on MusicForge'],
+    underChrome: 'head',
+  },
+  {
+    name: 'BarStock viewer, sheet under the chrome, toolbar hidden',
+    viewport: { width: 826, height: 1110 },
+    open: (page) => withToolbarHidden(page, openBarstockViewer),
+    scope: (page) => page.locator('body'),
+    expects: [WAYFARING_STRANGER_TITLE, 'Key of Am', '♩ = 84', '(1 page)'],
   },
   {
     // An in-between letterbox: at 834×1150 it is about 35px, so the sheet's
-    // top edge cuts through the toolbar's text line (32-48px). The ink follows
-    // the midline (the sheet here); the glyphs' tops sit on the dark band,
-    // which the 1px halo (theme.css .viewer-floating-halo) covers. The sampler
-    // does not model text-shadow, so this case asserts the labels are sampled
-    // and read at their midline; viewerFloatingHalo.test.ts pins the halo.
+    // top edge cuts through the pill (24-92px). The count's ink follows the
+    // pill's midline (58px, the sheet here); its 1px halo (theme.css
+    // .viewer-floating-halo) covers any edge. The pill carries one ink on
+    // every ground. The sampler does not model text-shadow, so this case
+    // asserts the labels are sampled and read at their midline;
+    // viewerFloatingHalo.test.ts pins the halo.
     name: 'BarStock viewer, letterbox through the toolbar text',
     viewport: { width: 834, height: 1150 },
     open: async (page) => {
@@ -334,6 +459,14 @@ const SURFACES: Surface[] = [
     },
     scope: (page) => page.locator('body'),
     expects: [WAYFARING_STRANGER_TITLE, '2/4', 'A', 'm', '(1 page)'],
+    underChrome: 'head',
+  },
+  {
+    name: 'BarStock viewer, letterbox through the toolbar text, toolbar hidden',
+    viewport: { width: 834, height: 1150 },
+    open: (page) => withToolbarHidden(page, openBarstockViewer),
+    scope: (page) => page.locator('body'),
+    expects: [WAYFARING_STRANGER_TITLE, 'Key of Am', '♩ = 84', '(1 page)'],
   },
 ];
 
@@ -390,6 +523,84 @@ test.describe('sampler maths', () => {
   });
 });
 
+/**
+ * The BarStock pill's icons are not text, so the sampler skips them: measured
+ * here against what is really under each one (the button's own fill, the
+ * pill's white at 72%, the first painted ground beneath), as non-text
+ * contrast (WCAG 1.4.11, 3:1). The count is text and must clear AA (4.5:1).
+ * Both grounds: at 826×1110 the letterbox is 20px, so the sheet is under the
+ * pill's midline; at 820×1400 the letterbox is taller than the pill, so the
+ * studio ground is. 820×1180, the iPad the brief names, has a letterbox just
+ * over the 58px midline: the studio ground there too.
+ */
+for (const appearance of ['light', 'dark'] as const) {
+  const mode = appearance === 'light' ? 'Paper' : 'Studio';
+  for (const [viewport, ground] of [
+    [{ width: 826, height: 1110 }, 'sheet'],
+    [{ width: 820, height: 1180 }, 'studio ground'],
+    [{ width: 820, height: 1400 }, 'studio ground'],
+  ] as const) {
+    test(`BarStock pill icons and the count over the ${ground} (${viewport.width}×${viewport.height}, in a setlist) under ${mode}`, async ({ page }, info) => {
+      await page.setViewportSize(viewport);
+      await installMocks(page, appearance);
+      await openBarstockInSetlist(page);
+      await wakeToolbar(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', appearance);
+      await settle(page);
+      const measured = await page.getByTestId('barstock-toolbar').evaluate((bar) => {
+        const pill = bar.querySelector('[data-testid="barstock-toolbar-pill"]') as HTMLElement;
+        const painted = (el: Element) => !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(el).backgroundColor);
+        const groundAt = (x: number, y: number) => {
+          const under = document.elementsFromPoint(x, y).find((el) => !bar.contains(el) && painted(el));
+          return {
+            color: under ? getComputedStyle(under).backgroundColor : 'none',
+            is: under ? (under.classList.contains('sb-sheet') ? 'sheet' : `${under.tagName.toLowerCase()}[${under.getAttribute('data-testid') ?? ''}]`) : 'none',
+          };
+        };
+        const icons = [...pill.querySelectorAll('button')].filter((b) => !b.closest('[data-overflow-menu] > div')).map((button) => {
+          const svg = button.querySelector('svg');
+          const r = (svg ?? button).getBoundingClientRect();
+          return {
+            name: button.getAttribute('aria-label') ?? '',
+            hasIcon: !!svg,
+            ink: svg ? getComputedStyle(svg).color : getComputedStyle(button).color,
+            fill: getComputedStyle(button).backgroundColor,
+            ground: groundAt(r.left + r.width / 2, r.top + r.height / 2),
+          };
+        });
+        const countEl = bar.querySelector('[data-testid="barstock-toolbar-count"]') as HTMLElement | null;
+        const cr = countEl?.getBoundingClientRect();
+        return {
+          pill: getComputedStyle(pill).backgroundColor,
+          icons,
+          count: countEl && cr ? { text: countEl.textContent, ink: getComputedStyle(countEl).color, ground: groundAt(cr.left + cr.width / 2, cr.top + cr.height / 2) } : null,
+        };
+      });
+      const { composite, contrastRatio, parseColor } = contrast;
+      const lines: string[] = [];
+      const failures: string[] = [];
+      const iconsWithSvg = measured.icons.filter((i) => i.hasIcon);
+      expect(iconsWithSvg.map((i) => i.name)).toEqual(expect.arrayContaining(['Metronome', 'Print', 'More options']));
+      for (const icon of iconsWithSvg) {
+        expect(icon.ground.is, `${icon.name}: ground under the icon`).toBe(ground === 'sheet' ? 'sheet' : 'div[barstock-viewer-root]');
+        const surface = composite(parseColor(icon.fill)!, composite(parseColor(measured.pill)!, parseColor(icon.ground.color)!));
+        const ratio = contrastRatio(parseColor(icon.ink)!, surface);
+        lines.push(`${icon.name}: ${ratio.toFixed(2)}:1 (ink ${icon.ink} on ${icon.ground.is})`);
+        if (ratio < 3) failures.push(lines[lines.length - 1]);
+      }
+      expect(measured.count, 'the count is drawn at 820').not.toBeNull();
+      const count = measured.count!;
+      expect(count.text).toBe('2/3');
+      const countRatio = contrastRatio(parseColor(count.ink)!, parseColor(count.ground.color)!);
+      lines.push(`count "${count.text}": ${countRatio.toFixed(2)}:1 (ink ${count.ink} on ${count.ground.is})`);
+      if (countRatio < 4.5) failures.push(lines[lines.length - 1]);
+      console.log(`[pill ${ground} ${mode}] ${lines.join('; ')}`);
+      info.annotations.push({ type: 'ratios', description: lines.join('; ') });
+      expect(failures).toEqual([]);
+    });
+  }
+}
+
 for (const appearance of ['light', 'dark'] as const) {
   const mode = appearance === 'light' ? 'Paper' : 'Studio';
   for (const surface of SURFACES) {
@@ -401,17 +612,71 @@ for (const appearance of ['light', 'dark'] as const) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', appearance);
       await settle(page);
 
+      // A surface that exempts text under the chrome is only meaningful with
+      // the toolbar showing: one that auto-hid before sampling fails here, for
+      // that reason, not later as a missing exemption.
+      if (surface.underChrome) {
+        await expect(page.locator('[data-viewer-toolbar]'), 'the toolbar shows while the sheet is sampled').toHaveClass(/\bopacity-100\b/);
+      }
       const { samples, error } = await surface.scope(page).evaluate(sampleReadability);
       if (error) throw new Error(error);
+
+      // Translucent chrome over the chart is ruled (docs/decisions.md
+      // 2026-09-18, 2026-12-07, 2026-12-08 round 2): the pill's white tint
+      // washes the sheet text under it while the toolbar shows. Only that
+      // sheet text, found from the live boxes, is exempt here; the paired
+      // toolbar-hidden surface at the same viewport holds it to AA.
+      let exempt = new Set<number>();
+      if (surface.underChrome) {
+        await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/\bopacity-100\b/);
+        const under = await page.evaluate(sheetTextUnderChrome);
+        const overlap = (a: SheetTextUnderChrome['box'], b: SheetTextUnderChrome['box']) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        // Only the page head (title, key/tempo line) may be exempted. Other
+        // sheet text under the chrome is pinned below ('head' surfaces).
+        const headUnder = under.filter((n) => n.inHead);
+        exempt = new Set(samples.flatMap((s, i) =>
+          headUnder.some((n) => n.text === s.text && n.where === s.where && overlap(n.box, s.box)) ? [i] : []));
+        const listed = under.map((n) => `${JSON.stringify(n.text)} in ${n.where}${n.inHead ? '' : ' (not the page head: judged)'}`);
+        info.annotations.push({ type: 'sheet text under the pill or Close', description: listed.join('; ') || 'none' });
+        console.log(`[under chrome] ${surface.name} (${mode}): ${listed.join('; ') || 'none'}`);
+        if (surface.underChrome === 'none') {
+          expect(listed, `${surface.name}: no sheet text lies under the pill or Close`).toEqual([]);
+        } else {
+          expect(exempt.size, `${surface.name}: the page head lies under the pill or Close (measured)`).toBeGreaterThan(0);
+          // Outside the page head only a section label may meet the chrome.
+          // The sampler judges a text at its line's centre and skips it under
+          // the opaque Close, so a chord row or lyric partly under the pill
+          // could slip past it: any such box fails here outright.
+          const SECTION_LABEL = /^div\.sb-slug\b/;
+          const notHead = under.filter((n) => !n.inHead);
+          const box = (b: SheetTextUnderChrome['box']) => `[${Math.round(b.left)},${Math.round(b.top)} – ${Math.round(b.right)},${Math.round(b.bottom)}]`;
+          expect(
+            notHead.filter((n) => !SECTION_LABEL.test(n.where)).map((n) => `${JSON.stringify(n.text)} in ${n.where} at ${box(n.box)}`),
+            `${surface.name}: no chord row, lyric or other sheet text meets the pill or Close`,
+          ).toEqual([]);
+          // And each section label there is judged (it is not exempt).
+          expect(
+            notHead.filter((n) => !samples.some((s) => s.text === n.text && s.where === n.where && overlap(n.box, s.box)))
+              .map((n) => `${JSON.stringify(n.text)} in ${n.where} at ${box(n.box)}`),
+            `${surface.name}: every section label under the chrome is sampled and judged`,
+          ).toEqual([]);
+        }
+      }
+
       const results = samples.map((sample) => judgeSample(sample, contrast));
       // What was measured, for the report and for whoever fixes a failure.
       writeFileSync(info.outputPath('samples.json'), JSON.stringify(results.map((r, i) =>
-        ({ ...r, layers: samples[i].layers, overlays: samples[i].overlays })), null, 1));
+        ({ ...r, ...(exempt.has(i) ? { exemptUnderChrome: true } : {}), layers: samples[i].layers, overlays: samples[i].overlays })), null, 1));
       await page.screenshot({ path: info.outputPath('surface.png') });
       expect(results.map((r) => r.text)).toEqual(expect.arrayContaining(surface.expects));
       expect(results.length).toBeGreaterThanOrEqual(3);
+      if (exempt.size) {
+        const shown = [...exempt].map((i) => `${JSON.stringify(results[i].text)} ${floor2(results[i].ratio).toFixed(2)}:1`);
+        console.log(`[exempt] ${surface.name} (${mode}): ${shown.join('; ')}`);
+      }
 
-      const failures = results.filter((r) => r.ratio < r.floor).map((r) =>
+      const failures = results.filter((r, i) => !exempt.has(i) && r.ratio < r.floor).map((r) =>
         `${JSON.stringify(r.text)} ${floor2(r.ratio).toFixed(2)}:1 (needs ${r.floor}): ink ${r.ink} on ${r.under}, text in ${r.where}`);
       expect([...new Set(failures)], `texts under AA on ${surface.name} (${mode})`).toEqual([]);
     });

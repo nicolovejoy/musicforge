@@ -130,10 +130,16 @@ async function pageCount(page: Page): Promise<number> {
   return Number(m[1]);
 }
 
+/** Chart Options' own surface. The viewer's Close is also named "Close" and
+ *  is always in the toolbar, so Chart Options' Close is found inside it. */
+const chartOptionsFrame = (page: Page) => page.locator('[data-chart-options-frame]');
+const chartOptionsClose = (page: Page) =>
+  chartOptionsFrame(page).getByRole('button', { name: 'Close', exact: true });
+
 /** Toolbar may be auto-hidden and ignore real clicks; dispatch the click. */
 async function openChartOptions(page: Page) {
   await page.getByRole('button', { name: 'Chart Options', exact: true }).dispatchEvent('click');
-  await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  await expect(chartOptionsClose(page)).toBeVisible();
 }
 
 const sbvScale = (page: Page) =>
@@ -347,7 +353,7 @@ test.describe('BarStock paged viewer', () => {
     await expect(page.getByText('Published key: C')).toBeVisible();
     await page.getByRole('button', { name: 'D', exact: true }).click();
     await expect(page.locator('.sbv-page .sb-chord').first()).toHaveText('D');
-    await expect(page.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
+    await expect(chartOptionsFrame(page)).toHaveCount(0);
     expect(generate).toEqual([]);
   });
 
@@ -419,7 +425,7 @@ test.describe('BarStock paged viewer', () => {
     // bar runs ~2em below this point, so a 2px tolerance still tells the two
     // apart; CI's fonts put the bar's bottom 1.2px under the lyric's box top.
     expect(chordsBottom).toBeLessThanOrEqual(lyricTop + 2);
-    await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    await expect(chartOptionsClose(page)).toBeVisible();
   });
 
   test('Larger text keeps the page count and grows the type', async ({ page }) => {
@@ -430,23 +436,36 @@ test.describe('BarStock paged viewer', () => {
     const larger = page.getByRole('button', { name: 'Larger text', exact: true });
     await larger.click();
     await larger.click();
-    await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    await expect(chartOptionsClose(page)).toBeVisible();
     await expect.poll(() => firstLyricHeight(page)).toBeGreaterThan(heightBefore);
     expect(await pageCount(page)).toBeGreaterThanOrEqual(before);
   });
 
+  // The band is gone: the toolbar is a floating pill, white at 72% with no
+  // blur, and the wrapper around it paints nothing of its own.
   test('the toolbar is translucent over the page', async ({ page }) => {
     await openSong(page, SHORT_TITLE, PORTRAIT);
     const toolbar = page.getByTestId('barstock-toolbar');
+    const pill = page.getByTestId('barstock-toolbar-pill');
     await expect(toolbar).toBeAttached();
-    const alpha = await toolbar.evaluate((el) => {
-      const c = getComputedStyle(el).backgroundColor;
-      const m = c.match(/rgba?\(([^)]+)\)/);
-      if (!m) return NaN;
-      const parts = m[1].split(/[ ,/]+/).filter(Boolean);
-      return parts.length >= 4 ? Number(parts[3]) : 1;
-    });
-    expect(alpha).toBeLessThan(0.5);
+    await expect(pill).toBeAttached();
+    const look = (el: Element) => {
+      const s = getComputedStyle(el);
+      const m = s.backgroundColor.match(/rgba?\(([^)]+)\)/);
+      const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean).map(Number) : [];
+      return {
+        rgb: parts.slice(0, 3),
+        alpha: parts.length >= 4 ? parts[3] : parts.length === 3 ? 1 : NaN,
+        backdrop: s.backdropFilter || (s as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter || 'none',
+      };
+    };
+    const wrap = await toolbar.evaluate(look);
+    expect(wrap.alpha).toBe(0);
+    expect(wrap.backdrop).toBe('none');
+    const p = await pill.evaluate(look);
+    expect(p.rgb).toEqual([255, 255, 255]);
+    expect(p.alpha).toBeCloseTo(0.72, 2);
+    expect(p.backdrop).toBe('none');
   });
 });
 

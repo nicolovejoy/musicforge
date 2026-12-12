@@ -302,6 +302,9 @@ test.describe('top controls clear the status bar of a phone with a notch', () =>
     await requireNotch(page);
     await expectReachable(page.locator('[data-viewer-close]'), 'BarStock viewer Close');
     await expectTopOfPageReachable(page, '[data-viewer-toolbar]', 'BarStock viewer toolbar');
+    // The shared pill: 24px below the safe area, as in the PDF viewer.
+    const pillTop = await page.getByTestId('barstock-toolbar-pill').evaluate((el) => el.getBoundingClientRect().top);
+    expect(pillTop, 'BarStock toolbar pill: 24px below the inset').toBeCloseTo(INSET + 24, 0);
   });
 
   test('the Groove Sync join badge sits below the status bar and over the menu bar', async ({ page }) => {

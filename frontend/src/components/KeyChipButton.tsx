@@ -20,16 +20,14 @@ import { KEY_CHIP_BUTTON } from '@/utils/viewerToolbarLogic';
  * carries viewer-floating-ink and the label is dark ink (#111111), 10.27:1 on
  * the #BFBFBF composite, with the black/25 wash unchanged.
  *
- * #737: the BarStock opener used to be a small text badge beside the title.
- * It is now this chip in the paged viewer's controls row — the same
- * viewer-floating-ink over the same black/25 wash, over the page's near-white
- * sheet — so it takes the same ink label. `keyChipContrast.test.ts` measures
- * it over both viewers' sheets, in every appearance, at rest and on hover.
+ * #737: the BarStock opener used to be a small text badge beside the title;
+ * it is now this chip, in the toolbar both viewers share.
  *
- * Since 2026-12-08 (round 2) the PDF pill is white at 72% under
- * `.viewer-pill-ink`, so there the label is ember (#8A3D1E) on the same
- * accent tint: 6.91:1 over the white page, 3.89:1 over the studio ground
- * (keyChipContrast.test.ts measures both). The BarStock toolbar is unchanged.
+ * Since 2026-12-08 (round 2) the pill is white at 72% under
+ * `.viewer-pill-ink`, in both viewers (the PDF viewer's since PR 1, BarStock's
+ * since PR 2, the shared ViewerToolbar), so the label is ember (#8A3D1E) on
+ * the same accent tint: 6.91:1 over the white page, 3.89:1 over the studio
+ * ground (keyChipContrast.test.ts measures both).
  *
  * Below sm the chip's padding is px-2, not px-3: on a phone with BarStock
  * setlist paging the 8px it saves keeps the row from overlapping (#737 final
@@ -41,9 +39,6 @@ interface KeyChipButtonProps {
   chip: KeyChipParts;
   tooltip: string;
   onClick: () => void;
-  /** The label carries the floating halo (theme.css .viewer-floating-halo):
-   *  the paged BarStock toolbar, whose labels can straddle two grounds. */
-  halo?: boolean;
 }
 
 /**
@@ -56,11 +51,11 @@ interface KeyChipButtonProps {
  * e2e specs select it by exact match), and nothing else in a viewer may take
  * it. The tooltip says what tapping does (`keyChipTooltip`, #366).
  */
-export function KeyChipButton({ chip, tooltip, onClick, halo = false }: KeyChipButtonProps) {
+export function KeyChipButton({ chip, tooltip, onClick }: KeyChipButtonProps) {
   return (
     <Tooltip label={tooltip}>
       <button onClick={onClick} className={KEY_CHIP_BUTTON} aria-label="Chart Options">
-        <span className={halo ? `${KEY_CHIP} viewer-floating-halo` : KEY_CHIP}>
+        <span className={KEY_CHIP}>
           {chip.letter || 'Key'}
           {chip.accidental === 'flat' && <FlatIcon className="text-[19px]" />}
           {chip.accidental === 'sharp' && <SharpIcon className="text-[19px]" />}

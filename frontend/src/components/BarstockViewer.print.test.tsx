@@ -147,8 +147,8 @@ describe('BarstockViewer Print (#753)', () => {
     expect(screen.queryByRole('group', { name: 'Print layout' })).toBeNull();
   });
 
-  it('the ⋯ row prints the same way at phone width', async () => {
-    setWidth(390);
+  it('the ⋯ row prints the same way at a narrow phone width (320, where Print folds)', async () => {
+    setWidth(320);
     renderChart();
     fireEvent.click(screen.getByLabelText('More options'));
     const menu = within(screen.getByLabelText('More options').closest('[data-overflow-menu]') as HTMLElement);
@@ -183,7 +183,7 @@ describe('BarstockViewer Print (#753)', () => {
   });
 
   it('the ⋯ row is busy and disabled too while the pages are drawn', async () => {
-    setWidth(390);
+    setWidth(320);
     const held = heldDrawing();
     renderChart();
     const more = screen.getByLabelText('More options');

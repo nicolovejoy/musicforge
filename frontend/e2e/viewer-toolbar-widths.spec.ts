@@ -160,6 +160,25 @@ for (const format of ['standard', 'barstock'] as const) {
   });
 }
 
+// With a band, Share is the pill's first button at 390; its Groove Sync panel
+// opens from Share's left edge there, so it stays on screen (a right-anchored
+// 200px panel would start near x −88).
+test('barstock at 390 with a band: the share panel off the pill\'s Share stays inside the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('e2e-groups', JSON.stringify([{ id: 'g1', name: 'Friday Band' }])));
+  const toolbar = await openChart(page, 'barstock', {});
+  const share = toolbar.getByTestId('barstock-toolbar-pill').getByRole('button', { name: 'Share with band', exact: true });
+  await expect(share).toHaveCount(1);
+  // The toolbar auto-hides and ignores real clicks when faded; dispatch it.
+  await share.dispatchEvent('click');
+  const panel = page.locator('[data-share-panel]');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Friday Band' })).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+});
+
 // #660: with a panel docked the toolbar's budget is the chart region, not the
 // window. A 1024×768 iPad in landscape splits (≥1000px) and leaves the chart
 // 604px — the tightest region the split allows — so a crowded row at a 20px
@@ -199,29 +218,28 @@ for (const format of ['standard', 'barstock'] as const) {
 }
 
 // #737: the BarStock key chip (Chart Options) is the PDF pill's round chip,
-// in the paged toolbar's controls row, at every width; it used to be a small
-// badge beside the title.
+// in the shared toolbar pill, at every width; it used to be a small badge
+// beside the title.
 for (const [width, height] of [[1192, 834], [390, 844]] as const) {
-  test(`barstock at ${width}: the Chart Options chip sits inside the toolbar row and opens the modal`, async ({ page }) => {
+  test(`barstock at ${width}: the Chart Options chip sits inside the toolbar pill and opens the modal`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const toolbar = await openChart(page, 'barstock', CROWDED);
     await expect(page.getByTestId('barstock-paged-body')).toBeVisible();
     const chip = toolbar.getByRole('button', { name: 'Chart Options', exact: true });
     await expect(chip).toHaveCount(1);
     await expect(chip).toBeVisible();
-    const bar = (await toolbar.boundingBox())!;
+    const pill = (await page.getByTestId('barstock-toolbar-pill').boundingBox())!;
     const box = (await chip.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(bar.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
-    expect(box.y).toBeGreaterThanOrEqual(bar.y);
-    expect(box.y + box.height).toBeLessThanOrEqual(bar.y + bar.height);
-    // The 56px round toolbar button, in the controls row (not the title's
-    // group) and never folded into ⋯.
+    expect(box.x).toBeGreaterThanOrEqual(pill.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(pill.x + pill.width);
+    expect(box.y).toBeGreaterThanOrEqual(pill.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(pill.y + pill.height);
+    // The 56px round toolbar button, in the pill and never folded into ⋯.
     expect(Math.round(box.height)).toBe(56);
     expect(await chip.evaluate((el) => ({
-      inControls: el.closest('[data-viewer-toolbar] > div:last-child') !== null,
+      inPill: el.closest('[data-testid="barstock-toolbar-pill"]') !== null,
       inMenu: el.closest('[data-overflow-menu]') !== null,
-    }))).toEqual({ inControls: true, inMenu: false });
+    }))).toEqual({ inPill: true, inMenu: false });
     // The toolbar auto-hides and ignores real clicks when faded; dispatch it.
     await chip.dispatchEvent('click');
     await expect(page.getByText('Your view')).toBeVisible();
@@ -229,10 +247,10 @@ for (const [width, height] of [[1192, 834], [390, 844]] as const) {
 }
 
 // #737: the chip's label measured in the real browser on what is actually
-// beneath it — its own tint, the toolbar's black/25 wash, and the first
-// painted ground under its centre (the page's sheet) — in both appearances.
+// beneath it — its own tint, the pill's white at 72%, and the first painted
+// ground under its centre (the page's sheet) — in both appearances.
 for (const theme of ['light', 'dark'] as const) {
-  test(`barstock key chip label clears AA on the translucent toolbar under ${theme} appearance`, async ({ page }) => {
+  test(`barstock key chip label clears AA on the translucent pill under ${theme} appearance`, async ({ page }) => {
     await page.setViewportSize({ width: 1192, height: 834 });
     const toolbar = await openChart(page, 'barstock', {});
     await expect(page.getByTestId('barstock-paged-body')).toBeVisible();
@@ -241,64 +259,148 @@ for (const theme of ['light', 'dark'] as const) {
     const measured = await chip.evaluate((button) => {
       const label = button.querySelector('span') as HTMLElement;
       const bar = button.closest('[data-viewer-toolbar]') as HTMLElement;
+      const pill = button.closest('[data-testid="barstock-toolbar-pill"]') as HTMLElement;
       const r = label.getBoundingClientRect();
       const under = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2)
         .find((el) => !bar.contains(el) && !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(el).backgroundColor));
       return {
         label: getComputedStyle(label).color,
         tint: getComputedStyle(label).backgroundColor,
-        wash: getComputedStyle(bar).backgroundColor,
+        wash: getComputedStyle(pill).backgroundColor,
         ground: under ? getComputedStyle(under).backgroundColor : 'none',
         groundIsSheet: !!under?.classList.contains('sb-sheet'),
       };
     });
     expect(measured.groundIsSheet, JSON.stringify(measured)).toBe(true);
+    expect(parseColor(measured.wash)!.a, JSON.stringify(measured)).toBeCloseTo(0.72, 2);
     const surface = composite(parseColor(measured.tint)!, composite(parseColor(measured.wash)!, parseColor(measured.ground)!));
     const ratio = contrastRatio(parseColor(measured.label)!, surface);
     expect(ratio, `${theme}: ${ratio.toFixed(2)}:1 ${JSON.stringify(measured)}`).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 }
 
-// #737 final review: on a phone with catalog paging (Previous/Next song) the
-// row's left group can shrink below its content, and the chip, painted on
-// top, covered part of Next song at a 20px root. The phone row drops the n/N
-// counter and tightens the chip, so no two controls overlap and the title
-// keeps some width. B♭m is the widest chip.
-for (const remPx of [16, 20] as const) {
-  test(`barstock at 390 with catalog paging, ${remPx}px root: no two toolbar controls overlap, the title keeps width`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    const songs = ['Paging One', 'Paging Two', 'Paging Three'].map((title) => ({
-      title, default_key: 'bfm', format: 'barstock', tempo_bpm: 120, time_signature: '4/4',
-      chart_content: `Title: ${title}\nKey: Bbm\nTempo: 120\nTime: 4/4\n\n[A]\n| Bbm | F7 |`,
-      available_params: [], available_options: { toggles: [], choices: {} }, has_lyrics: false,
-    }));
-    await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs, total: songs.length } }));
-    await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs, total: songs.length } }));
-    await page.goto('/browse');
-    await page.addStyleTag({ content: `html { font-size: ${remPx}px !important; }` });
-    await page.getByRole('heading', { name: 'Paging Two' }).click();
-    const toolbar = page.locator('[data-viewer-toolbar]');
-    await expect(toolbar.getByRole('button', { name: 'Next song' })).toBeVisible();
-    await expect(toolbar.getByRole('button', { name: 'Chart Options', exact: true })).toHaveText('Bm');
-    const { boxes, title } = await toolbar.evaluate((bar) => {
-      const boxes: { name: string; l: number; r: number; t: number; b: number }[] = [];
-      for (const el of bar.querySelectorAll('button')) {
-        if (el.closest('[data-overflow-menu] > div')) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) continue;
-        boxes.push({ name: el.getAttribute('aria-label') ?? '', l: r.left, r: r.right, t: r.top, b: r.bottom });
-      }
-      return { boxes, title: bar.querySelector('h1')!.getBoundingClientRect().width };
-    });
-    const overlaps: string[] = [];
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i], b = boxes[j];
-        if (a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b && b.t < a.b) overlaps.push(`${a.name} [${a.l}, ${a.r}] × ${b.name} [${b.l}, ${b.r}]`);
-      }
+// Song paging (catalog paging and a setlist take the same `setlistNav` path):
+// three B♭m charts, B♭m being the widest chip. The chart opened is the middle
+// one, so Previous song and Next song both exist.
+const PAGING_SONGS = ['Paging One', 'Paging Two', 'Paging Three'].map((title) => ({
+  title, default_key: 'bfm', format: 'barstock', tempo_bpm: 120, time_signature: '4/4',
+  chart_content: `Title: ${title}\nKey: Bbm\nTempo: 120\nTime: 4/4\n\n[A]\n| Bbm | F7 |`,
+  available_params: [], available_options: { toggles: [], choices: {} }, has_lyrics: false,
+}));
+
+async function openPagingTwo(page: Page, remPx?: number) {
+  const songs = PAGING_SONGS;
+  await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs, total: songs.length } }));
+  await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs, total: songs.length } }));
+  await page.goto('/browse');
+  if (remPx) await page.addStyleTag({ content: `html { font-size: ${remPx}px !important; }` });
+  await page.getByRole('heading', { name: 'Paging Two' }).click();
+  const toolbar = page.locator('[data-viewer-toolbar]');
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Chart Options', exact: true })).toHaveText('Bm');
+  // The song position reads at every width in a setlist.
+  await expect(toolbar.getByText('Song 2 of 3', { exact: true })).toBeAttached();
+  return toolbar;
+}
+
+type Box = { name: string; l: number; r: number; t: number; b: number };
+
+/** The pill's controls, Close and the count (when drawn), by box. */
+async function toolbarBoxes(page: Page): Promise<Box[]> {
+  return page.locator('[data-viewer-toolbar]').evaluate((bar) => {
+    const out: { name: string; l: number; r: number; t: number; b: number }[] = [];
+    const push = (name: string, el: Element) => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return;
+      out.push({ name, l: r.left, r: r.right, t: r.top, b: r.bottom });
+    };
+    for (const el of bar.querySelectorAll('button')) {
+      if (el.closest('[data-overflow-menu] > div')) continue;
+      push(el.getAttribute('aria-label') ?? '', el);
     }
-    expect(overlaps).toEqual([]);
-    expect(Math.max(...boxes.map(b => b.r))).toBeLessThanOrEqual(390);
-    expect(title, `title width ${title}`).toBeGreaterThan(remPx === 16 ? 64 : 0);
+    const count = bar.querySelector('[data-testid="barstock-toolbar-count"]');
+    if (count) push('count', count);
+    return out;
   });
 }
+
+function overlapsOf(boxes: Box[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      if (a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b && b.t < a.b) {
+        out.push(`${a.name} [${a.l}, ${a.r}] × ${b.name} [${b.l}, ${b.r}]`);
+      }
+    }
+  }
+  return out;
+}
+
+// #737 final review, rewritten for the shared pill: the band's title and
+// Previous/Next buttons are gone (song paging is ⋯'s first two rows), so on a
+// phone in a setlist the pill and Close hold the whole top-right corner. At a
+// 16 and a 20px root no two controls overlap, none leaves the screen, and
+// Close sits right of the pill.
+for (const remPx of [16, 20] as const) {
+  test(`barstock at 390 in a setlist, ${remPx}px root: no two toolbar controls overlap, none off screen, Close right of the pill`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const toolbar = await openPagingTwo(page, remPx);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${remPx}px`);
+    // No song paging and no count in the chrome at phone width.
+    await expect(toolbar.getByRole('button', { name: /^(Previous|Next) song$/ })).toHaveCount(0);
+    await expect(page.getByTestId('barstock-toolbar-count')).toHaveCount(0);
+    const boxes = await toolbarBoxes(page);
+    expect(boxes.map((b) => b.name)).toContain('Close');
+    expect(boxes.map((b) => b.name)).toContain('More options');
+    expect(overlapsOf(boxes)).toEqual([]);
+    for (const b of boxes) {
+      expect(b.l, `${b.name} left`).toBeGreaterThanOrEqual(0);
+      expect(b.r, `${b.name} right`).toBeLessThanOrEqual(390);
+    }
+    const pill = (await page.getByTestId('barstock-toolbar-pill').boundingBox())!;
+    const close = (await toolbar.locator('[data-viewer-close]').boundingBox())!;
+    expect(close.x).toBeGreaterThanOrEqual(pill.x + pill.width);
+    // ⋯ opens with the paging rows first.
+    const more = toolbar.getByRole('button', { name: 'More options' });
+    await more.dispatchEvent('click');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    const rows = page.locator('[data-overflow-menu] > div').getByRole('button');
+    await expect(rows.nth(0)).toHaveAccessibleName('Previous song');
+    await expect(rows.nth(1)).toHaveAccessibleName('Next song');
+  });
+}
+
+// At iPad width in a setlist the count "2/3" is drawn: visible, left of the
+// pill, overlapping nothing.
+test('barstock at 820×1180 in a setlist: the count is visible, left of the pill, overlapping nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await openPagingTwo(page);
+  await expect(page.getByTestId('barstock-paged-body')).toBeVisible();
+  const count = page.getByTestId('barstock-toolbar-count');
+  await expect(count).toBeVisible();
+  await expect(count).toHaveText('2/3');
+  const boxes = await toolbarBoxes(page);
+  expect(overlapsOf(boxes)).toEqual([]);
+  for (const b of boxes) {
+    expect(b.l, `${b.name} left`).toBeGreaterThanOrEqual(0);
+    expect(b.r, `${b.name} right`).toBeLessThanOrEqual(820);
+  }
+  const c = (await count.boundingBox())!;
+  const pill = (await page.getByTestId('barstock-toolbar-pill').boundingBox())!;
+  expect(c.x + c.width).toBeLessThanOrEqual(pill.x);
+  // Vertically centred on the pill, within a pixel.
+  expect(Math.abs((c.y + c.height / 2) - (pill.y + pill.height / 2))).toBeLessThanOrEqual(1);
+  // The count overlaps neither the page indicator nor, when one is up, the
+  // Groove Sync join badge (none in this fixture). This paging setlist has no
+  // note, so the song note badge is not checked here.
+  const hits = await count.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const others = document.querySelectorAll('[data-testid="barstock-page-indicator"], [data-testid="groove-join-badge"]');
+    return [...others].filter((o) => {
+      const q = o.getBoundingClientRect();
+      return q.width > 0 && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom;
+    }).map((o) => o.getAttribute('data-testid'));
+  });
+  expect(hits).toEqual([]);
+});

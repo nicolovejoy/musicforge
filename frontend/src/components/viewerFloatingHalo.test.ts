@@ -1,15 +1,12 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { AA_NORMAL, contrastRatio, parseColor } from '@/utils/contrast';
-import { KeyChipButton } from './KeyChipButton';
 
 /**
  * The floating halo (readability sweep 2026-10-29, fix round 1).
  *
- * The paged BarStock toolbar and page pill pick their floating ink from the
+ * The paged BarStock toolbar's setlist count and page pill pick their floating ink from the
  * ground under the text's midline (pagedChromeGround). At an in-between
  * letterbox the glyphs straddle the sheet's edge, so part of each one sits on
  * the other ground. A 1px text-shadow in the OPPOSITE floating ink keeps that
@@ -52,19 +49,9 @@ describe('the floating halo', () => {
     }
   });
 
-  it('the BarStock toolbar labels carry it: the n/N counter, the title, the Auto-converted badge, the key chip', () => {
-    const viewer = source('src/components/BarstockViewer.tsx');
-    expect(viewer).toContain('<span className="hidden sm:inline text-xs text-ink-muted viewer-floating-halo">');
-    expect(viewer).toContain('<h1 className="text-ink-strong font-medium truncate viewer-floating-halo">');
-    expect(viewer).toMatch(/text-ink-dim border border-line px-2 py-1 shrink-0 viewer-floating-halo">\s*Auto-converted/);
-    expect(viewer).toMatch(/<KeyChipButton[\s\S]*?\n\s+halo\n\s+\/>/);
-  });
-
-  it('the key chip takes the halo only when asked (the PDF pill does not)', () => {
-    const chip = { letter: 'A', accidental: null, minor: true, label: 'Am' } as const;
-    const props = { chip, tooltip: 'Chart Options', onClick: () => {} };
-    expect(renderToStaticMarkup(createElement(KeyChipButton, { ...props, halo: true }))).toContain('viewer-floating-halo');
-    expect(renderToStaticMarkup(createElement(KeyChipButton, props))).not.toContain('viewer-floating-halo');
+  it('the toolbar\'s setlist count carries it (a plain label, no surface of its own)', () => {
+    const toolbar = source('src/components/ViewerToolbar.tsx');
+    expect(toolbar).toMatch(/aria-hidden="true" className=\{`\$\{props\.countInk\} text-sm font-medium tabular-nums text-ink-strong viewer-floating-halo pointer-events-none select-none`\}/);
   });
 
   it('the page pill carries it', () => {
