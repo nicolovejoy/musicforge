@@ -86,15 +86,19 @@ describe('ViewerToolbar', () => {
     expect(cls).not.toContain('backdrop-blur');
   });
 
-  it('a pointerdown in the pill extends the linger; a click on Close does not', () => {
+  it('a pointerdown or a click in the pill extends the linger; neither on Close does', () => {
     const onInteract = vi.fn();
     const onClose = vi.fn();
     render(<Harness {...baseProps({ onInteract, onClose })} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const close = screen.getByRole('button', { name: 'Close' });
+    fireEvent.pointerDown(close);
+    fireEvent.click(close);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onInteract).not.toHaveBeenCalled();
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Metronome' }));
-    expect(onInteract).toHaveBeenCalled();
+    expect(onInteract).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    expect(onInteract).toHaveBeenCalledTimes(2);
   });
 
   it('a folded control keeps its name and its handler', () => {
@@ -187,7 +191,7 @@ describe('ViewerToolbar', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
-  it('with feedback, it sits in its own group above Delete', () => {
+  it('with only feedback and Delete in the tail, one divider parts them, and Send feedback acts', () => {
     const panelRef = createRef<HTMLDivElement>();
     const feedback = vi.fn();
     const tail = { fullscreen: null, download: null, editDetails: null, feedback, delete: { label: 'Delete chart' as const, onDelete: vi.fn() } };

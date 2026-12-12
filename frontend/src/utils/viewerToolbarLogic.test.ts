@@ -286,6 +286,11 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
     expect(layout({ chartWidth: 820, inSetlist: false }).count).toBe(false);
   });
 
+  it('count turns on at a 640 px chart, the sm breakpoint, and is off at 639', () => {
+    expect(layout({ chartWidth: 639, inSetlist: true }).count).toBe(false);
+    expect(layout({ chartWidth: 640, inSetlist: true }).count).toBe(true);
+  });
+
   it('docked: a 600 px chart from a 1000 px window fits all five and shows no count', () => {
     const l = layout({ chartWidth: 600, inSetlist: true, present: rowOnly });
     expect([...l.inline]).toEqual(ROW_ITEMS);

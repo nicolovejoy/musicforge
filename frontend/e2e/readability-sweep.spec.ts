@@ -612,6 +612,12 @@ for (const appearance of ['light', 'dark'] as const) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', appearance);
       await settle(page);
 
+      // A surface that exempts text under the chrome is only meaningful with
+      // the toolbar showing: one that auto-hid before sampling fails here, for
+      // that reason, not later as a missing exemption.
+      if (surface.underChrome) {
+        await expect(page.locator('[data-viewer-toolbar]'), 'the toolbar shows while the sheet is sampled').toHaveClass(/\bopacity-100\b/);
+      }
       const { samples, error } = await surface.scope(page).evaluate(sampleReadability);
       if (error) throw new Error(error);
 

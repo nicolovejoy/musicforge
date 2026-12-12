@@ -391,11 +391,12 @@ test('barstock at 820×1180 in a setlist: the count is visible, left of the pill
   expect(c.x + c.width).toBeLessThanOrEqual(pill.x);
   // Vertically centred on the pill, within a pixel.
   expect(Math.abs((c.y + c.height / 2) - (pill.y + pill.height / 2))).toBeLessThanOrEqual(1);
-  // The song note badge's corner and the page indicator are elsewhere; the
-  // count overlaps no other painted chrome either (SongNoteBadge.tsx's id).
+  // The count overlaps neither the page indicator nor, when one is up, the
+  // Groove Sync join badge (none in this fixture). This paging setlist has no
+  // note, so the song note badge is not checked here.
   const hits = await count.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    const others = document.querySelectorAll('[data-testid="song-note-badge"], [data-testid="barstock-page-indicator"], [data-testid="groove-join-badge"]');
+    const others = document.querySelectorAll('[data-testid="barstock-page-indicator"], [data-testid="groove-join-badge"]');
     return [...others].filter((o) => {
       const q = o.getBoundingClientRect();
       return q.width > 0 && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom;
