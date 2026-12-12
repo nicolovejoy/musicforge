@@ -331,7 +331,7 @@ const PageRow = memo(function PageRow({ page, numPages, blocks, doc, base, listW
 
 function SongBlock({ block, numPages, busy, send }: { block: Block; numPages: number; busy: boolean; send: Send }) {
   const { mark, song, open } = block;
-  // What the person has typed in "Starts on page" until it is a page of this PDF; null shows the mark's own page.
+  // What the person has typed in "Starts on page", until Enter or leaving the box; null shows the mark's own page.
   const [draft, setDraft] = useState<string | null>(null);
   const noteLines = block.notes.map((note) => (
     <p key={note} className="text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
@@ -352,10 +352,12 @@ function SongBlock({ block, numPages, busy, send }: { block: Block; numPages: nu
     );
   }
 
-  const changePage = (value: string) => {
-    setDraft(value);
-    const page = /^\d{1,6}$/.test(value) ? Number(value) : NaN;
-    if (page >= 1 && page <= numPages && page !== mark.page) send({ type: 'SET_PAGE', key: mark.key, page }, 'page');
+  // The mark moves once, when the person is done typing (Enter or leaving the box), never on each digit.
+  // A draft that is not a page of this PDF is dropped, and the box shows the mark's page again.
+  const commitPage = (focus: Focus) => {
+    const page = draft !== null && /^\d{1,6}$/.test(draft) ? Number(draft) : NaN;
+    setDraft(null);
+    if (page >= 1 && page <= numPages && page !== mark.page) send({ type: 'SET_PAGE', key: mark.key, page }, focus);
   };
 
   return (
@@ -372,7 +374,8 @@ function SongBlock({ block, numPages, busy, send }: { block: Block; numPages: nu
         <input
           type="text" inputMode="numeric" data-open-input="page" disabled={busy}
           value={draft ?? String(mark.page)}
-          onChange={(e) => changePage(e.target.value)} onBlur={() => setDraft(null)}
+          onChange={(e) => setDraft(e.target.value)} onBlur={() => commitPage(null)}
+          onKeyDown={(e) => { if (e.key === 'Enter') commitPage('page'); }}
           className={`${INPUT} w-24`}
         />
       </label>

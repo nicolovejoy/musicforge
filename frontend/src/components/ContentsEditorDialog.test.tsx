@@ -226,12 +226,42 @@ describe('ContentsEditorDialog', () => {
     const pageBox = screen.getByLabelText('Starts on page') as HTMLInputElement;
     expect(pageBox.value).toBe('7');
     fireEvent.change(pageBox, { target: { value: '8' } });
+    expect(row(7).contains(pageBox)).toBe(true);
+    fireEvent.keyDown(pageBox, { key: 'Enter' });
     expect(within(row(7)).queryByRole('textbox')).toBeNull();
     expect(within(row(8)).getByRole('textbox', { name: 'Title of the song that starts on page 8' }).getAttribute('value')).toBe('Wave');
     const moved = screen.getByLabelText('Starts on page') as HTMLInputElement;
     expect(row(8).contains(moved)).toBe(true);
     expect(moved.value).toBe('8');
     expect(document.activeElement).toBe(moved);
+  });
+
+  it('moves a mark once when the page box is committed, not on each digit typed', async () => {
+    await open({ numPages: 400 });
+    fireEvent.click(startButtons(7)[0]);
+    const box = () => screen.getByLabelText('Starts on page') as HTMLInputElement;
+    const seen: number[] = [];
+    const pageOfBlock = () => Array.from(document.querySelectorAll('[data-page]'))
+      .find((r) => r.querySelector('[data-open-input="page"]'))?.getAttribute('data-page');
+    for (const typed of ['2', '25', '250']) {
+      fireEvent.change(box(), { target: { value: typed } });
+      seen.push(Number(pageOfBlock()));
+    }
+    expect(seen).toEqual([7, 7, 7]);
+    expect(box().value).toBe('250');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(pageOfBlock()).toBe('250');
+    expect(box().value).toBe('250');
+    expect(document.activeElement).toBe(box());
+    expect(row(250).contains(box())).toBe(true);
+  });
+
+  it('moves a mark when the page box is left with a page typed in it', async () => {
+    await open();
+    fireEvent.click(startButtons(7)[0]);
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '9' } });
+    fireEvent.blur(screen.getByLabelText('Starts on page'));
+    expect(row(9).contains(screen.getByLabelText('Starts on page'))).toBe(true);
   });
 
   it('leaves the mark where it is while the page box holds something that is not a page', async () => {
@@ -241,6 +271,10 @@ describe('ContentsEditorDialog', () => {
     fireEvent.change(pageBox, { target: { value: '' } });
     fireEvent.change(pageBox, { target: { value: '13' } });
     expect(row(7).contains(screen.getByLabelText('Starts on page'))).toBe(true);
+    fireEvent.blur(screen.getByLabelText('Starts on page'));
+    expect(row(7).contains(screen.getByLabelText('Starts on page'))).toBe(true);
+    expect((screen.getByLabelText('Starts on page') as HTMLInputElement).value).toBe('7');
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '' } });
     fireEvent.blur(screen.getByLabelText('Starts on page'));
     expect((screen.getByLabelText('Starts on page') as HTMLInputElement).value).toBe('7');
   });
