@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createDriveChartStore } from './driveChartStore';
-import { DuplicateCollectionError, DuplicateTitleError, type CollectionSaveInput } from './chartStore';
-import { collectionAppProperties, contentsAppProperties, pdfUploadAppProperties } from './driveFileLogic';
+import { DuplicateCollectionError, DuplicateEntryError, DuplicateTitleError, type CollectionSaveInput } from './chartStore';
+import { collectionAppProperties, contentsAppProperties, contentsFileName, pdfUploadAppProperties, splitAppProperties } from './driveFileLogic';
 import { parseContents, serializeContents } from './collectionLogic';
 import { TOMBSTONE_TTL_MS } from './driveTombstoneLogic';
 import type { DriveClient } from './driveClient';
@@ -958,5 +958,162 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
     await store.deleteCollection(gone.id);
     expect(vi.mocked(client.trash).mock.calls.map(([id]) => id)).toEqual([gone.id, gone.contentsId]);
     expect((await store.listCollections()).map((x) => x.id)).toEqual([kept.id]);
+  });
+
+  describe('rewriting the songs of a PDF', () => {
+    const edit = [
+      { entryId: 'e1', title: 'All of Me', first: 2, last: 4 },
+      { title: 'Corcovado', first: 5, last: 6 },
+      { entryId: 'e2', title: 'Wave (Jobim)', first: 7, last: 12 },
+    ];
+
+    it('orders by first page, keeps what an entry already has, adds a new song, and writes the contents file once', async () => {
+      const store = makeStore(client);
+      const c = await store.saveCollection(twoSongs());
+      const r = await store.replaceCollectionEntries(c.id, edit, { publisherSlug: 'nico' });
+      expect(r.entries.map((e) => e.id)).toEqual(['e1', 'e3', 'e2']);
+      expect(r.entries[0]).toEqual({ id: 'e1', title: 'All of Me', first: 2, last: 4, chartId: 'nico/all-of-me', key: 'c', writtenFor: 'Bb' });
+      expect(r.entries[1]).toEqual({ id: 'e3', title: 'Corcovado', first: 5, last: 6, chartId: 'nico/corcovado', writtenFor: 'Bb' });
+      expect(r.entries[2]).toMatchObject({ id: 'e2', title: 'Wave (Jobim)', chartId: 'nico/wave' });
+      expect(r.nextEntry).toBe(4);
+      expect(client.updateContent).toHaveBeenCalledTimes(1);
+      expect(client.updateContent).toHaveBeenCalledWith(c.contentsId, expect.any(String), 'application/json');
+      const written = parseContents(client.texts.get(c.contentsId)!)!;
+      expect(written.entries).toEqual(r.entries);
+      expect(written.nextEntry).toBe(4);
+      expect((await store.listCollections())[0].entries).toEqual(r.entries);
+    });
+
+    it('an entry left out is removed and its id is never handed out again', async () => {
+      const store = makeStore(client);
+      const c = await store.saveCollection(twoSongs());
+      const first = await store.replaceCollectionEntries(c.id, edit, { publisherSlug: 'nico' });
+      const kept = first.entries.filter((e) => e.id !== 'e2').map((e) => ({ entryId: e.id, title: e.title, first: e.first, last: e.last }));
+      const r = await store.replaceCollectionEntries(c.id, kept, { publisherSlug: 'nico' });
+      expect(r.entries.map((e) => e.id)).toEqual(['e1', 'e3']);
+      const r2 = await store.replaceCollectionEntries(c.id, [
+        ...r.entries.map((e) => ({ entryId: e.id, title: e.title, first: e.first, last: e.last })),
+        { title: 'Blue Bossa', first: 8, last: 9 },
+      ], { publisherSlug: 'nico' });
+      expect(r2.entries.map((e) => e.id)).toEqual(['e1', 'e3', 'e4']);
+    });
+
+    it('refuses an unknown entry, an empty list and the same song twice, and writes nothing', async () => {
+      const store = makeStore(client);
+      const c = await store.saveCollection(twoSongs());
+      const before = await store.listCollections();
+      await expect(store.replaceCollectionEntries(c.id, [{ entryId: 'e9', title: 'X', first: 1, last: 1 }])).rejects.toThrow('not found');
+      await expect(store.replaceCollectionEntries(c.id, [])).rejects.toThrow('no songs');
+      await expect(store.replaceCollectionEntries(c.id, [
+        { title: 'Wave', first: 5, last: 6 }, { title: ' wave! ', first: 5, last: 6 },
+      ])).rejects.toBeInstanceOf(DuplicateEntryError);
+      await expect(store.replaceCollectionEntries('nope', edit)).rejects.toThrow('not found');
+      expect(client.updateContent).not.toHaveBeenCalled();
+      expect(await store.listCollections()).toEqual(before);
+    });
+
+    it('no publisher slug: a new song has no chart id', async () => {
+      const store = makeStore(client);
+      const c = await store.saveCollection(twoSongs());
+      const r = await store.replaceCollectionEntries(c.id, edit);
+      expect(r.entries.find((e) => e.id === 'e3')).toEqual({ id: 'e3', title: 'Corcovado', first: 5, last: 6, writtenFor: 'Bb' });
+    });
+
+    it('a new song never takes a chart id the shelf, a chart or another entry holds', async () => {
+      const store = makeStore(client);
+      const c = await store.saveCollection(twoSongs());
+      await store.uploadPdf('Corcovado', pdf(), { publisherSlug: 'nico' }); // nico/corcovado
+      const r = await store.replaceCollectionEntries(c.id, edit, { publisherSlug: 'nico', takenChartIds: new Set(['nico/corcovado-2']) });
+      expect(r.entries.find((e) => e.id === 'e3')!.chartId).toBe('nico/corcovado-3');
+    });
+
+    it('a contents write that fails rejects with its error and leaves the old entries', async () => {
+      const store = makeStore(client);
+      const c = await store.saveCollection(twoSongs());
+      const refused = new Error('quota');
+      vi.mocked(client.updateContent).mockRejectedValueOnce(refused);
+      await expect(store.replaceCollectionEntries(c.id, edit, { publisherSlug: 'nico' })).rejects.toBe(refused);
+      expect((await store.listCollections())[0].entries).toEqual(c.entries);
+    });
+  });
+
+  describe('splitting a one-chart PDF into its songs', () => {
+    const songs = [{ title: 'Wave', first: 2, last: 3 }, { title: 'Corcovado', first: 4, last: 6 }];
+    const gigPdf = async (store: ReturnType<typeof makeStore>) =>
+      store.uploadPdf('Gig Book', pdf(), { sha256: 'h', writtenFor: 'Eb', composer: 'Various', pages: 6, publisherSlug: 'nico' });
+
+    it('writes the contents file, then flips the PDF to a collection in place', async () => {
+      const store = makeStore(client);
+      const chart = await gigPdf(store);
+      expect(chart.chartId).toBe('nico/gig-book');
+      vi.mocked(client.createFile).mockClear();
+      const r = await store.splitPdfIntoCollection(chart.id, songs, { publisherSlug: 'nico', pages: 6 });
+      expect(client.createFile).toHaveBeenCalledTimes(1);
+      expect(client.createFile).toHaveBeenCalledWith(
+        { name: contentsFileName('Gig Book'), parents: ['folder-1'], appProperties: contentsAppProperties(chart.id) },
+        expect.any(String), 'application/json');
+      expect(client.updateMeta).toHaveBeenCalledTimes(1);
+      expect(client.updateMeta).toHaveBeenCalledWith(chart.id, { appProperties: splitAppProperties(6) });
+      expect(client.updateContent).not.toHaveBeenCalled();
+      expect(client.updateFile).not.toHaveBeenCalled();
+      expect(r).toMatchObject({ id: chart.id, title: 'Gig Book', sha256: 'h', pages: 6, nextEntry: 3 });
+      expect(r.entries).toEqual([
+        { id: 'e1', title: 'Wave', first: 2, last: 3, chartId: 'nico/wave', writtenFor: 'Eb' },
+        { id: 'e2', title: 'Corcovado', first: 4, last: 6, chartId: 'nico/corcovado', writtenFor: 'Eb' },
+      ]);
+      expect(await store.listCharts()).toEqual([]);
+      const listed = await store.listCollections();
+      expect(listed).toEqual([r]);
+      expect(listed[0]).not.toHaveProperty('composer');
+      expect(client.files.find((f) => f.id === chart.id)!.name).toBe('Gig Book.pdf');
+      expect(await (await store.getPdfBlob(chart.id)).text()).toBe('%PDF');
+    });
+
+    it('refuses a chart that is not a PDF and a song that names an entry, and writes nothing', async () => {
+      const store = makeStore(client);
+      const chart = await gigPdf(store);
+      const score = await store.saveBarstockChart('Solar', 'Title: Solar\n');
+      vi.mocked(client.createFile).mockClear();
+      await expect(store.splitPdfIntoCollection(score.id, songs)).rejects.toThrow('not a PDF');
+      await expect(store.splitPdfIntoCollection('nope', songs)).rejects.toThrow('not found');
+      await expect(store.splitPdfIntoCollection(chart.id, [{ entryId: 'e1', title: 'Wave', first: 1, last: 1 }])).rejects.toThrow('not found');
+      expect(client.createFile).not.toHaveBeenCalled();
+      expect(client.updateMeta).not.toHaveBeenCalled();
+    });
+
+    it('a contents file that cannot be created leaves the chart as it was and never touches the PDF', async () => {
+      const store = makeStore(client, { storage: fakeStorage() });
+      const chart = await gigPdf(store);
+      const refused = new Error('quota');
+      vi.mocked(client.createFile).mockRejectedValueOnce(refused);
+      await expect(store.splitPdfIntoCollection(chart.id, songs, { publisherSlug: 'nico', pages: 6 })).rejects.toBe(refused);
+      expect(client.updateMeta).not.toHaveBeenCalled();
+      expect((await store.listCharts()).map((c) => c.id)).toEqual([chart.id]);
+      expect(await store.listCollections()).toEqual([]);
+    });
+
+    it('a PDF tag that cannot be flipped trashes the contents file just made and leaves the chart as it was', async () => {
+      const store = makeStore(client, { storage: fakeStorage() });
+      const chart = await gigPdf(store);
+      const refused = new Error('offline');
+      vi.mocked(client.updateMeta).mockRejectedValueOnce(refused);
+      await expect(store.splitPdfIntoCollection(chart.id, songs, { publisherSlug: 'nico', pages: 6 })).rejects.toBe(refused);
+      const contents = client.files.find((f) => f.appProperties?.mfKind === 'collectionContents')!;
+      expect(client.trash).toHaveBeenCalledWith(contents.id);
+      expect((await store.listCharts()).map((c) => c.id)).toEqual([chart.id]);
+      expect(await store.listCollections()).toEqual([]);
+    });
+
+    it('a contents file that also cannot be trashed is warned about, and the tag error is still the one thrown', async () => {
+      const store = makeStore(client, { storage: fakeStorage() });
+      const chart = await gigPdf(store);
+      const refused = new Error('offline');
+      vi.mocked(client.updateMeta).mockRejectedValueOnce(refused);
+      vi.mocked(client.trash).mockRejectedValueOnce(new Error('also offline'));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await expect(store.splitPdfIntoCollection(chart.id, songs)).rejects.toBe(refused);
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
   });
 });

@@ -3,7 +3,7 @@ import {
   rootFolderQuery, kindQuery, metaToChart, metaToDraft, chartFileName, draftFileName,
   buildMultipart, chartAppProperties, draftAppProperties, pdfUploadAppProperties, pdfDetailsProperties,
   sourceQuery, sourceAppProperties, metaToSource, sourceMimeType,
-  collectionAppProperties, contentsAppProperties, contentsFileName, metaToCollectionHead, contentsOf,
+  collectionAppProperties, contentsAppProperties, contentsFileName, metaToCollectionHead, contentsOf, splitAppProperties,
 } from './driveFileLogic';
 import { isCanonicalChartId } from '@/utils/bundleManifest';
 
@@ -282,5 +282,19 @@ describe('a PDF with many songs and its contents file', () => {
   it('is found by kindQuery for its two kinds', () => {
     expect(kindQuery('F1', 'collection')).toBe("'F1' in parents and appProperties has { key='mfKind' and value='collection' } and trashed = false");
     expect(kindQuery('F1', 'collectionContents')).toBe("'F1' in parents and appProperties has { key='mfKind' and value='collectionContents' } and trashed = false");
+  });
+});
+
+describe('splitAppProperties', () => {
+  it('turns a chart into a collection and clears its chart-only tags, leaving title, format and hash unnamed', () => {
+    expect(splitAppProperties(6)).toEqual({
+      mfKind: 'collection', mfChartId: null, mfDefaultKey: null, mfComposer: null, mfWrittenFor: null, mfPages: '6',
+    });
+  });
+
+  it('names no page count it was not given', () => {
+    expect(splitAppProperties()).toEqual({ mfKind: 'collection', mfChartId: null, mfDefaultKey: null, mfComposer: null, mfWrittenFor: null });
+    expect(splitAppProperties()).not.toHaveProperty('mfPages');
+    expect(splitAppProperties(0)).not.toHaveProperty('mfPages');
   });
 });

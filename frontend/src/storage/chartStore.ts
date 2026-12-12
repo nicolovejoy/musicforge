@@ -172,6 +172,85 @@ export function withoutEntry(entries: readonly CollectionEntry[], entryId: strin
   return entries.filter((e) => e.id !== entryId);
 }
 
+/** One song as the contents editor saves it. `entryId`: the entry it already is; absent: a new song. */
+export interface ContentsEditSong { entryId?: string; title: string; first: number; last: number }
+
+/** What a contents edit mints a new song's chart id from: a valid slug, past `takenChartIds` and the listings'. */
+export interface ContentsEditOptions { publisherSlug?: string; takenChartIds?: ReadonlySet<string> }
+
+/**
+ * The chart id of a new song, as `newCollectionEntries` mints one per entry: a
+ * chart id when the slug is valid, else none. Never one in `takenChartIds`, a
+ * listed chart's, a listed collection's entry's, or one this minter gave before.
+ */
+export function chartIdMinter(
+  opts: ContentsEditOptions | undefined, charts: readonly StoredChart[], collections: readonly StoredCollection[],
+): (title: string) => string | undefined {
+  const slug = opts?.publisherSlug;
+  const minting = !!slug && isCanonicalChartId(`${slug}/x`);
+  const taken = new Set<string>(opts?.takenChartIds);
+  for (const c of charts) if (c.chartId) taken.add(c.chartId);
+  for (const col of collections) for (const e of col.entries) if (e.chartId) taken.add(e.chartId);
+  return (title) => {
+    if (!minting) return undefined;
+    const chartId = mintChartId(slug!, title, taken);
+    if (chartId) taken.add(chartId);
+    return chartId;
+  };
+}
+
+/** A page count worth keeping: a positive integer. */
+export function validPageCount(pages: number | undefined): number | undefined {
+  return Number.isInteger(pages) && pages! > 0 ? pages : undefined;
+}
+
+/**
+ * The entries after an edit, ordered by first page then by the order given. A
+ * song with an `entryId` is that entry (its id, chart id, composer, key and
+ * written for stay) with the song's trimmed title and pages; a song without
+ * one is new: the next id from `entryIds`, `mint(title)` as its chart id, and
+ * `fresh.writtenFor`. An entry no song names is gone, and its id is not handed
+ * out again (`nextEntry` only grows). Throws 'no songs' for an empty list,
+ * 'not found' for an unknown entry or one named twice, and `DuplicateEntryError`
+ * for two songs that read as one on the same pages (sameSongOnPages).
+ */
+export function withEditedEntries(
+  c: Pick<StoredCollection, 'entries' | 'nextEntry'>, songs: readonly ContentsEditSong[],
+  mint: (title: string) => string | undefined, fresh?: { writtenFor?: WrittenFor },
+): Pick<StoredCollection, 'entries' | 'nextEntry'> {
+  if (songs.length === 0) throw new Error('no songs');
+  const named = new Set<string>();
+  for (const s of songs) {
+    if (s.entryId === undefined) continue;
+    if (!c.entries.some((e) => e.id === s.entryId) || named.has(s.entryId)) throw new Error('not found');
+    named.add(s.entryId);
+  }
+  const { ids, nextEntry } = entryIds(c.nextEntry, songs.filter((s) => s.entryId === undefined).length);
+  let nextNew = 0;
+  const built = songs.map((s, order) => {
+    const title = s.title.trim();
+    const own = s.entryId === undefined ? undefined : c.entries.find((e) => e.id === s.entryId);
+    const entry: CollectionEntry = own
+      ? { ...own, title, first: s.first, last: s.last }
+      : (() => {
+        const chartId = mint(title);
+        return {
+          id: ids[nextNew++], title, first: s.first, last: s.last,
+          ...(chartId ? { chartId } : {}),
+          ...(fresh?.writtenFor ? { writtenFor: fresh.writtenFor } : {}),
+        };
+      })();
+    return { entry, order };
+  });
+  built.sort((a, b) => a.entry.first - b.entry.first || a.order - b.order);
+  const entries = built.map((b) => b.entry);
+  for (const e of entries) {
+    const same = sameSongOnPages(entries, e);
+    if (same) throw new DuplicateEntryError(same.title);
+  }
+  return { entries, nextEntry };
+}
+
 export interface ChartStore {
   listCharts(): Promise<StoredChart[]>;
   /** Every PDF with many songs, with its entries. Never in `listCharts`. */
@@ -184,6 +263,23 @@ export interface ChartStore {
   saveCollection(input: CollectionSaveInput): Promise<StoredCollection>;
   /** Replace one entry's title and details (absent ones cleared); its pages and chart id stay. */
   updateCollectionEntry(collectionId: string, entryId: string, details: PdfDetails & { title: string }): Promise<StoredCollection>;
+  /**
+   * Rewrite every song of a PDF with many songs in one write (the contents
+   * editor's save). A song with an `entryId` keeps that entry's id, chart id and
+   * details; one without is new (`e<nextEntry>`, a chart id minted when
+   * `opts.publisherSlug` is valid, the first entry's written for). An entry no
+   * song names is removed. Rejects 'not found' (collection or entry), 'no songs',
+   * or `DuplicateEntryError`, writing nothing.
+   */
+  replaceCollectionEntries(collectionId: string, songs: readonly ContentsEditSong[], opts?: ContentsEditOptions): Promise<StoredCollection>;
+  /**
+   * Turn an uploaded one-chart PDF into a PDF with many songs, in place: the same
+   * Drive file, now a collection. The contents file is written first and the PDF's
+   * tag flipped second; a failure at either leaves the chart as it was. The PDF's
+   * bytes and file name are never written. Rejects 'not found', 'not a PDF', or
+   * as `replaceCollectionEntries` does (a song may not carry an `entryId`).
+   */
+  splitPdfIntoCollection(chartId: string, songs: readonly ContentsEditSong[], opts?: ContentsEditOptions & { pages?: number }): Promise<StoredCollection>;
   /** Remove one entry. Null: that was the last entry, and the PDF and its contents file are gone. */
   removeCollectionEntry(collectionId: string, entryId: string): Promise<StoredCollection | null>;
   /** Remove the PDF, then its contents file. */
@@ -357,6 +453,30 @@ export class InMemoryChartStore implements ChartStore {
     const c = this.findCollection(collectionId);
     c.entries = withEntryDetails(c.entries, entryId, details);
     return this.copyCollection(c);
+  }
+  async replaceCollectionEntries(collectionId: string, songs: readonly ContentsEditSong[], opts?: ContentsEditOptions) {
+    const c = this.findCollection(collectionId);
+    const mint = chartIdMinter(opts, this.charts, this.collections);
+    const { entries, nextEntry } = withEditedEntries(c, songs, mint, { writtenFor: c.entries[0]?.writtenFor });
+    c.entries = entries; c.nextEntry = nextEntry;
+    return this.copyCollection(c);
+  }
+  async splitPdfIntoCollection(chartId: string, songs: readonly ContentsEditSong[], opts?: ContentsEditOptions & { pages?: number }) {
+    const chart = this.charts.find((x) => x.id === chartId);
+    if (!chart) throw new Error('not found');
+    if (chart.format !== 'pdf-upload') throw new Error('not a PDF');
+    const mint = chartIdMinter(opts, this.charts, this.collections);
+    const { entries, nextEntry } = withEditedEntries({ entries: [], nextEntry: 1 }, songs, mint, { writtenFor: chart.writtenFor });
+    const pages = validPageCount(opts?.pages) ?? chart.pages;
+    const collection: StoredCollection = {
+      id: chart.id, title: chart.title,
+      ...(chart.sha256 ? { sha256: chart.sha256 } : {}),
+      ...(pages ? { pages } : {}),
+      contentsId: this.nextId(), entries, nextEntry, createdAt: chart.createdAt, updatedAt: this.now(),
+    };
+    this.charts = this.charts.filter((x) => x.id !== chartId); // its blob stays where it is
+    this.collections.push(collection);
+    return this.copyCollection(collection);
   }
   async removeCollectionEntry(collectionId: string, entryId: string) {
     const c = this.findCollection(collectionId);

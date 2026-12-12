@@ -481,3 +481,103 @@ describe('InMemoryChartStore, a PDF with many songs (collection)', () => {
     await expect(s.getPdfBlob(c.id)).rejects.toThrow('not found');
   });
 });
+
+describe('InMemoryChartStore, rewriting the songs of a PDF and splitting a one-chart PDF', () => {
+  const pdf = () => new Blob(['%PDF-many'], { type: 'application/pdf' });
+  const saved = async () => {
+    const s = new InMemoryChartStore();
+    const c = await s.saveCollection({
+      title: 'Real Book', file: pdf(), sha256: 'h-many', pages: 12, writtenFor: 'Bb', publisherSlug: 'nico',
+      entries: [{ title: 'All of Me', first: 2, last: 3, key: 'c' }, { title: 'Wave', first: 7, last: 12 }],
+    });
+    return { s, c };
+  };
+  const edit = [
+    { entryId: 'e1', title: 'All of Me', first: 2, last: 4 },
+    { title: 'Corcovado', first: 5, last: 6 },
+    { entryId: 'e2', title: 'Wave (Jobim)', first: 7, last: 12 },
+  ];
+
+  it('replaceCollectionEntries orders by first page, keeps what an entry already has and adds a new song', async () => {
+    const { s, c } = await saved();
+    const r = await s.replaceCollectionEntries(c.id, edit, { publisherSlug: 'nico' });
+    expect(r.entries.map((e) => e.id)).toEqual(['e1', 'e3', 'e2']);
+    expect(r.entries[0]).toEqual({ id: 'e1', title: 'All of Me', first: 2, last: 4, chartId: 'nico/all-of-me', key: 'c', writtenFor: 'Bb' });
+    expect(r.entries[1]).toEqual({ id: 'e3', title: 'Corcovado', first: 5, last: 6, chartId: 'nico/corcovado', writtenFor: 'Bb' });
+    expect(r.entries[2]).toMatchObject({ id: 'e2', title: 'Wave (Jobim)', chartId: 'nico/wave' });
+    expect(r.nextEntry).toBe(4);
+    expect((await s.listCollections())[0].entries).toEqual(r.entries);
+  });
+
+  it('an entry left out is removed and its id is never handed out again', async () => {
+    const { s, c } = await saved();
+    const first = await s.replaceCollectionEntries(c.id, edit, { publisherSlug: 'nico' });
+    const kept = first.entries.filter((e) => e.id !== 'e2').map((e) => ({ entryId: e.id, title: e.title, first: e.first, last: e.last }));
+    const r = await s.replaceCollectionEntries(c.id, kept, { publisherSlug: 'nico' });
+    expect(r.entries.map((e) => e.id)).toEqual(['e1', 'e3']);
+    const r2 = await s.replaceCollectionEntries(c.id, [
+      ...r.entries.map((e) => ({ entryId: e.id, title: e.title, first: e.first, last: e.last })),
+      { title: 'Blue Bossa', first: 8, last: 9 },
+    ], { publisherSlug: 'nico' });
+    expect(r2.entries.map((e) => e.id)).toEqual(['e1', 'e3', 'e4']);
+  });
+
+  it('refuses an unknown entry, an empty list and the same song twice, and writes nothing', async () => {
+    const { s, c } = await saved();
+    const before = await s.listCollections();
+    await expect(s.replaceCollectionEntries(c.id, [{ entryId: 'e9', title: 'X', first: 1, last: 1 }])).rejects.toThrow('not found');
+    await expect(s.replaceCollectionEntries(c.id, [])).rejects.toThrow('no songs');
+    await expect(s.replaceCollectionEntries(c.id, [
+      { title: 'Wave', first: 5, last: 6 }, { title: ' wave! ', first: 5, last: 6 },
+    ])).rejects.toBeInstanceOf(DuplicateEntryError);
+    expect(await s.listCollections()).toEqual(before);
+  });
+
+  it('no publisher slug: a new song has no chart id', async () => {
+    const { s, c } = await saved();
+    const r = await s.replaceCollectionEntries(c.id, edit);
+    expect(r.entries.find((e) => e.id === 'e3')).toEqual({ id: 'e3', title: 'Corcovado', first: 5, last: 6, writtenFor: 'Bb' });
+  });
+
+  it('a new song never takes a chart id the shelf or another entry holds', async () => {
+    const { s, c } = await saved();
+    const r = await s.replaceCollectionEntries(c.id, [edit[0], { title: 'Wave', first: 5, last: 6 }, edit[2]], {
+      publisherSlug: 'nico', takenChartIds: new Set(['nico/wave-2']),
+    });
+    expect(r.entries.find((e) => e.id === 'e3')!.chartId).toBe('nico/wave-3');
+  });
+
+  const gigPdf = async () => {
+    const s = new InMemoryChartStore();
+    const chart = await s.uploadPdf('Gig Book', pdf(), { sha256: 'h', writtenFor: 'Eb', composer: 'Various', publisherSlug: 'nico' });
+    return { s, chart };
+  };
+  const songs = [{ title: 'Wave', first: 2, last: 3 }, { title: 'Corcovado', first: 4, last: 6 }];
+
+  it('splitPdfIntoCollection turns the chart into a collection under its own id', async () => {
+    const { s, chart } = await gigPdf();
+    expect(chart.chartId).toBe('nico/gig-book');
+    const r = await s.splitPdfIntoCollection(chart.id, songs, { publisherSlug: 'nico', pages: 6 });
+    expect(await s.listCharts()).toEqual([]);
+    const listed = await s.listCollections();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: chart.id, title: 'Gig Book', sha256: 'h', pages: 6, nextEntry: 3 });
+    expect(r.entries).toEqual([
+      { id: 'e1', title: 'Wave', first: 2, last: 3, chartId: 'nico/wave', writtenFor: 'Eb' },
+      { id: 'e2', title: 'Corcovado', first: 4, last: 6, chartId: 'nico/corcovado', writtenFor: 'Eb' },
+    ]);
+    expect(listed[0]).not.toHaveProperty('composer');
+    expect(listed[0]).not.toHaveProperty('defaultKey');
+    expect(await (await s.getPdfBlob(chart.id)).text()).toBe('%PDF-many');
+  });
+
+  it('splitPdfIntoCollection refuses a chart that is not a PDF and a song that names an entry', async () => {
+    const { s, chart } = await gigPdf();
+    const score = await s.saveBarstockChart('Solar', 'Title: Solar\n');
+    await expect(s.splitPdfIntoCollection(score.id, songs)).rejects.toThrow('not a PDF');
+    await expect(s.splitPdfIntoCollection('nope', songs)).rejects.toThrow('not found');
+    await expect(s.splitPdfIntoCollection(chart.id, [{ entryId: 'e1', title: 'Wave', first: 1, last: 1 }])).rejects.toThrow('not found');
+    expect(await s.listCollections()).toEqual([]);
+    expect((await s.listCharts()).map((c) => c.id)).toContain(chart.id);
+  });
+});
