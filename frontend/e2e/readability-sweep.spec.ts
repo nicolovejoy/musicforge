@@ -626,9 +626,8 @@ for (const appearance of ['light', 'dark'] as const) {
         const under = await page.evaluate(sheetTextUnderChrome);
         const overlap = (a: SheetTextUnderChrome['box'], b: SheetTextUnderChrome['box']) =>
           a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        // Only the page head (title, key/tempo line) may be exempted. Any
-        // other sheet text under the chrome (a section label, a chord row, a
-        // lyric) is judged as usual, so a body row going under the pill fails.
+        // Only the page head (title, key/tempo line) may be exempted. Other
+        // sheet text under the chrome is pinned below ('head' surfaces).
         const headUnder = under.filter((n) => n.inHead);
         exempt = new Set(samples.flatMap((s, i) =>
           headUnder.some((n) => n.text === s.text && n.where === s.where && overlap(n.box, s.box)) ? [i] : []));
@@ -639,6 +638,23 @@ for (const appearance of ['light', 'dark'] as const) {
           expect(listed, `${surface.name}: no sheet text lies under the pill or Close`).toEqual([]);
         } else {
           expect(exempt.size, `${surface.name}: the page head lies under the pill or Close (measured)`).toBeGreaterThan(0);
+          // Outside the page head only a section label may meet the chrome.
+          // The sampler judges a text at its line's centre and skips it under
+          // the opaque Close, so a chord row or lyric partly under the pill
+          // could slip past it: any such box fails here outright.
+          const SECTION_LABEL = /^div\.sb-slug\b/;
+          const notHead = under.filter((n) => !n.inHead);
+          const box = (b: SheetTextUnderChrome['box']) => `[${Math.round(b.left)},${Math.round(b.top)} – ${Math.round(b.right)},${Math.round(b.bottom)}]`;
+          expect(
+            notHead.filter((n) => !SECTION_LABEL.test(n.where)).map((n) => `${JSON.stringify(n.text)} in ${n.where} at ${box(n.box)}`),
+            `${surface.name}: no chord row, lyric or other sheet text meets the pill or Close`,
+          ).toEqual([]);
+          // And each section label there is judged (it is not exempt).
+          expect(
+            notHead.filter((n) => !samples.some((s) => s.text === n.text && s.where === n.where && overlap(n.box, s.box)))
+              .map((n) => `${JSON.stringify(n.text)} in ${n.where} at ${box(n.box)}`),
+            `${surface.name}: every section label under the chrome is sampled and judged`,
+          ).toEqual([]);
         }
       }
 
