@@ -1,0 +1,152 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { InMemoryChartStore, type ChartStore } from '@/storage/chartStore';
+import type { StoredCollection } from '@/storage/driveTypes';
+import type { Setlist, SetlistItem } from '@/types/setlist';
+import { rewriteMovedLines, saveContentsEdit, type ContentsEditDeps } from './contentsEditSave';
+import type { rewriteCollectionLines } from './setlistFirestoreService';
+
+type Rewrite = typeof rewriteCollectionLines;
+
+const UID = 'u1';
+
+// A setlist that fails to rewrite is logged; the cases that make one fail expect it.
+beforeEach(() => { vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+afterEach(() => { vi.restoreAllMocks(); });
+
+async function held(): Promise<{ store: InMemoryChartStore; collection: StoredCollection }> {
+  const store = new InMemoryChartStore();
+  const collection = await store.saveCollection({
+    title: 'Real Book', file: new Blob(['%PDF-many'], { type: 'application/pdf' }), sha256: 'h-many', pages: 12,
+    writtenFor: 'Bb', publisherSlug: 'nico',
+    entries: [{ title: 'All of Me', first: 2, last: 3, key: 'c' }, { title: 'Wave', first: 7, last: 12 }],
+  });
+  return { store, collection };
+}
+
+function line(id: string, songTitle: string, songID: string, pdfPages: string): SetlistItem {
+  return { id, songTitle, songID, pdfPages, position: 0, notes: null };
+}
+function setlist(id: string, ownerId: string, items: SetlistItem[]): Setlist {
+  return { id, name: id, ownerId, shares: [], createdAt: new Date(0), updatedAt: new Date(0), items };
+}
+
+type Deps = ContentsEditDeps & { rewriteLines: ReturnType<typeof vi.fn<Rewrite>> };
+
+/** The deps of a save: the store's own `mutate`, a `rewriteLines` spy, the owner's two setlists and another person's. */
+function deps(store: ChartStore, collectionId: string, over: Partial<ContentsEditDeps> = {}): Deps {
+  const wave = line('i1', 'Wave', `drv:${collectionId}#p7-12.e2`, '7-12');
+  return {
+    mutate: (fn) => fn(store),
+    rewriteLines: vi.fn<Rewrite>(async () => {}),
+    setlists: [
+      setlist('mine-with-wave', UID, [wave]),
+      setlist('mine-without', UID, [line('i2', 'All of Me', `drv:${collectionId}#p2-3.e1`, '2-3')]),
+      setlist('theirs-with-wave', 'u2', [wave]),
+    ],
+    uid: UID, publisherSlug: 'nico', takenChartIds: new Set<string>(),
+    ...over,
+  } as Deps;
+}
+
+describe('saveContentsEdit, a PDF with many songs', () => {
+  it('writes the store, then rewrites the lines of the owner\'s one setlist that names the moved song', async () => {
+    const { store, collection } = await held();
+    const d = deps(store, collection.id);
+    const songs = [
+      { entryId: 'e1', title: 'All of Me', first: 2, last: 3 },
+      { entryId: 'e2', title: 'Wave', first: 8, last: 12 },
+    ];
+    const saved = await saveContentsEdit({ kind: 'collection', collection }, songs, d);
+
+    expect(saved.moves).toEqual([{ entryId: 'e2', from: { first: 7, last: 12 }, to: { first: 8, last: 12 } }]);
+    expect(saved.failedSetlists).toEqual([]);
+    expect(saved.collection.entries.find((e) => e.id === 'e2')).toMatchObject({ first: 8, last: 12 });
+    expect(saved.before).toEqual(collection.entries);
+    expect(d.rewriteLines).toHaveBeenCalledTimes(1);
+    expect(d.rewriteLines).toHaveBeenCalledWith('mine-with-wave', collection.id, collection.entries, saved.moves);
+    expect((await store.listCollections())[0].entries.find((e) => e.id === 'e2')).toMatchObject({ first: 8, last: 12 });
+  });
+
+  it('a save that moves nothing rewrites no setlist', async () => {
+    const { store, collection } = await held();
+    const d = deps(store, collection.id);
+    const songs = [
+      { entryId: 'e1', title: 'All of Me', first: 2, last: 3 },
+      { entryId: 'e2', title: 'Wave (Jobim)', first: 7, last: 12 },
+      { title: 'Corcovado', first: 4, last: 6 },
+    ];
+    const saved = await saveContentsEdit({ kind: 'collection', collection }, songs, d);
+    expect(saved.moves).toEqual([]);
+    expect(d.rewriteLines).not.toHaveBeenCalled();
+  });
+
+  it('a store that rejects ends the save with its own rejection and rewrites no setlist', async () => {
+    const { store, collection } = await held();
+    const d = deps(store, collection.id, {
+      mutate: async () => { throw new Error('drive down'); },
+    });
+    await expect(saveContentsEdit({ kind: 'collection', collection }, [{ entryId: 'e2', title: 'Wave', first: 8, last: 12 }], d))
+      .rejects.toThrow('drive down');
+    expect(d.rewriteLines).not.toHaveBeenCalled();
+  });
+
+  it('a setlist that fails to rewrite is named, the songs stay saved, and a retry writes only the lines', async () => {
+    const { store, collection } = await held();
+    const second = setlist('mine-also-wave', UID, [line('i3', 'Wave', `drv:${collection.id}#p7-12.e2`, '7-12')]);
+    const base = deps(store, collection.id);
+    const failing = vi.fn<Rewrite>(async (id) => { if (id === 'mine-also-wave') throw new Error('contention'); });
+    const d: ContentsEditDeps = { ...base, rewriteLines: failing, setlists: [...base.setlists, second] };
+    let mutations = 0;
+    const mutate: ContentsEditDeps['mutate'] = (fn) => { mutations += 1; return fn(store); };
+    const songs = [{ entryId: 'e1', title: 'All of Me', first: 2, last: 3 }, { entryId: 'e2', title: 'Wave', first: 8, last: 12 }];
+
+    const saved = await saveContentsEdit({ kind: 'collection', collection }, songs, { ...d, mutate });
+    expect(saved.failedSetlists).toEqual(['mine-also-wave']);
+    expect(failing).toHaveBeenCalledTimes(2);
+    expect((await store.listCollections())[0].entries.find((e) => e.id === 'e2')).toMatchObject({ first: 8, last: 12 });
+    expect(mutations).toBe(1);
+
+    const retry = vi.fn<Rewrite>(async () => {});
+    const again = await rewriteMovedLines(collection.id, saved.before, saved.moves, saved.failedSetlists, retry);
+    expect(again).toEqual([]);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledWith('mine-also-wave', collection.id, saved.before, saved.moves);
+    expect(mutations).toBe(1);
+  });
+});
+
+describe('rewriteMovedLines', () => {
+  it('runs the setlists one after another and collects the ids that fail, never throwing', async () => {
+    const order: string[] = [];
+    const rewrite = vi.fn<Rewrite>(async (id) => {
+      order.push(`start ${id}`);
+      await Promise.resolve();
+      order.push(`end ${id}`);
+      if (id === 'b') throw new Error('x');
+    });
+    const failed = await rewriteMovedLines('c', [], [], ['a', 'b', 'c2'], rewrite);
+    expect(failed).toEqual(['b']);
+    expect(order).toEqual(['start a', 'end a', 'start b', 'end b', 'start c2', 'end c2']);
+  });
+});
+
+describe('saveContentsEdit, a one-chart PDF', () => {
+  it('splits it into a collection with the editor\'s page count and rewrites no setlist', async () => {
+    const store = new InMemoryChartStore();
+    const chart = await store.uploadPdf('Gig Book', new Blob(['%PDF-1'], { type: 'application/pdf' }), { sha256: 'h', writtenFor: 'Eb', publisherSlug: 'nico' });
+    const split = vi.spyOn(store, 'splitPdfIntoCollection');
+    const taken = new Set(['nico/wave']);
+    const d = deps(store, chart.id, { takenChartIds: taken });
+    const songs = [{ title: 'Wave', first: 2, last: 3 }, { title: 'Corcovado', first: 4, last: 6 }];
+
+    const saved = await saveContentsEdit({ kind: 'chart', chartId: chart.id, pages: 6 }, songs, d);
+
+    expect(split).toHaveBeenCalledWith(chart.id, songs, { publisherSlug: 'nico', takenChartIds: taken, pages: 6 });
+    expect(saved.before).toEqual([]);
+    expect(saved.moves).toEqual([]);
+    expect(saved.failedSetlists).toEqual([]);
+    expect(saved.collection.id).toBe(chart.id);
+    expect(saved.collection.entries.map((e) => e.title)).toEqual(['Wave', 'Corcovado']);
+    expect(d.rewriteLines).not.toHaveBeenCalled();
+  });
+});

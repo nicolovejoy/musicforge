@@ -6,6 +6,7 @@ import {
   editorSongs,
   initialEditor,
   isEditorDirty,
+  offersEditSongs,
   removedSeedCount,
   thumbBox,
   type ContentsEditorAction,
@@ -102,5 +103,33 @@ describe('thumbBox', () => {
     expect(thumbBox(390, 612, 792)).toEqual({ width: 358, height: 463 });
     expect(thumbBox(1024, 612, 792)).toEqual({ width: 360, height: 466 });
     expect(thumbBox(100, 612, 792).width).toBe(120);
+  });
+});
+
+describe('offersEditSongs', () => {
+  const ctx = { following: false, connected: true };
+  const entry = {
+    format: 'pdf-upload' as const, pdf_file_id: 'abc', pdf_pages: { first: 7, last: 12 }, collection_id: 'abc', collection_entry_id: 'e2',
+  };
+  const oneChart = { format: 'pdf-upload' as const, pdf_file_id: 'f1' };
+
+  it('is offered for a song of a PDF with many songs and for an uploaded one-chart PDF', () => {
+    expect(offersEditSongs(entry, ctx)).toBe(true);
+    expect(offersEditSongs(oneChart, ctx)).toBe(true);
+  });
+
+  it('is not offered for a song of a PDF with many songs that has no entry id', () => {
+    expect(offersEditSongs({ ...entry, collection_entry_id: undefined }, ctx)).toBe(false);
+  });
+
+  it('is not offered for a row that is not an uploaded PDF, or for no row', () => {
+    expect(offersEditSongs({ format: 'lilypond', pdf_file_id: null }, ctx)).toBe(false);
+    expect(offersEditSongs({ format: 'pdf-upload', pdf_file_id: undefined }, ctx)).toBe(false);
+    expect(offersEditSongs(undefined, ctx)).toBe(false);
+  });
+
+  it('is not offered while following or without a connected store', () => {
+    expect(offersEditSongs(entry, { ...ctx, following: true })).toBe(false);
+    expect(offersEditSongs(oneChart, { ...ctx, connected: false })).toBe(false);
   });
 });

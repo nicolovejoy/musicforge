@@ -16,6 +16,7 @@ import {
   rangePageCount,
   songPagesActions,
   docPageOf,
+  showsEditSongsRow,
 } from './pdfViewerLogic';
 
 // ============================================================================
@@ -686,5 +687,21 @@ describe('docPageOf', () => {
   });
   it('is the same page when there is no range', () => {
     expect(docPageOf(undefined, 2)).toBe(2);
+  });
+});
+
+describe('showsEditSongsRow', () => {
+  it('is offered for a loaded PDF of more than one page, and not for a one-page or unloaded one', () => {
+    expect(showsEditSongsRow(true, undefined, 6)).toBe(true);
+    expect(showsEditSongsRow(true, undefined, 1)).toBe(false);
+    expect(showsEditSongsRow(true, undefined, 0)).toBe(false);
+  });
+
+  it('is offered for a song of a PDF with many songs, whatever its length', () => {
+    expect(showsEditSongsRow(true, { first: 3, last: 3 }, 1)).toBe(true);
+  });
+
+  it('is not offered without a handler', () => {
+    expect(showsEditSongsRow(false, undefined, 6)).toBe(false);
   });
 });

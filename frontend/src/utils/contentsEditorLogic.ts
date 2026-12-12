@@ -1,4 +1,5 @@
 import { sameSongOnPages } from '../storage/collectionLogic';
+import { isUploadedPdfSong, type SongSummary } from '../types/catalog';
 import type { PageRange } from '../types/chartRef';
 import { rangesFromStarts } from './pdfOutlineLogic';
 
@@ -168,4 +169,20 @@ export function removedSeedCount(state: ContentsEditorState): number {
 export function thumbBox(listWidth: number, pageWidthPt: number, pageHeightPt: number): { width: number; height: number } {
   const width = Math.max(120, Math.min(listWidth - 32, 360));
   return { width, height: Math.round((width * pageHeightPt) / pageWidthPt) };
+}
+
+/**
+ * Whether the PDF viewer's ⋯ menu may offer "Edit songs in this PDF" for the open chart's shelf row: an uploaded PDF on
+ * a connected store, not while following. A song of a PDF with many songs needs its entry id (without it the editor
+ * would not know which PDF's contents file to rewrite); a one-chart PDF is split into songs.
+ */
+export function offersEditSongs(
+  row: Pick<SongSummary, 'format' | 'pdf_file_id' | 'pdf_pages' | 'collection_id' | 'collection_entry_id'> | undefined,
+  ctx: { following: boolean; connected: boolean },
+): boolean {
+  if (!row || ctx.following || !ctx.connected || !isUploadedPdfSong(row)) return false;
+  if (row.pdf_pages !== undefined || row.collection_id !== undefined) {
+    return !!row.collection_id && !!row.collection_entry_id;
+  }
+  return true;
 }

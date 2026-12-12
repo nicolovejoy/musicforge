@@ -30,6 +30,7 @@
     "first": "From page",
     "last": "To page"
   },
+  "editSongs": "Edit songs in this PDF",
   "leaveOutEntry": "Leave this song out",
   "includeEntry": "Include this song",
   "notes": {
@@ -63,6 +64,19 @@
     "discard": "Discard the songs you marked?",
     "use": "Use these songs",
     "save": "Save songs",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "splitNote": "Saving turns this PDF into its songs. It will no longer open as one chart.",
+    "splitWarning": {
+      "one": "1 setlist line opens this PDF as one chart. After you save, it will show as missing.",
+      "many": "{count} setlist lines open this PDF as one chart. After you save, they will show as missing."
+    },
+    "saveFailed": "Couldn't save the songs: {reason}",
+    "linesNotUpdated": {
+      "one": "The songs are saved. 1 setlist could not be updated.",
+      "many": "The songs are saved. {count} setlists could not be updated."
+    },
+    "retryLines": "Try again",
+    "close": "Close",
+    "saved": "Songs saved. Find them in Browse."
   }
 }

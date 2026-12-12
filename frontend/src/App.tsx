@@ -44,6 +44,7 @@ import { AddChartDialog } from './components/AddChartDialog';
 import { ImportPdfsDialog } from './components/ImportPdfsDialog';
 import { opensImportList } from './lib/musicXml/musicXmlImportLogic';
 import { EditPdfDetailsDialog } from './components/EditPdfDetailsDialog';
+import { EditSongsDialog } from './components/EditSongsDialog';
 import { SongVersionsDialog } from './components/SongVersionsDialog';
 import { groupOf } from '@/utils/songVersionsLogic';
 import versionsCopy from '@/content/songVersions.json';
@@ -84,6 +85,8 @@ import { setlistWriteNoticeText } from './utils/setlistWriteNotice';
 import { useUserProfile } from './contexts/UserProfileContext';
 import { useStorage } from './contexts/StorageContext';
 import { useSetlists } from './contexts/SetlistContext';
+import manySongsCopy from '@/content/manySongsPdf.json';
+import { offersEditSongs } from '@/utils/contentsEditorLogic';
 import { setlistItemsOfCollection } from './utils/collectionSetlistLogic';
 import type { StoredCollection } from './storage/driveTypes';
 import { useScoreMirror } from './contexts/MirrorContext';
@@ -711,6 +714,13 @@ function App() {
   }, []);
   // Chart import Phase 1: the uploaded PDF whose details are being edited from its viewer.
   const [editingDetails, setEditingDetails] = useState<SongSummary | null>(null);
+  // Chart import's contents editor: the uploaded PDF whose songs are being edited (or split) from its viewer.
+  const [editingSongs, setEditingSongs] = useState<SongSummary | null>(null);
+  // The editor draws the viewer's own blob URL: it goes when the viewer does, never reappearing over the next chart.
+  const viewerOpen = !!songViewer.viewer;
+  useEffect(() => {
+    if (!viewerOpen) setEditingSongs(null);
+  }, [viewerOpen]);
   // Chart import Phase 3: the versions chooser, opened from the viewer's ⋯ (Versions).
   const [versionsOpen, setVersionsOpen] = useState(false);
   // A version picked there is loading in place of the open chart. The viewer shows its transition but stays live:
@@ -1762,7 +1772,7 @@ function App() {
           showFollowerView={showFollowerView}
           // The Edit details dialog and the versions chooser cover the viewer too: their keys and taps stay with
           // them. A version loading in its place does not: Close stays live.
-          covered={viewerCovered || editingDetails !== null || versionsShown}
+          covered={viewerCovered || editingDetails !== null || editingSongs !== null || versionsShown}
           leaderName={followingSession?.leaderName}
           onReturnToFollower={returnToFollowerView}
           onDelete={viewerDelete.onDelete}
@@ -1770,6 +1780,11 @@ function App() {
           // Chart import Phase 1: an uploaded PDF on a connected store, not while following.
           onEditDetails={songViewer.viewer.metadata.uploaded && storage.store && !isFollowing && actionEntry && isUploadedPdfSong(actionEntry)
             ? () => openEditDetails(actionEntry)
+            : undefined}
+          // Contents editor: the songs of an uploaded PDF, or a one-chart PDF split into songs. Shown by the viewer once
+          // the document is known to have more than one page (or the chart is a song of a PDF with many songs).
+          onEditSongs={songViewer.viewer.metadata.uploaded && offersEditSongs(actionEntry, { following: isFollowing, connected: !!storage.store })
+            ? () => setEditingSongs(actionEntry!)
             : undefined}
           // Chart import Phase 3: the song's other versions, swapped in place.
           onShowVersions={offerVersions ? () => setVersionsOpen(true) : undefined}
@@ -1991,6 +2006,19 @@ function App() {
           onSaved={({ songID, title, key, details }) => {
             savedPdfDetailsRef.current.set(savedDetailsKey(editingDetails), details);
             songViewer.applyPdfDetails(songID, title, key);
+          }}
+        />
+      )}
+      {editingSongs && songViewer.viewer?.kind === 'pdf' && (
+        <EditSongsDialog
+          chart={editingSongs}
+          pdfUrl={songViewer.viewer.pdfUrl}
+          takenChartIds={shelfChartIds}
+          onClose={() => setEditingSongs(null)}
+          onSaved={() => {
+            setEditingSongs(null);
+            songViewer.close();
+            showViewerNotice({ text: manySongsCopy.editor.saved });
           }}
         />
       )}
