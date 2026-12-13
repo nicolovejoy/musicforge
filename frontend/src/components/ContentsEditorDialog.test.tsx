@@ -640,6 +640,26 @@ describe('guesses from the page text', () => {
     expect(doneButton().disabled).toBe(false);
   });
 
+  it('says looking, found and nothing in one status line that stays mounted, so each change is announced', async () => {
+    const { pageText, release } = heldText();
+    await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    const line = screen.getByText(LOOKING);
+    expect(line.getAttribute('role')).toBe('status');
+    await release();
+    await screen.findByText('3 songs');
+    expect(line.isConnected).toBe(true);
+    expect(line.textContent).toBe('3 songs are guesses from the page text.');
+    fireEvent.click(clearButton()!);
+    expect(line.isConnected).toBe(true);
+    expect(line.textContent).toBe('');
+  });
+
+  it('holds the empty status line from the start for a PDF that is not read', async () => {
+    await open({ numPages: 6 });
+    const empty = screen.getAllByRole('status').filter((el) => el.textContent === '');
+    expect(empty).toHaveLength(1);
+  });
+
   it('Clear the guesses removes them all and reads nothing again', async () => {
     const { pageText } = await openSongs();
     await screen.findByText('3 songs');
