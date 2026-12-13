@@ -17,6 +17,11 @@ export type ContentsEditTarget =
     kind: 'chart'; chartId: string; pages: number;
     /** The song of the split the owner's whole-PDF lines are pointed at, by its title and pages. Absent: they are left. */
     pointWholeLinesAt?: { title: string; first: number; last: number };
+    /**
+     * The PDF's own chart id (`publisher/song-id`, the shelf row's `chart_id`), when it has one. `chartId` above is its
+     * Drive file id. A setlist line may name the PDF by this id alone; such lines are pointed at the song with the rest.
+     */
+    chartIdOnLines?: string;
   };
 
 export interface ContentsEditDeps {
@@ -38,6 +43,8 @@ export interface ContentsEditSaved {
   failedSetlists: string[];
   /** The entry the whole-PDF lines were pointed at, when the save did. */
   repointedTo?: CollectionEntry;
+  /** The whole PDF's chart id the repoint also matched lines by (`chartIdOnLines`), for a retry. */
+  repointedChartId?: string;
 }
 
 /**
@@ -65,18 +72,20 @@ export async function rewriteMovedLines(
 
 /**
  * Points the lines of `setlistIds` that open `fileId` whole at `entry`, one setlist after another. Resolves with the
- * ids that failed; never rejects.
+ * ids that failed; never rejects. `chartId` is the whole PDF's chart id, when lines are also found by it.
  */
 export async function repointWholeLines(
   fileId: string,
   entry: CollectionEntry,
   setlistIds: readonly string[],
   repointLines: typeof repointCollectionLines,
+  chartId?: string,
 ): Promise<string[]> {
   const failed: string[] = [];
   for (const id of setlistIds) {
     try {
-      await repointLines(id, fileId, entry);
+      if (chartId) await repointLines(id, fileId, entry, chartId);
+      else await repointLines(id, fileId, entry);
     } catch (e) {
       console.warn('Contents edit: could not repoint the lines of setlist', id, e);
       failed.push(id);
@@ -103,9 +112,13 @@ export async function saveContentsEdit(
     const at = target.pointWholeLinesAt;
     const entry = at && collection.entries.find((e) => e.title.trim() === at.title.trim() && e.first === at.first && e.last === at.last);
     if (!entry) return { collection, before: [], moves: [], failedSetlists: [] };
-    const ids = [...new Set(wholePdfLines(deps.setlists, deps.uid, target.chartId).map((l) => l.setlistId))];
-    const failedSetlists = await repointWholeLines(target.chartId, entry, ids, deps.repointLines);
-    return { collection, before: [], moves: [], failedSetlists, repointedTo: entry };
+    const lineChartId = target.chartIdOnLines || undefined;
+    const ids = [...new Set(wholePdfLines(deps.setlists, deps.uid, target.chartId, lineChartId).map((l) => l.setlistId))];
+    const failedSetlists = await repointWholeLines(target.chartId, entry, ids, deps.repointLines, lineChartId);
+    return {
+      collection, before: [], moves: [], failedSetlists, repointedTo: entry,
+      ...(lineChartId ? { repointedChartId: lineChartId } : {}),
+    };
   }
   const before = target.collection.entries.map((e) => ({ ...e }));
   const collection = await deps.mutate((s) => s.replaceCollectionEntries(target.collection.id, songs, opts));

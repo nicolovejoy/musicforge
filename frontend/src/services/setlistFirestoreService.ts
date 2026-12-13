@@ -499,9 +499,11 @@ export async function rewriteCollectionLines(
 export async function repointCollectionLines(
   setlistId: string,
   fileId: string,
-  entry: CollectionEntry
+  entry: CollectionEntry,
+  /** The whole PDF's chart id before the split: a line that names it, with no Drive id of the file, is repointed too. */
+  chartId?: string
 ): Promise<void> {
-  await mutateItems(setlistId, repointWholePdfLines(fileId, entry), { refuseBookBound: false });
+  await mutateItems(setlistId, repointWholePdfLines(fileId, entry, chartId), { refuseBookBound: false });
 }
 
 /** Thrown when a gig-note write is refused because the setlist follows a book. */

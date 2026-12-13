@@ -541,4 +541,16 @@ describe('repointCollectionLines (a split one-chart PDF)', () => {
     await repointCollectionLines('s1', 'abc', entry);
     expect(payloadOf(update).items[0].songID).toBe('drv:abc#p7-12.e2');
   });
+
+  it('repoints a line that names the PDF by its chart id only, when that chart id is given', async () => {
+    const byChart: Row = { id: 'g2', songTitle: 'Gig Book', chartId: 'nico/gig-book', position: 0, notes: 'from a bundle' };
+    const update = transactionOver({ items: [byChart, late] });
+    await repointCollectionLines('s1', 'abc', entry);
+    expect(update).not.toHaveBeenCalled();
+    await repointCollectionLines('s1', 'abc', entry, 'nico/gig-book');
+    expect(update).toHaveBeenCalledTimes(1);
+    const { items } = payloadOf(update);
+    expect(items[0]).toEqual({ ...byChart, songID: 'drv:abc#p7-12.e2', pdfPages: '7-12', songTitle: 'Wave', chartId: 'nico/wave' });
+    expect(items[1]).toEqual(late);
+  });
 });

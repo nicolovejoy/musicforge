@@ -91,9 +91,11 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     () => (collection ? collection.entries.map((e) => ({ entryId: e.id, title: e.title, first: e.first, last: e.last })) : []),
     [collection],
   );
+  // A line may name a one-chart PDF by its chart id alone (a bundle import's line carries no Drive id).
+  const lineChartId = chart.chart_id || undefined;
   const wholeLines = useMemo(
-    () => (collectionId ? [] : wholePdfLines(setlists, uid, fileId)),
-    [collectionId, setlists, uid, fileId],
+    () => (collectionId ? [] : wholePdfLines(setlists, uid, fileId, lineChartId)),
+    [collectionId, setlists, uid, fileId, lineChartId],
   );
   /** The editor's songs, held while the person chooses what the whole-PDF lines do. Null: the editor shows. */
   const [step, setStep] = useState<{ songs: EditorSong[]; numPages: number } | null>(null);
@@ -116,7 +118,11 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     try {
       const target = collection
         ? { kind: 'collection' as const, collection }
-        : { kind: 'chart' as const, chartId: fileId, pages: numPages, ...(pointAt ? { pointWholeLinesAt: pointAt } : {}) };
+        : {
+          kind: 'chart' as const, chartId: fileId, pages: numPages,
+          ...(pointAt ? { pointWholeLinesAt: pointAt } : {}),
+          ...(lineChartId ? { chartIdOnLines: lineChartId } : {}),
+        };
       // A split's songs are all new: the store rejects one that carries an entry id, so none is sent.
       const contents = songs.map(({ entryId, title, first, last }) => (
         collection && entryId !== undefined ? { entryId, title, first, last } : { title, first, last }
@@ -149,7 +155,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     setBusy(true);
     const { saved, failed } = partial;
     const still = saved.repointedTo
-      ? await repointWholeLines(saved.collection.id, saved.repointedTo, failed, repointCollectionLines)
+      ? await repointWholeLines(saved.collection.id, saved.repointedTo, failed, repointCollectionLines, saved.repointedChartId)
       : await rewriteMovedLines(saved.collection.id, saved.before, saved.moves, failed, rewriteCollectionLines);
     if (still.length === 0) { onSaved(); return; }
     setPartial({ saved, failed: still });

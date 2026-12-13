@@ -100,40 +100,53 @@ export function setlistsToRewrite(
 /** A line that opens a whole PDF as one chart, with what the save step shows of it. */
 export interface WholePdfLine { setlistId: string; setlistName: string; itemId: string; songTitle: string }
 
-/** Whether a line opens the file as one chart (`drv:<fileId>` with no page range). One test for the list, the count and the repoint. */
-function opensWhole(item: Pick<SetlistItem, 'songID'>, fileId: string): boolean {
-  return driveFileIdOf(item.songID) === fileId && pageRangeOfSongId(item.songID) === null;
+/**
+ * Whether a line opens the PDF as one chart. One test for the list, the count and the repoint. Either the line names the
+ * file (`drv:<fileId>` with no page range), or it names the PDF's chart id (`chartId`, its `publisher/song-id`, when it
+ * has one): a line with a chart id is resolved by it first (`findShelfEntry`), whatever Drive id it carries, so a line
+ * from a bundle import (no song id) or copied from another person's setlist (their Drive id) opens this PDF too. A line
+ * whose song id names pages is one song of a file, never the whole PDF.
+ */
+function opensWhole(item: Pick<SetlistItem, 'songID' | 'chartId'>, fileId: string, chartId?: string): boolean {
+  if (pageRangeOfSongId(item.songID) !== null) return false;
+  return driveFileIdOf(item.songID) === fileId || (!!chartId && item.chartId === chartId);
 }
 
-/** Lines in setlists `uid` owns that open the file as one chart, in setlist order then line order. */
-export function wholePdfLines(setlists: readonly Setlist[], uid: string, fileId: string): WholePdfLine[] {
+/**
+ * Lines in setlists `uid` owns that open the file as one chart, in setlist order then line order. `chartId` is the
+ * PDF's chart id, when it has one: lines that name it are found with the lines that name the file.
+ */
+export function wholePdfLines(setlists: readonly Setlist[], uid: string, fileId: string, chartId?: string): WholePdfLine[] {
   const lines: WholePdfLine[] = [];
   for (const s of setlists) {
     if (s.ownerId !== uid) continue;
     for (const item of s.items) {
-      if (opensWhole(item, fileId)) lines.push({ setlistId: s.id, setlistName: s.name, itemId: item.id, songTitle: item.songTitle });
+      if (opensWhole(item, fileId, chartId)) {
+        lines.push({ setlistId: s.id, setlistName: s.name, itemId: item.id, songTitle: item.songTitle });
+      }
     }
   }
   return lines;
 }
 
 /** How many lines in setlists `uid` owns open the file as one chart. */
-export function linesNamingWholePdf(setlists: readonly Setlist[], uid: string, fileId: string): number {
-  return wholePdfLines(setlists, uid, fileId).length;
+export function linesNamingWholePdf(setlists: readonly Setlist[], uid: string, fileId: string, chartId?: string): number {
+  return wholePdfLines(setlists, uid, fileId, chartId).length;
 }
 
 /**
  * The mutation that points every line that opens `fileId` as one chart at `entry`: its song id, pages and title are the
  * entry's, and its chart id is the entry's or gone (the old one was the whole PDF's, which the split retires, and a line
- * with a chart id is resolved by it first). Everything else on the line stays. Applied by `mutateItems` to the items it
- * reads itself. Null when no line changes.
+ * with a chart id is resolved by it first). Everything else on the line stays. `chartId` is the whole PDF's chart id as
+ * it was before the split: a line that names it is repointed with the lines that name the file. Applied by
+ * `mutateItems` to the items it reads itself. Null when no line changes.
  */
-export function repointWholePdfLines(fileId: string, entry: CollectionEntry): ItemsMutation {
+export function repointWholePdfLines(fileId: string, entry: CollectionEntry, chartId?: string): ItemsMutation {
   const range = { first: entry.first, last: entry.last };
   return (fresh) => {
     let changed = false;
     const next = fresh.map((item) => {
-      if (!opensWhole(item, fileId)) return item;
+      if (!opensWhole(item, fileId, chartId)) return item;
       changed = true;
       const repointed: SetlistItem = {
         ...item,
