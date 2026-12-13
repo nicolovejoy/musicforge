@@ -346,6 +346,31 @@ describe('ContentsEditorDialog', () => {
     expect(row(9).querySelector('[data-open-input]')).toBeNull();
   });
 
+  it('applies a page typed and not committed when another page is tapped, and reopens with no stale text', async () => {
+    await open();
+    fireEvent.click(startButtons(7)[0]);
+    fireEvent.change(titleBox(7), { target: { value: 'Wave' } });
+    // No blur, as on a phone: the next tap goes straight to another page.
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '9' } });
+    fireEvent.click(startButtons(3)[0]);
+    expect(within(row(9)).getByRole('button', { name: /Wave/ })).toBeTruthy();
+    expect(within(row(7)).queryByRole('button', { name: /Wave/ })).toBeNull();
+    expect(document.activeElement).toBe(titleBox(3));
+    fireEvent.click(within(row(9)).getByRole('button', { name: /Wave/ }));
+    expect((screen.getByLabelText('Starts on page') as HTMLInputElement).value).toBe('9');
+    expect(row(9).contains(screen.getByLabelText('Starts on page'))).toBe(true);
+  });
+
+  it('drops a typed text that is not a page when another song opens, and reopens on the mark\'s page', async () => {
+    await open();
+    fireEvent.click(startButtons(7)[0]);
+    fireEvent.change(titleBox(7), { target: { value: 'Wave' } });
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '13' } });
+    fireEvent.click(startButtons(3)[0]);
+    fireEvent.click(within(row(7)).getByRole('button', { name: /Wave/ }));
+    expect((screen.getByLabelText('Starts on page') as HTMLInputElement).value).toBe('7');
+  });
+
   it('shows the songs already in the contents file, and warns when one is removed', async () => {
     await open({
       seeds: [

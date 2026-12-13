@@ -45,6 +45,8 @@ type Focus = 'title' | 'page' | null;
 type Send = (action: ContentsEditorAction, focus: Focus) => void;
 /** The open block's uncommitted "Starts on page", held by the body so the done button and Cancel can see it. */
 type DraftRef = RefObject<PageDraft | null>;
+/** The actions that change which song is open: a pending page draft is applied before them. */
+const OPENS_ANOTHER: ReadonlySet<ContentsEditorAction['type']> = new Set(['TAP_PAGE', 'OPEN', 'CLOSE', 'ADD_ON_PAGE']);
 
 interface Block { mark: SongMark; song: EditorSong; notes: readonly EditorNote[]; open: boolean }
 const NO_BLOCKS: readonly Block[] = [];
@@ -173,8 +175,17 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
 
   const send = useCallback<Send>((action, focus) => {
     pendingFocus.current = focus;
+    // Another song opened, or the open one closed, while a page was typed and not committed (a phone does not leave
+    // the box when something else is tapped): the page is applied first, as leaving the box would have; a draft that
+    // is not a page of the PDF is dropped. The open block's own commit, Remove and Another clear the draft before this.
+    const pending = pageDraft.current;
+    if (pending && OPENS_ANOTHER.has(action.type)) {
+      pageDraft.current = null;
+      const page = draftPage(pending.text, numPages);
+      if (page !== null) dispatch({ type: 'SET_PAGE', key: pending.key, page });
+    }
     dispatch(action);
-  }, []);
+  }, [numPages]);
 
   // After a change that opens or moves a mark, put the cursor where the person is typing.
   useEffect(() => {
@@ -354,9 +365,6 @@ function SongBlock({ block, numPages, busy, send, draftRef }: {
   block: Block; numPages: number; busy: boolean; send: Send; draftRef: DraftRef;
 }) {
   const { mark, song, open } = block;
-  // What the person has typed in "Starts on page", until Enter or leaving the box; null shows the mark's own page.
-  // The body's draftRef holds the same text, so the done button and Cancel see it; it is the one the commit reads.
-  const [draft, setDraft] = useState<string | null>(null);
   const noteLines = block.notes.map((note) => (
     <p key={note} className="text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
   ));
@@ -375,6 +383,18 @@ function SongBlock({ block, numPages, busy, send, draftRef }: {
       </div>
     );
   }
+  return <OpenSongBlock block={block} noteLines={noteLines} numPages={numPages} busy={busy} send={send} draftRef={draftRef} />;
+}
+
+/** The open song: its own component, so the page box's typed text goes when the block closes. */
+function OpenSongBlock({ block, noteLines, numPages, busy, send, draftRef }: {
+  block: Block; noteLines: ReactNode; numPages: number; busy: boolean; send: Send; draftRef: DraftRef;
+}) {
+  const { mark, song } = block;
+  // What the person has typed in "Starts on page", until Enter or leaving the box; null shows the mark's own page.
+  // The body's draftRef holds the same text, so the done button, Cancel and the opening of another song see it; it is
+  // the one the commit reads.
+  const [draft, setDraft] = useState<string | null>(null);
 
   // The mark moves once, when the person is done typing (Enter or leaving the box), never on each digit.
   // A draft that is not a page of this PDF is dropped, and the box shows the mark's page again.
