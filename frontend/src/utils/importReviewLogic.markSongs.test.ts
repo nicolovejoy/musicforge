@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TitleClashCandidate } from '@/storage/chartStore';
 import {
+  entryNotes,
   importItemsOf,
   initialReview,
   markSeeds,
@@ -183,12 +184,81 @@ describe('MARK_SONGS on a row whose bytes clash', () => {
     expect(rowNotes(marked, [], EMPTY).get('row-1')).toEqual([]);
   });
 
-  it('marks a row left out only because its title is held', () => {
-    const state = read(start(), { held: [HELD_SAME_TITLE] });
-    const marked = mark(state, SONGS, [HELD_SAME_TITLE]);
-    expect(marked.rows[0].collection?.marked).toBe(true);
-    // What happens to the row left out is another ruling: marking does not include it.
-    expect(marked.rows[0].skipped).toBe(true);
+  describe('a row left out only for its title is included once its songs are marked', () => {
+    const items = (state: ReviewState, held: readonly TitleClashCandidate[] = []) =>
+      importItemsOf(state, rowNotes(state, held, EMPTY));
+
+    it('a title held already: the marked songs are in the import', () => {
+      const state = read(start(), { held: [HELD_SAME_TITLE] });
+      expect(state.rows[0].skipped).toBe(true);
+      expect(items(state, [HELD_SAME_TITLE])).toEqual([]);
+      const marked = mark(state, SONGS, [HELD_SAME_TITLE]);
+      expect(marked.rows[0].collection?.marked).toBe(true);
+      expect(marked.rows[0].skipped).toBe(false);
+      const queued = items(marked, [HELD_SAME_TITLE]);
+      expect(queued).toHaveLength(1);
+      expect(queued[0].collection!.entries).toEqual([
+        { title: 'Wave', first: 2, last: 3 },
+        { title: 'Corcovado', first: 4, last: 6 },
+      ]);
+    });
+
+    it('the title of an earlier row: the marked songs are in the import beside that row', () => {
+      const state = twoRead('c'.repeat(64));
+      expect(state.rows[1].skipped).toBe(true);
+      const marked = mark(state, SONGS, [], 'row-1');
+      expect(marked.rows[1].skipped).toBe(false);
+      expect(items(marked).map((i) => i.rowId)).toEqual(['row-0', 'row-1']);
+    });
+
+    it('a row the person left out stays out', () => {
+      const byHand = reviewReducer(readRow(), { type: 'SKIP', id: 'row-0' });
+      const marked = mark(byHand);
+      expect(marked.rows[0].collection?.marked).toBe(true);
+      expect(marked.rows[0].skipped).toBe(true);
+    });
+
+    it('a title-clash row the person included and then left out stays out', () => {
+      const state = read(start(), { held: [HELD_SAME_TITLE] });
+      const included = reviewReducer(state, { type: 'INCLUDE', id: 'row-0' });
+      const byHand = reviewReducer(included, { type: 'SKIP', id: 'row-0' });
+      expect(mark(byHand, SONGS, [HELD_SAME_TITLE]).rows[0].skipped).toBe(true);
+    });
+
+    it('a marked row the person leaves out stays out when its songs are marked again', () => {
+      const marked = mark(read(start(), { held: [HELD_SAME_TITLE] }), SONGS, [HELD_SAME_TITLE]);
+      const byHand = reviewReducer(marked, { type: 'SKIP', id: 'row-0' });
+      expect(mark(byHand, [{ title: 'Wave', first: 2, last: 6 }], [HELD_SAME_TITLE]).rows[0].skipped).toBe(true);
+    });
+
+    it('each marked song is still checked on its own title', () => {
+      const state = read(start(), { held: [HELD_SAME_TITLE] });
+      const marked = mark(state, [{ title: '', first: 2, last: 3 }, { title: 'Corcovado', first: 4, last: 6 }], [HELD_SAME_TITLE]);
+      expect(marked.rows[0].skipped).toBe(false);
+      expect(entryNotes(marked.rows[0]).get('e0')).toEqual([{ kind: 'noTitle' }]);
+      expect(items(marked, [HELD_SAME_TITLE])).toEqual([]);
+    });
+
+    it('unmarked, the row is left out again', () => {
+      const state = read(start(), { held: [HELD_SAME_TITLE] });
+      const unmarked = mark(mark(state, SONGS, [HELD_SAME_TITLE]), [], [HELD_SAME_TITLE]);
+      expect(unmarked.rows[0].collection).toBeNull();
+      expect(unmarked.rows[0].skipped).toBe(true);
+      expect(items(unmarked, [HELD_SAME_TITLE])).toEqual([]);
+      // And marked once more, it is included once more.
+      expect(mark(unmarked, SONGS, [HELD_SAME_TITLE]).rows[0].skipped).toBe(false);
+    });
+
+    it('unmarked, a row the person included by hand stays included', () => {
+      const state = read(start(), { held: [HELD_SAME_TITLE] });
+      const included = reviewReducer(state, { type: 'INCLUDE', id: 'row-0' });
+      const unmarked = mark(mark(included, SONGS, [HELD_SAME_TITLE]), [], [HELD_SAME_TITLE]);
+      expect(unmarked.rows[0].skipped).toBe(false);
+    });
+
+    it('unmarked, a row that was never left out stays included', () => {
+      expect(mark(mark(readRow()), []).rows[0].skipped).toBe(false);
+    });
   });
 });
 
