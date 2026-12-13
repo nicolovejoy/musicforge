@@ -179,6 +179,16 @@ export function canSaveEditor(state: ContentsEditorState): boolean {
   return state.marks.length > 0 && editorNotes(state).size === 0;
 }
 
+/**
+ * Whether the done button is offered: canSaveEditor of the marks as a pending page draft would leave them, since
+ * pressing done applies the draft first. A typed page that clears the note on screen offers it; one that would leave a
+ * note, or make one, does not. With no draft, or one that moves nothing, it is canSaveEditor of the marks as they are.
+ */
+export function canFinishEditor(state: ContentsEditorState, draft: PageDraft | null): boolean {
+  const move = pageDraftAction(state, draft);
+  return canSaveEditor(move ? contentsEditorReducer(state, move) : state);
+}
+
 /** Whether the songs differ from the seeds in id, title or pages. */
 export function isEditorDirty(state: ContentsEditorState): boolean {
   const songs = editorSongs(state);

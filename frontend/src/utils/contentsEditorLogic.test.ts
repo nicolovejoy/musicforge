@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canFinishEditor,
   canSaveEditor,
   contentsEditorReducer,
   draftPage,
@@ -114,6 +115,38 @@ describe('draftPage and pageDraftAction', () => {
     expect(pageDraftAction(twoSongs, { key: 'm2', text: '7' })).toBeNull();
     expect(pageDraftAction(twoSongs, { key: 'm2', text: '13' })).toBeNull();
     expect(pageDraftAction(twoSongs, { key: 'gone', text: '9' })).toBeNull();
+  });
+});
+
+describe('canFinishEditor', () => {
+  // Two songs titled Wave that both run over page 12 alone: m2 carries sameSong.
+  const twice = run(initialEditor(12), { type: 'TAP_PAGE', page: 12 }, { type: 'SET_TITLE', key: 'm1', title: 'Wave' },
+    { type: 'ADD_ON_PAGE', page: 12 }, { type: 'SET_TITLE', key: 'm2', title: 'wave' });
+  // Two songs titled Wave on pages 11 and 12: nothing to fix.
+  const apart = run(initialEditor(12), { type: 'TAP_PAGE', page: 12 }, { type: 'SET_TITLE', key: 'm1', title: 'Wave' },
+    { type: 'TAP_PAGE', page: 11 }, { type: 'SET_TITLE', key: 'm2', title: 'Wave' });
+
+  it('with no page typed, or a typed text that moves nothing, is canSaveEditor', () => {
+    expect(canFinishEditor(twoSongs, null)).toBe(true);
+    expect(canFinishEditor(twice, null)).toBe(false);
+    expect(canFinishEditor(initialEditor(12), null)).toBe(false);
+    expect(canFinishEditor(twice, { key: 'm2', text: '13' })).toBe(false);
+    expect(canFinishEditor(twice, { key: 'm2', text: '' })).toBe(false);
+    expect(canFinishEditor(twice, { key: 'm2', text: '12' })).toBe(false);
+    expect(canFinishEditor(twoSongs, { key: 'm2', text: 'x' })).toBe(true);
+  });
+  it('is true when the typed page, once applied, clears the note on screen', () => {
+    expect(canSaveEditor(twice)).toBe(false);
+    expect(canFinishEditor(twice, { key: 'm2', text: '11' })).toBe(true);
+  });
+  it('is false when the typed page would not clear the note', () => {
+    const blank = run(twoSongs, { type: 'TAP_PAGE', page: 9 });
+    expect(canFinishEditor(blank, { key: 'm3', text: '10' })).toBe(false);
+    expect(canFinishEditor(blank, { key: 'm2', text: '8' })).toBe(false);
+  });
+  it('is false when the typed page would make a note', () => {
+    expect(canSaveEditor(apart)).toBe(true);
+    expect(canFinishEditor(apart, { key: 'm2', text: '12' })).toBe(false);
   });
 });
 
