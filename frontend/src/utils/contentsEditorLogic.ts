@@ -262,6 +262,27 @@ export function thumbBox(listWidth: number, pageWidthPt: number, pageHeightPt: n
 }
 
 /**
+ * The index of the first row in view: the first of `count` rows whose bottom edge (`bottomOf(i)`, in viewport
+ * pixels) is below the list's top edge. Rows are in page order, so measuring stops at the row found. Null for none.
+ */
+export function firstRowInView(count: number, bottomOf: (index: number) => number, listTop: number): number | null {
+  for (let i = 0; i < count; i += 1) {
+    if (bottomOf(i) > listTop) return i;
+  }
+  return null;
+}
+
+/**
+ * The list's scroll position that puts a row back where it was on screen after content was added above it (guessed
+ * songs filling in, a taller header): `before` and `after` are the row's top edge in the viewport. A list at its top
+ * stays there: the person is looking at page 1, and the new songs should show from the top.
+ */
+export function anchoredScrollTop(scrollTop: number, before: number, after: number): number {
+  if (scrollTop <= 0) return 0;
+  return Math.max(0, scrollTop + (after - before));
+}
+
+/**
  * Whether the PDF viewer's ⋯ menu may offer "Edit songs in this PDF" for the open chart's shelf row: an uploaded PDF on
  * a connected store, not while following. A song of a PDF with many songs needs its entry id (without it the editor
  * would not know which PDF's contents file to rewrite); a one-chart PDF is split into songs.

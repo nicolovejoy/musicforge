@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  anchoredScrollTop,
+  firstRowInView,
   canFinishEditor,
   canSaveEditor,
   contentsEditorReducer,
@@ -167,6 +169,34 @@ describe('thumbBox', () => {
     expect(thumbBox(390, 612, 792)).toEqual({ width: 358, height: 463 });
     expect(thumbBox(1024, 612, 792)).toEqual({ width: 360, height: 466 });
     expect(thumbBox(100, 612, 792).width).toBe(120);
+  });
+});
+
+describe('keeping the list still when the guesses fill in', () => {
+  it('firstRowInView is the first row whose bottom edge is below the list\'s top edge', () => {
+    const bottoms = [-300, -40, 0, 120, 480];
+    expect(firstRowInView(bottoms.length, (i) => bottoms[i], 0)).toBe(3);
+    expect(firstRowInView(bottoms.length, (i) => bottoms[i], -100)).toBe(1);
+    expect(firstRowInView(bottoms.length, (i) => bottoms[i], 500)).toBeNull();
+    expect(firstRowInView(0, () => 0, 0)).toBeNull();
+  });
+
+  it('firstRowInView stops measuring at the row it finds', () => {
+    const measured: number[] = [];
+    firstRowInView(400, (i) => { measured.push(i); return i * 100 - 250; }, 0);
+    expect(measured).toEqual([0, 1, 2, 3]);
+  });
+
+  it('anchoredScrollTop scrolls by as much as the row moved, so it is back where it was', () => {
+    // Three songs filled in above and a taller header: the row went from 200 to 392.
+    expect(anchoredScrollTop(5000, 200, 392)).toBe(5192);
+    expect(anchoredScrollTop(5000, 200, 200)).toBe(5000);
+    expect(anchoredScrollTop(5000, 200, 150)).toBe(4950);
+  });
+
+  it('anchoredScrollTop leaves a list at its top alone, and never goes above it', () => {
+    expect(anchoredScrollTop(0, 200, 392)).toBe(0);
+    expect(anchoredScrollTop(30, 200, 100)).toBe(0);
   });
 });
 

@@ -669,6 +669,23 @@ describe('guesses from the page text', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Songs in Fake PDF' }));
   });
 
+  it('scrolls the list by as much as the fill moved the row in view, so the page under the eye stays put', async () => {
+    const { pageText, release } = heldText();
+    await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    // jsdom lays nothing out: rows are 500 apart with page 4 at the list's top, and the fill pushes every row 192 down.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const page = Number((this as HTMLElement).dataset.page);
+      const pushed = document.body.textContent?.includes(GUESS_LINE) ? 192 : 0;
+      const top = page >= 1 ? (page - 4) * 500 + pushed : 0;
+      return { top, bottom: top + 480, left: 0, right: 390, width: 390, height: 480, x: 0, y: top, toJSON: () => ({}) };
+    });
+    const list = row(1).parentElement as HTMLElement;
+    list.scrollTop = 1500;
+    await release();
+    await screen.findByText('3 songs');
+    expect(list.scrollTop).toBe(1692);
+  });
+
   it('Clear the guesses removes them all and reads nothing again', async () => {
     const { pageText } = await openSongs();
     await screen.findByText('3 songs');

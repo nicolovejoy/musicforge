@@ -2,13 +2,14 @@
 // here" and opens a title box. A thin shell over contentsEditorLogic: the reducer holds the marks, this draws them.
 // Thumbnails are drawn on the device from the blob URL the caller passes (the caller owns and revokes it); only the
 // rows near the viewport hold a canvas, so a 400-page PDF holds a handful.
-import { memo, useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import copy from '@/content/manySongsPdf.json';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { useSongStartGuesses } from '@/hooks/useSongStartGuesses';
 import { drawPageThumb, loadThumbDoc, type ThumbDoc } from '@/services/pdfPageThumb';
 import {
+  anchoredScrollTop, firstRowInView,
   canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, guessCount, initialEditor, isEditorDirty,
   pageDraftAction,
   removedSeedCount, thumbBox,
@@ -151,9 +152,30 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   const numPages = doc.numPages;
   const [state, dispatch] = useReducer(contentsEditorReducer, undefined, () => initialEditor(numPages, seeds));
   // A PDF with no songs yet is read for song titles. `dispatch`, not `send`: a fill moves no focus and flushes no page draft.
-  const fillGuesses = useCallback((guesses: readonly { page: number; title: string }[]) => dispatch({ type: 'FILL_GUESSES', guesses }), []);
-  const lookingForTitles = useSongStartGuesses(doc, seeds.length === 0, fillGuesses);
+  // The fill adds songs above what the person is looking at and a taller header: one row's place on screen is taken
+  // before it and put back after it (Safari does not anchor the scroll itself). The open song's row, else the first in view.
   const listRef = useRef<HTMLDivElement>(null);
+  const scrollAnchor = useRef<{ row: Element; top: number } | null>(null);
+  const fillGuesses = useCallback((guesses: readonly { page: number; title: string }[]) => {
+    const list = listRef.current;
+    if (list) {
+      const rows = list.querySelectorAll('[data-page]');
+      const inView = firstRowInView(rows.length, (i) => rows[i].getBoundingClientRect().bottom, list.getBoundingClientRect().top);
+      const row = list.querySelector('[data-open-input]')?.closest('[data-page]') ?? (inView === null ? null : rows[inView]);
+      scrollAnchor.current = row ? { row, top: row.getBoundingClientRect().top } : null;
+    }
+    dispatch({ type: 'FILL_GUESSES', guesses });
+  }, []);
+  const lookingForTitles = useSongStartGuesses(doc, seeds.length === 0, fillGuesses);
+  // Runs in the commit that shows the filled guesses, and in no other: the reducer fills once.
+  useLayoutEffect(() => {
+    const anchor = scrollAnchor.current;
+    scrollAnchor.current = null;
+    const list = listRef.current;
+    if (!anchor || !list || !anchor.row.isConnected) return;
+    const next = anchoredScrollTop(list.scrollTop, anchor.top, anchor.row.getBoundingClientRect().top);
+    if (next !== list.scrollTop) list.scrollTop = next;
+  }, [state.guessesFilled]);
   const pendingFocus = useRef<Focus>(null);
   // The page typed and not committed, twice: the ref is what a handler reads at once, the state is what the done
   // button is drawn from. Only `draftBox.write` sets them.
