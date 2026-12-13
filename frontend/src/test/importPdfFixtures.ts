@@ -62,7 +62,7 @@ function addOutlineObjects(
 }
 
 /**
- * A PDF 1.4 file, 612 x 792 points, `pages` pages (default 1), the lines on page 1 (y from the bottom), F1
+ * A PDF 1.4 file, 612 x 792 points, `pages` pages (default 1), `lines` on page 1 or `pageLines` page by page (y from the bottom), F1
  * Helvetica-Bold, F2 Helvetica, F3 Times-Roman, an /Info dictionary when given, an /Outlines tree when `outline` is
  * given (titles ASCII only). Plain cross-reference table.
  */
@@ -70,13 +70,17 @@ export function fixturePdf(opts: {
   info?: { Title?: string; Author?: string };
   pages?: number;
   lines?: readonly FixtureLine[];
+  /** Lines per page: index 0 is page 1. A page with no entry (or an empty one) is blank. Not with `lines`. */
+  pageLines?: readonly (readonly FixtureLine[])[];
   outline?: readonly FixtureOutlineItem[];
 }): Uint8Array {
   const pages = Math.max(1, opts.pages ?? 1);
-  const lines = opts.lines ?? [];
-  const content = lines
-    .map((l) => `BT /${l.font ?? 'F2'} ${l.size} Tf 1 0 0 1 ${l.x} ${l.y} Tm (${escapeText(l.text)}) Tj ET`)
-    .join('\n');
+  const contentOf = (lines: readonly FixtureLine[]): string =>
+    lines
+      .map((l) => `BT /${l.font ?? 'F2'} ${l.size} Tf 1 0 0 1 ${l.x} ${l.y} Tm (${escapeText(l.text)}) Tj ET`)
+      .join('\n');
+  const stream = (content: string): string => `<< /Length ${content.length} >>\nstream\n${content}\nendstream`;
+  const content = contentOf(opts.lines ?? opts.pageLines?.[0] ?? []);
 
   const objects = new Map<number, string>();
   const outline = opts.outline ?? [];
@@ -91,23 +95,31 @@ export function fixturePdf(opts: {
   objects.set(3, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`);
   objects.set(4, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`);
   objects.set(5, `<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>`);
-  objects.set(6, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  objects.set(6, stream(content));
   const info = opts.info;
   const infoEntries = [
     info?.Title !== undefined ? `/Title (${escapeText(info.Title)})` : '',
     info?.Author !== undefined ? `/Author (${escapeText(info.Author)})` : '',
   ].filter((e) => e !== '');
   if (infoEntries.length > 0) objects.set(7, `<< ${infoEntries.join(' ')} >>`);
+  if (outline.length > 0) addOutlineObjects(objects, outline, outlinesObject);
+
+  // Page 1's content is object 6; a later page with lines gets the next free number after the pages and the outline.
   const resources = `/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >>`;
+  let nextContent = Math.max(FIRST_PAGE_OBJECT + pages - 1, ...objects.keys()) + 1;
   for (let i = 0; i < pages; i += 1) {
-    const contents = i === 0 ? ` /Contents 6 0 R` : '';
+    let contents = i === 0 ? ` /Contents 6 0 R` : '';
+    const later = i === 0 ? [] : (opts.pageLines?.[i] ?? []);
+    if (later.length > 0) {
+      objects.set(nextContent, stream(contentOf(later)));
+      contents = ` /Contents ${nextContent} 0 R`;
+      nextContent += 1;
+    }
     objects.set(
       FIRST_PAGE_OBJECT + i,
       `<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT} ] ${resources}${contents} >>`,
     );
   }
-
-  if (outline.length > 0) addOutlineObjects(objects, outline, outlinesObject);
 
   const size = Math.max(...objects.keys()) + 1;
   const offsets = new Map<number, number>();

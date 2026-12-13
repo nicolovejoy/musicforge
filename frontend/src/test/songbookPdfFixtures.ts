@@ -1,0 +1,69 @@
+// Songbook PDFs with text, for the song-start guesser's tests (unit and e2e), written at test time by fixturePdf.
+// No '@/' imports, so e2e specs can import this file.
+import { fixturePdf, type FixtureLine } from './importPdfFixtures';
+
+const NUMBER_Y = 770;
+
+const title = (text: string, x = 200): FixtureLine => ({ text, x, y: 732, size: 24, font: 'F1' });
+const composer = (text: string): FixtureLine => ({ text, x: 450, y: 700, size: 11, font: 'F2' });
+/** A small line in the top right corner: a page number or a "Page 2". */
+const corner = (text: string, x = 560): FixtureLine => ({ text, x, y: NUMBER_Y, size: 10, font: 'F2' });
+
+/** Three 11 pt lines from `y0` down, so the document's body size is 11. */
+function lyrics(y0: number): FixtureLine[] {
+  return [
+    'The falling leaves drift by the window',
+    'The autumn leaves of red and gold',
+    'I see your lips, the summer kisses',
+  ].map((text, i): FixtureLine => ({ text, x: 72, y: y0 - 20 * i, size: 11, font: 'F2' }));
+}
+
+const TITLED: readonly (readonly [title: string, composer: string])[] = [
+  ['All of Me', 'Marks and Simons'],
+  ['Blue Bossa', 'Kenny Dorham'],
+  ['Corcovado', 'Antonio Carlos Jobim'],
+  ['Wave', 'Antonio Carlos Jobim'],
+];
+
+export const SONGBOOK_FIXTURES: Record<
+  'titledSongbook' | 'multiPageSongbook',
+  { fileName: string; bytes: () => Uint8Array; starts: readonly { page: number; title: string }[] }
+> = {
+  // A song on every page, each with the book's own page number in the corner and a copyright line at the foot.
+  titledSongbook: {
+    fileName: 'Text Songbook.pdf',
+    bytes: () =>
+      fixturePdf({
+        pages: TITLED.length,
+        pageLines: TITLED.map(([song, by], i) => [
+          title(song),
+          composer(by),
+          corner(String(i + 1)),
+          { text: 'Copyright 1950 Some Publisher', x: 72, y: 40, size: 8, font: 'F2' },
+          ...lyrics(500),
+        ]),
+      }),
+    starts: TITLED.map(([song], i) => ({ page: i + 1, title: song })),
+  },
+  // Three songs of two pages each. The second pages: no title; the same title and "Page 2"; another heading and "2".
+  multiPageSongbook: {
+    fileName: 'Gig Tunes.pdf',
+    bytes: () =>
+      fixturePdf({
+        pages: 6,
+        pageLines: [
+          [title('Autumn Leaves'), composer('Joseph Kosma'), ...lyrics(500)],
+          [corner('2'), ...lyrics(600)],
+          [title('Wave'), ...lyrics(500)],
+          [title('Wave'), corner('Page 2', 540), ...lyrics(500)],
+          [title('Desafinado'), ...lyrics(500)],
+          [title('Solos', 250), corner('2'), ...lyrics(500)],
+        ],
+      }),
+    starts: [
+      { page: 1, title: 'Autumn Leaves' },
+      { page: 3, title: 'Wave' },
+      { page: 5, title: 'Desafinado' },
+    ],
+  },
+};
