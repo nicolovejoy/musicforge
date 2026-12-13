@@ -106,7 +106,7 @@ function Frame({ titleId, onClose, children }: { titleId: string; onClose: () =>
   return (
     <Modal
       onClose={onClose} titleId={titleId} closeOnBackdropClick={false}
-      backdropClassName="fixed inset-0 z-50 bg-chrome"
+      backdropClassName="fixed inset-0 z-50 bg-panel"
       panelClassName="flex h-full w-full flex-col overflow-hidden text-ink-strong"
     >
       {children}

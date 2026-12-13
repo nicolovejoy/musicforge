@@ -96,11 +96,12 @@ describe('ContentsEditorDialog', () => {
     __resetDialogStack();
   });
 
-  it('is a modal dialog named by its heading, on the chrome surface', async () => {
+  it('is a modal dialog named by its heading, on an opaque surface so no chart shows through', async () => {
     await open();
     const dialog = screen.getByRole('dialog', { name: 'Songs in Fake PDF' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(dialog.parentElement?.className).toContain('bg-chrome');
+    expect(dialog.parentElement?.className).toContain('bg-panel');
+    expect(dialog.parentElement?.className).not.toContain('bg-chrome');
   });
 
   it('holds a canvas only for the pages near the viewport, however long the PDF is', async () => {

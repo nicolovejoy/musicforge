@@ -347,6 +347,15 @@ describe('EditSongsDialog, a one-chart PDF that setlist lines open whole', () =>
     expect(screen.queryByRole('dialog', { name: 'Contents editor stub' })).toBeNull();
   });
 
+  it('the step sits on an opaque surface, so no chart shows through', async () => {
+    const { row } = await withLines();
+    renderDialog(row);
+    await reachStep();
+    const step = screen.getByRole('dialog', { name: WHOLE_STEP });
+    expect(step.parentElement?.className).toContain('bg-panel');
+    expect(step.parentElement?.className).not.toContain('bg-chrome');
+  });
+
   it('choosing a song and saving splits once, then repoints each setlist that holds a line, then calls onSaved', async () => {
     const { id, row } = await withLines();
     const split = vi.spyOn(h.store!, 'splitPdfIntoCollection');
