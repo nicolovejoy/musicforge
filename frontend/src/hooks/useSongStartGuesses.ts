@@ -15,12 +15,12 @@ export function useSongStartGuesses(
   useEffect(() => {
     if (!canRead) return;
     let cancelled = false;
-    // The read never rejects.
-    void readSongStartGuesses(doc, { isCancelled: () => cancelled }).then((guesses) => {
-      if (cancelled) return;
-      if (guesses.length > 0) onGuessesRef.current(guesses);
-      setReading(false);
-    });
+    // Whatever fails (the guess over the pages read, the callback), the reading ends: the editor's done button
+    // waits on it, and a failure leaves the editor as it is with no guesses, to be marked by hand.
+    void readSongStartGuesses(doc, { isCancelled: () => cancelled })
+      .then((guesses) => { if (!cancelled && guesses.length > 0) onGuessesRef.current(guesses); })
+      .catch(() => undefined)
+      .finally(() => { if (!cancelled) setReading(false); });
     return () => { cancelled = true; };
   }, [doc, canRead]);
 

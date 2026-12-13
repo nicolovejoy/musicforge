@@ -686,6 +686,20 @@ describe('guesses from the page text', () => {
     expect(list.scrollTop).toBe(1692);
   });
 
+  it('turns the done button on again when the fill fails, so the songs can still be marked by hand', async () => {
+    const { pageText, release } = heldText();
+    await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    fireEvent.click(thumb(2));
+    fireEvent.change(titleBox(2), { target: { value: 'By hand' } });
+    expect(doneButton().disabled).toBe(true);
+    // The fill measures a row before it dispatches: a measure that throws makes the whole fill throw.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => { throw new Error('no layout'); });
+    await release();
+    await waitFor(() => expect(screen.queryByText(LOOKING)).toBeNull());
+    expect(screen.getByText('1 song')).toBeTruthy();
+    expect(doneButton().disabled).toBe(false);
+  });
+
   it('Clear the guesses removes them all and reads nothing again', async () => {
     const { pageText } = await openSongs();
     await screen.findByText('3 songs');
