@@ -84,12 +84,16 @@ function textItemsOf(rawItems: readonly unknown[], view: readonly number[]): Pag
   return items;
 }
 
+/** One page's text runs and size, as the guessers take them. Rejects when the page's text cannot be read. */
+export async function pageTextOf(page: ImportPdfPage): Promise<FirstPageText> {
+  const view = page.view;
+  const content = await page.getTextContent();
+  return { width: view[2] - view[0], height: view[3] - view[1], items: textItemsOf(content.items, view) };
+}
+
 async function readPage(doc: ImportPdfDoc): Promise<FirstPageText | null> {
   try {
-    const page = await doc.getPage(1);
-    const view = page.view;
-    const content = await page.getTextContent();
-    return { width: view[2] - view[0], height: view[3] - view[1], items: textItemsOf(content.items, view) };
+    return await pageTextOf(await doc.getPage(1));
   } catch {
     return null;
   }

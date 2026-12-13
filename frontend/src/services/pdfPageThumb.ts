@@ -4,14 +4,18 @@
 // that is cancelled stops and frees what it held. pdf.js is loaded when a PDF
 // is opened, not with this module, as pdfImportReading.ts does.
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import type { FirstPageText } from '@/utils/pageTextGuessLogic';
+import { pageTextOf, type ImportPdfPage } from './pdfImportReading';
 
 export interface ThumbDoc {
   numPages: number;
   pageSize(n: number): Promise<{ widthPt: number; heightPt: number }>;
+  /** Page n's text runs, for the song-start guesser. Absent on a document that cannot give text (test fakes). */
+  pageText?(n: number): Promise<FirstPageText>;
   destroy(): Promise<void>;
 }
 
-/** The pdfjs document behind each ThumbDoc, so the public shape stays three members. */
+/** The pdfjs document behind each ThumbDoc, so the public shape stays small and a test can fake it. */
 const proxies = new WeakMap<ThumbDoc, PDFDocumentProxy>();
 
 /** Opens the PDF at `pdfUrl` (a `blob:` URL). Rejects when pdfjs cannot read it. */
@@ -35,6 +39,14 @@ export async function loadThumbDoc(pdfUrl: string): Promise<ThumbDoc> {
       try {
         const view = page.getViewport({ scale: 1 });
         return { widthPt: view.width, heightPt: view.height };
+      } finally {
+        page.cleanup();
+      }
+    },
+    async pageText(n) {
+      const page = await proxy.getPage(n);
+      try {
+        return await pageTextOf(page as unknown as ImportPdfPage);
       } finally {
         page.cleanup();
       }
