@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-li
 import { InMemoryChartStore } from '@/storage/chartStore';
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { ReadResult } from '@/services/importGuess';
+import type { SongSummary } from '@/types/catalog';
 import type { OutlineNode } from '@/utils/pdfOutlineLogic';
 import type { ContentsEditorDialogProps } from './ContentsEditorDialog';
 
@@ -65,6 +66,8 @@ import { ImportPdfsDialog } from './ImportPdfsDialog';
 const PLAIN = 'Gig Book.pdf';
 const BOOKMARKED = 'Standards Vol 1.pdf';
 const ONE_PAGE = 'One Page.pdf';
+/** The same bytes as PLAIN under another name. */
+const COPY = 'Gig Book copy.pdf';
 
 const OUTLINE: OutlineNode[] = [
   { title: 'All of Me - C', page: 2, children: [] },
@@ -81,10 +84,16 @@ function pdf(name: string): File {
   return new File(['%PDF-1.4'], name, { type: 'application/pdf' });
 }
 
-function renderDialog(files: File[], extra: { markSongsOnRead?: boolean } = {}) {
+/** A PDF in the person's charts with the same bytes as PLAIN. */
+const HELD_SAME_BYTES = {
+  title: 'Something Else', format: 'pdf-upload', song_id: 'drv:held', chart_sha256: NO_OUTLINE.sha256,
+} as SongSummary;
+
+function renderDialog(files: File[], extra: { markSongsOnRead?: boolean; shelf?: SongSummary[] } = {}) {
+  const { shelf = [], ...rest } = extra;
   render(
-    <ImportPdfsDialog files={files} instrument={null} shelf={[]} hostedRows={[]} takenChartIds={new Set()}
-      makeSetlist={vi.fn<(c: StoredCollection) => Promise<void>>(async () => {})} onClose={vi.fn()} {...extra} />,
+    <ImportPdfsDialog files={files} instrument={null} shelf={shelf} hostedRows={[]} takenChartIds={new Set()}
+      makeSetlist={vi.fn<(c: StoredCollection) => Promise<void>>(async () => {})} onClose={vi.fn()} {...rest} />,
   );
 }
 
@@ -104,6 +113,7 @@ beforeEach(() => {
     [PLAIN, NO_OUTLINE],
     [BOOKMARKED, { ...NO_OUTLINE, outline: OUTLINE, fileTitle: { value: 'Standards Vol 1', source: 'fileName' } }],
     [ONE_PAGE, { ...NO_OUTLINE, pages: 1 }],
+    [COPY, NO_OUTLINE],
   ]);
   storage.store = new InMemoryChartStore();
   storage.mutate = vi.fn((fn: (s: InMemoryChartStore) => Promise<unknown>) => fn(storage.store));
@@ -220,6 +230,31 @@ describe('ImportPdfsDialog: marking the songs of a PDF', () => {
     await waitFor(() => expect(markButton(PLAIN)).not.toBeNull());
     expect(stub()).toBeNull();
     expect(urls.created).toHaveLength(1);
+  });
+
+  it('offers no button on a PDF already held, left out or included again', async () => {
+    renderDialog([pdf(PLAIN)], { shelf: [HELD_SAME_BYTES] });
+    await waitFor(() => expect(within(row(PLAIN)).getByText('Already in your charts')).toBeTruthy());
+    expect(markButton(PLAIN)).toBeNull();
+    fireEvent.click(within(row(PLAIN)).getByRole('button', { name: 'Include this file' }));
+    expect(within(row(PLAIN)).getByText('Already in your charts')).toBeTruthy();
+    expect(markButton(PLAIN)).toBeNull();
+  });
+
+  it('offers no button on the second of two copies of one file', async () => {
+    renderDialog([pdf(PLAIN), pdf(COPY)]);
+    await waitFor(() => expect(within(row(COPY)).getByText(`Same file as ${PLAIN}`)).toBeTruthy());
+    expect(markButton(PLAIN)).not.toBeNull();
+    expect(markButton(COPY)).toBeNull();
+    fireEvent.click(within(row(COPY)).getByRole('button', { name: 'Include this file' }));
+    expect(markButton(COPY)).toBeNull();
+  });
+
+  it('markSongsOnRead leaves a PDF already held alone', async () => {
+    renderDialog([pdf(PLAIN)], { markSongsOnRead: true, shelf: [HELD_SAME_BYTES] });
+    await waitFor(() => expect(within(row(PLAIN)).getByText('Already in your charts')).toBeTruthy());
+    expect(stub()).toBeNull();
+    expect(urls.created).toEqual([]);
   });
 
   it('markSongsOnRead leaves a file with bookmarks alone', async () => {

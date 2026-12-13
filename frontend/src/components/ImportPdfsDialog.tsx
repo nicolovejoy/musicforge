@@ -44,7 +44,7 @@ import {
   isBlockingNote,
   markSeeds,
   noteLine,
-  offersMarkSongs,
+  offersMarkSongsIn,
   pageKeyLabel,
   pagesLabel,
   reviewReducer,
@@ -238,10 +238,10 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   useEffect(() => {
     if (!markSongsOnRead || autoMarkedRef.current) return;
     const first = state.rows[0];
-    if (!first || !offersMarkSongs(first)) return;
+    if (!first || !offersMarkSongsIn(first, notes.get(first.id) ?? [])) return;
     autoMarkedRef.current = true;
     openMarking(first);
-  }, [markSongsOnRead, state.rows, openMarking]);
+  }, [markSongsOnRead, state.rows, notes, openMarking]);
   const markingRow = marking ? state.rows.find((r) => r.id === marking.rowId) : undefined;
 
   const startImport = () => {
@@ -574,7 +574,7 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
         </div>
       )}
 
-      {offersMarkSongs(row) && (
+      {offersMarkSongsIn(row, notes) && (
         <div className="col-span-2 md:col-start-2 md:col-span-5">
           <button type="button" onClick={collection.onMarkSongs} className={BUTTON_SECONDARY}>
             {manySongsCopy.markSongs}

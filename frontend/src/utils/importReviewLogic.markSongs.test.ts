@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { TitleClashCandidate } from '@/storage/chartStore';
 import {
   importItemsOf,
   initialReview,
   markSeeds,
   offersMarkSongs,
+  offersMarkSongsIn,
   reviewReducer,
   rowNotes,
   type CatalogTitleIndex,
@@ -14,6 +16,8 @@ import type { OutlineNode } from './pdfOutlineLogic';
 
 const EMPTY: CatalogTitleIndex = new Map();
 const SHA = 'b'.repeat(64);
+/** A PDF already in the person's charts with the same bytes as the file read. */
+const HELD_SAME_BYTES: TitleClashCandidate = { id: 'drv:h', title: 'Something Else', format: 'pdf-upload', sha256: SHA };
 
 function pdf(name: string): File {
   return new File(['%PDF'], name, { type: 'application/pdf' });
@@ -88,6 +92,42 @@ describe('offersMarkSongs', () => {
     expect(row.collection).not.toBeNull();
     expect(row.collection!.marked).toBe(false);
     expect(offersMarkSongs(row)).toBe(false);
+  });
+
+  it('is false for a row that is left out, and true again once it is included', () => {
+    const skipped = reviewReducer(readRow(), { type: 'SKIP', id: 'row-0' });
+    expect(offersMarkSongs(skipped.rows[0])).toBe(false);
+    expect(mark(skipped)).toBe(skipped);
+    expect(offersMarkSongs(reviewReducer(skipped, { type: 'INCLUDE', id: 'row-0' }).rows[0])).toBe(true);
+  });
+
+  it('is false for a PDF already held: the read leaves it out', () => {
+    const state = read(start(), { held: [HELD_SAME_BYTES] });
+    expect(state.rows[0].skipped).toBe(true);
+    expect(offersMarkSongs(state.rows[0])).toBe(false);
+  });
+});
+
+describe('offersMarkSongsIn', () => {
+  it('is offersMarkSongs on a row with no note that the file is held or picked twice', () => {
+    const row = readRow().rows[0];
+    expect(offersMarkSongsIn(row, [])).toBe(true);
+    expect(offersMarkSongsIn(row, [{ kind: 'noTitle' }, { kind: 'alsoInCatalog' }])).toBe(true);
+    expect(offersMarkSongsIn(start().rows[0], [])).toBe(false);
+  });
+
+  it('is false on an included row whose file is held already', () => {
+    const included = reviewReducer(read(start(), { held: [HELD_SAME_BYTES] }), { type: 'INCLUDE', id: 'row-0' });
+    const notes = rowNotes(included, [HELD_SAME_BYTES], EMPTY).get('row-0')!;
+    expect(notes).toEqual([{ kind: 'alreadyHeld' }]);
+    expect(offersMarkSongs(included.rows[0])).toBe(true);
+    expect(offersMarkSongsIn(included.rows[0], notes)).toBe(false);
+  });
+
+  it('is false on a row with the same file as an earlier row, or the same labels', () => {
+    const row = readRow().rows[0];
+    expect(offersMarkSongsIn(row, [{ kind: 'sameFile', fileName: 'A.pdf' }])).toBe(false);
+    expect(offersMarkSongsIn(row, [{ kind: 'sameAsRow', fileName: 'A.pdf' }])).toBe(false);
   });
 });
 
