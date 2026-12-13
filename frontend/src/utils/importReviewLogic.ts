@@ -412,26 +412,28 @@ function isCollectionRow(row: ReviewRow): boolean {
   return row.collection !== null && !row.collection.asOne;
 }
 
-/** Whether the row offers "Mark the songs in this PDF": a read PDF of two or more pages that has no bookmarked songs,
- *  and is not left out. A row whose songs were marked keeps offering it, to change them. */
+/** Whether the row offers "Mark the songs in this PDF": a read PDF of two or more pages that has no bookmarked songs.
+ *  A row whose songs were marked keeps offering it, to change them. A row left out keeps it too: a title clash leaves a
+ *  row out, and marking its songs is what clears that clash (a PDF with many songs is not held to the title rule). */
 export function offersMarkSongs(row: ReviewRow): boolean {
   return (
     row.kind === 'pdf' &&
     row.read === 'done' &&
     row.invalid === null &&
-    !row.skipped &&
     row.pages !== null &&
     row.pages >= 2 &&
     (row.collection === null || row.collection.marked)
   );
 }
 
-/** The notes that say this file is held already or picked twice: no marking of its songs gets it imported. */
-const HELD_FILE_NOTES: ReadonlySet<RowNote['kind']> = new Set(['alreadyHeld', 'sameAsRow', 'sameFile']);
-
-/** offersMarkSongs, in the list: not on a row whose notes say the file is held already or picked twice. */
-export function offersMarkSongsIn(row: ReviewRow, notes: readonly RowNote[]): boolean {
-  return offersMarkSongs(row) && !notes.some((n) => HELD_FILE_NOTES.has(n.kind));
+/** The ids of the rows the list offers "Mark the songs in this PDF" on: offersMarkSongs, less a row whose bytes are
+ *  held already or are the same file as an earlier included row (sameBytesNote). No marking gets such a file imported. */
+export function rowsOfferingMarkSongs(state: ReviewState, held: readonly TitleClashCandidate[]): ReadonlySet<string> {
+  const out = new Set<string>();
+  state.rows.forEach((row, index) => {
+    if (offersMarkSongs(row) && sameBytesNote(state.rows, index, held) === null) out.add(row.id);
+  });
+  return out;
 }
 
 /** A marked row's songs as the contents editor starts from them. An entry whose page boxes no longer hold whole

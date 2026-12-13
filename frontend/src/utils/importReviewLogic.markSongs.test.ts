@@ -5,9 +5,9 @@ import {
   initialReview,
   markSeeds,
   offersMarkSongs,
-  offersMarkSongsIn,
   reviewReducer,
   rowNotes,
+  rowsOfferingMarkSongs,
   type CatalogTitleIndex,
   type ReviewAction,
   type ReviewState,
@@ -18,6 +18,8 @@ const EMPTY: CatalogTitleIndex = new Map();
 const SHA = 'b'.repeat(64);
 /** A PDF already in the person's charts with the same bytes as the file read. */
 const HELD_SAME_BYTES: TitleClashCandidate = { id: 'drv:h', title: 'Something Else', format: 'pdf-upload', sha256: SHA };
+/** A PDF already in the person's charts titled as page 1 of the file read reads, other bytes. */
+const HELD_SAME_TITLE: TitleClashCandidate = { id: 'drv:w', title: 'Wave', format: 'pdf-upload', sha256: 'f'.repeat(64) };
 
 function pdf(name: string): File {
   return new File(['%PDF'], name, { type: 'application/pdf' });
@@ -94,40 +96,44 @@ describe('offersMarkSongs', () => {
     expect(offersMarkSongs(row)).toBe(false);
   });
 
-  it('is false for a row that is left out, and true again once it is included', () => {
+  it('stays offered on a row that is left out', () => {
     const skipped = reviewReducer(readRow(), { type: 'SKIP', id: 'row-0' });
-    expect(offersMarkSongs(skipped.rows[0])).toBe(false);
-    expect(mark(skipped)).toBe(skipped);
-    expect(offersMarkSongs(reviewReducer(skipped, { type: 'INCLUDE', id: 'row-0' }).rows[0])).toBe(true);
-  });
-
-  it('is false for a PDF already held: the read leaves it out', () => {
-    const state = read(start(), { held: [HELD_SAME_BYTES] });
-    expect(state.rows[0].skipped).toBe(true);
-    expect(offersMarkSongs(state.rows[0])).toBe(false);
+    expect(offersMarkSongs(skipped.rows[0])).toBe(true);
   });
 });
 
-describe('offersMarkSongsIn', () => {
-  it('is offersMarkSongs on a row with no note that the file is held or picked twice', () => {
-    const row = readRow().rows[0];
-    expect(offersMarkSongsIn(row, [])).toBe(true);
-    expect(offersMarkSongsIn(row, [{ kind: 'noTitle' }, { kind: 'alsoInCatalog' }])).toBe(true);
-    expect(offersMarkSongsIn(start().rows[0], [])).toBe(false);
+describe('rowsOfferingMarkSongs', () => {
+  it('is the rows offersMarkSongs allows', () => {
+    expect(rowsOfferingMarkSongs(readRow(), [])).toEqual(new Set(['row-0']));
+    expect(rowsOfferingMarkSongs(start(), [])).toEqual(new Set());
   });
 
-  it('is false on an included row whose file is held already', () => {
-    const included = reviewReducer(read(start(), { held: [HELD_SAME_BYTES] }), { type: 'INCLUDE', id: 'row-0' });
-    const notes = rowNotes(included, [HELD_SAME_BYTES], EMPTY).get('row-0')!;
-    expect(notes).toEqual([{ kind: 'alreadyHeld' }]);
-    expect(offersMarkSongs(included.rows[0])).toBe(true);
-    expect(offersMarkSongsIn(included.rows[0], notes)).toBe(false);
+  it('leaves out a PDF whose bytes are held already, left out by the read or included again', () => {
+    const state = read(start(), { held: [HELD_SAME_BYTES] });
+    expect(state.rows[0].skipped).toBe(true);
+    expect(rowsOfferingMarkSongs(state, [HELD_SAME_BYTES])).toEqual(new Set());
+    const included = reviewReducer(state, { type: 'INCLUDE', id: 'row-0' });
+    expect(rowNotes(included, [HELD_SAME_BYTES], EMPTY).get('row-0')).toEqual([{ kind: 'alreadyHeld' }]);
+    expect(rowsOfferingMarkSongs(included, [HELD_SAME_BYTES])).toEqual(new Set());
   });
 
-  it('is false on a row with the same file as an earlier row, or the same labels', () => {
-    const row = readRow().rows[0];
-    expect(offersMarkSongsIn(row, [{ kind: 'sameFile', fileName: 'A.pdf' }])).toBe(false);
-    expect(offersMarkSongsIn(row, [{ kind: 'sameAsRow', fileName: 'A.pdf' }])).toBe(false);
+  it('leaves out the second of two copies of one file, and keeps the first', () => {
+    const two = initialReview([pdf('Gig Book.pdf'), pdf('Gig Book copy.pdf')], 'C');
+    const state = reviewReducer(read(two), {
+      type: 'READ', id: 'row-1', pages: 6, hasText: true, guess: {}, sha256: SHA, held: [], outline: null,
+    });
+    expect(rowNotes(state, [], EMPTY).get('row-1')).toEqual([{ kind: 'sameFile', fileName: 'Gig Book.pdf' }]);
+    expect(rowsOfferingMarkSongs(state, [])).toEqual(new Set(['row-0']));
+  });
+
+  it('keeps a plain row whose guessed title is held: only the title clashes, and marking clears it', () => {
+    const state = read(start(), { held: [HELD_SAME_TITLE] });
+    expect(state.rows[0].skipped).toBe(true);
+    expect(rowNotes(state, [HELD_SAME_TITLE], EMPTY).get('row-0')).toEqual([{ kind: 'alreadyHeld' }]);
+    expect(rowsOfferingMarkSongs(state, [HELD_SAME_TITLE])).toEqual(new Set(['row-0']));
+    const marked = mark(state);
+    expect(marked.rows[0].collection?.marked).toBe(true);
+    expect(rowNotes(marked, [HELD_SAME_TITLE], EMPTY).get('row-0')).toEqual([]);
   });
 });
 

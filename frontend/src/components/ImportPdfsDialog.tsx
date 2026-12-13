@@ -44,12 +44,12 @@ import {
   isBlockingNote,
   markSeeds,
   noteLine,
-  offersMarkSongsIn,
   pageKeyLabel,
   pagesLabel,
   reviewReducer,
   reviewSummary,
   rowNotes,
+  rowsOfferingMarkSongs,
   songsCountLine,
   type CollectionEntryDraft,
   type DraftField,
@@ -181,6 +181,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
 
   const notes = useMemo(() => rowNotes(state, held, catalog, heldSources ?? NO_SOURCES), [state, held, catalog, heldSources]);
   const summary = reviewSummary(state, notes);
+  const markable = useMemo(() => rowsOfferingMarkSongs(state, held), [state, held]);
 
   const filesByRow = useMemo(() => new Map(state.rows.map((r) => [r.id, r.file])), [state.rows]);
   const queue = useImportQueue(filesByRow, {
@@ -234,10 +235,10 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   useEffect(() => {
     if (!markSongsOnRead || autoMarkedRef.current) return;
     const first = state.rows[0];
-    if (!first || !offersMarkSongsIn(first, notes.get(first.id) ?? [])) return;
+    if (!first || !markable.has(first.id)) return;
     autoMarkedRef.current = true;
     openMarking(first);
-  }, [markSongsOnRead, state.rows, notes, openMarking]);
+  }, [markSongsOnRead, state.rows, markable, openMarking]);
   const markingRow = marking ? state.rows.find((r) => r.id === marking.rowId) : undefined;
 
   const startImport = () => {
@@ -261,6 +262,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
           heading={importListHeading(state.rows.length, hasScores)}
           rows={state.rows}
           notes={notes}
+          markable={markable}
           summary={summary}
           onEdit={(id, field, value) => dispatch({ type: 'EDIT', id, field, value })}
           onSkip={(id) => dispatch({ type: 'SKIP', id })}
@@ -313,11 +315,13 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   );
 }
 
-function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, onInclude, collectionHandlers, onCancel, onImport }: {
+function ReviewView({ headingId, heading, rows, notes, markable, summary, onEdit, onSkip, onInclude, collectionHandlers, onCancel, onImport }: {
   headingId: string;
   heading: string;
   rows: readonly ReviewRow[];
   notes: ReadonlyMap<string, readonly RowNote[]>;
+  /** The rows that offer "Mark the songs in this PDF" (rowsOfferingMarkSongs). */
+  markable: ReadonlySet<string>;
   summary: ReturnType<typeof reviewSummary>;
   onEdit: (id: string, field: DraftField, value: string) => void;
   onSkip: (id: string) => void;
@@ -385,6 +389,7 @@ function ReviewView({ headingId, heading, rows, notes, summary, onEdit, onSkip, 
             row={row}
             concertCell={concertCell}
             notes={notes.get(row.id) ?? []}
+            offersMark={markable.has(row.id)}
             idBase={`${fieldIdBase}-${row.id}`}
             notFoundId={notFoundId}
             onEdit={(field, value) => onEdit(row.id, field, value)}
@@ -421,11 +426,12 @@ function fieldLook(mark: GuessMark | undefined, notFound: boolean): string {
   return `${FIELD_BASE} ${FIELD_PLAIN}`;
 }
 
-function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, onSkip, onInclude, collection }: {
+function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId, onEdit, onSkip, onInclude, collection }: {
   row: ReviewRow;
   /** A score row shows "Concert" in the written for column (the list has PDF rows too). */
   concertCell: boolean;
   notes: readonly RowNote[];
+  offersMark: boolean;
   idBase: string;
   notFoundId: string;
   onEdit: (field: DraftField, value: string) => void;
@@ -568,7 +574,7 @@ function ReviewRowView({ row, concertCell, notes, idBase, notFoundId, onEdit, on
         </div>
       )}
 
-      {offersMarkSongsIn(row, notes) && (
+      {offersMark && (
         <div className="col-span-2 md:col-start-2 md:col-span-5">
           <button type="button" onClick={collection.onMarkSongs} className={BUTTON_SECONDARY}>
             {manySongsCopy.markSongs}

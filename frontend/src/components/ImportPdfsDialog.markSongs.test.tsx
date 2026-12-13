@@ -88,6 +88,10 @@ function pdf(name: string): File {
 const HELD_SAME_BYTES = {
   title: 'Something Else', format: 'pdf-upload', song_id: 'drv:held', chart_sha256: NO_OUTLINE.sha256,
 } as SongSummary;
+/** A PDF in the person's charts titled as PLAIN's page 1 reads ("Wave"), with other bytes. */
+const HELD_SAME_TITLE = {
+  title: 'Wave', format: 'pdf-upload', song_id: 'drv:wave', chart_sha256: 'f'.repeat(64),
+} as SongSummary;
 
 function renderDialog(files: File[], extra: { markSongsOnRead?: boolean; shelf?: SongSummary[] } = {}) {
   const { shelf = [], ...rest } = extra;
@@ -248,6 +252,16 @@ describe('ImportPdfsDialog: marking the songs of a PDF', () => {
     expect(markButton(COPY)).toBeNull();
     fireEvent.click(within(row(COPY)).getByRole('button', { name: 'Include this file' }));
     expect(markButton(COPY)).toBeNull();
+  });
+
+  it('keeps the button on a PDF whose guessed title is a chart already held, and markSongsOnRead opens it', async () => {
+    renderDialog([pdf(PLAIN)], { shelf: [HELD_SAME_TITLE] });
+    await waitFor(() => expect(within(row(PLAIN)).getByText('Already in your charts')).toBeTruthy());
+    expect(markButton(PLAIN)).not.toBeNull();
+    cleanup();
+    renderDialog([pdf(PLAIN)], { markSongsOnRead: true, shelf: [HELD_SAME_TITLE] });
+    await waitFor(() => expect(stub()).not.toBeNull());
+    expect(screen.getByText('title: Wave')).toBeTruthy();
   });
 
   it('markSongsOnRead leaves a PDF already held alone', async () => {
