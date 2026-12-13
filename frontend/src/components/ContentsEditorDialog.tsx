@@ -8,7 +8,7 @@ import copy from '@/content/manySongsPdf.json';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { drawPageThumb, loadThumbDoc, type ThumbDoc } from '@/services/pdfPageThumb';
 import {
-  canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, initialEditor, isEditorDirty, pageDraftAction,
+  canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, initialEditor, isEditorDirty, pageDraftAction,
   removedSeedCount, thumbBox,
   type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type PageDraft, type SongMark,
 } from '@/utils/contentsEditorLogic';
@@ -53,10 +53,6 @@ const NO_BLOCKS: readonly Block[] = [];
 
 const BUTTON = 'min-h-11 min-w-11 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
 const INPUT = 'min-h-11 w-full px-3 bg-surface border-2 border-line text-ink-strong rounded-none disabled:opacity-50';
-
-function fill(template: string, values: Record<string, string | number>): string {
-  return Object.entries(values).reduce((out, [name, value]) => out.replaceAll(`{${name}}`, String(value)), template);
-}
 
 function pagesLine(song: EditorSong): string {
   return fill(song.first === song.last ? copy.versionPages.one : copy.versionPages.many, { first: song.first, last: song.last });

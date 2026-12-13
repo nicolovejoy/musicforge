@@ -200,6 +200,22 @@ describe('EditSongsDialog, a song of a PDF with many songs', () => {
     expect(h.rewrite).not.toHaveBeenCalled();
   });
 
+  it('shows a save failure\'s own words as they are, replacement patterns included', async () => {
+    const { row } = await heldCollection();
+    vi.spyOn(h.store!, 'replaceCollectionEntries').mockRejectedValue(new Error("cost $& then $' and $$ {reason}"));
+    renderDialog(row);
+    await editor();
+    press('Stub done, collection');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe("Couldn't save the songs: cost $& then $' and $$ {reason}"));
+  });
+
+  it('shows a load failure\'s own words as they are, replacement patterns included', async () => {
+    const { row } = await heldCollection();
+    vi.spyOn(h.store!, 'listCollections').mockRejectedValue(new Error('quota $& $` $1 $$'));
+    renderDialog(row);
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't open this PDF's songs: quota $& $` $1 $$");
+  });
+
   it('a failed line rewrite says the songs are saved; Try again rewrites that setlist only, and Close calls onSaved', async () => {
     const { collection, row } = await heldCollection();
     const wave = (id: string) => line(id, 'Wave', `drv:${collection.id}#p7-12.e2`, '7-12');

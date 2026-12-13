@@ -5,6 +5,7 @@ import {
   draftPage,
   editorNotes,
   editorSongs,
+  fill,
   initialEditor,
   isEditorDirty,
   offersEditSongs,
@@ -113,6 +114,16 @@ describe('draftPage and pageDraftAction', () => {
     expect(pageDraftAction(twoSongs, { key: 'm2', text: '7' })).toBeNull();
     expect(pageDraftAction(twoSongs, { key: 'm2', text: '13' })).toBeNull();
     expect(pageDraftAction(twoSongs, { key: 'gone', text: '9' })).toBeNull();
+  });
+});
+
+describe('fill', () => {
+  it('fills each named place, every time it appears, and leaves an unnamed one', () => {
+    expect(fill('{first}–{last} of {last} {other}', { first: 2, last: 6 })).toBe('2–6 of 6 {other}');
+  });
+  it('puts a value in as it is: replacement patterns and braces are not read', () => {
+    expect(fill('Failed: {reason}', { reason: "$& $1 $$ $` $'" })).toBe("Failed: $& $1 $$ $` $'");
+    expect(fill('{a} {b}', { a: '{b}', b: 'x' })).toBe('{b} x');
   });
 });
 

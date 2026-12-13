@@ -117,6 +117,16 @@ export function pageDraftAction(state: ContentsEditorState, draft: PageDraft | n
   return { type: 'SET_PAGE', key: mark.key, page };
 }
 
+/**
+ * A copy line with its `{name}` places filled, in one pass. A value goes in as it is: a failure's own message may hold
+ * `$&` or `{reason}`, which a string replacement would read as a pattern.
+ */
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (place: string, name: string) => (
+    Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : place
+  ));
+}
+
 function tidyTitle(title: string): string {
   return title.replace(/\s+/g, ' ').trim();
 }

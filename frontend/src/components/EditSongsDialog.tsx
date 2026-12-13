@@ -14,7 +14,7 @@ import { repointWholeLines, rewriteMovedLines, saveContentsEdit, type ContentsEd
 import { repointCollectionLines, rewriteCollectionLines } from '@/services/setlistFirestoreService';
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
-import type { EditorSeed, EditorSong } from '@/utils/contentsEditorLogic';
+import { fill, type EditorSeed, type EditorSong } from '@/utils/contentsEditorLogic';
 import { wholePdfLines, type WholePdfLine } from '@/utils/contentsLineRewriteLogic';
 import { ContentsEditorDialog } from './ContentsEditorDialog';
 import { Modal } from './Modal';
@@ -28,10 +28,6 @@ type Load =
 
 /** What a save that stopped half way leaves: the songs saved, these setlists not rewritten. */
 interface PartialSave { saved: ContentsEditSaved; failed: string[] }
-
-function fill(template: string, values: Record<string, string | number>): string {
-  return Object.entries(values).reduce((out, [name, value]) => out.replaceAll(`{${name}}`, String(value)), template);
-}
 
 function pagesLine(song: Pick<EditorSong, 'first' | 'last'>): string {
   return fill(song.first === song.last ? copy.versionPages.one : copy.versionPages.many, { first: song.first, last: song.last });
@@ -72,7 +68,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     if (!collectionId) return;
     let live = true;
     const fail = (message: string) => { if (live) setLoad({ status: 'failed', message }); };
-    const failWith = (reason: string) => fail(text.loadFailed.replace('{reason}', reason));
+    const failWith = (reason: string) => fail(fill(text.loadFailed, { reason }));
     if (!store) { failWith(copy.driveNotConnected); return; }
     store.listCollections().then(
       (all) => {
@@ -129,7 +125,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
       if (saved.failedSetlists.length === 0) { onSaved(); return; }
       setPartial({ saved, failed: saved.failedSetlists });
     } catch (e) {
-      setError(text.saveFailed.replace('{reason}', reasonOf(e)));
+      setError(fill(text.saveFailed, { reason: reasonOf(e) }));
     }
     setBusy(false);
   };
