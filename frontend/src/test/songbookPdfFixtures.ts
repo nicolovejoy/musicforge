@@ -45,7 +45,8 @@ export const SONGBOOK_FIXTURES: Record<
       }),
     starts: TITLED.map(([song], i) => ({ page: i + 1, title: song })),
   },
-  // Three songs of two pages each. The second pages: no title; the same title and "Page 2"; another heading and "2".
+  // Three songs of two pages each. The second pages: no title and a bare "2"; the same title and "Page 2"; another
+  // heading and "Page 2".
   multiPageSongbook: {
     fileName: 'Gig Tunes.pdf',
     bytes: () =>
@@ -57,7 +58,7 @@ export const SONGBOOK_FIXTURES: Record<
           [title('Wave'), ...lyrics(500)],
           [title('Wave'), corner('Page 2', 540), ...lyrics(500)],
           [title('Desafinado'), ...lyrics(500)],
-          [title('Solos', 250), corner('2'), ...lyrics(500)],
+          [title('Solos', 250), corner('Page 2', 540), ...lyrics(500)],
         ],
       }),
     starts: [

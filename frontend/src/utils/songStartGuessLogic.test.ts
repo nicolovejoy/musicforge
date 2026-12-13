@@ -120,25 +120,41 @@ describe('guessSongStarts', () => {
   describe('standalone numeric markers', () => {
     const five = ['All of Me', 'Blue Bossa', 'Corcovado', 'Wave', 'Desafinado'].map((t) => titledPage(t));
 
-    it.each(['2', 'Page 2', '2 of 3', '- 2 -', 'p. 2', '(2)'])(
+    it.each(['Page 2', 'p. 2', 'pg 2', '2 of 3', 'Page 2 of 3', '(page 2)'])(
       'a %s on the second page of the current song makes it no start',
       (marker) => {
         expect(startPages([...five, solosPage([corner(marker)])])).toEqual([1, 2, 3, 4, 5]);
       },
     );
 
-    it('a number that is not the page\'s place in the song does not suppress a new title', () => {
-      expect(starts([...five, solosPage([corner('7')])]).map((s) => s.title)).toEqual([
+    // A lone number may be a time signature's digit, a tuplet's 3, a bar number or a volta: never a marker.
+    it.each(['2', '- 2 -', '(2)', '2.'])('a bare %s is no marker: the page is a start', (marker) => {
+      expect(startPages([...five, solosPage([corner(marker)])])).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+
+    it('a titled page with a lone 4 after a three-page song is a start', () => {
+      const pages = [titledPage('Wave'), untitledPage(), untitledPage(), titledPage('Blue Bossa', [corner('4')]), titledPage('Corcovado')];
+      expect(startPages(pages)).toEqual([1, 4, 5]);
+    });
+
+    it('a worded number that is not the page\'s place in the song does not suppress a new title', () => {
+      expect(starts([...five, solosPage([corner('Page 7')])]).map((s) => s.title)).toEqual([
         'All of Me', 'Blue Bossa', 'Corcovado', 'Wave', 'Desafinado', 'Solos',
       ]);
     });
 
     it('counts the place from the song\'s first page', () => {
-      const pages = [titledPage('Wave'), untitledPage([corner('2')]), solosPage([corner('3')]), titledPage('Blue Bossa')];
+      const pages = [titledPage('Wave'), untitledPage([corner('Page 2')]), solosPage([corner('Page 3')]), titledPage('Blue Bossa')];
       expect(startPages(pages)).toEqual([1, 4]);
     });
 
-    it.each([[['1', '2', '3', '4']], [['57', '58', '59', '60']]])(
+    it('two volumes joined, each printed 1 to 40 with a title on every page, give a start per page', () => {
+      const volume = (name: string) => Array.from({ length: 40 }, (_, i) => titledPage(`${name} Tune ${i + 1}`, [corner(String(i + 1))]));
+      const pages = [...volume('Red'), ...volume('Blue')];
+      expect(startPages(pages)).toEqual(pages.map((_, i) => i + 1));
+    });
+
+    it.each([[['1', '2', '3', '4']], [['57', '58', '59', '60']], [['Page 1', 'Page 2', 'Page 3', 'Page 4']]])(
       'book page numbers %j are not markers',
       (numbers) => {
         const pages = ['All of Me', 'Blue Bossa', 'Corcovado', 'Wave'].map((t, i) => titledPage(t, [corner(numbers[i])]));

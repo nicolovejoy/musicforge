@@ -39,8 +39,10 @@ const BOOK_NUMBERING_SHARE = 0.6;
 
 /** A whole line that only says the song goes on: "(continued)", "cont.", "cont'd". */
 const WORD_MARKER_RE = /^\(?\s*cont(?:inued|'d|\.)?\s*\)?$/i;
-/** A whole line that is only a number: "2", "Page 2", "2 of 3", "- 2 -". */
-const NUMERIC_MARKER_RE = /^[-–—(]?\s*(?:page|pg\.?|p\.?)?\s*(\d{1,3})(?:\s*(?:of|\/)\s*\d{1,3})?\s*[-–—).]?$/i;
+/** A whole line that words a page number: "Page 2", "p. 2", "Page 2 of 3", "2 of 3". Never a bare number: on a
+ *  chart a lone "2" or "3" is as likely a time signature's digit, a tuplet, a bar number or a volta. */
+const NUMERIC_MARKER_RE =
+  /^[-–—(]?\s*(?:(?:page|pg\.?|p\.?)\s*(\d{1,3})(?:\s*(?:of|\/)\s*\d{1,3})?|(\d{1,3})\s*of\s*\d{1,3})\s*[-–—).]?$/i;
 /** What a repeated title may carry at its end on a later page: "Wave 2", "Wave (page 2)", "Wave, cont.". */
 const TRAILING_MARKER_RE = /[\s,:;–—-]*\(?\s*(?:(?:page|pg\.?|p\.?)\s*\d{1,2}|\d{1,2}|cont(?:inued|'d|\.)?)\s*\)?\s*$/i;
 
@@ -115,11 +117,11 @@ function mostCommon(values: readonly number[]): { value: number; count: number }
   return best;
 }
 
-/** The number of the page's first line that is only a number, or null. */
+/** The number of the page's first line that words a page number, or null. */
 function numericMarker(page: PageTitleSummary): number | null {
   for (const line of page.topLines) {
     const m = NUMERIC_MARKER_RE.exec(line.text.trim());
-    if (m) return Number(m[1]);
+    if (m) return Number(m[1] ?? m[2]);
   }
   return null;
 }
@@ -167,8 +169,9 @@ function runningHeaders(pages: readonly PageTitleSummary[]): ReadonlySet<string>
 /**
  * The pages where a song starts, with the title printed there. A page starts a song when its top quarter has a
  * title-sized line, unless that title is the current song's (as printed, or with a "2", "page 2" or "cont." after it),
- * the page says "continued", or a bare number on it is the page's place in the current song. A book's printed page
- * numbers are not such numbers. Fewer than two starts gives none: a PDF with one title is one chart.
+ * the page says "continued", or a "Page 2" on it is the page's place in the current song. A book that prints
+ * "Page N" on its pages is not saying so, and a bare number never is. Fewer than two starts gives none: a PDF with
+ * one title is one chart.
  */
 export function guessSongStarts(pages: readonly PageTitleSummary[]): SongStartGuess[] {
   const body = bodyTextSize(pages);
@@ -183,7 +186,7 @@ export function guessSongStarts(pages: readonly PageTitleSummary[]): SongStartGu
   if (!usual) return [];
   const titles = found.map((line) => (line && line.size >= TITLE_SIZE_FLOOR * usual.value ? collapse(line.text) : null));
 
-  // A book's own page numbers run with the pages (most at one offset from the page's place in the file).
+  // A book's own "Page N" lines run with the pages (most at one offset from the page's place in the file).
   const numbers = pages.map(numericMarker);
   const offsets = numbers.flatMap((n, i) => (n === null ? [] : [n - (i + 1)]));
   const commonOffset = mostCommon(offsets);
