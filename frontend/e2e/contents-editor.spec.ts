@@ -12,6 +12,7 @@ const readJson = <T>(file: string) => JSON.parse(readFileSync(new URL(`../src/co
 const nav = readJson<{ upload: { label: string } }>('nav.json');
 const details = readJson<{ import: { saving: { done: string }; importCount: string } }>('pdfDetails.json');
 const many = readJson<{
+  versionPages: { many: string };
   markSongs: string;
   songsMarked: { many: string };
   editSongs: string;
@@ -52,6 +53,9 @@ const startOn = (page: Page, number: number) =>
 const titleOf = (page: Page, number: number) =>
   page.getByRole('textbox', { name: fill(many.editor.titleName, { page: number }), exact: true });
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title, exact: true });
+/** A closed song's one-line button in the editor: "Wave pp. 2–3". */
+const closedSong = (title: string, first: number, last: number) =>
+  `${title} ${fill(many.versionPages.many, { first, last })}`;
 
 test.describe('Chart import contents editor (in-memory seam)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -94,7 +98,9 @@ test.describe('Chart import contents editor (in-memory seam)', () => {
     });
     expect(widths.page).toBeLessThanOrEqual(390);
     expect(widths.listScroll).toBeLessThanOrEqual(widths.listClient);
-    expect(await page.locator('canvas').count()).toBeLessThanOrEqual(6);
+    // Count once a thumbnail is up, so the bound cannot pass on none: only the pages near the viewport hold a canvas.
+    await expect(editorDialog(page).locator('canvas').first()).toBeVisible();
+    expect(await editorDialog(page).locator('canvas').count()).toBeLessThanOrEqual(6);
 
     // 3. Mark two songs, then use them.
     await startOn(page, 2).click();
@@ -118,9 +124,9 @@ test.describe('Chart import contents editor (in-memory seam)', () => {
     await page.getByRole('button', { name: 'More options' }).dispatchEvent('click');
     await page.getByRole('button', { name: many.editSongs, exact: true }).dispatchEvent('click');
     await expect(editorDialog(page)).toBeVisible();
-    // A marked song that is not open is one row: its title and its pages.
-    await expect(editorDialog(page).getByRole('button', { name: /^Wave pp\. 2/ })).toBeVisible();
-    await expect(editorDialog(page).getByRole('button', { name: /^Corcovado pp\. 4/ })).toBeVisible();
+    // A marked song that is not open is one row: its title and its pages. Corcovado runs to the PDF's last page, 6.
+    await expect(editorDialog(page).getByRole('button', { name: closedSong('Wave', 2, 3), exact: true })).toBeVisible();
+    await expect(editorDialog(page).getByRole('button', { name: closedSong('Corcovado', 4, 6), exact: true })).toBeVisible();
     await expect(editorDialog(page).getByRole('button', { name: /pp\. \d/ })).toHaveCount(2);
     await startOn(page, 6).click();
     await titleOf(page, 6).fill('Desafinado');
