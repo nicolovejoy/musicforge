@@ -226,7 +226,8 @@ export interface ReviewRow {
   skipped: boolean;
   /** True from the moment READ leaves the row out for its title alone (a chart held, or an earlier row, of that title;
    *  never the same bytes) until the person presses Leave out or Include on it. `skipped` alone cannot tell that from a
-   *  row left out by hand. MARK_SONGS includes such a row, and leaves it out again when the songs are taken away. */
+   *  row left out by hand. MARK_SONGS includes such a row, and leaves it out again when the songs are taken away;
+   *  AS_ONE leaves it out as one chart and includes it as its songs. */
   outForTitle: boolean;
   invalid: InvalidReason | null;
   /** A score row once read: what importMusicXml made of the file. Null for a PDF, or before the read. */
@@ -653,6 +654,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     case 'AS_ONE':
       if (!current.collection || current.collection.asOne === action.asOne) return state;
       next = { ...current, collection: { ...current.collection, asOne: action.asOne } };
+      // A row out for its title is in only as its songs: one chart again it is left out again, as when unmarked.
+      if (current.outForTitle) next = { ...next, skipped: action.asOne };
       break;
     case 'MAKE_SETLIST':
       if (!current.collection || current.collection.makeSetlist === action.on) return state;

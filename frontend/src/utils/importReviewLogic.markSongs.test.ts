@@ -7,6 +7,7 @@ import {
   markSeeds,
   offersMarkSongs,
   reviewReducer,
+  reviewSummary,
   rowNotes,
   rowsOfferingMarkSongs,
   type CatalogTitleIndex,
@@ -248,6 +249,34 @@ describe('MARK_SONGS on a row whose bytes clash', () => {
       expect(marked.rows[0].skipped).toBe(false);
       expect(entryNotes(marked.rows[0]).get('e0')).toEqual([{ kind: 'noTitle' }]);
       expect(items(marked, [HELD_SAME_TITLE])).toEqual([]);
+    });
+
+    it('turned back into one chart, the row is left out again; turned back into its songs, it is included again', () => {
+      const marked = mark(read(start(), { held: [HELD_SAME_TITLE] }), SONGS, [HELD_SAME_TITLE]);
+      const asOne = reviewReducer(marked, { type: 'AS_ONE', id: 'row-0', asOne: true });
+      expect(asOne.rows[0].skipped).toBe(true);
+      // Nothing held up: the other files of the batch still import.
+      expect(reviewSummary(asOne, rowNotes(asOne, [HELD_SAME_TITLE], EMPTY)).blocked).toBe(0);
+      const songsAgain = reviewReducer(asOne, { type: 'AS_ONE', id: 'row-0', asOne: false });
+      expect(songsAgain.rows[0].skipped).toBe(false);
+      expect(items(songsAgain, [HELD_SAME_TITLE])).toHaveLength(1);
+    });
+
+    it('turned back into one chart and included by hand, the row stays as the person set it', () => {
+      const marked = mark(read(start(), { held: [HELD_SAME_TITLE] }), SONGS, [HELD_SAME_TITLE]);
+      const asOne = reviewReducer(marked, { type: 'AS_ONE', id: 'row-0', asOne: true });
+      const byHand = reviewReducer(asOne, { type: 'INCLUDE', id: 'row-0' });
+      expect(byHand.rows[0].skipped).toBe(false);
+      const out = reviewReducer(reviewReducer(byHand, { type: 'AS_ONE', id: 'row-0', asOne: false }), { type: 'SKIP', id: 'row-0' });
+      expect(reviewReducer(out, { type: 'AS_ONE', id: 'row-0', asOne: true }).rows[0].skipped).toBe(true);
+      expect(reviewReducer(out, { type: 'AS_ONE', id: 'row-0', asOne: true }).rows[0].outForTitle).toBe(false);
+    });
+
+    it('one chart or its songs changes nothing of a row never left out for its title', () => {
+      const asOne = reviewReducer(mark(readRow()), { type: 'AS_ONE', id: 'row-0', asOne: true });
+      expect(asOne.rows[0].skipped).toBe(false);
+      const out = reviewReducer(asOne, { type: 'SKIP', id: 'row-0' });
+      expect(reviewReducer(out, { type: 'AS_ONE', id: 'row-0', asOne: false }).rows[0].skipped).toBe(true);
     });
 
     it('unmarked, the row is left out again', () => {
