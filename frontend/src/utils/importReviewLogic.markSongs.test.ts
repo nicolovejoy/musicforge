@@ -149,6 +149,40 @@ describe('MARK_SONGS on a row whose bytes clash', () => {
     expect(mark(included, SONGS, [HELD_SAME_BYTES])).toBe(included);
   });
 
+  /** Two files picked together; the second is read with `sha256` and page 1 reading "Wave", as the first does. */
+  const twoRead = (sha256: string): ReviewState =>
+    reviewReducer(read(initialReview([pdf('Gig Book.pdf'), pdf('Second.pdf')], 'C')), {
+      type: 'READ', id: 'row-1', pages: 6, hasText: true,
+      guess: { title: { value: 'Wave', source: 'pageCredit' } }, sha256, held: [], outline: null,
+    });
+
+  it('a row that is only the same file as an earlier row is not offered and is not marked', () => {
+    const state = twoRead(SHA);
+    expect(rowNotes(state, [], EMPTY).get('row-1')).toEqual([{ kind: 'sameFile', fileName: 'Gig Book.pdf' }]);
+    expect(rowsOfferingMarkSongs(state, []).has('row-1')).toBe(false);
+    expect(mark(state, SONGS, [], 'row-1')).toBe(state);
+    // Included again by hand, it is still the same file.
+    const included = reviewReducer(state, { type: 'INCLUDE', id: 'row-1' });
+    expect(rowsOfferingMarkSongs(included, []).has('row-1')).toBe(false);
+    expect(mark(included, SONGS, [], 'row-1')).toBe(included);
+  });
+
+  it('the second copy is offered and marked once the first is left out', () => {
+    const freed = reviewReducer(twoRead(SHA), { type: 'SKIP', id: 'row-0' });
+    expect(rowsOfferingMarkSongs(freed, []).has('row-1')).toBe(true);
+    expect(mark(freed, SONGS, [], 'row-1').rows[1].collection?.marked).toBe(true);
+  });
+
+  it('a row that only has the title of an earlier row (sameAsRow), other bytes, is offered and marked', () => {
+    const state = twoRead('c'.repeat(64));
+    expect(state.rows[1].skipped).toBe(true);
+    expect(rowNotes(state, [], EMPTY).get('row-1')).toEqual([{ kind: 'sameAsRow', fileName: 'Gig Book.pdf' }]);
+    expect(rowsOfferingMarkSongs(state, [])).toEqual(new Set(['row-0', 'row-1']));
+    const marked = mark(state, SONGS, [], 'row-1');
+    expect(marked.rows[1].collection?.marked).toBe(true);
+    expect(rowNotes(marked, [], EMPTY).get('row-1')).toEqual([]);
+  });
+
   it('marks a row left out only because its title is held', () => {
     const state = read(start(), { held: [HELD_SAME_TITLE] });
     const marked = mark(state, SONGS, [HELD_SAME_TITLE]);
