@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   canSaveEditor,
   contentsEditorReducer,
+  draftPage,
   editorNotes,
   editorSongs,
   initialEditor,
   isEditorDirty,
   offersEditSongs,
+  pageDraftAction,
   removedSeedCount,
   thumbBox,
   type ContentsEditorAction,
@@ -95,6 +97,22 @@ describe('editorNotes and canSaveEditor', () => {
     expect(editorNotes(twice).get('m2')).toEqual(['sameSong']); // both are 12-12
     expect(editorNotes(twice).has('m1')).toBe(false);
     expect(canSaveEditor(initialEditor(12))).toBe(false); // no mark at all
+  });
+});
+
+describe('draftPage and pageDraftAction', () => {
+  it('reads a typed page of the PDF, and nothing else', () => {
+    expect(draftPage('7', 12)).toBe(7);
+    expect(draftPage('12', 12)).toBe(12);
+    for (const bad of ['', '0', '13', '7a', '-1', '1.5', ' 7', '1234567'])expect(draftPage(bad, 12)).toBeNull();
+  });
+
+  it('is the move Enter would make, or null when there is nothing to move', () => {
+    expect(pageDraftAction(twoSongs, { key: 'm2', text: '9' })).toEqual({ type: 'SET_PAGE', key: 'm2', page: 9 });
+    expect(pageDraftAction(twoSongs, null)).toBeNull();
+    expect(pageDraftAction(twoSongs, { key: 'm2', text: '7' })).toBeNull();
+    expect(pageDraftAction(twoSongs, { key: 'm2', text: '13' })).toBeNull();
+    expect(pageDraftAction(twoSongs, { key: 'gone', text: '9' })).toBeNull();
   });
 });
 

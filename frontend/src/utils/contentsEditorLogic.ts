@@ -95,6 +95,28 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
   }
 }
 
+/** What the person has typed in a mark's "Starts on page" box and not yet committed. */
+export interface PageDraft { key: string; text: string }
+
+/** The page a typed "Starts on page" names, if it is a page of the PDF; null for anything else. */
+export function draftPage(text: string, numPages: number): number | null {
+  if (!/^\d{1,6}$/.test(text)) return null;
+  const page = Number(text);
+  return pageInPdf(page, numPages) ? page : null;
+}
+
+/**
+ * The move a pending page draft stands for, as Enter would commit it: null when there is no draft, the draft is not a
+ * page of the PDF, its mark is gone, or the mark is on that page already.
+ */
+export function pageDraftAction(state: ContentsEditorState, draft: PageDraft | null): ContentsEditorAction | null {
+  if (!draft) return null;
+  const page = draftPage(draft.text, state.numPages);
+  const mark = state.marks.find((m) => m.key === draft.key);
+  if (page === null || !mark || mark.page === page) return null;
+  return { type: 'SET_PAGE', key: mark.key, page };
+}
+
 function tidyTitle(title: string): string {
   return title.replace(/\s+/g, ' ').trim();
 }

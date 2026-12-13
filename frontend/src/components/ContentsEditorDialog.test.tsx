@@ -279,6 +279,72 @@ describe('ContentsEditorDialog', () => {
     expect((screen.getByLabelText('Starts on page') as HTMLInputElement).value).toBe('7');
   });
 
+  it('applies a page typed and not committed when the done button is pressed', async () => {
+    const { onDone } = await open();
+    fireEvent.click(startButtons(7)[0]);
+    fireEvent.change(titleBox(7), { target: { value: 'Wave' } });
+    // A phone's number pad has no Return, and a tapped button does not take the focus: no Enter, no blur.
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '9' } });
+    fireEvent.click(doneButton());
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'Wave', first: 9, last: 12 }], 12);
+    expect(row(9).contains(screen.getByLabelText('Starts on page'))).toBe(true);
+  });
+
+  it('saves nothing when the page typed leaves something to fix, and shows the note', async () => {
+    const { onDone } = await open();
+    fireEvent.click(thumb(12));
+    fireEvent.change(titleBox(12), { target: { value: 'Wave' } });
+    fireEvent.click(thumb(11));
+    fireEvent.change(titleBox(11), { target: { value: 'Wave' } });
+    expect(doneButton().disabled).toBe(false);
+    // Both would run over page 12 alone: the same pages, the same title.
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '12' } });
+    fireEvent.click(doneButton());
+    expect(onDone).not.toHaveBeenCalled();
+    expect(within(row(12)).getByText('Another song on these pages has this title')).toBeTruthy();
+    expect(doneButton().disabled).toBe(true);
+  });
+
+  it('asks before Cancel throws away a page typed and not committed', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const { onCancel } = await open({ seeds: [{ entryId: 'e1', title: 'A', first: 2, last: 12 }] });
+    fireEvent.click(within(row(2)).getByRole('button', { name: /pp\. 2–12/ }));
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(confirm).toHaveBeenCalledWith('Discard the songs you marked?');
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('Remove takes the mark away even with a page typed in its box, and keeps the focus while pressed', async () => {
+    await open();
+    fireEvent.click(startButtons(7)[0]);
+    fireEvent.change(titleBox(7), { target: { value: 'Wave' } });
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '9' } });
+    const remove = screen.getByRole('button', { name: 'Remove the song that starts on page 7' });
+    expect(fireEvent.mouseDown(remove)).toBe(false);
+    fireEvent.click(remove);
+    expect(screen.getByText('No songs marked')).toBeTruthy();
+    expect(within(row(9)).queryByRole('button', { name: /Wave/ })).toBeNull();
+  });
+
+  it('Another song starts on this page acts on the page the block is on, with a page typed in its box', async () => {
+    await open();
+    fireEvent.click(startButtons(7)[0]);
+    fireEvent.change(titleBox(7), { target: { value: 'Wave' } });
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '9' } });
+    const another = screen.getByRole('button', { name: 'Another song starts on this page' });
+    expect(fireEvent.mouseDown(another)).toBe(false);
+    fireEvent.click(another);
+    expect(screen.getByText('2 songs')).toBeTruthy();
+    expect(document.activeElement).toBe(titleBox(7));
+    expect(within(row(7)).getByRole('button', { name: /Wave/ })).toBeTruthy();
+    fireEvent.blur(screen.getByLabelText('Starts on page'));
+    expect(row(7).contains(screen.getByLabelText('Starts on page'))).toBe(true);
+    expect(row(9).querySelector('[data-open-input]')).toBeNull();
+  });
+
   it('shows the songs already in the contents file, and warns when one is removed', async () => {
     await open({
       seeds: [

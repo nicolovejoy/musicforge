@@ -3,13 +3,14 @@
 // Thumbnails are drawn on the device from the blob URL the caller passes (the caller owns and revokes it); only the
 // rows near the viewport hold a canvas, so a 400-page PDF holds a handful.
 import { memo, useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { MouseEvent, ReactNode, RefObject } from 'react';
 import copy from '@/content/manySongsPdf.json';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { drawPageThumb, loadThumbDoc, type ThumbDoc } from '@/services/pdfPageThumb';
 import {
-  canSaveEditor, contentsEditorReducer, editorNotes, editorSongs, initialEditor, isEditorDirty, removedSeedCount, thumbBox,
-  type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type SongMark,
+  canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, initialEditor, isEditorDirty, pageDraftAction,
+  removedSeedCount, thumbBox,
+  type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type PageDraft, type SongMark,
 } from '@/utils/contentsEditorLogic';
 import { Modal } from './Modal';
 
@@ -42,6 +43,8 @@ const FIRST_LIST_WIDTH = 392;
 
 type Focus = 'title' | 'page' | null;
 type Send = (action: ContentsEditorAction, focus: Focus) => void;
+/** The open block's uncommitted "Starts on page", held by the body so the done button and Cancel can see it. */
+type DraftRef = RefObject<PageDraft | null>;
 
 interface Block { mark: SongMark; song: EditorSong; notes: readonly EditorNote[]; open: boolean }
 const NO_BLOCKS: readonly Block[] = [];
@@ -146,13 +149,14 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   const [state, dispatch] = useReducer(contentsEditorReducer, undefined, () => initialEditor(numPages, seeds));
   const listRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<Focus>(null);
+  const pageDraft = useRef<PageDraft | null>(null);
   const [listWidth, setListWidth] = useState(FIRST_LIST_WIDTH);
   const [goTo, setGoTo] = useState('');
 
   // Derived once per state, never per row.
   const songs = useMemo(() => editorSongs(state), [state]);
   const notes = useMemo(() => editorNotes(state), [state]);
-  const canSave = useMemo(() => canSaveEditor(state), [state]);
+  const canSave = state.marks.length > 0 && notes.size === 0;
   const removed = removedSeedCount(state);
   const blocksByPage = useMemo(() => {
     const songByKey = new Map(songs.map((s) => [s.key, s]));
@@ -197,10 +201,24 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
     return () => observer.disconnect();
   }, []);
 
+  // A page typed and not yet committed: a phone's number pad has no Return, and tapping a button does not leave the box.
+  const draftMove = () => pageDraftAction(state, pageDraft.current);
+
   const requestCancel = () => {
     if (busy) return;
-    if (isEditorDirty(state) && !confirm(text.discard)) return;
+    const move = draftMove();
+    if ((move !== null || isEditorDirty(state)) && !confirm(text.discard)) return;
     onCancel();
+  };
+
+  const finish = () => {
+    const move = draftMove();
+    if (!move) { onDone(songs, numPages); return; }
+    const flushed = contentsEditorReducer(state, move);
+    pageDraft.current = null;
+    send(move, null);
+    // A move that leaves something to fix shows its notes and saves nothing.
+    if (canSaveEditor(flushed)) onDone(editorSongs(flushed), numPages);
   };
 
   const goToPage = () => {
@@ -234,7 +252,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
         {pages.map((page) => (
           <PageRow
             key={page} page={page} numPages={numPages} blocks={blocksByPage.get(page) ?? NO_BLOCKS} doc={doc} base={base}
-            listWidth={listWidth} listRef={listRef} busy={busy} send={send} drawThumb={drawThumb}
+            listWidth={listWidth} listRef={listRef} busy={busy} send={send} draftRef={pageDraft} drawThumb={drawThumb}
           />
         ))}
       </div>
@@ -245,7 +263,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
         <div className="flex gap-2">
           <button type="button" onClick={requestCancel} disabled={busy} className={`${BUTTON} flex-1`}>{text.cancel}</button>
           <button
-            type="button" onClick={() => onDone(songs, numPages)} disabled={busy || !canSave}
+            type="button" onClick={finish} disabled={busy || !canSave}
             className={`${BUTTON} flex-1 bg-accent-tint font-medium`}
           >
             {doneLabel}
@@ -266,10 +284,13 @@ interface PageRowProps {
   listRef: RefObject<HTMLDivElement | null>;
   busy: boolean;
   send: Send;
+  draftRef: DraftRef;
   drawThumb: typeof drawPageThumb;
 }
 
-const PageRow = memo(function PageRow({ page, numPages, blocks, doc, base, listWidth, listRef, busy, send, drawThumb }: PageRowProps) {
+const PageRow = memo(function PageRow({
+  page, numPages, blocks, doc, base, listWidth, listRef, busy, send, draftRef, drawThumb,
+}: PageRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const near = useNearViewport(rowRef, listRef);
@@ -315,7 +336,7 @@ const PageRow = memo(function PageRow({ page, numPages, blocks, doc, base, listW
         )}
       </div>
       {blocks.map((block) => (
-        <SongBlock key={block.mark.key} block={block} numPages={numPages} busy={busy} send={send} />
+        <SongBlock key={block.mark.key} block={block} numPages={numPages} busy={busy} send={send} draftRef={draftRef} />
       ))}
       {failed && <p className="text-sm text-ink-muted">{text.pageFailed}</p>}
       <button
@@ -329,9 +350,12 @@ const PageRow = memo(function PageRow({ page, numPages, blocks, doc, base, listW
   );
 });
 
-function SongBlock({ block, numPages, busy, send }: { block: Block; numPages: number; busy: boolean; send: Send }) {
+function SongBlock({ block, numPages, busy, send, draftRef }: {
+  block: Block; numPages: number; busy: boolean; send: Send; draftRef: DraftRef;
+}) {
   const { mark, song, open } = block;
   // What the person has typed in "Starts on page", until Enter or leaving the box; null shows the mark's own page.
+  // The body's draftRef holds the same text, so the done button and Cancel see it; it is the one the commit reads.
   const [draft, setDraft] = useState<string | null>(null);
   const noteLines = block.notes.map((note) => (
     <p key={note} className="text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
@@ -354,11 +378,24 @@ function SongBlock({ block, numPages, busy, send }: { block: Block; numPages: nu
 
   // The mark moves once, when the person is done typing (Enter or leaving the box), never on each digit.
   // A draft that is not a page of this PDF is dropped, and the box shows the mark's page again.
-  const commitPage = (focus: Focus) => {
-    const page = draft !== null && /^\d{1,6}$/.test(draft) ? Number(draft) : NaN;
+  const dropDraft = (): PageDraft | null => {
+    const pending = draftRef.current;
+    if (pending?.key === mark.key) draftRef.current = null;
     setDraft(null);
-    if (page >= 1 && page <= numPages && page !== mark.page) send({ type: 'SET_PAGE', key: mark.key, page }, focus);
+    return pending?.key === mark.key ? pending : null;
   };
+  const commitPage = (focus: Focus) => {
+    const pending = dropDraft();
+    const page = pending ? draftPage(pending.text, numPages) : null;
+    if (page !== null && page !== mark.page) send({ type: 'SET_PAGE', key: mark.key, page }, focus);
+  };
+  const typePage = (value: string) => {
+    setDraft(value);
+    draftRef.current = { key: mark.key, text: value };
+  };
+  // Pressing these must not take the focus from the page box first: its blur would commit the draft, the block would
+  // move rows, and the click would land on nothing.
+  const keepFocus = (e: MouseEvent) => e.preventDefault();
 
   return (
     <div className="space-y-2 border-2 border-accent p-2">
@@ -374,20 +411,22 @@ function SongBlock({ block, numPages, busy, send }: { block: Block; numPages: nu
         <input
           type="text" inputMode="numeric" data-open-input="page" disabled={busy}
           value={draft ?? String(mark.page)}
-          onChange={(e) => setDraft(e.target.value)} onBlur={() => commitPage(null)}
+          onChange={(e) => typePage(e.target.value)} onBlur={() => commitPage(null)}
           onKeyDown={(e) => { if (e.key === 'Enter') commitPage('page'); }}
           className={`${INPUT} w-24`}
         />
       </label>
       {noteLines}
       <button
-        type="button" disabled={busy} onClick={() => send({ type: 'REMOVE', key: mark.key }, null)}
+        type="button" disabled={busy} onMouseDown={keepFocus}
+        onClick={() => { dropDraft(); send({ type: 'REMOVE', key: mark.key }, null); }}
         className={`${BUTTON} w-full text-danger`}
       >
         {fill(text.removeStart, { page: mark.page })}
       </button>
       <button
-        type="button" disabled={busy} onClick={() => send({ type: 'ADD_ON_PAGE', page: mark.page }, 'title')}
+        type="button" disabled={busy} onMouseDown={keepFocus}
+        onClick={() => { dropDraft(); send({ type: 'ADD_ON_PAGE', page: mark.page }, 'title'); }}
         className={`${BUTTON} w-full`}
       >
         {text.anotherHere}
