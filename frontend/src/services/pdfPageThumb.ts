@@ -1,8 +1,8 @@
 // The contents editor's page thumbnails: open the whole PDF from the blob URL
 // the caller holds and draw single pages on the device, small. Nothing leaves
 // the device. A page is drawn only while its row is near the viewport; a draw
-// that is cancelled stops and frees what it held.
-import { pdfjs } from 'react-pdf';
+// that is cancelled stops and frees what it held. pdf.js is loaded when a PDF
+// is opened, not with this module, as pdfImportReading.ts does.
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
 export interface ThumbDoc {
@@ -16,6 +16,7 @@ const proxies = new WeakMap<ThumbDoc, PDFDocumentProxy>();
 
 /** Opens the PDF at `pdfUrl` (a `blob:` URL). Rejects when pdfjs cannot read it. */
 export async function loadThumbDoc(pdfUrl: string): Promise<ThumbDoc> {
+  const { pdfjs } = await import('react-pdf');
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
     pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
   }

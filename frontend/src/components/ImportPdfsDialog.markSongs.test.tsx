@@ -100,7 +100,7 @@ function renderDialog(files: File[], extra: { markSongsOnRead?: boolean; shelf?:
 const row = (name: string) => screen.getByRole('group', { name });
 const markButton = (name: string) => within(row(name)).queryByRole('button', { name: 'Mark the songs in this PDF' });
 const stub = () => screen.queryByRole('dialog', { name: 'Contents editor stub' });
-/** Clicks the row's button; the editor is fetched lazily, so wait for its stub. */
+/** Clicks the row's button and finds the editor's stub. */
 async function openEditor(name: string) {
   fireEvent.click(markButton(name)!);
   await screen.findByRole('dialog', { name: 'Contents editor stub' });

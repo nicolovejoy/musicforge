@@ -14,7 +14,7 @@
 // the list on a blob URL made here from the row's file (revoked when it closes) and the songs it hands back become the
 // row's songs (MARK_SONGS), saved as a PDF with many songs. `markSongsOnRead` opens it on the one file as soon as that
 // file is read (the one-file dialog's button), once.
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
 import manySongsCopy from '@/content/manySongsPdf.json';
@@ -59,13 +59,9 @@ import {
   type RowNote,
 } from '@/utils/importReviewLogic';
 import { PAGE_KEY_CHOICES, WRITTEN_FOR_VALUES, writtenForDefault } from '@/utils/pdfDetailsLogic';
+import { ContentsEditorDialog } from './ContentsEditorDialog';
 import { Modal } from './Modal';
 import { ToggleSwitch } from './ToggleSwitch';
-
-// The editor draws PDF pages with pdf.js: it is fetched when the first row is marked, not with the list.
-const ContentsEditorDialog = lazy(() =>
-  import('./ContentsEditorDialog').then((m) => ({ default: m.ContentsEditorDialog })),
-);
 
 const NOOP = () => {};
 const NO_SOURCES: readonly StoredSource[] = [];
@@ -297,7 +293,6 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
       )}
     </Modal>
     {marking && markingRow && (
-      <Suspense fallback={null}>
       <ContentsEditorDialog
         pdfUrl={marking.url}
         pdfTitle={markingRow.draft.title.trim() !== '' ? markingRow.draft.title : markingRow.fileName}
@@ -313,7 +308,6 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
           closeMarking();
         }}
       />
-      </Suspense>
     )}
     </>
   );
