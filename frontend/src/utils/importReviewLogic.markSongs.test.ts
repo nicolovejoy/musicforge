@@ -218,6 +218,17 @@ describe('MARK_SONGS on a row whose bytes clash', () => {
       expect(marked.rows[0].skipped).toBe(true);
     });
 
+    it('a row the person left out while it was still reading stays out, though its title turns out to clash', () => {
+      const early = reviewReducer(start(), { type: 'SKIP', id: 'row-0' });
+      const state = read(early, { held: [HELD_SAME_TITLE] });
+      expect(state.rows[0].skipped).toBe(true);
+      expect(rowNotes(state, [HELD_SAME_TITLE], EMPTY).get('row-0')).toEqual([{ kind: 'alreadyHeld' }]);
+      const marked = mark(state, SONGS, [HELD_SAME_TITLE]);
+      expect(marked.rows[0].collection?.marked).toBe(true);
+      expect(marked.rows[0].skipped).toBe(true);
+      expect(items(marked, [HELD_SAME_TITLE])).toEqual([]);
+    });
+
     it('a title-clash row the person included and then left out stays out', () => {
       const state = read(start(), { held: [HELD_SAME_TITLE] });
       const included = reviewReducer(state, { type: 'INCLUDE', id: 'row-0' });

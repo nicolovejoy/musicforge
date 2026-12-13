@@ -588,7 +588,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         !isCollection &&
         (findPdfClash(action.held, pdf) !== undefined ||
           findPdfClash(earlierIncluded(rows, index), pdf) !== undefined);
-      if (sameBytes || sameTitle) next = { ...next, skipped: true, outForTitle: !sameBytes };
+      // A row the person left out while it was still reading is out by hand, whatever the read finds.
+      if (sameBytes || sameTitle) next = { ...next, skipped: true, outForTitle: !sameBytes && !current.skipped };
       break;
     }
     case 'READ_SCORE': {
