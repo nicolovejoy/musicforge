@@ -55,8 +55,12 @@ const SONGS = [
   { title: 'Wave', first: 2, last: 3 },
   { title: 'Corcovado', first: 4, last: 6 },
 ];
-const mark = (state: ReviewState, songs: readonly { title: string; first: number; last: number }[] = SONGS) =>
-  reviewReducer(state, { type: 'MARK_SONGS', id: 'row-0', songs });
+const mark = (
+  state: ReviewState,
+  songs: readonly { title: string; first: number; last: number }[] = SONGS,
+  held: readonly TitleClashCandidate[] = [],
+  id = 'row-0',
+) => reviewReducer(state, { type: 'MARK_SONGS', id, songs, held });
 
 describe('offersMarkSongs', () => {
   it('is true for a read PDF of two or more pages with no bookmarks', () => {
@@ -131,9 +135,26 @@ describe('rowsOfferingMarkSongs', () => {
     expect(state.rows[0].skipped).toBe(true);
     expect(rowNotes(state, [HELD_SAME_TITLE], EMPTY).get('row-0')).toEqual([{ kind: 'alreadyHeld' }]);
     expect(rowsOfferingMarkSongs(state, [HELD_SAME_TITLE])).toEqual(new Set(['row-0']));
-    const marked = mark(state);
+    const marked = mark(state, SONGS, [HELD_SAME_TITLE]);
     expect(marked.rows[0].collection?.marked).toBe(true);
     expect(rowNotes(marked, [HELD_SAME_TITLE], EMPTY).get('row-0')).toEqual([]);
+  });
+});
+
+describe('MARK_SONGS on a row whose bytes clash', () => {
+  it('changes nothing when the same bytes are held already, left out or included again', () => {
+    const state = read(start(), { held: [HELD_SAME_BYTES] });
+    expect(mark(state, SONGS, [HELD_SAME_BYTES])).toBe(state);
+    const included = reviewReducer(state, { type: 'INCLUDE', id: 'row-0' });
+    expect(mark(included, SONGS, [HELD_SAME_BYTES])).toBe(included);
+  });
+
+  it('marks a row left out only because its title is held', () => {
+    const state = read(start(), { held: [HELD_SAME_TITLE] });
+    const marked = mark(state, SONGS, [HELD_SAME_TITLE]);
+    expect(marked.rows[0].collection?.marked).toBe(true);
+    // What happens to the row left out is another ruling: marking does not include it.
+    expect(marked.rows[0].skipped).toBe(true);
   });
 });
 

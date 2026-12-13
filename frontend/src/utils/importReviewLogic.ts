@@ -265,8 +265,15 @@ export type ReviewAction =
   | { type: 'ENTRY_SKIP' | 'ENTRY_INCLUDE'; id: string; entryKey: string }
   | { type: 'AS_ONE'; id: string; asOne: boolean }
   | { type: 'MAKE_SETLIST'; id: string; on: boolean }
-  /** The songs the person marked in the contents editor, in page order; an empty list takes them away. */
-  | { type: 'MARK_SONGS'; id: string; songs: readonly { title: string; first: number; last: number }[] };
+  /** The songs the person marked in the contents editor, in page order; an empty list takes them away. `held` is the
+   *  person's charts of that moment, as READ takes them: a row whose bytes are held, or are an earlier included row's,
+   *  is not marked (sameBytesNote). */
+  | {
+      type: 'MARK_SONGS';
+      id: string;
+      songs: readonly { title: string; first: number; last: number }[];
+      held: readonly TitleClashCandidate[];
+    };
 
 /** A draft with its marks and the fields the person changed. */
 export interface MarkedDraft {
@@ -644,7 +651,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       next = { ...current, collection: { ...current.collection, makeSetlist: action.on } };
       break;
     case 'MARK_SONGS': {
-      if (!offersMarkSongs(current)) return state;
+      // The list's own rule (rowsOfferingMarkSongs): a bytes clash is refused here too, a title clash is not.
+      if (!offersMarkSongs(current) || sameBytesNote(state.rows, index, action.held) !== null) return state;
       if (action.songs.length === 0) {
         if (current.collection === null) return state;
         next = { ...current, collection: null };
