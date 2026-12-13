@@ -241,8 +241,46 @@ describe('EditSongsDialog, a song of a PDF with many songs', () => {
   it('says so, and opens no editor, when the PDF is not in the store', async () => {
     const { row } = await heldCollection();
     renderDialog({ ...row, collection_id: 'gone' } as SongSummary);
-    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't save the songs: not found");
+    expect((await screen.findByRole('alert')).textContent).toBe("This PDF's list of songs was not found.");
     expect(screen.queryByRole('dialog', { name: 'Contents editor stub' })).toBeNull();
+  });
+
+  it('says the songs could not be opened when the listing fails, and opens no editor', async () => {
+    const { row } = await heldCollection();
+    vi.spyOn(h.store!, 'listCollections').mockRejectedValue(new Error('drive down'));
+    const { onClose } = renderDialog(row);
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't open this PDF's songs: drive down");
+    expect(screen.queryByRole('dialog', { name: 'Contents editor stub' })).toBeNull();
+    press('Close');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows that it is loading while it reads the PDF\'s songs, with a Cancel that closes', async () => {
+    const { row } = await heldCollection();
+    vi.spyOn(h.store!, 'listCollections').mockReturnValue(new Promise<StoredCollection[]>(() => {}));
+    const { onClose } = renderDialog(row);
+    expect(screen.getByRole('status').textContent).toBe('Opening the PDF…');
+    expect(screen.queryByRole('dialog', { name: 'Contents editor stub' })).toBeNull();
+    press('Cancel');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape during a running retry does not close the panel or call onSaved twice', async () => {
+    const { collection, row } = await heldCollection();
+    h.setlists = [setlist('bad', 'u1', [line('i2', 'Wave', `drv:${collection.id}#p7-12.e2`, '7-12')])];
+    h.rewrite.mockRejectedValueOnce(new Error('contention'));
+    const { onSaved } = renderDialog(row);
+    await editor();
+    press('Stub done, collection');
+    await screen.findByText('The songs are saved. 1 setlist could not be updated.');
+    let release: () => void = () => {};
+    h.rewrite.mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve; }));
+    press('Try again');
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Try again' }) as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(onSaved).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
   });
 });
 

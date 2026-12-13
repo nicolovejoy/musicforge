@@ -24,7 +24,7 @@ const text = copy.editor;
 type Load =
   | { status: 'loading' }
   | { status: 'ready'; collection: StoredCollection | null }
-  | { status: 'failed'; reason: string };
+  | { status: 'failed'; message: string };
 
 /** What a save that stopped half way leaves: the songs saved, these setlists not rewritten. */
 interface PartialSave { saved: ContentsEditSaved; failed: string[] }
@@ -71,16 +71,17 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
   useEffect(() => {
     if (!collectionId) return;
     let live = true;
-    const fail = (reason: string) => { if (live) setLoad({ status: 'failed', reason }); };
-    if (!store) { fail(copy.driveNotConnected); return; }
+    const fail = (message: string) => { if (live) setLoad({ status: 'failed', message }); };
+    const failWith = (reason: string) => fail(text.loadFailed.replace('{reason}', reason));
+    if (!store) { failWith(copy.driveNotConnected); return; }
     store.listCollections().then(
       (all) => {
         const found = all.find((c) => c.id === collectionId);
         if (!live) return;
         if (found) setLoad({ status: 'ready', collection: found });
-        else fail('not found');
+        else fail(text.pdfNotFound);
       },
-      (e) => fail(reasonOf(e)),
+      (e) => failWith(reasonOf(e)),
     );
     return () => { live = false; };
   }, [collectionId, store]);
@@ -159,12 +160,22 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     setBusy(false);
   };
 
-  if (load.status === 'loading') return null;
+  if (load.status === 'loading') {
+    // The viewer underneath is covered and inert from the start: this is the one control until the listing settles.
+    return (
+      <Modal onClose={onClose} titleId={headingId} panelClassName={PANEL}>
+        <p id={headingId} role="status" className="p-4 text-sm text-ink-strong">{text.loading}</p>
+        <div className="flex gap-2 border-t border-line p-4">
+          <button type="button" onClick={onClose} className={BUTTON}>{text.cancel}</button>
+        </div>
+      </Modal>
+    );
+  }
 
   if (load.status === 'failed') {
     return (
       <Modal onClose={onClose} titleId={headingId} panelClassName={PANEL}>
-        <p id={headingId} role="alert" className="p-4 text-sm text-danger">{text.saveFailed.replace('{reason}', load.reason)}</p>
+        <p id={headingId} role="alert" className="p-4 text-sm text-danger">{load.message}</p>
         <div className="flex gap-2 border-t border-line p-4">
           <button type="button" onClick={onClose} className={BUTTON}>{text.close}</button>
         </div>
@@ -175,7 +186,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
   if (partial) {
     const n = partial.failed.length;
     return (
-      <Modal onClose={onSaved} titleId={headingId} panelClassName={PANEL}>
+      <Modal onClose={busy ? () => {} : onSaved} titleId={headingId} panelClassName={PANEL}>
         <p id={headingId} role="status" className="p-4 text-sm text-ink-strong">
           {fill(n === 1 ? text.linesNotUpdated.one : text.linesNotUpdated.many, { count: n })}
         </p>

@@ -78,6 +78,8 @@
       "back": "Back to the songs"
     },
     "saveFailed": "Couldn't save the songs: {reason}",
+    "loadFailed": "Couldn't open this PDF's songs: {reason}",
+    "pdfNotFound": "This PDF's list of songs was not found.",
     "linesNotUpdated": {
       "one": "The songs are saved. 1 setlist could not be updated.",
       "many": "The songs are saved. {count} setlists could not be updated."
