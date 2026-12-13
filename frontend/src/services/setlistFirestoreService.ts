@@ -21,7 +21,7 @@ import { normalizeKeyToApi } from '@/utils/keyConvert';
 import type { WrittenRowPointer } from '@/types/chartRef';
 import { rowPointer } from '@/utils/chartRowPointer';
 import type { CollectionEntry } from '@/storage/driveTypes';
-import { repointWholePdfLines, rewriteLinesForMoves, type EntryMove } from '@/utils/contentsLineRewriteLogic';
+import { repointWholePdfLines, rewriteLinesForMoves, type ChartIdMatch, type EntryMove } from '@/utils/contentsLineRewriteLogic';
 import { applyReorder } from './setlistReorderLogic';
 import {
   buildShareKeys,
@@ -500,10 +500,13 @@ export async function repointCollectionLines(
   setlistId: string,
   fileId: string,
   entry: CollectionEntry,
-  /** The whole PDF's chart id before the split: a line that names it, with no Drive id of the file, is repointed too. */
-  chartId?: string
+  /**
+   * The whole PDF's chart id before the split: a line that names it is repointed too, unless its Drive id names
+   * another file the person holds under that chart id.
+   */
+  byChart?: ChartIdMatch
 ): Promise<void> {
-  await mutateItems(setlistId, repointWholePdfLines(fileId, entry, chartId), { refuseBookBound: false });
+  await mutateItems(setlistId, repointWholePdfLines(fileId, entry, byChart), { refuseBookBound: false });
 }
 
 /** Thrown when a gig-note write is refused because the setlist follows a book. */

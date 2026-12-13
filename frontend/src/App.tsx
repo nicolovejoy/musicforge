@@ -2012,6 +2012,7 @@ function App() {
       {editingSongs && songViewer.viewer?.kind === 'pdf' && (
         <EditSongsDialog
           chart={editingSongs}
+          shelf={catalog}
           pdfUrl={songViewer.viewer.pdfUrl}
           takenChartIds={shelfChartIds}
           onClose={() => setEditingSongs(null)}

@@ -547,10 +547,17 @@ describe('repointCollectionLines (a split one-chart PDF)', () => {
     const update = transactionOver({ items: [byChart, late] });
     await repointCollectionLines('s1', 'abc', entry);
     expect(update).not.toHaveBeenCalled();
-    await repointCollectionLines('s1', 'abc', entry, 'nico/gig-book');
+    await repointCollectionLines('s1', 'abc', entry, { chartId: 'nico/gig-book', otherHeldFileIds: [] });
     expect(update).toHaveBeenCalledTimes(1);
     const { items } = payloadOf(update);
     expect(items[0]).toEqual({ ...byChart, songID: 'drv:abc#p7-12.e2', pdfPages: '7-12', songTitle: 'Wave', chartId: 'nico/wave' });
     expect(items[1]).toEqual(late);
+  });
+
+  it('does not write a setlist whose line of that chart id names another file the person holds', async () => {
+    const second: Row = { id: 'g3', songTitle: 'Gig Book', songID: 'drv:second', chartId: 'nico/gig-book', position: 0, notes: null };
+    const update = transactionOver({ items: [second, late] });
+    await repointCollectionLines('s1', 'abc', entry, { chartId: 'nico/gig-book', otherHeldFileIds: ['second'] });
+    expect(update).not.toHaveBeenCalled();
   });
 });

@@ -15,7 +15,7 @@ import { repointCollectionLines, rewriteCollectionLines } from '@/services/setli
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
 import { fill, type EditorSeed, type EditorSong } from '@/utils/contentsEditorLogic';
-import { wholePdfLines, type WholePdfLine } from '@/utils/contentsLineRewriteLogic';
+import { otherHeldFilesOfChart, wholePdfLines, type ChartIdMatch, type WholePdfLine } from '@/utils/contentsLineRewriteLogic';
 import { ContentsEditorDialog } from './ContentsEditorDialog';
 import { Modal } from './Modal';
 
@@ -43,9 +43,11 @@ type Choice = { song: string } | 'leave' | null;
 const PANEL = 'bg-panel border-2 border-line rounded-none w-full max-w-md shadow-2xl';
 const BUTTON = 'min-h-11 flex-1 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
 
-export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved }: {
+export function EditSongsDialog({ chart, pdfUrl, shelf, takenChartIds, onClose, onSaved }: {
   /** The shelf row of the open chart: one song of a PDF with many songs (`collection_id`), or an uploaded one-chart PDF. */
   chart: SongSummary;
+  /** The shelf: read for the person's other files under this PDF's chart id, whose setlist lines a split leaves alone. */
+  shelf: readonly SongSummary[];
   /** A blob: URL of the whole PDF, the viewer's own. */
   pdfUrl: string;
   /** Chart ids the shelf already shows: a new song's id is minted clear of them. */
@@ -91,11 +93,16 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     () => (collection ? collection.entries.map((e) => ({ entryId: e.id, title: e.title, first: e.first, last: e.last })) : []),
     [collection],
   );
-  // A line may name a one-chart PDF by its chart id alone (a bundle import's line carries no Drive id).
+  // A line may name a one-chart PDF by its chart id alone (a bundle import's line carries no Drive id). A line of that
+  // chart id whose Drive id is another file the person holds opens that file, so those files are told apart.
   const lineChartId = chart.chart_id || undefined;
+  const byChart = useMemo<ChartIdMatch | undefined>(
+    () => (lineChartId ? { chartId: lineChartId, otherHeldFileIds: otherHeldFilesOfChart(shelf, fileId, lineChartId) } : undefined),
+    [shelf, fileId, lineChartId],
+  );
   const wholeLines = useMemo(
-    () => (collectionId ? [] : wholePdfLines(setlists, uid, fileId, lineChartId)),
-    [collectionId, setlists, uid, fileId, lineChartId],
+    () => (collectionId ? [] : wholePdfLines(setlists, uid, fileId, byChart)),
+    [collectionId, setlists, uid, fileId, byChart],
   );
   /** The editor's songs, held while the person chooses what the whole-PDF lines do. Null: the editor shows. */
   const [step, setStep] = useState<{ songs: EditorSong[]; numPages: number } | null>(null);
@@ -121,7 +128,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
         : {
           kind: 'chart' as const, chartId: fileId, pages: numPages,
           ...(pointAt ? { pointWholeLinesAt: pointAt } : {}),
-          ...(lineChartId ? { chartIdOnLines: lineChartId } : {}),
+          ...(byChart ? { linesByChart: byChart } : {}),
         };
       // A split's songs are all new: the store rejects one that carries an entry id, so none is sent.
       const contents = songs.map(({ entryId, title, first, last }) => (
@@ -155,7 +162,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     setBusy(true);
     const { saved, failed } = partial;
     const still = saved.repointedTo
-      ? await repointWholeLines(saved.collection.id, saved.repointedTo, failed, repointCollectionLines, saved.repointedChartId)
+      ? await repointWholeLines(saved.collection.id, saved.repointedTo, failed, repointCollectionLines, saved.repointedByChart)
       : await rewriteMovedLines(saved.collection.id, saved.before, saved.moves, failed, rewriteCollectionLines);
     if (still.length === 0) { onSaved(); return; }
     setPartial({ saved, failed: still });

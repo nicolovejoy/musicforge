@@ -59,7 +59,7 @@ async function openOnOneChart() {
   const row = { title: 'Gig Book', format: 'pdf-upload', song_id: `drv:${chart.id}`, pdf_file_id: chart.id, chart_id: CHART_ID } as SongSummary;
   const onClose = vi.fn();
   const onSaved = vi.fn();
-  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" takenChartIds={new Set([CHART_ID])} onClose={onClose} onSaved={onSaved} />);
+  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={[row]} takenChartIds={new Set([CHART_ID])} onClose={onClose} onSaved={onSaved} />);
   await waitFor(() => expect(document.querySelector('[data-page]')).not.toBeNull());
   await act(async () => { await Promise.resolve(); });
   return { id: chart.id, onClose, onSaved };
@@ -130,8 +130,9 @@ describe('EditSongsDialog with the real contents editor, a one-chart PDF that se
     const corcovado = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Corcovado')!;
     expect(corcovado).toMatchObject({ first: 4, last: 6 });
     expect(h.repoint).toHaveBeenCalledTimes(2);
-    expect(h.repoint).toHaveBeenNthCalledWith(1, 'Friday', id, corcovado, CHART_ID);
-    expect(h.repoint).toHaveBeenNthCalledWith(2, 'Sunday', id, corcovado, CHART_ID);
+    const byChart = { chartId: CHART_ID, otherHeldFileIds: [] };
+    expect(h.repoint).toHaveBeenNthCalledWith(1, 'Friday', id, corcovado, byChart);
+    expect(h.repoint).toHaveBeenNthCalledWith(2, 'Sunday', id, corcovado, byChart);
     expect(h.rewrite).not.toHaveBeenCalled();
   });
 
