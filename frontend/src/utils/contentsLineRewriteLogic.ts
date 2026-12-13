@@ -100,40 +100,85 @@ export function setlistsToRewrite(
 /** A line that opens a whole PDF as one chart, with what the save step shows of it. */
 export interface WholePdfLine { setlistId: string; setlistName: string; itemId: string; songTitle: string }
 
-/** Whether a line opens the file as one chart (`drv:<fileId>` with no page range). One test for the list, the count and the repoint. */
-function opensWhole(item: Pick<SetlistItem, 'songID'>, fileId: string): boolean {
-  return driveFileIdOf(item.songID) === fileId && pageRangeOfSongId(item.songID) === null;
+/**
+ * How lines name a one-chart PDF by its chart id: the PDF's own chart id (`publisher/song-id`), and the Drive file ids
+ * of the other charts the person holds under that same chart id (`otherHeldFilesOfChart`; a bundle import can add a
+ * second file under one chart id).
+ */
+export interface ChartIdMatch { chartId: string; otherHeldFileIds: readonly string[] }
+
+/**
+ * The Drive file ids, other than `fileId`, of the shelf rows that carry `chartId`, each once in shelf order. A line with
+ * that chart id whose song id names one of them opens that file, not this one (`findShelfEntry`).
+ */
+export function otherHeldFilesOfChart(
+  shelf: readonly { song_id?: string | null; chart_id?: string }[],
+  fileId: string,
+  chartId: string | undefined,
+): string[] {
+  if (!chartId) return [];
+  const others = new Set<string>();
+  for (const row of shelf) {
+    if (row.chart_id !== chartId) continue;
+    const held = driveFileIdOf(row.song_id);
+    if (held !== null && held !== fileId) others.add(held);
+  }
+  return [...others];
 }
 
-/** Lines in setlists `uid` owns that open the file as one chart, in setlist order then line order. */
-export function wholePdfLines(setlists: readonly Setlist[], uid: string, fileId: string): WholePdfLine[] {
+/**
+ * Whether a line opens the PDF as one chart. One test for the list, the count and the repoint. A line whose song id
+ * names pages is one song of a file, never the whole PDF. Otherwise the line opens it when its song id names the file
+ * (`drv:<fileId>`), or when its chart id is the PDF's own (`byChart`, when the PDF has one) and its song id does not
+ * name another file the person holds under that chart id. That is `findShelfEntry`'s order: among the shelf rows that
+ * share a line's chart id it takes the row the line's song id names, and any row of the chart only when the song id
+ * names none of them. So a line from a bundle import (no song id) or one copied from another person's setlist (a Drive
+ * id the person does not hold) opens this PDF; a line whose Drive id is the person's second file of the chart opens
+ * that file and is left alone.
+ */
+function opensWhole(item: Pick<SetlistItem, 'songID' | 'chartId'>, fileId: string, byChart?: ChartIdMatch): boolean {
+  if (pageRangeOfSongId(item.songID) !== null) return false;
+  const named = driveFileIdOf(item.songID);
+  if (named === fileId) return true;
+  if (!byChart || !byChart.chartId || item.chartId !== byChart.chartId) return false;
+  return named === null || !byChart.otherHeldFileIds.includes(named);
+}
+
+/**
+ * Lines in setlists `uid` owns that open the file as one chart, in setlist order then line order. `byChart` carries the
+ * PDF's chart id, when it has one: lines that name it are found with the lines that name the file.
+ */
+export function wholePdfLines(setlists: readonly Setlist[], uid: string, fileId: string, byChart?: ChartIdMatch): WholePdfLine[] {
   const lines: WholePdfLine[] = [];
   for (const s of setlists) {
     if (s.ownerId !== uid) continue;
     for (const item of s.items) {
-      if (opensWhole(item, fileId)) lines.push({ setlistId: s.id, setlistName: s.name, itemId: item.id, songTitle: item.songTitle });
+      if (opensWhole(item, fileId, byChart)) {
+        lines.push({ setlistId: s.id, setlistName: s.name, itemId: item.id, songTitle: item.songTitle });
+      }
     }
   }
   return lines;
 }
 
 /** How many lines in setlists `uid` owns open the file as one chart. */
-export function linesNamingWholePdf(setlists: readonly Setlist[], uid: string, fileId: string): number {
-  return wholePdfLines(setlists, uid, fileId).length;
+export function linesNamingWholePdf(setlists: readonly Setlist[], uid: string, fileId: string, byChart?: ChartIdMatch): number {
+  return wholePdfLines(setlists, uid, fileId, byChart).length;
 }
 
 /**
  * The mutation that points every line that opens `fileId` as one chart at `entry`: its song id, pages and title are the
  * entry's, and its chart id is the entry's or gone (the old one was the whole PDF's, which the split retires, and a line
- * with a chart id is resolved by it first). Everything else on the line stays. Applied by `mutateItems` to the items it
- * reads itself. Null when no line changes.
+ * with a chart id is resolved by it first). Everything else on the line stays. `byChart` carries the whole PDF's chart
+ * id as it was before the split: a line that names it is repointed with the lines that name the file. Applied by
+ * `mutateItems` to the items it reads itself. Null when no line changes.
  */
-export function repointWholePdfLines(fileId: string, entry: CollectionEntry): ItemsMutation {
+export function repointWholePdfLines(fileId: string, entry: CollectionEntry, byChart?: ChartIdMatch): ItemsMutation {
   const range = { first: entry.first, last: entry.last };
   return (fresh) => {
     let changed = false;
     const next = fresh.map((item) => {
-      if (!opensWhole(item, fileId)) return item;
+      if (!opensWhole(item, fileId, byChart)) return item;
       changed = true;
       const repointed: SetlistItem = {
         ...item,

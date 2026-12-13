@@ -118,10 +118,10 @@ async function heldOneChart(): Promise<{ id: string; row: SongSummary }> {
   return { id: chart.id, row };
 }
 
-function renderDialog(row: SongSummary, takenChartIds: ReadonlySet<string> = new Set()) {
+function renderDialog(row: SongSummary, takenChartIds: ReadonlySet<string> = new Set(), shelf: readonly SongSummary[] = [row]) {
   const onClose = vi.fn();
   const onSaved = vi.fn();
-  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" takenChartIds={takenChartIds} onClose={onClose} onSaved={onSaved} />);
+  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={shelf} takenChartIds={takenChartIds} onClose={onClose} onSaved={onSaved} />);
   return { onClose, onSaved };
 }
 
@@ -198,6 +198,22 @@ describe('EditSongsDialog, a song of a PDF with many songs', () => {
     expect(screen.getByText('busy: false')).toBeTruthy();
     expect(onSaved).not.toHaveBeenCalled();
     expect(h.rewrite).not.toHaveBeenCalled();
+  });
+
+  it('shows a save failure\'s own words as they are, replacement patterns included', async () => {
+    const { row } = await heldCollection();
+    vi.spyOn(h.store!, 'replaceCollectionEntries').mockRejectedValue(new Error("cost $& then $' and $$ {reason}"));
+    renderDialog(row);
+    await editor();
+    press('Stub done, collection');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe("Couldn't save the songs: cost $& then $' and $$ {reason}"));
+  });
+
+  it('shows a load failure\'s own words as they are, replacement patterns included', async () => {
+    const { row } = await heldCollection();
+    vi.spyOn(h.store!, 'listCollections').mockRejectedValue(new Error('quota $& $` $1 $$'));
+    renderDialog(row);
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't open this PDF's songs: quota $& $` $1 $$");
   });
 
   it('a failed line rewrite says the songs are saved; Try again rewrites that setlist only, and Close calls onSaved', async () => {
@@ -512,6 +528,99 @@ describe('EditSongsDialog, a one-chart PDF that setlist lines open whole', () =>
     press('Try again');
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(h.repoint).toHaveBeenCalledTimes(3);
+  });
+
+  describe('lines that name the PDF by its chart id, with no Drive id', () => {
+    const CHART_ID = 'nico/gig-book';
+    const BY_CHART = { chartId: CHART_ID, otherHeldFileIds: [] as string[] };
+    const byChart = (id: string): SetlistItem => ({ id, songTitle: 'Gig Book', chartId: CHART_ID, position: 0, notes: null });
+    /** One line by Drive id in Friday, one by chart id in Sunday, one by chart id in another person's setlist. */
+    async function withChartLines() {
+      const { id, row } = await heldOneChart();
+      h.setlists = [
+        setlist('Friday', 'u1', [line('i1', 'Gig Book', `drv:${id}`)]),
+        setlist('Sunday', 'u1', [byChart('i2'), { ...byChart('i5'), chartId: 'nico/other-book', songTitle: 'Other Book' }]),
+        setlist('Theirs', 'u2', [byChart('i3')]),
+      ];
+      return { id, row: { ...row, chart_id: CHART_ID } as SongSummary };
+    }
+
+    it('are counted in the warning and named in the step, the owner\'s only', async () => {
+      const { row } = await withChartLines();
+      renderDialog(row);
+      await editor();
+      expect(screen.getByTestId('notice').textContent).toContain(
+        '2 setlist lines open this PDF as one chart. When you save, you choose a song for them.',
+      );
+      press('Stub done, split');
+      await screen.findByRole('heading', { name: WHOLE_STEP });
+      expect(screen.getByText('Gig Book, in Friday')).toBeTruthy();
+      expect(screen.getByText('Gig Book, in Sunday')).toBeTruthy();
+      expect(screen.queryByText('Other Book, in Sunday')).toBeNull();
+      expect(screen.queryByText('Gig Book, in Theirs')).toBeNull();
+    });
+
+    it('a PDF opened whole only by such a line still gets the step', async () => {
+      const { row } = await withChartLines();
+      h.setlists = h.setlists.filter((s) => s.id !== 'Friday');
+      renderDialog(row);
+      await reachStep();
+      expect(screen.getByText('Gig Book, in Sunday')).toBeTruthy();
+    });
+
+    it('are repointed with the others: each of the owner\'s setlists once, with the PDF\'s chart id', async () => {
+      const { id, row } = await withChartLines();
+      const { onSaved } = renderDialog(row);
+      await reachStep();
+      fireEvent.click(screen.getByRole('radio', { name: 'Wave pp. 2–3' }));
+      press('Save songs');
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      const wave = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Wave')!;
+      expect(h.repoint).toHaveBeenCalledTimes(2);
+      expect(h.repoint).toHaveBeenNthCalledWith(1, 'Friday', id, wave, BY_CHART);
+      expect(h.repoint).toHaveBeenNthCalledWith(2, 'Sunday', id, wave, BY_CHART);
+    });
+
+    it('a line whose Drive id names a second PDF the person holds under the same chart id is not counted, named or repointed', async () => {
+      const { id, row } = await withChartLines();
+      // A bundle import added a second file under the chart id: Monday's line opens that one.
+      const second = { title: 'Gig Book (2)', format: 'pdf-upload', song_id: 'drv:second', pdf_file_id: 'second', chart_id: CHART_ID } as SongSummary;
+      h.setlists = [
+        ...h.setlists,
+        setlist('Monday', 'u1', [{ ...byChart('i6'), songID: 'drv:second' }]),
+        setlist('Tuesday', 'u1', [{ ...byChart('i7'), songID: 'drv:their-file' }]),
+      ];
+      const { onSaved } = renderDialog(row, new Set(), [row, second]);
+      await editor();
+      expect(screen.getByTestId('notice').textContent).toContain('3 setlist lines open this PDF as one chart.');
+      press('Stub done, split');
+      await screen.findByRole('heading', { name: WHOLE_STEP });
+      expect(screen.queryByText('Gig Book, in Monday')).toBeNull();
+      expect(screen.getByText('Gig Book, in Tuesday')).toBeTruthy();
+      fireEvent.click(screen.getByRole('radio', { name: 'Wave pp. 2–3' }));
+      press('Save songs');
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      const wave = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Wave')!;
+      const twoHeld = { chartId: CHART_ID, otherHeldFileIds: ['second'] };
+      expect(h.repoint.mock.calls).toEqual([
+        ['Friday', id, wave, twoHeld], ['Sunday', id, wave, twoHeld], ['Tuesday', id, wave, twoHeld],
+      ]);
+    });
+
+    it('Try again repoints the failed setlist with the PDF\'s chart id', async () => {
+      const { id, row } = await withChartLines();
+      h.repoint.mockImplementation(async (setlistId: string) => { if (setlistId === 'Sunday') throw new Error('contention'); });
+      renderDialog(row);
+      await reachStep();
+      fireEvent.click(screen.getByRole('radio', { name: 'Wave pp. 2–3' }));
+      press('Save songs');
+      await screen.findByText('The songs are saved. 1 setlist could not be updated.');
+      h.repoint.mockClear();
+      press('Try again');
+      await waitFor(() => expect(h.repoint).toHaveBeenCalledTimes(1));
+      const wave = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Wave')!;
+      expect(h.repoint).toHaveBeenCalledWith('Sunday', id, wave, BY_CHART);
+    });
   });
 
   it('with no line that opens the PDF whole, done saves at once and no step shows', async () => {

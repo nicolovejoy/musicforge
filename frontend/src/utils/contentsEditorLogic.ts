@@ -117,6 +117,16 @@ export function pageDraftAction(state: ContentsEditorState, draft: PageDraft | n
   return { type: 'SET_PAGE', key: mark.key, page };
 }
 
+/**
+ * A copy line with its `{name}` places filled, in one pass. A value goes in as it is: a failure's own message may hold
+ * `$&` or `{reason}`, which a string replacement would read as a pattern.
+ */
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (place: string, name: string) => (
+    Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : place
+  ));
+}
+
 function tidyTitle(title: string): string {
   return title.replace(/\s+/g, ' ').trim();
 }
@@ -167,6 +177,18 @@ export function editorNotes(state: ContentsEditorState): ReadonlyMap<string, rea
 /** At least one mark, and nothing to fix. */
 export function canSaveEditor(state: ContentsEditorState): boolean {
   return state.marks.length > 0 && editorNotes(state).size === 0;
+}
+
+/**
+ * Whether the done button is offered. With nothing to fix on screen it is, whatever page is typed: if that page would
+ * make a note, pressing done applies it, shows the note and saves nothing, so the person sees why. With a note on
+ * screen it is offered only when a pending page draft, applied as done applies it, leaves nothing to fix; a draft that
+ * moves nothing, or would leave a note, does not offer it.
+ */
+export function canFinishEditor(state: ContentsEditorState, draft: PageDraft | null): boolean {
+  if (canSaveEditor(state)) return true;
+  const move = pageDraftAction(state, draft);
+  return move !== null && canSaveEditor(contentsEditorReducer(state, move));
 }
 
 /** Whether the songs differ from the seeds in id, title or pages. */

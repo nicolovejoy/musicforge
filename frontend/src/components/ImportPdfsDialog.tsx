@@ -306,6 +306,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
             type: 'MARK_SONGS',
             id: markingRow.id,
             songs: songs.map(({ title, first, last }) => ({ title, first, last })),
+            held: heldRef.current,
           });
           closeMarking();
         }}

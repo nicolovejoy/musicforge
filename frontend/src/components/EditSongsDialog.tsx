@@ -14,8 +14,8 @@ import { repointWholeLines, rewriteMovedLines, saveContentsEdit, type ContentsEd
 import { repointCollectionLines, rewriteCollectionLines } from '@/services/setlistFirestoreService';
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
-import type { EditorSeed, EditorSong } from '@/utils/contentsEditorLogic';
-import { wholePdfLines, type WholePdfLine } from '@/utils/contentsLineRewriteLogic';
+import { fill, type EditorSeed, type EditorSong } from '@/utils/contentsEditorLogic';
+import { otherHeldFilesOfChart, wholePdfLines, type ChartIdMatch, type WholePdfLine } from '@/utils/contentsLineRewriteLogic';
 import { ContentsEditorDialog } from './ContentsEditorDialog';
 import { Modal } from './Modal';
 
@@ -28,10 +28,6 @@ type Load =
 
 /** What a save that stopped half way leaves: the songs saved, these setlists not rewritten. */
 interface PartialSave { saved: ContentsEditSaved; failed: string[] }
-
-function fill(template: string, values: Record<string, string | number>): string {
-  return Object.entries(values).reduce((out, [name, value]) => out.replaceAll(`{${name}}`, String(value)), template);
-}
 
 function pagesLine(song: Pick<EditorSong, 'first' | 'last'>): string {
   return fill(song.first === song.last ? copy.versionPages.one : copy.versionPages.many, { first: song.first, last: song.last });
@@ -47,9 +43,11 @@ type Choice = { song: string } | 'leave' | null;
 const PANEL = 'bg-panel border-2 border-line rounded-none w-full max-w-md shadow-2xl';
 const BUTTON = 'min-h-11 flex-1 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
 
-export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved }: {
+export function EditSongsDialog({ chart, pdfUrl, shelf, takenChartIds, onClose, onSaved }: {
   /** The shelf row of the open chart: one song of a PDF with many songs (`collection_id`), or an uploaded one-chart PDF. */
   chart: SongSummary;
+  /** The shelf: read for the person's other files under this PDF's chart id, whose setlist lines a split leaves alone. */
+  shelf: readonly SongSummary[];
   /** A blob: URL of the whole PDF, the viewer's own. */
   pdfUrl: string;
   /** Chart ids the shelf already shows: a new song's id is minted clear of them. */
@@ -72,7 +70,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     if (!collectionId) return;
     let live = true;
     const fail = (message: string) => { if (live) setLoad({ status: 'failed', message }); };
-    const failWith = (reason: string) => fail(text.loadFailed.replace('{reason}', reason));
+    const failWith = (reason: string) => fail(fill(text.loadFailed, { reason }));
     if (!store) { failWith(copy.driveNotConnected); return; }
     store.listCollections().then(
       (all) => {
@@ -95,9 +93,16 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     () => (collection ? collection.entries.map((e) => ({ entryId: e.id, title: e.title, first: e.first, last: e.last })) : []),
     [collection],
   );
+  // A line may name a one-chart PDF by its chart id alone (a bundle import's line carries no Drive id). A line of that
+  // chart id whose Drive id is another file the person holds opens that file, so those files are told apart.
+  const lineChartId = chart.chart_id || undefined;
+  const byChart = useMemo<ChartIdMatch | undefined>(
+    () => (lineChartId ? { chartId: lineChartId, otherHeldFileIds: otherHeldFilesOfChart(shelf, fileId, lineChartId) } : undefined),
+    [shelf, fileId, lineChartId],
+  );
   const wholeLines = useMemo(
-    () => (collectionId ? [] : wholePdfLines(setlists, uid, fileId)),
-    [collectionId, setlists, uid, fileId],
+    () => (collectionId ? [] : wholePdfLines(setlists, uid, fileId, byChart)),
+    [collectionId, setlists, uid, fileId, byChart],
   );
   /** The editor's songs, held while the person chooses what the whole-PDF lines do. Null: the editor shows. */
   const [step, setStep] = useState<{ songs: EditorSong[]; numPages: number } | null>(null);
@@ -120,7 +125,11 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     try {
       const target = collection
         ? { kind: 'collection' as const, collection }
-        : { kind: 'chart' as const, chartId: fileId, pages: numPages, ...(pointAt ? { pointWholeLinesAt: pointAt } : {}) };
+        : {
+          kind: 'chart' as const, chartId: fileId, pages: numPages,
+          ...(pointAt ? { pointWholeLinesAt: pointAt } : {}),
+          ...(byChart ? { linesByChart: byChart } : {}),
+        };
       // A split's songs are all new: the store rejects one that carries an entry id, so none is sent.
       const contents = songs.map(({ entryId, title, first, last }) => (
         collection && entryId !== undefined ? { entryId, title, first, last } : { title, first, last }
@@ -129,7 +138,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
       if (saved.failedSetlists.length === 0) { onSaved(); return; }
       setPartial({ saved, failed: saved.failedSetlists });
     } catch (e) {
-      setError(text.saveFailed.replace('{reason}', reasonOf(e)));
+      setError(fill(text.saveFailed, { reason: reasonOf(e) }));
     }
     setBusy(false);
   };
@@ -153,7 +162,7 @@ export function EditSongsDialog({ chart, pdfUrl, takenChartIds, onClose, onSaved
     setBusy(true);
     const { saved, failed } = partial;
     const still = saved.repointedTo
-      ? await repointWholeLines(saved.collection.id, saved.repointedTo, failed, repointCollectionLines)
+      ? await repointWholeLines(saved.collection.id, saved.repointedTo, failed, repointCollectionLines, saved.repointedByChart)
       : await rewriteMovedLines(saved.collection.id, saved.before, saved.moves, failed, rewriteCollectionLines);
     if (still.length === 0) { onSaved(); return; }
     setPartial({ saved, failed: still });

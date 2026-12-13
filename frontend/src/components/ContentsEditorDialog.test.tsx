@@ -301,10 +301,89 @@ describe('ContentsEditorDialog', () => {
     expect(doneButton().disabled).toBe(false);
     // Both would run over page 12 alone: the same pages, the same title.
     fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '12' } });
+    // Nothing on screen says why yet, so the button is not greyed: pressing it applies the page and shows the note.
+    expect(doneButton().disabled).toBe(false);
     fireEvent.click(doneButton());
     expect(onDone).not.toHaveBeenCalled();
     expect(within(row(12)).getByText('Another song on these pages has this title')).toBeTruthy();
     expect(doneButton().disabled).toBe(true);
+  });
+
+  it('offers the done button when the page typed would clear the note on screen, and pressing it applies the page and saves', async () => {
+    const { onDone } = await open();
+    fireEvent.click(thumb(12));
+    fireEvent.change(titleBox(12), { target: { value: 'Wave' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Another song starts on this page' }));
+    fireEvent.change(titleBox(12), { target: { value: 'wave' } });
+    expect(within(row(12)).getByText('Another song on these pages has this title')).toBeTruthy();
+    expect(doneButton().disabled).toBe(true);
+    // No Enter, no blur: the page is only typed.
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '11' } });
+    expect(doneButton().disabled).toBe(false);
+    // A text that is not a page of the PDF clears nothing.
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '13' } });
+    expect(doneButton().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '11' } });
+    fireEvent.click(doneButton());
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith(
+      [{ key: 'm2', title: 'wave', first: 11, last: 11 }, { key: 'm1', title: 'Wave', first: 12, last: 12 }],
+      12,
+    );
+    expect(screen.queryByText('Another song on these pages has this title')).toBeNull();
+  });
+
+  /** Wave on page 12 (closed) and Wave on page 11 (open): nothing to fix until both run over page 12 alone. */
+  const twoWaves = () => {
+    fireEvent.click(thumb(12));
+    fireEvent.change(titleBox(12), { target: { value: 'Wave' } });
+    fireEvent.click(thumb(11));
+    fireEvent.change(titleBox(11), { target: { value: 'Wave' } });
+  };
+
+  it('keeps the done button, with no note, when the song with a page typed is removed: the typed page goes with it', async () => {
+    const { onDone } = await open();
+    twoWaves();
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the song that starts on page 11' }));
+    expect(screen.getByText('1 song')).toBeTruthy();
+    expect(screen.queryByText('Another song on these pages has this title')).toBeNull();
+    expect(doneButton().disabled).toBe(false);
+    fireEvent.click(doneButton());
+    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'Wave', first: 12, last: 12 }], 12);
+  });
+
+  it('takes the done button away when the song closes with a typed page that makes a note: the page is applied', async () => {
+    const { onDone } = await open();
+    twoWaves();
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '12' } });
+    expect(doneButton().disabled).toBe(false);
+    // The other song is opened, which closes this one: no Enter, no blur.
+    fireEvent.click(within(row(12)).getByRole('button', { name: /Wave/ }));
+    expect(within(row(11)).queryByRole('button', { name: /Wave/ })).toBeNull();
+    expect(within(row(12)).getByText('Another song on these pages has this title')).toBeTruthy();
+    expect(doneButton().disabled).toBe(true);
+    fireEvent.click(doneButton());
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('gives the done button back when the song closes with a typed page that clears the note: the page is applied', async () => {
+    const { onDone } = await open();
+    fireEvent.click(thumb(12));
+    fireEvent.change(titleBox(12), { target: { value: 'Wave' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Another song starts on this page' }));
+    fireEvent.change(titleBox(12), { target: { value: 'wave' } });
+    expect(doneButton().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '11' } });
+    fireEvent.click(within(row(12)).getByRole('button', { name: /Wave/ }));
+    expect(within(row(11)).getByRole('button', { name: /wave/ })).toBeTruthy();
+    expect(screen.queryByText('Another song on these pages has this title')).toBeNull();
+    expect(doneButton().disabled).toBe(false);
+    fireEvent.click(doneButton());
+    expect(onDone).toHaveBeenCalledWith(
+      [{ key: 'm2', title: 'wave', first: 11, last: 11 }, { key: 'm1', title: 'Wave', first: 12, last: 12 }],
+      12,
+    );
   });
 
   it('asks before Cancel throws away a page typed and not committed', async () => {

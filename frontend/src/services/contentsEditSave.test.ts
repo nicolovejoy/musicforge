@@ -221,6 +221,72 @@ describe('saveContentsEdit, a one-chart PDF whose whole-PDF lines are pointed at
   });
 });
 
+describe('saveContentsEdit, a one-chart PDF that lines name by its chart id', () => {
+  const CHART_ID = 'nico/gig-book';
+  async function oneChart() {
+    const store = new InMemoryChartStore();
+    const chart = await store.uploadPdf('Gig Book', new Blob(['%PDF-1'], { type: 'application/pdf' }), { sha256: 'h', writtenFor: 'Eb', publisherSlug: 'nico' });
+    const byDrive: SetlistItem = { id: 'i1', songTitle: 'Gig Book', songID: `drv:${chart.id}`, position: 0, notes: null };
+    const byChart = (id: string): SetlistItem => ({ id, songTitle: 'Gig Book', chartId: CHART_ID, position: 0, notes: null });
+    const setlists = [
+      setlist('by-drive', UID, [byDrive]),
+      setlist('by-chart', UID, [byChart('i2')]),
+      setlist('theirs-by-chart', 'u2', [byChart('i3')]),
+      setlist('other-chart', UID, [{ ...byChart('i4'), chartId: 'nico/other' }]),
+    ];
+    const songs = [{ title: 'Wave', first: 2, last: 3 }, { title: 'Corcovado', first: 4, last: 6 }];
+    const target = { kind: 'chart' as const, chartId: chart.id, pages: 6, pointWholeLinesAt: { title: 'Wave', first: 2, last: 3 } };
+    return { store, chart, setlists, songs, target };
+  }
+
+  const BY_CHART = { chartId: CHART_ID, otherHeldFileIds: [] as string[] };
+
+  it('repoints the owner\'s setlists that hold such a line too, and hands the chart id to the rewrite', async () => {
+    const { store, chart, setlists, songs, target } = await oneChart();
+    const d = deps(store, chart.id, { setlists });
+    const saved = await saveContentsEdit({ ...target, linesByChart: BY_CHART }, songs, d);
+
+    const entry = saved.collection.entries.find((e) => e.title === 'Wave')!;
+    expect(saved.repointedByChart).toEqual(BY_CHART);
+    expect(d.repointLines).toHaveBeenCalledTimes(2);
+    expect(d.repointLines).toHaveBeenNthCalledWith(1, 'by-drive', chart.id, entry, BY_CHART);
+    expect(d.repointLines).toHaveBeenNthCalledWith(2, 'by-chart', chart.id, entry, BY_CHART);
+  });
+
+  it('leaves a setlist whose only such line names another file the person holds under the chart id', async () => {
+    const { store, chart, setlists, songs, target } = await oneChart();
+    const second: SetlistItem = { id: 'i5', songTitle: 'Gig Book', songID: 'drv:second', chartId: CHART_ID, position: 0, notes: null };
+    const copied: SetlistItem = { ...second, id: 'i6', songID: 'drv:their-file' };
+    const d = deps(store, chart.id, { setlists: [...setlists, setlist('second-file', UID, [second]), setlist('copied', UID, [copied])] });
+    const twoHeld = { chartId: CHART_ID, otherHeldFileIds: ['second'] };
+    const saved = await saveContentsEdit({ ...target, linesByChart: twoHeld }, songs, d);
+
+    expect(saved.repointedByChart).toEqual(twoHeld);
+    expect(d.repointLines.mock.calls.map((c) => c[0])).toEqual(['by-drive', 'by-chart', 'copied']);
+    expect(d.repointLines.mock.calls.every((c) => c[3] === twoHeld)).toBe(true);
+  });
+
+  it('without the PDF\'s chart id, repoints only the setlists whose lines name the file', async () => {
+    const { store, chart, setlists, songs, target } = await oneChart();
+    const d = deps(store, chart.id, { setlists });
+    const saved = await saveContentsEdit(target, songs, d);
+    expect(saved.repointedByChart).toBeUndefined();
+    expect(d.repointLines).toHaveBeenCalledTimes(1);
+    expect(d.repointLines).toHaveBeenCalledWith('by-drive', chart.id, saved.repointedTo);
+  });
+
+  it('a retry names the chart id, and the other held files, again', async () => {
+    const { store, chart, setlists, songs, target } = await oneChart();
+    const failing = vi.fn<Repoint>(async (id) => { if (id === 'by-chart') throw new Error('contention'); });
+    const twoHeld = { chartId: CHART_ID, otherHeldFileIds: ['second'] };
+    const saved = await saveContentsEdit({ ...target, linesByChart: twoHeld }, songs, deps(store, chart.id, { setlists, repointLines: failing }));
+    expect(saved.failedSetlists).toEqual(['by-chart']);
+    const retry = vi.fn<Repoint>(async () => {});
+    expect(await repointWholeLines(chart.id, saved.repointedTo!, saved.failedSetlists, retry, saved.repointedByChart)).toEqual([]);
+    expect(retry).toHaveBeenCalledWith('by-chart', chart.id, saved.repointedTo, twoHeld);
+  });
+});
+
 describe('repointWholeLines', () => {
   it('runs the setlists one after another and collects the ids that fail, never throwing', async () => {
     const entry = { id: 'e1', title: 'Wave', first: 2, last: 3 };

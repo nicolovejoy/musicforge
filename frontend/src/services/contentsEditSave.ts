@@ -8,7 +8,7 @@
 import type { ChartStore, ContentsEditOptions, ContentsEditSong } from '@/storage/chartStore';
 import type { CollectionEntry, StoredCollection } from '@/storage/driveTypes';
 import type { Setlist } from '@/types/setlist';
-import { entryMoves, setlistsToRewrite, wholePdfLines, type EntryMove } from '@/utils/contentsLineRewriteLogic';
+import { entryMoves, setlistsToRewrite, wholePdfLines, type ChartIdMatch, type EntryMove } from '@/utils/contentsLineRewriteLogic';
 import type { repointCollectionLines, rewriteCollectionLines } from './setlistFirestoreService';
 
 export type ContentsEditTarget =
@@ -17,6 +17,12 @@ export type ContentsEditTarget =
     kind: 'chart'; chartId: string; pages: number;
     /** The song of the split the owner's whole-PDF lines are pointed at, by its title and pages. Absent: they are left. */
     pointWholeLinesAt?: { title: string; first: number; last: number };
+    /**
+     * The PDF's own chart id (`publisher/song-id`, the shelf row's `chart_id`), when it has one, with the person's other
+     * held files under it. `chartId` above is its Drive file id. A setlist line may name the PDF by its chart id alone;
+     * such lines are pointed at the song with the rest, except one whose Drive id names another of those files.
+     */
+    linesByChart?: ChartIdMatch;
   };
 
 export interface ContentsEditDeps {
@@ -38,6 +44,8 @@ export interface ContentsEditSaved {
   failedSetlists: string[];
   /** The entry the whole-PDF lines were pointed at, when the save did. */
   repointedTo?: CollectionEntry;
+  /** How the repoint also matched lines by the whole PDF's chart id (`linesByChart`), for a retry. */
+  repointedByChart?: ChartIdMatch;
 }
 
 /**
@@ -65,18 +73,20 @@ export async function rewriteMovedLines(
 
 /**
  * Points the lines of `setlistIds` that open `fileId` whole at `entry`, one setlist after another. Resolves with the
- * ids that failed; never rejects.
+ * ids that failed; never rejects. `byChart` carries the whole PDF's chart id, when lines are also found by it.
  */
 export async function repointWholeLines(
   fileId: string,
   entry: CollectionEntry,
   setlistIds: readonly string[],
   repointLines: typeof repointCollectionLines,
+  byChart?: ChartIdMatch,
 ): Promise<string[]> {
   const failed: string[] = [];
   for (const id of setlistIds) {
     try {
-      await repointLines(id, fileId, entry);
+      if (byChart) await repointLines(id, fileId, entry, byChart);
+      else await repointLines(id, fileId, entry);
     } catch (e) {
       console.warn('Contents edit: could not repoint the lines of setlist', id, e);
       failed.push(id);
@@ -103,9 +113,13 @@ export async function saveContentsEdit(
     const at = target.pointWholeLinesAt;
     const entry = at && collection.entries.find((e) => e.title.trim() === at.title.trim() && e.first === at.first && e.last === at.last);
     if (!entry) return { collection, before: [], moves: [], failedSetlists: [] };
-    const ids = [...new Set(wholePdfLines(deps.setlists, deps.uid, target.chartId).map((l) => l.setlistId))];
-    const failedSetlists = await repointWholeLines(target.chartId, entry, ids, deps.repointLines);
-    return { collection, before: [], moves: [], failedSetlists, repointedTo: entry };
+    const byChart = target.linesByChart?.chartId ? target.linesByChart : undefined;
+    const ids = [...new Set(wholePdfLines(deps.setlists, deps.uid, target.chartId, byChart).map((l) => l.setlistId))];
+    const failedSetlists = await repointWholeLines(target.chartId, entry, ids, deps.repointLines, byChart);
+    return {
+      collection, before: [], moves: [], failedSetlists, repointedTo: entry,
+      ...(byChart ? { repointedByChart: byChart } : {}),
+    };
   }
   const before = target.collection.entries.map((e) => ({ ...e }));
   const collection = await deps.mutate((s) => s.replaceCollectionEntries(target.collection.id, songs, opts));

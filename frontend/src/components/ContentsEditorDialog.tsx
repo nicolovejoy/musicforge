@@ -8,7 +8,8 @@ import copy from '@/content/manySongsPdf.json';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { drawPageThumb, loadThumbDoc, type ThumbDoc } from '@/services/pdfPageThumb';
 import {
-  canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, initialEditor, isEditorDirty, pageDraftAction,
+  canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, initialEditor, isEditorDirty,
+  pageDraftAction,
   removedSeedCount, thumbBox,
   type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type PageDraft, type SongMark,
 } from '@/utils/contentsEditorLogic';
@@ -43,8 +44,9 @@ const FIRST_LIST_WIDTH = 392;
 
 type Focus = 'title' | 'page' | null;
 type Send = (action: ContentsEditorAction, focus: Focus) => void;
-/** The open block's uncommitted "Starts on page", held by the body so the done button and Cancel can see it. */
-type DraftRef = RefObject<PageDraft | null>;
+/** The open block's uncommitted "Starts on page", held by the body so the done button and Cancel can see it. `write`
+ *  also redraws the body: whether done is offered depends on the page typed. */
+interface DraftBox { read: () => PageDraft | null; write: (draft: PageDraft | null) => void }
 /** The actions that change which song is open: a pending page draft is applied before them. */
 const OPENS_ANOTHER: ReadonlySet<ContentsEditorAction['type']> = new Set(['TAP_PAGE', 'OPEN', 'CLOSE', 'ADD_ON_PAGE']);
 
@@ -53,10 +55,6 @@ const NO_BLOCKS: readonly Block[] = [];
 
 const BUTTON = 'min-h-11 min-w-11 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
 const INPUT = 'min-h-11 w-full px-3 bg-surface border-2 border-line text-ink-strong rounded-none disabled:opacity-50';
-
-function fill(template: string, values: Record<string, string | number>): string {
-  return Object.entries(values).reduce((out, [name, value]) => out.replaceAll(`{${name}}`, String(value)), template);
-}
 
 function pagesLine(song: EditorSong): string {
   return fill(song.first === song.last ? copy.versionPages.one : copy.versionPages.many, { first: song.first, last: song.last });
@@ -151,14 +149,23 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   const [state, dispatch] = useReducer(contentsEditorReducer, undefined, () => initialEditor(numPages, seeds));
   const listRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<Focus>(null);
+  // The page typed and not committed, twice: the ref is what a handler reads at once, the state is what the done
+  // button is drawn from. Only `draftBox.write` sets them.
   const pageDraft = useRef<PageDraft | null>(null);
+  const [typedPage, setTypedPage] = useState<PageDraft | null>(null);
+  const draftBox = useMemo<DraftBox>(() => ({
+    read: () => pageDraft.current,
+    write: (draft) => { pageDraft.current = draft; setTypedPage(draft); },
+  }), []);
   const [listWidth, setListWidth] = useState(FIRST_LIST_WIDTH);
   const [goTo, setGoTo] = useState('');
 
   // Derived once per state, never per row.
   const songs = useMemo(() => editorSongs(state), [state]);
   const notes = useMemo(() => editorNotes(state), [state]);
-  const canSave = state.marks.length > 0 && notes.size === 0;
+  // Nothing to fix on screen: offered, and a typed page that would make a note is applied and shown by `finish`. A note
+  // on screen: offered only when the typed page, applied, would clear it (canFinishEditor).
+  const canSave = (state.marks.length > 0 && notes.size === 0) || (typedPage !== null && canFinishEditor(state, typedPage));
   const removed = removedSeedCount(state);
   const blocksByPage = useMemo(() => {
     const songByKey = new Map(songs.map((s) => [s.key, s]));
@@ -178,14 +185,14 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
     // Another song opened, or the open one closed, while a page was typed and not committed (a phone does not leave
     // the box when something else is tapped): the page is applied first, as leaving the box would have; a draft that
     // is not a page of the PDF is dropped. The open block's own commit, Remove and Another clear the draft before this.
-    const pending = pageDraft.current;
+    const pending = draftBox.read();
     if (pending && OPENS_ANOTHER.has(action.type)) {
-      pageDraft.current = null;
+      draftBox.write(null);
       const page = draftPage(pending.text, numPages);
       if (page !== null) dispatch({ type: 'SET_PAGE', key: pending.key, page });
     }
     dispatch(action);
-  }, [numPages]);
+  }, [numPages, draftBox]);
 
   // After a change that opens or moves a mark, put the cursor where the person is typing.
   useEffect(() => {
@@ -213,7 +220,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   }, []);
 
   // A page typed and not yet committed: a phone's number pad has no Return, and tapping a button does not leave the box.
-  const draftMove = () => pageDraftAction(state, pageDraft.current);
+  const draftMove = () => pageDraftAction(state, draftBox.read());
 
   const requestCancel = () => {
     if (busy) return;
@@ -226,9 +233,10 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
     const move = draftMove();
     if (!move) { onDone(songs, numPages); return; }
     const flushed = contentsEditorReducer(state, move);
-    pageDraft.current = null;
+    draftBox.write(null);
     send(move, null);
-    // A move that leaves something to fix shows its notes and saves nothing.
+    // The button is offered only when the move leaves nothing to fix (canFinishEditor); checked again here, so a move
+    // that does leave something shows its notes and saves nothing.
     if (canSaveEditor(flushed)) onDone(editorSongs(flushed), numPages);
   };
 
@@ -263,7 +271,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
         {pages.map((page) => (
           <PageRow
             key={page} page={page} numPages={numPages} blocks={blocksByPage.get(page) ?? NO_BLOCKS} doc={doc} base={base}
-            listWidth={listWidth} listRef={listRef} busy={busy} send={send} draftRef={pageDraft} drawThumb={drawThumb}
+            listWidth={listWidth} listRef={listRef} busy={busy} send={send} draftBox={draftBox} drawThumb={drawThumb}
           />
         ))}
       </div>
@@ -295,12 +303,12 @@ interface PageRowProps {
   listRef: RefObject<HTMLDivElement | null>;
   busy: boolean;
   send: Send;
-  draftRef: DraftRef;
+  draftBox: DraftBox;
   drawThumb: typeof drawPageThumb;
 }
 
 const PageRow = memo(function PageRow({
-  page, numPages, blocks, doc, base, listWidth, listRef, busy, send, draftRef, drawThumb,
+  page, numPages, blocks, doc, base, listWidth, listRef, busy, send, draftBox, drawThumb,
 }: PageRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -347,7 +355,7 @@ const PageRow = memo(function PageRow({
         )}
       </div>
       {blocks.map((block) => (
-        <SongBlock key={block.mark.key} block={block} numPages={numPages} busy={busy} send={send} draftRef={draftRef} />
+        <SongBlock key={block.mark.key} block={block} numPages={numPages} busy={busy} send={send} draftBox={draftBox} />
       ))}
       {failed && <p className="text-sm text-ink-muted">{text.pageFailed}</p>}
       <button
@@ -361,8 +369,8 @@ const PageRow = memo(function PageRow({
   );
 });
 
-function SongBlock({ block, numPages, busy, send, draftRef }: {
-  block: Block; numPages: number; busy: boolean; send: Send; draftRef: DraftRef;
+function SongBlock({ block, numPages, busy, send, draftBox }: {
+  block: Block; numPages: number; busy: boolean; send: Send; draftBox: DraftBox;
 }) {
   const { mark, song, open } = block;
   const noteLines = block.notes.map((note) => (
@@ -383,24 +391,24 @@ function SongBlock({ block, numPages, busy, send, draftRef }: {
       </div>
     );
   }
-  return <OpenSongBlock block={block} noteLines={noteLines} numPages={numPages} busy={busy} send={send} draftRef={draftRef} />;
+  return <OpenSongBlock block={block} noteLines={noteLines} numPages={numPages} busy={busy} send={send} draftBox={draftBox} />;
 }
 
 /** The open song: its own component, so the page box's typed text goes when the block closes. */
-function OpenSongBlock({ block, noteLines, numPages, busy, send, draftRef }: {
-  block: Block; noteLines: ReactNode; numPages: number; busy: boolean; send: Send; draftRef: DraftRef;
+function OpenSongBlock({ block, noteLines, numPages, busy, send, draftBox }: {
+  block: Block; noteLines: ReactNode; numPages: number; busy: boolean; send: Send; draftBox: DraftBox;
 }) {
   const { mark, song } = block;
   // What the person has typed in "Starts on page", until Enter or leaving the box; null shows the mark's own page.
-  // The body's draftRef holds the same text, so the done button, Cancel and the opening of another song see it; it is
+  // The body's draftBox holds the same text, so the done button, Cancel and the opening of another song see it; it is
   // the one the commit reads.
   const [draft, setDraft] = useState<string | null>(null);
 
   // The mark moves once, when the person is done typing (Enter or leaving the box), never on each digit.
   // A draft that is not a page of this PDF is dropped, and the box shows the mark's page again.
   const dropDraft = (): PageDraft | null => {
-    const pending = draftRef.current;
-    if (pending?.key === mark.key) draftRef.current = null;
+    const pending = draftBox.read();
+    if (pending?.key === mark.key) draftBox.write(null);
     setDraft(null);
     return pending?.key === mark.key ? pending : null;
   };
@@ -411,7 +419,7 @@ function OpenSongBlock({ block, noteLines, numPages, busy, send, draftRef }: {
   };
   const typePage = (value: string) => {
     setDraft(value);
-    draftRef.current = { key: mark.key, text: value };
+    draftBox.write({ key: mark.key, text: value });
   };
   // Pressing these must not take the focus from the page box first: its blur would commit the draft, the block would
   // move rows, and the click would land on nothing.
