@@ -223,15 +223,27 @@ describe('wholePdfLines', () => {
         // looks for the row of the line's title on the chart first, so with this file's title it opens this file.
         bare('g', 'Gig Book', 'drv:second#Old Title'),
         bare('h', 'Old Title', 'drv:second#Old Title'), // no row of that title: the file it names
+        // And the other way: this file by a title id, on a line with the other file's title, opens the other file.
+        bare('i', 'Gig Book, Sunday', 'drv:abc#Old Title'),
+        line('k', 'drv:abc', 'Gig Book, Sunday'), // this file by its Drive id and no chart id
       ])];
       const found = (rows: SongSummary[]) => wholePdfLines(bareLists, 'u', 'abc', gigBook(rows)).map((l) => l.itemId);
 
       it('the line whose title is the other file\'s is left alone; the one whose title is this file\'s is counted', () => {
-        expect(found([ABC, SECOND])).toEqual(['a', 'c', 'e', 'f', 'g']);
+        expect(found([ABC, SECOND])).toEqual(['a', 'c', 'e', 'f', 'g', 'k']);
       });
 
       it('a title that is neither file\'s goes to the first of the two on the shelf', () => {
-        expect(found([SECOND, ABC])).toEqual(['a', 'e', 'f', 'g']);
+        expect(found([SECOND, ABC])).toEqual(['a', 'e', 'f', 'g', 'k']);
+      });
+
+      it('this file by a title id is left alone on a line with the other file\'s title, and counted by its plain Drive id', () => {
+        expect(found([ABC, SECOND])).not.toContain('i');
+        expect(found([ABC, SECOND])).toContain('f'); // `drv:abc` with the chart id: the file's own row
+        expect(found([ABC, SECOND])).toContain('k'); // `drv:abc` with no chart id
+        expect(repointWholePdfLines('abc', { id: 'e2', title: 'Wave', first: 7, last: 12 }, gigBook([ABC, SECOND]))([
+          bare('i', 'Gig Book, Sunday', 'drv:abc#Old Title'),
+        ])).toBeNull();
       });
 
       it('each line is the one findShelfEntry opens on that shelf', () => {
@@ -244,7 +256,7 @@ describe('wholePdfLines', () => {
       });
 
       it('with this file alone under the chart id, every one of them is counted', () => {
-        expect(found([ABC])).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+        expect(found([ABC])).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'k']);
       });
     });
   });

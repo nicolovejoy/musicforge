@@ -121,14 +121,15 @@ export function heldRowsOfChart(shelf: readonly SongSummary[], chart: SongSummar
 
 /**
  * Whether a line opens the PDF as one chart. One test for the list, the count and the repoint. A line whose song id
- * names pages is one song of a file, never the whole PDF. Otherwise the line opens it when its song id names the file
- * (`drv:<fileId>`), or when its chart id is the PDF's own (`byChart`, when the PDF has one) and, of the shelf rows
- * under that chart id, the one `findShelfEntry` opens for the line is this file's. So with this PDF alone under the
- * chart id every such line opens it: one from a bundle import (no song id), one copied from another person's setlist
- * (a Drive id the person does not hold). With a second file under the chart id, a line whose Drive id is that file's
- * opens that file (a title id, `drv:<that file>#<title>`, on a line with this file's title opens this one: the title
- * is looked for on the chart first); a line that names neither goes to the row of the line's title, else to the first
- * of them on the shelf. A line that opens the other file is left alone.
+ * names pages is one song of a file, never the whole PDF. A line whose chart id is the PDF's own (`byChart`, when the
+ * PDF has one) opens it when, of the shelf rows under that chart id, the one `findShelfEntry` opens for the line is
+ * this file's; any other line opens it when its song id names the file (`drv:<fileId>`, a title id included). So with
+ * this PDF alone under the chart id every line of that chart id opens it: one from a bundle import (no song id), one
+ * copied from another person's setlist (a Drive id the person does not hold). With a second file under the chart id,
+ * a line whose plain Drive id is one of the two opens that one (`heldRowsOfChart` keeps this file's row among them);
+ * a title id (`drv:<file>#<title>`) opens the row of the line's title when the chart has one, else the file it names;
+ * a line that names neither file goes to the row of the line's title, else to the first of them on the shelf. A line
+ * that opens the other file is left alone.
  */
 function opensWhole(
   item: Pick<SetlistItem, 'songID' | 'chartId' | 'songTitle'>,
@@ -136,9 +137,10 @@ function opensWhole(
   byChart?: ChartIdMatch,
 ): boolean {
   if (pageRangeOfSongId(item.songID) !== null) return false;
-  if (driveFileIdOf(item.songID) === fileId) return true;
-  if (!byChart || !byChart.chartId || item.chartId !== byChart.chartId) return false;
-  return driveFileIdOf(findShelfEntry(refFromRow(item), byChart.rows)?.song_id) === fileId;
+  if (byChart?.chartId && item.chartId === byChart.chartId) {
+    return driveFileIdOf(findShelfEntry(refFromRow(item), byChart.rows)?.song_id) === fileId;
+  }
+  return driveFileIdOf(item.songID) === fileId;
 }
 
 /**
