@@ -162,20 +162,29 @@ function canBeTitle(line: PageLine, body: number): boolean {
 /**
  * Lines printed at the top of most pages (a book's name, a band's name), normalised: on at least
  * RUNNING_HEADER_MIN_PAGES pages and on more than half of the pages that have text. Such a line is no song's title.
+ * A line on one unbroken run of pages that is not every text page is left alone: that is a long song's title
+ * repeated on its own pages. The limit that leaves: a header printed on an unbroken run short of the whole PDF (on
+ * every page but the cover, say) is not caught, and is read as before this rule: as a title when it is title-sized.
  */
 function runningHeaders(pages: readonly PageTitleSummary[]): ReadonlySet<string> {
-  const counts = new Map<string, number>();
+  // Per line: how many text pages carry it, and the first and last of them, counted among the text pages.
+  const seen = new Map<string, { count: number; first: number; last: number }>();
   let textPages = 0;
   for (const page of pages) {
     if (!page.hasText) continue;
     textPages += 1;
     for (const norm of new Set(page.topLines.map((l) => normTitle(l.text)))) {
-      if (norm !== '') counts.set(norm, (counts.get(norm) ?? 0) + 1);
+      if (norm === '') continue;
+      const entry = seen.get(norm);
+      if (entry) { entry.count += 1; entry.last = textPages; } else seen.set(norm, { count: 1, first: textPages, last: textPages });
     }
   }
   const headers = new Set<string>();
-  for (const [norm, count] of counts) {
-    if (count >= RUNNING_HEADER_MIN_PAGES && count * 2 > textPages) headers.add(norm);
+  for (const [norm, { count, first, last }] of seen) {
+    if (count < RUNNING_HEADER_MIN_PAGES || count * 2 <= textPages) continue;
+    // One unbroken run of pages that is not the whole PDF is a song's own title repeated on its pages.
+    if (last - first + 1 === count && count < textPages) continue;
+    headers.add(norm);
   }
   return headers;
 }

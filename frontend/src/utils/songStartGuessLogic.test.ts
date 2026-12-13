@@ -277,6 +277,25 @@ describe('guessSongStarts', () => {
       expect(starts(Array.from({ length: 6 }, () => pageOf([run('Gig Book 2026', 60, 24, 150)])))).toEqual([]);
     });
 
+    it('is not a title when one page in the middle lacks it', () => {
+      const pages = [...song('Song A', 14), ...song('Song B', 14), ...song('Song C', 14)];
+      pages[4] = untitledPage();
+      expect(startPages(pages)).toEqual([1, 4, 7]);
+    });
+
+    it('a song\'s own title repeated on its pages is not a header, even on most pages of a small PDF', () => {
+      const a = [titledPage('Song A'), titledPage('Song A'), titledPage('Song A')];
+      expect(starts([...a, titledPage('Song B'), titledPage('Song C')])).toEqual([
+        { page: 1, title: 'Song A' },
+        { page: 4, title: 'Song B' },
+        { page: 5, title: 'Song C' },
+      ]);
+      expect(starts([...a, titledPage('Song B')])).toEqual([
+        { page: 1, title: 'Song A' },
+        { page: 4, title: 'Song B' },
+      ]);
+    });
+
     it('leaves a two-page PDF alone', () => {
       expect(startPages([titledPage('Song A', [header(14)]), titledPage('Song B', [header(14)])])).toEqual([1, 2]);
     });
