@@ -253,6 +253,25 @@ describe('guesses', () => {
     expect(contentsEditorReducer(filled, { type: 'FILL_GUESSES', guesses: [{ page: 2, title: 'Other' }] })).toBe(filled);
   });
 
+  it('FILL_GUESSES fills once per editor: not again after CLEAR_GUESSES', () => {
+    const cleared = run(filled, { type: 'CLEAR_GUESSES' });
+    expect(cleared.marks).toEqual([]);
+    expect(contentsEditorReducer(cleared, fill)).toBe(cleared);
+  });
+
+  it('FILL_GUESSES fills once per editor: not again once every guess is edited or removed', () => {
+    const touched = run(
+      filled,
+      { type: 'SET_TITLE', key: 'm1', title: 'Les Feuilles Mortes' },
+      { type: 'SET_PAGE', key: 'm2', page: 4 },
+      { type: 'REMOVE', key: 'm3' },
+    );
+    expect(guessCount(touched)).toBe(0);
+    expect(contentsEditorReducer(touched, fill)).toBe(touched);
+    const removed = run(filled, { type: 'REMOVE', key: 'm1' }, { type: 'REMOVE', key: 'm2' }, { type: 'REMOVE', key: 'm3' });
+    expect(contentsEditorReducer(removed, fill)).toBe(removed);
+  });
+
   it('SET_TITLE with a new title makes a guess ordinary; the same title keeps the state and the flag', () => {
     const s = run(filled, { type: 'SET_TITLE', key: 'm2', title: 'Wave (Vou Te Contar)' });
     expect(s.marks[1]).toEqual({ key: 'm2', page: 3, title: 'Wave (Vou Te Contar)' });

@@ -98,8 +98,9 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
     case 'CLOSE':
       return state.openKey === null ? state : { ...state, openKey: null };
     case 'FILL_GUESSES': {
-      // Never onto a PDF that has songs (even with every one removed here), and only once.
-      if (state.seeds.length > 0 || state.marks.some((m) => m.guessed)) return state;
+      // Never onto a PDF that has songs (even with every one removed here), and only once per editor: not again
+      // after the guesses were cleared, edited or removed.
+      if (state.seeds.length > 0 || state.guessesFilled !== undefined) return state;
       let marks = state.marks;
       let nextKey = state.nextKey;
       for (const guess of action.guesses) {
