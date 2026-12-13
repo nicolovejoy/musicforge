@@ -49,8 +49,9 @@ type Send = (action: ContentsEditorAction, focus: Focus) => void;
 /** The open block's uncommitted "Starts on page", held by the body so the done button and Cancel can see it. `write`
  *  also redraws the body: whether done is offered depends on the page typed. */
 interface DraftBox { read: () => PageDraft | null; write: (draft: PageDraft | null) => void }
-/** The actions that change which song is open: a pending page draft is applied before them. */
-const OPENS_ANOTHER: ReadonlySet<ContentsEditorAction['type']> = new Set(['TAP_PAGE', 'OPEN', 'CLOSE', 'ADD_ON_PAGE']);
+/** The actions that change which song is open, or may remove the open one: a pending page draft is applied before
+ *  them (before CLEAR_GUESSES, so a guess whose page was just corrected is an ordinary song and stays). */
+const OPENS_ANOTHER: ReadonlySet<ContentsEditorAction['type']> = new Set(['TAP_PAGE', 'OPEN', 'CLOSE', 'ADD_ON_PAGE', 'CLEAR_GUESSES']);
 
 interface Block { mark: SongMark; song: EditorSong; notes: readonly EditorNote[]; open: boolean }
 const NO_BLOCKS: readonly Block[] = [];

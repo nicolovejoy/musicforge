@@ -653,6 +653,19 @@ describe('guesses from the page text', () => {
     expect(screen.getByText('No songs marked')).toBeTruthy();
   });
 
+  it('Clear the guesses applies a page typed and not committed first, so the corrected song stays', async () => {
+    await openSongs();
+    await screen.findByText('3 songs');
+    fireEvent.click(within(row(5)).getByRole('button', { name: /Desafinado/ }));
+    // No Enter and no blur, as on a phone.
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '6' } });
+    fireEvent.click(clearButton()!);
+    expect(screen.getByText('1 song')).toBeTruthy();
+    expect(titleBox(6).value).toBe('Desafinado');
+    expect(guessLines()).toHaveLength(0);
+    expect(clearButton()).toBeNull();
+  });
+
   it('a guess whose title is edited becomes an ordinary song, and Clear leaves it', async () => {
     await openSongs();
     await screen.findByText('3 songs');
