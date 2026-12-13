@@ -2,6 +2,7 @@
 // (services/pdfSongStartsReading.ts) reduces every page to a small summary, and the guess is made over the summaries.
 import {
   guessTitle,
+  isJunkText,
   isJunkTitle,
   pageLines,
   MUSIC_FONT_RE,
@@ -33,6 +34,9 @@ export const MAX_LINE_CHARS = 120;
 const TITLE_SIZE_FLOOR = 0.75;
 const MAX_TITLE_CHARS = 80;
 const MAX_TITLE_WORDS = 12;
+/** Of the body size, as guessTitle takes a title to be. */
+const TITLE_SIZED = 1.15;
+const BARE_BY_RE = /^by\s+\S/i;
 const RUNNING_HEADER_MIN_PAGES = 3;
 const BOOK_NUMBERING_MIN_PAGES = 3;
 const BOOK_NUMBERING_SHARE = 0.6;
@@ -138,10 +142,17 @@ function isStandaloneMarker(text: string): boolean {
   return WORD_MARKER_RE.test(t) || NUMERIC_MARKER_RE.test(t);
 }
 
-function canBeTitle(line: PageLine): boolean {
+/** A line no title can be. A title-sized line that starts "By " is a title ("By Myself"), not a credit; a small
+ *  "by Cole Porter" and any worded credit ("Music by …") stay junk. */
+function isJunkLine(line: PageLine, text: string, body: number): boolean {
+  if (!isJunkTitle(text)) return false;
+  return !(line.size >= TITLE_SIZED * body && BARE_BY_RE.test(text) && !isJunkText(text));
+}
+
+function canBeTitle(line: PageLine, body: number): boolean {
   const text = collapse(line.text);
   return (
-    !isJunkTitle(text) &&
+    !isJunkLine(line, text, body) &&
     !isStandaloneMarker(text) &&
     text.length <= MAX_TITLE_CHARS &&
     text.split(' ').length <= MAX_TITLE_WORDS
@@ -182,8 +193,9 @@ export function guessSongStarts(pages: readonly PageTitleSummary[]): SongStartGu
 
   const headers = runningHeaders(pages);
   const found = pages.map((page) => {
-    const candidates = page.topLines.filter((l) => canBeTitle(l) && !headers.has(normTitle(l.text)));
-    return guessTitle(candidates, body, page.width)?.line;
+    const candidates = page.topLines.filter((l) => canBeTitle(l, body) && !headers.has(normTitle(l.text)));
+    // Already filtered: guessTitle's own junk test would take "By Myself" for a credit.
+    return guessTitle(candidates, body, page.width, () => false)?.line;
   });
   const usual = mostCommon(found.flatMap((line) => (line ? [roundHalf(line.size)] : [])));
   if (!usual) return [];

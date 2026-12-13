@@ -208,6 +208,29 @@ describe('guessSongStarts', () => {
     });
   });
 
+  describe('a title that begins with By', () => {
+    it.each(['By the Time I Get to Phoenix', 'By Myself'])('%s is a start', (title) => {
+      expect(starts([titledPage('Wave'), titledPage(title), titledPage('Blue Bossa')])).toEqual([
+        { page: 1, title: 'Wave' },
+        { page: 2, title },
+        { page: 3, title: 'Blue Bossa' },
+      ]);
+    });
+
+    it('a small credit line is still not a title, under a title or alone on a page', () => {
+      const credit = run('by Antonio Carlos Jobim', 90, 11, 400);
+      expect(starts([titledPage('Wave', [credit]), pageOf([credit]), titledPage('Blue Bossa', [credit])])).toEqual([
+        { page: 1, title: 'Wave' },
+        { page: 3, title: 'Blue Bossa' },
+      ]);
+    });
+
+    it('a worded credit at title size is still not a title', () => {
+      const credit = run('Music by Antonio Carlos Jobim', 60, 24);
+      expect(startPages([titledPage('Wave'), pageOf([credit]), titledPage('Blue Bossa')])).toEqual([1, 3]);
+    });
+  });
+
   it('drops a sub-heading below the usual title size', () => {
     const chorus = pageOf([run('Chorus', 60, 16, 250)]);
     const pages = [titledPage('Wave'), chorus, titledPage('Blue Bossa'), untitledPage(), titledPage('Corcovado')];

@@ -141,7 +141,7 @@ const WRITTEN_FOR_BARE_CHORD_RE = /^(b[b♭]|e[b♭])$/i;
 const EXPLICIT_PART_RE = /^(?:[be](?:b|♭|-flat)(?![a-z])|concert\b|c\s+(?:inst|treble))/i;
 
 /** A line that cannot be a title or a composer, a credit line aside. */
-function isJunkText(text: string): boolean {
+export function isJunkText(text: string): boolean {
   const t = text.trim();
   if (!/\p{L}/u.test(t) || t.length < 2) return true;
   if (/©|copyright/i.test(t)) return true;
@@ -182,10 +182,16 @@ export interface TitleFound {
   parts: readonly PageLine[];
 }
 
-export function guessTitle(lines: readonly PageLine[], medianSize: number, pageWidth: number): TitleFound | undefined {
-  let candidates = lines.filter((l) => l.size >= 1.15 * medianSize && !isJunkTitle(l.text));
+/** `isJunk` says which lines can never be a title; the song-start guesser passes its own, having filtered already. */
+export function guessTitle(
+  lines: readonly PageLine[],
+  medianSize: number,
+  pageWidth: number,
+  isJunk: (text: string) => boolean = isJunkTitle,
+): TitleFound | undefined {
+  let candidates = lines.filter((l) => l.size >= 1.15 * medianSize && !isJunk(l.text));
   // A page whose only words are the title has no smaller text to stand out from: take the largest line of 16 pt or more.
-  if (candidates.length === 0) candidates = lines.filter((l) => l.size >= TITLE_FALLBACK_SIZE && !isJunkTitle(l.text));
+  if (candidates.length === 0) candidates = lines.filter((l) => l.size >= TITLE_FALLBACK_SIZE && !isJunk(l.text));
   if (candidates.length === 0) return undefined;
   const largest = Math.max(...candidates.map((l) => l.size));
   const biggest = candidates.filter((l) => l.size >= largest - 0.5);
@@ -200,7 +206,7 @@ export function guessTitle(lines: readonly PageLine[], medianSize: number, pageW
       Math.abs(l.size - chosen.size) <= 0.5 &&
       apart > SAME_BASELINE * chosen.size &&
       apart <= 1.6 * chosen.size &&
-      !isJunkTitle(l.text)
+      !isJunk(l.text)
     );
   });
   if (partners.length === 0) return { line: chosen, parts: [chosen] };
