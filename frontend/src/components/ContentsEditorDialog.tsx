@@ -163,8 +163,9 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   // Derived once per state, never per row.
   const songs = useMemo(() => editorSongs(state), [state]);
   const notes = useMemo(() => editorNotes(state), [state]);
-  // With no page typed this is the notes above; a typed page is judged as done would apply it.
-  const canSave = typedPage === null ? state.marks.length > 0 && notes.size === 0 : canFinishEditor(state, typedPage);
+  // Nothing to fix on screen: offered, and a typed page that would make a note is applied and shown by `finish`. A note
+  // on screen: offered only when the typed page, applied, would clear it (canFinishEditor).
+  const canSave = (state.marks.length > 0 && notes.size === 0) || (typedPage !== null && canFinishEditor(state, typedPage));
   const removed = removedSeedCount(state);
   const blocksByPage = useMemo(() => {
     const songByKey = new Map(songs.map((s) => [s.key, s]));

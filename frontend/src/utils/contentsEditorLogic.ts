@@ -180,13 +180,15 @@ export function canSaveEditor(state: ContentsEditorState): boolean {
 }
 
 /**
- * Whether the done button is offered: canSaveEditor of the marks as a pending page draft would leave them, since
- * pressing done applies the draft first. A typed page that clears the note on screen offers it; one that would leave a
- * note, or make one, does not. With no draft, or one that moves nothing, it is canSaveEditor of the marks as they are.
+ * Whether the done button is offered. With nothing to fix on screen it is, whatever page is typed: if that page would
+ * make a note, pressing done applies it, shows the note and saves nothing, so the person sees why. With a note on
+ * screen it is offered only when a pending page draft, applied as done applies it, leaves nothing to fix; a draft that
+ * moves nothing, or would leave a note, does not offer it.
  */
 export function canFinishEditor(state: ContentsEditorState, draft: PageDraft | null): boolean {
+  if (canSaveEditor(state)) return true;
   const move = pageDraftAction(state, draft);
-  return canSaveEditor(move ? contentsEditorReducer(state, move) : state);
+  return move !== null && canSaveEditor(contentsEditorReducer(state, move));
 }
 
 /** Whether the songs differ from the seeds in id, title or pages. */

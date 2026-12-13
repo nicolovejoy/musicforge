@@ -144,9 +144,10 @@ describe('canFinishEditor', () => {
     expect(canFinishEditor(blank, { key: 'm3', text: '10' })).toBe(false);
     expect(canFinishEditor(blank, { key: 'm2', text: '8' })).toBe(false);
   });
-  it('is false when the typed page would make a note', () => {
+  it('stays true when nothing is to fix and the typed page would make a note: done applies it and shows the note', () => {
     expect(canSaveEditor(apart)).toBe(true);
-    expect(canFinishEditor(apart, { key: 'm2', text: '12' })).toBe(false);
+    expect(canFinishEditor(apart, { key: 'm2', text: '12' })).toBe(true);
+    expect(canSaveEditor(contentsEditorReducer(apart, { type: 'SET_PAGE', key: 'm2', page: 12 }))).toBe(false);
   });
 });
 

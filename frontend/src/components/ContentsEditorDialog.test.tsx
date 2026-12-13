@@ -292,7 +292,7 @@ describe('ContentsEditorDialog', () => {
     expect(row(9).contains(screen.getByLabelText('Starts on page'))).toBe(true);
   });
 
-  it('offers no done button while the page typed would leave something to fix, and shows the note once it is applied', async () => {
+  it('saves nothing when the page typed leaves something to fix, and shows the note', async () => {
     const { onDone } = await open();
     fireEvent.click(thumb(12));
     fireEvent.change(titleBox(12), { target: { value: 'Wave' } });
@@ -301,17 +301,12 @@ describe('ContentsEditorDialog', () => {
     expect(doneButton().disabled).toBe(false);
     // Both would run over page 12 alone: the same pages, the same title.
     fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '12' } });
-    expect(doneButton().disabled).toBe(true);
+    // Nothing on screen says why yet, so the button is not greyed: pressing it applies the page and shows the note.
+    expect(doneButton().disabled).toBe(false);
     fireEvent.click(doneButton());
     expect(onDone).not.toHaveBeenCalled();
-    // The typed page is still pending: back on a page that leaves nothing to fix, done is offered again.
-    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '1' } });
-    expect(doneButton().disabled).toBe(false);
-    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '12' } });
-    fireEvent.blur(screen.getByLabelText('Starts on page'));
     expect(within(row(12)).getByText('Another song on these pages has this title')).toBeTruthy();
     expect(doneButton().disabled).toBe(true);
-    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('offers the done button when the page typed would clear the note on screen, and pressing it applies the page and saves', async () => {
@@ -345,7 +340,7 @@ describe('ContentsEditorDialog', () => {
     fireEvent.click(thumb(11));
     fireEvent.change(titleBox(11), { target: { value: 'Wave' } });
     fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '12' } });
-    expect(doneButton().disabled).toBe(true);
+    expect(doneButton().disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Remove the song that starts on page 11' }));
     expect(screen.getByText('1 song')).toBeTruthy();
     expect(doneButton().disabled).toBe(false);
