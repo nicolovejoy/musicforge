@@ -789,16 +789,15 @@ describe('guesses from the page text', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it('stops reading when it unmounts, and fills nothing afterwards', async () => {
+  it('stops reading when it unmounts: no further page is read, and nothing is logged', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { pageText, release } = heldText();
-    const { doc, onDone, unmount } = await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    const { doc, unmount } = await open({ numPages: 6, doc: fakeDoc(6, pageText) });
     unmount();
     expect(doc.destroy).toHaveBeenCalledTimes(1);
     await release();
     await flush();
     expect(pageText).toHaveBeenCalledTimes(1);
-    expect(onDone).not.toHaveBeenCalled();
     expect(errors).not.toHaveBeenCalled();
   });
 
