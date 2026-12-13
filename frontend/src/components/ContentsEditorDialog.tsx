@@ -6,13 +6,15 @@ import { memo, useCallback, useEffect, useId, useMemo, useReducer, useRef, useSt
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import copy from '@/content/manySongsPdf.json';
 import { useNearViewport } from '@/hooks/useNearViewport';
+import { useSongStartGuesses } from '@/hooks/useSongStartGuesses';
 import { drawPageThumb, loadThumbDoc, type ThumbDoc } from '@/services/pdfPageThumb';
 import {
-  canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, initialEditor, isEditorDirty,
+  canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, guessCount, initialEditor, isEditorDirty,
   pageDraftAction,
   removedSeedCount, thumbBox,
   type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type PageDraft, type SongMark,
 } from '@/utils/contentsEditorLogic';
+import { ContentsEditorGuessBar } from './ContentsEditorGuessBar';
 import { Modal } from './Modal';
 
 const text = copy.editor;
@@ -147,6 +149,9 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   const headingId = useId();
   const numPages = doc.numPages;
   const [state, dispatch] = useReducer(contentsEditorReducer, undefined, () => initialEditor(numPages, seeds));
+  // A PDF with no songs yet is read for song titles. `dispatch`, not `send`: a fill moves no focus and flushes no page draft.
+  const fillGuesses = useCallback((guesses: readonly { page: number; title: string }[]) => dispatch({ type: 'FILL_GUESSES', guesses }), []);
+  const lookingForTitles = useSongStartGuesses(doc, seeds.length === 0, fillGuesses);
   const listRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<Focus>(null);
   // The page typed and not committed, twice: the ref is what a handler reads at once, the state is what the done
@@ -257,6 +262,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
         <h2 id={headingId} tabIndex={0} className="text-lg font-bold">{fill(text.heading, { pdf: pdfTitle })}</h2>
         <p className="text-sm text-ink-muted">{text.hint}</p>
         <p role="status" className="text-sm font-medium">{count}</p>
+        <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} busy={busy} onClear={() => send({ type: 'CLEAR_GUESSES' }, null)} />
         <label className="flex items-center gap-2 text-sm text-ink-muted">
           <span className="shrink-0">{text.goToPage}</span>
           <input
@@ -373,9 +379,12 @@ function SongBlock({ block, numPages, busy, send, draftBox }: {
   block: Block; numPages: number; busy: boolean; send: Send; draftBox: DraftBox;
 }) {
   const { mark, song, open } = block;
-  const noteLines = block.notes.map((note) => (
-    <p key={note} className="text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
-  ));
+  const noteLines = [
+    ...(mark.guessed ? [<p key="guess" className="text-sm text-ink-muted">{text.guess.label}</p>] : []),
+    ...block.notes.map((note) => (
+      <p key={note} className="text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
+    )),
+  ];
 
   if (!open) {
     return (

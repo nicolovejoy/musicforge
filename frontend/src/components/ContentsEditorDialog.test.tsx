@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ThumbDoc } from '@/services/pdfPageThumb';
+import { BLANK_PAGE, titledPage, untitledPage } from '@/test/pageTextFakes';
+import type { FirstPageText } from '@/utils/pageTextGuessLogic';
 import { __resetDialogStack } from '@/utils/dialogStack';
 
 // Which pages the viewport is "near": the real hook is an IntersectionObserver per row.
@@ -38,10 +40,11 @@ vi.mock('@/services/pdfPageThumb', () => ({ loadThumbDoc: vi.fn(), drawPageThumb
 
 import { ContentsEditorDialog, type ContentsEditorDialogProps } from './ContentsEditorDialog';
 
-function fakeDoc(numPages: number): ThumbDoc {
+function fakeDoc(numPages: number, pageText?: ThumbDoc['pageText']): ThumbDoc {
   return {
     numPages,
     pageSize: vi.fn(async () => ({ widthPt: 612, heightPt: 792 })),
+    ...(pageText ? { pageText } : {}),
     destroy: vi.fn(async () => {}),
   };
 }
@@ -548,5 +551,213 @@ describe('ContentsEditorDialog', () => {
     view.unmount();
     await act(async () => { resolve(doc); });
     expect(doc.destroy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('guesses from the page text', () => {
+  const GUESS_LINE = 'A guess from the page. Check the title and the page.';
+  const LOOKING = 'Looking for song titles…';
+  const CLEAR = 'Clear the guesses';
+  // Three songs of two pages each: no title on page 2, the same title on page 4.
+  const SONG_PAGES: readonly FirstPageText[] = [
+    titledPage('Autumn Leaves'), untitledPage(), titledPage('Wave'), titledPage('Wave'), titledPage('Desafinado'), untitledPage(),
+  ];
+  const textOf = (pages: readonly FirstPageText[]) => vi.fn(async (n: number) => pages[n - 1]);
+  /** A `pageText` whose page 1 waits for `release`. */
+  function heldText() {
+    let release: () => void = () => {};
+    const first = new Promise<FirstPageText>((resolve) => { release = () => resolve(SONG_PAGES[0]); });
+    const pageText = vi.fn((n: number) => (n === 1 ? first : Promise.resolve(SONG_PAGES[n - 1])));
+    return { pageText, release: () => act(async () => { release(); }) };
+  }
+  const openSongs = async (props: Parameters<typeof open>[0] = {}) => {
+    const pageText = textOf(SONG_PAGES);
+    const opened = await open({ numPages: 6, doc: fakeDoc(6, pageText), ...props });
+    return { ...opened, pageText };
+  };
+  const guessLines = () => screen.queryAllByText(GUESS_LINE);
+  const closedSongs = () => screen.queryAllByRole('button', { name: /pp?\. \d/ });
+  const clearButton = () => screen.queryByRole('button', { name: CLEAR }) as HTMLButtonElement | null;
+
+  beforeEach(() => {
+    viewport.near = new Set([1, 2, 3]);
+    viewport.listeners.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    __resetDialogStack();
+  });
+
+  it('opens with the songs it read, each marked as a guess, ready to use', async () => {
+    await openSongs();
+    expect(await screen.findByText('3 songs')).toBeTruthy();
+    expect(closedSongs().map((b) => b.textContent)).toEqual(['Autumn Leavespp. 1–2', 'Wavepp. 3–4', 'Desafinadopp. 5–6']);
+    expect(screen.getByText('3 songs are guesses from the page text.').getAttribute('role')).toBe('status');
+    expect(guessLines()).toHaveLength(3);
+    expect(within(row(3)).getByText(GUESS_LINE)).toBeTruthy();
+    expect(doneButton().disabled).toBe(false);
+    expect(screen.queryByText(LOOKING)).toBeNull();
+  });
+
+  it('says it is looking while the pages are read, and a page can be marked meanwhile', async () => {
+    const { pageText, release } = heldText();
+    await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    expect(screen.getByText(LOOKING).getAttribute('role')).toBe('status');
+    expect(screen.getByText('No songs marked')).toBeTruthy();
+    fireEvent.click(thumb(2));
+    expect(document.activeElement).toBe(titleBox(2));
+    await release();
+    await waitFor(() => expect(screen.queryByText(LOOKING)).toBeNull());
+    expect(screen.getByText('4 songs')).toBeTruthy();
+  });
+
+  it('Clear the guesses removes them all and reads nothing again', async () => {
+    const { pageText } = await openSongs();
+    await screen.findByText('3 songs');
+    fireEvent.click(clearButton()!);
+    expect(screen.getByText('No songs marked')).toBeTruthy();
+    expect(clearButton()).toBeNull();
+    expect(screen.queryByText(/guess/)).toBeNull();
+    expect(closedSongs()).toHaveLength(0);
+    await flush();
+    expect(pageText).toHaveBeenCalledTimes(6);
+    expect(screen.getByText('No songs marked')).toBeTruthy();
+  });
+
+  it('a guess whose title is edited becomes an ordinary song, and Clear leaves it', async () => {
+    await openSongs();
+    await screen.findByText('3 songs');
+    fireEvent.click(within(row(3)).getByRole('button', { name: /Wave/ }));
+    expect(within(row(3)).getByText(GUESS_LINE)).toBeTruthy();
+    fireEvent.change(titleBox(3), { target: { value: 'Wave (Vou Te Contar)' } });
+    expect(within(row(3)).queryByText(GUESS_LINE)).toBeNull();
+    expect(guessLines()).toHaveLength(2);
+    expect(screen.getByText('2 songs are guesses from the page text.')).toBeTruthy();
+    fireEvent.click(clearButton()!);
+    expect(screen.getByText('1 song')).toBeTruthy();
+    expect(titleBox(3).value).toBe('Wave (Vou Te Contar)');
+    expect(clearButton()).toBeNull();
+  });
+
+  it('a guess that is moved becomes an ordinary song', async () => {
+    await openSongs();
+    await screen.findByText('3 songs');
+    fireEvent.click(within(row(5)).getByRole('button', { name: /Desafinado/ }));
+    fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '6' } });
+    fireEvent.keyDown(screen.getByLabelText('Starts on page'), { key: 'Enter' });
+    expect(titleBox(6).value).toBe('Desafinado');
+    expect(within(row(6)).queryByText(GUESS_LINE)).toBeNull();
+    expect(guessLines()).toHaveLength(2);
+    fireEvent.click(within(row(1)).getByRole('button', { name: /Autumn Leaves/ }));
+    fireEvent.change(titleBox(1), { target: { value: 'Les Feuilles Mortes' } });
+    expect(screen.getByText('1 song is a guess from the page text.')).toBeTruthy();
+  });
+
+  it('never reads a PDF that already has songs', async () => {
+    const { pageText } = await openSongs({ seeds: [{ entryId: 'e1', title: 'A', first: 2, last: 6 }] });
+    await flush();
+    expect(pageText).not.toHaveBeenCalled();
+    expect(screen.getByText('1 song')).toBeTruthy();
+    expect(screen.queryByText(LOOKING)).toBeNull();
+    expect(clearButton()).toBeNull();
+    expect(guessLines()).toHaveLength(0);
+  });
+
+  it('opens empty on a scan, and marking by hand works', async () => {
+    const pageText = textOf(Array.from({ length: 6 }, () => BLANK_PAGE));
+    const { onDone } = await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    await waitFor(() => expect(screen.queryByText(LOOKING)).toBeNull());
+    expect(pageText).toHaveBeenCalledTimes(6);
+    expect(screen.getByText('No songs marked')).toBeTruthy();
+    expect(clearButton()).toBeNull();
+    expect(guessLines()).toHaveLength(0);
+    fireEvent.click(thumb(2));
+    fireEvent.change(titleBox(2), { target: { value: 'All of Me' } });
+    expect(doneButton().disabled).toBe(false);
+    fireEvent.click(doneButton());
+    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'All of Me', first: 2, last: 6 }], 6);
+  });
+
+  it('shows nothing about guesses for a document that cannot give text', async () => {
+    await open({ numPages: 6 });
+    await flush();
+    expect(screen.queryByText(LOOKING)).toBeNull();
+    expect(clearButton()).toBeNull();
+    expect(screen.queryByText(/guess/)).toBeNull();
+    expect(screen.getByText('No songs marked')).toBeTruthy();
+  });
+
+  it('keeps a mark made by hand while the pages were read; the guesses land on the other pages', async () => {
+    const { pageText, release } = heldText();
+    await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    fireEvent.click(thumb(3));
+    fireEvent.change(titleBox(3), { target: { value: 'My Wave' } });
+    await release();
+    expect(await screen.findByText('3 songs')).toBeTruthy();
+    expect(titleBox(3).value).toBe('My Wave');
+    expect(within(row(3)).queryByText(GUESS_LINE)).toBeNull();
+    expect(guessLines()).toHaveLength(2);
+    expect(within(row(1)).getByText(GUESS_LINE)).toBeTruthy();
+    expect(within(row(5)).getByText(GUESS_LINE)).toBeTruthy();
+    // The fill did not take the cursor from the title being typed.
+    expect(document.activeElement).toBe(titleBox(3));
+  });
+
+  it('Cancel does not ask with only untouched guesses, and asks once one is edited', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const { onCancel } = await openSongs();
+    await screen.findByText('3 songs');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(row(3)).getByRole('button', { name: /Wave/ }));
+    fireEvent.change(titleBox(3), { target: { value: 'Wave 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(confirm).toHaveBeenCalledWith('Discard the songs you marked?');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops reading when it unmounts, and fills nothing afterwards', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { pageText, release } = heldText();
+    const { doc, onDone, unmount } = await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    unmount();
+    expect(doc.destroy).toHaveBeenCalledTimes(1);
+    await release();
+    await flush();
+    expect(pageText).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('hands the guessed songs to onDone as plain songs', async () => {
+    const { onDone } = await openSongs();
+    await screen.findByText('3 songs');
+    fireEvent.click(doneButton());
+    expect(onDone).toHaveBeenCalledWith(
+      [
+        { key: 'm1', title: 'Autumn Leaves', first: 1, last: 2 },
+        { key: 'm2', title: 'Wave', first: 3, last: 4 },
+        { key: 'm3', title: 'Desafinado', first: 5, last: 6 },
+      ],
+      6,
+    );
+  });
+
+  it('disables Clear the guesses while the caller is saving', async () => {
+    const { rerender, loadDoc, drawThumb, onCancel, onDone } = await openSongs();
+    await screen.findByText('3 songs');
+    expect(clearButton()!.disabled).toBe(false);
+    rerender(
+      <ContentsEditorDialog
+        pdfUrl="blob:fake" pdfTitle="Fake PDF" seeds={[]} doneLabel="Use these songs" busy
+        onCancel={onCancel} onDone={onDone} loadDoc={loadDoc} drawThumb={drawThumb}
+      />,
+    );
+    expect(clearButton()!.disabled).toBe(true);
+    expect(guessLines()).toHaveLength(3);
   });
 });

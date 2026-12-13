@@ -86,6 +86,12 @@
     },
     "retryLines": "Try again",
     "close": "Close",
-    "saved": "Songs saved. Find them in Browse."
+    "saved": "Songs saved. Find them in Browse.",
+    "guess": {
+      "looking": "Looking for song titles…",
+      "label": "A guess from the page. Check the title and the page.",
+      "found": { "one": "1 song is a guess from the page text.", "many": "{count} songs are guesses from the page text." },
+      "clear": "Clear the guesses"
+    }
   }
 }
