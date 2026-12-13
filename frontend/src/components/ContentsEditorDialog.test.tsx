@@ -660,6 +660,15 @@ describe('guesses from the page text', () => {
     expect(empty).toHaveLength(1);
   });
 
+  it('puts the focus on the heading when Clear the guesses takes its own button away', async () => {
+    await openSongs();
+    await screen.findByText('3 songs');
+    clearButton()!.focus();
+    fireEvent.click(clearButton()!);
+    expect(clearButton()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Songs in Fake PDF' }));
+  });
+
   it('Clear the guesses removes them all and reads nothing again', async () => {
     const { pageText } = await openSongs();
     await screen.findByText('3 songs');

@@ -246,6 +246,12 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
     if (canSaveEditor(flushed)) onDone(editorSongs(flushed), numPages);
   };
 
+  const clearGuesses = () => {
+    send({ type: 'CLEAR_GUESSES' }, null);
+    // The button goes with the last guess: the focus moves to the heading, not to the page behind the dialog.
+    document.getElementById(headingId)?.focus();
+  };
+
   const goToPage = () => {
     const page = /^\d+$/.test(goTo.trim()) ? Number(goTo.trim()) : NaN;
     if (!Number.isInteger(page) || page < 1 || page > numPages) return;
@@ -263,7 +269,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
         <h2 id={headingId} tabIndex={0} className="text-lg font-bold">{fill(text.heading, { pdf: pdfTitle })}</h2>
         <p className="text-sm text-ink-muted">{text.hint}</p>
         <p role="status" className="text-sm font-medium">{count}</p>
-        <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} busy={busy} onClear={() => send({ type: 'CLEAR_GUESSES' }, null)} />
+        <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} busy={busy} onClear={clearGuesses} />
         <label className="flex items-center gap-2 text-sm text-ink-muted">
           <span className="shrink-0">{text.goToPage}</span>
           <input
