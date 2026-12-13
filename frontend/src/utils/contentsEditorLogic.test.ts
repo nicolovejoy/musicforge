@@ -7,6 +7,7 @@ import {
   editorNotes,
   editorSongs,
   fill,
+  guessCount,
   initialEditor,
   isEditorDirty,
   offersEditSongs,
@@ -194,5 +195,138 @@ describe('offersEditSongs', () => {
   it('is not offered while following or without a connected store', () => {
     expect(offersEditSongs(entry, { ...ctx, following: true })).toBe(false);
     expect(offersEditSongs(oneChart, { ...ctx, connected: false })).toBe(false);
+  });
+});
+
+describe('guesses', () => {
+  const guesses = [
+    { page: 1, title: 'Autumn Leaves' },
+    { page: 3, title: 'Wave' },
+    { page: 5, title: 'Desafinado' },
+  ];
+  const fill: ContentsEditorAction = { type: 'FILL_GUESSES', guesses };
+  const filled = run(initialEditor(6), fill);
+  const seed = { entryId: 'e1', title: 'All of Me', first: 1, last: 6 };
+
+  it('FILL_GUESSES on an empty editor adds one guessed mark per guess, in page order, and opens none', () => {
+    expect(filled.marks).toEqual([
+      { key: 'm1', page: 1, title: 'Autumn Leaves', guessed: true },
+      { key: 'm2', page: 3, title: 'Wave', guessed: true },
+      { key: 'm3', page: 5, title: 'Desafinado', guessed: true },
+    ]);
+    expect(filled.openKey).toBeNull();
+    expect(filled.nextKey).toBe(4);
+    expect(editorSongs(filled)).toEqual([
+      { key: 'm1', title: 'Autumn Leaves', first: 1, last: 2 },
+      { key: 'm2', title: 'Wave', first: 3, last: 4 },
+      { key: 'm3', title: 'Desafinado', first: 5, last: 6 },
+    ]);
+  });
+
+  it('FILL_GUESSES never fills a PDF that has songs, even with every seed mark removed', () => {
+    const seeded = initialEditor(6, [seed]);
+    expect(contentsEditorReducer(seeded, fill)).toBe(seeded);
+    const emptied = run(seeded, { type: 'REMOVE', key: 'm1' });
+    expect(emptied.marks).toEqual([]);
+    expect(contentsEditorReducer(emptied, fill)).toBe(emptied);
+  });
+
+  it('FILL_GUESSES skips a marked page, a page outside the PDF and a blank title', () => {
+    const tapped = run(initialEditor(6), { type: 'TAP_PAGE', page: 3 });
+    const s = run(tapped, {
+      type: 'FILL_GUESSES',
+      guesses: [...guesses, { page: 7, title: 'Past the end' }, { page: 0, title: 'Before' }, { page: 2, title: '   ' }],
+    });
+    expect(s.marks).toEqual([
+      { key: 'm2', page: 1, title: 'Autumn Leaves', guessed: true },
+      { key: 'm1', page: 3, title: '' },
+      { key: 'm3', page: 5, title: 'Desafinado', guessed: true },
+    ]);
+    expect(s.openKey).toBe('m1');
+
+    const nothing: ContentsEditorAction = { type: 'FILL_GUESSES', guesses: [{ page: 3, title: 'Wave' }, { page: 9, title: 'x' }] };
+    expect(contentsEditorReducer(tapped, nothing)).toBe(tapped);
+    expect(contentsEditorReducer(tapped, { type: 'FILL_GUESSES', guesses: [] })).toBe(tapped);
+  });
+
+  it('FILL_GUESSES a second time changes nothing', () => {
+    expect(contentsEditorReducer(filled, { type: 'FILL_GUESSES', guesses: [{ page: 2, title: 'Other' }] })).toBe(filled);
+  });
+
+  it('SET_TITLE with a new title makes a guess ordinary; the same title keeps the state and the flag', () => {
+    const s = run(filled, { type: 'SET_TITLE', key: 'm2', title: 'Wave (Vou Te Contar)' });
+    expect(s.marks[1]).toEqual({ key: 'm2', page: 3, title: 'Wave (Vou Te Contar)' });
+    expect('guessed' in s.marks[1]).toBe(false);
+    expect(s.marks[0].guessed).toBe(true);
+    expect(contentsEditorReducer(filled, { type: 'SET_TITLE', key: 'm2', title: 'Wave' })).toBe(filled);
+  });
+
+  it('SET_PAGE makes a guess ordinary', () => {
+    const s = run(filled, { type: 'SET_PAGE', key: 'm2', page: 4 });
+    expect(s.marks[1]).toEqual({ key: 'm2', page: 4, title: 'Wave' });
+    expect('guessed' in s.marks[1]).toBe(false);
+  });
+
+  it('SET_TITLE and SET_PAGE keep a seeded mark\'s entry id', () => {
+    const s = run(initialEditor(6, [seed]), { type: 'SET_TITLE', key: 'm1', title: 'All Of Me' }, { type: 'SET_PAGE', key: 'm1', page: 2 });
+    expect(s.marks).toEqual([{ key: 'm1', page: 2, title: 'All Of Me', entryId: 'e1' }]);
+  });
+
+  it('OPEN and CLOSE keep the flag', () => {
+    const s = run(filled, { type: 'OPEN', key: 'm2' }, { type: 'CLOSE' }, { type: 'TAP_PAGE', page: 5 });
+    expect(s.marks.every((m) => m.guessed)).toBe(true);
+    expect(guessCount(s)).toBe(3);
+  });
+
+  it('CLEAR_GUESSES removes every guessed mark and keeps hand marks and edited guesses', () => {
+    const s = run(
+      filled,
+      { type: 'SET_TITLE', key: 'm2', title: 'Wave (Vou Te Contar)' },
+      { type: 'TAP_PAGE', page: 6 },
+      { type: 'SET_TITLE', key: 'm4', title: 'By hand' },
+      { type: 'CLEAR_GUESSES' },
+    );
+    expect(s.marks).toEqual([
+      { key: 'm2', page: 3, title: 'Wave (Vou Te Contar)' },
+      { key: 'm4', page: 6, title: 'By hand' },
+    ]);
+    expect(s.openKey).toBe('m4');
+    expect(contentsEditorReducer(s, { type: 'CLEAR_GUESSES' })).toBe(s);
+  });
+
+  it('CLEAR_GUESSES closes the open mark when it was a guess', () => {
+    const s = run(filled, { type: 'OPEN', key: 'm3' }, { type: 'CLEAR_GUESSES' });
+    expect(s.marks).toEqual([]);
+    expect(s.openKey).toBeNull();
+    const none = initialEditor(6);
+    expect(contentsEditorReducer(none, { type: 'CLEAR_GUESSES' })).toBe(none);
+  });
+
+  it('guessCount counts the marks still as the guesser left them', () => {
+    expect(guessCount(initialEditor(6))).toBe(0);
+    expect(guessCount(filled)).toBe(3);
+    expect(guessCount(run(filled, { type: 'SET_PAGE', key: 'm1', page: 2 }))).toBe(2);
+    expect(guessCount(twoSongs)).toBe(0);
+  });
+
+  it('untouched guesses alone are not dirty; an edit, a removal or a hand mark is', () => {
+    expect(isEditorDirty(filled)).toBe(false);
+    expect(isEditorDirty(run(filled, { type: 'OPEN', key: 'm1' }, { type: 'CLOSE' }))).toBe(false);
+    expect(isEditorDirty(run(filled, { type: 'SET_TITLE', key: 'm1', title: 'Les Feuilles Mortes' }))).toBe(true);
+    expect(isEditorDirty(run(filled, { type: 'SET_PAGE', key: 'm2', page: 4 }))).toBe(true);
+    expect(isEditorDirty(run(filled, { type: 'REMOVE', key: 'm2' }))).toBe(true);
+    expect(isEditorDirty(run(filled, { type: 'TAP_PAGE', page: 2 }))).toBe(true);
+    expect(isEditorDirty(run(filled, { type: 'CLEAR_GUESSES' }))).toBe(false);
+  });
+
+  it('can be saved with only guesses', () => {
+    expect(canSaveEditor(filled)).toBe(true);
+  });
+
+  it('REMOVE takes a guessed mark away like any other', () => {
+    const s = run(filled, { type: 'OPEN', key: 'm2' }, { type: 'REMOVE', key: 'm2' });
+    expect(s.marks.map((m) => m.key)).toEqual(['m1', 'm3']);
+    expect(s.openKey).toBeNull();
+    expect(editorSongs(s).map((song) => [song.first, song.last])).toEqual([[1, 4], [5, 6]]);
   });
 });
