@@ -282,6 +282,9 @@ describe('ImportPdfsDialog: marking the songs of a PDF', () => {
   it('the same when markSongsOnRead opens the editor by itself', async () => {
     renderDialog([pdf(PLAIN)], { markSongsOnRead: true, shelf: [HELD_SAME_TITLE] });
     await waitFor(() => expect(stub()).not.toBeNull());
+    // The read left the row out for its title before the editor is done.
+    expect(within(row(PLAIN)).getByText('Already in your charts')).toBeTruthy();
+    expect(within(row(PLAIN)).getByRole('button', { name: 'Include this file', hidden: true })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Stub done' }));
     expect(within(row(PLAIN)).queryByRole('button', { name: 'Include this file' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
