@@ -51,6 +51,21 @@ describe('summarizePage', () => {
     expect(long.topLines[0].text).toHaveLength(MAX_LINE_CHARS);
   });
 
+  it('keeps a small marker line on a page with more than MAX_TOP_LINES larger lines', () => {
+    const dense = Array.from({ length: 30 }, (_, i) => run(`Dense line ${i}`, 90 + i * 3, 8));
+    const summary = summarizePage(titledPage('Solos', [...dense, run('(continued)', 22, 6, 540), run('Page 2', 30, 6, 540)]));
+    const texts = summary.topLines.map((l) => l.text);
+    expect(texts).toContain('(continued)');
+    expect(texts).toContain('Page 2');
+    expect(texts).toContain('Solos');
+    expect(summary.topLines).toHaveLength(MAX_TOP_LINES + 2);
+
+    // So the marker still makes the page a continuation.
+    const page = (marker: string) => titledPage('Solos', [...dense, run(marker, 22, 6, 540)]);
+    expect(startPages([titledPage('Wave'), page('(continued)'), titledPage('Blue Bossa')])).toEqual([1, 3]);
+    expect(startPages([titledPage('Wave'), page('Page 2'), titledPage('Blue Bossa')])).toEqual([1, 3]);
+  });
+
   it('leaves music-font runs and runs under three letters out of the size histogram', () => {
     const summary = summarizePage(pageOf([run('œœ˙', 300, 30), run('ab', 320, 30), run('Words', 340, 12)], { bare: true }));
     expect(summary.wordSizes).toEqual([[12, 5]]);

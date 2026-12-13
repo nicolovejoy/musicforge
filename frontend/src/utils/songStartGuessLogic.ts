@@ -16,7 +16,7 @@ export interface PageTitleSummary {
   hasText: boolean;
   /** Points. */
   width: number;
-  /** Lines whose baseline is in the top quarter, at most MAX_TOP_LINES. */
+  /** Lines whose baseline is in the top quarter: the MAX_TOP_LINES largest, and any marker line ("(continued)", "Page 2"). */
   topLines: readonly PageLine[];
   /** Word runs: size rounded to 0.5, characters. */
   wordSizes: readonly (readonly [size: number, chars: number])[];
@@ -64,14 +64,17 @@ export function summarizePage(text: FirstPageText | null): PageTitleSummary {
   const quarter = text.height / 4;
   let topLines = pageLines(text.items).filter((l) => l.top < quarter);
   if (topLines.length > MAX_TOP_LINES) {
+    // The largest lines, and every marker line however small: a "(continued)" must not be lost on a dense page.
+    const markers = topLines.filter((l) => isStandaloneMarker(l.text));
     const keep = new Set(
       topLines
+        .filter((l) => !markers.includes(l))
         .map((line, index) => ({ line, index }))
         .sort((a, b) => b.line.size - a.line.size || a.index - b.index)
         .slice(0, MAX_TOP_LINES)
         .map((entry) => entry.line),
     );
-    topLines = topLines.filter((l) => keep.has(l));
+    topLines = topLines.filter((l) => keep.has(l) || markers.includes(l));
   }
   const sizes = new Map<number, number>();
   for (const item of text.items) {
