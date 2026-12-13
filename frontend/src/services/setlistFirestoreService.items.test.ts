@@ -48,6 +48,8 @@ const {
   updateItemNotes,
   upsertMyCompositions,
   mutateItems,
+  rewriteCollectionLines,
+  repointCollectionLines,
   BookBoundSetlistError,
 } = await import('./setlistFirestoreService');
 
@@ -471,5 +473,72 @@ describe('addItem with a whole rendition (rendition propagation review, leak 4)'
     expect(items[3].rendition).toEqual({
       title: 'Blue Bossa', concertKey: 'bf', octaveOffset: 1, tempoBpm: 150, lyricsLanguage: 'french', options: { alternateChords: 'dfb' },
     });
+  });
+});
+
+describe('rewriteCollectionLines (chart import contents editor)', () => {
+  const before = [
+    { id: 'e1', title: 'All of Me', first: 2, last: 3 },
+    { id: 'e4', title: 'Wave', first: 7, last: 12 },
+  ];
+  const moves = [{ entryId: 'e4', from: { first: 7, last: 12 }, to: { first: 8, last: 12 } }];
+  const wave: Row = {
+    id: 'w1', songTitle: 'Wave', songID: 'drv:abc#p7-12.e4', chartId: 'nico/wave',
+    pdfSha256: 'h', pdfPages: '7-12', position: 0, notes: 'vamp',
+  };
+  // Added after the caller read the setlist: the transaction's own read has it.
+  const late: Row = { id: 'late', songTitle: 'Late Song', position: 1, notes: 'a bandmate just typed this' };
+
+  it('rewrites the moved line in the fresh array, keeps a line the caller never saw, and writes once', async () => {
+    const update = transactionOver({ items: [wave, late] });
+    await rewriteCollectionLines('s1', 'abc', before, moves);
+    expect(update).toHaveBeenCalledTimes(1);
+    const { items } = payloadOf(update);
+    expect(items[0]).toEqual({ ...wave, songID: 'drv:abc#p8-12.e4', pdfPages: '8-12' });
+    expect(items[1]).toEqual(late);
+  });
+
+  it('does not write a setlist with nothing to change', async () => {
+    const update = transactionOver({ items: [late] });
+    await rewriteCollectionLines('s1', 'abc', before, moves);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('rewrites a setlist that has a sourceBook instead of refusing it', async () => {
+    const update = transactionOver({ items: [wave, late], sourceBook: 'Happy Campers Book' });
+    await rewriteCollectionLines('s1', 'abc', before, moves);
+    expect(payloadOf(update).items[0].songID).toBe('drv:abc#p8-12.e4');
+  });
+});
+
+describe('repointCollectionLines (a split one-chart PDF)', () => {
+  const entry = { id: 'e2', title: 'Wave', first: 7, last: 12, chartId: 'nico/wave' };
+  const whole: Row = {
+    id: 'g1', songTitle: 'Gig Book', songID: 'drv:abc', chartId: 'nico/gig-book', pdfSha256: 'h', position: 0, notes: 'vamp',
+  };
+  // Added after the caller read the setlist: the transaction's own read has it.
+  const late: Row = { id: 'late', songTitle: 'Late Song', position: 1, notes: 'a bandmate just typed this' };
+
+  it('repoints the whole-PDF line in the fresh array, keeps a line the caller never saw, and writes once', async () => {
+    const update = transactionOver({ items: [whole, late] });
+    await repointCollectionLines('s1', 'abc', entry);
+    expect(update).toHaveBeenCalledTimes(1);
+    const { items } = payloadOf(update);
+    expect(items[0]).toEqual({
+      ...whole, songID: 'drv:abc#p7-12.e2', pdfPages: '7-12', songTitle: 'Wave', chartId: 'nico/wave',
+    });
+    expect(items[1]).toEqual(late);
+  });
+
+  it('does not write a setlist with nothing to change', async () => {
+    const update = transactionOver({ items: [late] });
+    await repointCollectionLines('s1', 'abc', entry);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('repoints a setlist that has a sourceBook instead of refusing it', async () => {
+    const update = transactionOver({ items: [whole, late], sourceBook: 'Happy Campers Book' });
+    await repointCollectionLines('s1', 'abc', entry);
+    expect(payloadOf(update).items[0].songID).toBe('drv:abc#p7-12.e2');
   });
 });

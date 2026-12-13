@@ -12,10 +12,13 @@
 // outline (holdsManySongs), the file goes to the import list too. Add waits for
 // that read, up to OUTLINE_WAIT_MS; an upload started after the wait and then
 // failed hands a file found to hold many songs over (addChartLogic).
+// A PDF of two or more pages with no songs in its outline offers "Mark the songs in this PDF": it hands the file to the
+// import list with `markSongs`, which opens the contents editor on it once it is read.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import navCopy from '@/content/nav.json';
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
+import manySongsCopy from '@/content/manySongsPdf.json';
 import { useStorage } from '@/contexts/StorageContext';
 import { usePublisher } from '@/hooks/usePublisher';
 import { importAcceptAttr, opensImportList } from '@/lib/musicXml/musicXmlImportLogic';
@@ -76,8 +79,9 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
   /** A file dropped on the page: the dialog starts with it, as if picked. */
   initialFile?: File;
   /** Two or more files picked, any MusicXML file, or one PDF whose outline holds many songs: App closes this dialog
-   *  and opens the import list with them. */
-  onPickedMany: (files: File[]) => void;
+   *  and opens the import list with them. `markSongs`: the person asked to mark the songs of the one PDF by hand, so
+   *  the list opens the contents editor on it. */
+  onPickedMany: (files: File[], opts?: { markSongs?: boolean }) => void;
 }) {
   const { mutate } = useStorage();
   const { publisher, loading: publisherLoading } = usePublisher();
@@ -92,7 +96,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
     const start = checkInitialFile(initialFile).file;
     return start ? draftForFile(blank, start, instrument) : blank;
   });
-  const [read, setRead] = useState<{ file: File; pages: number | null } | null>(null);
+  const [read, setRead] = useState<{ file: File; pages: number | null; manySongs: boolean } | null>(null);
   const [error, setError] = useState<string | null>(() => checkInitialFile(initialFile).error);
   const [busy, setBusy] = useState(false);
   const draft = marked.draft;
@@ -132,7 +136,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
         }
         if (manySongs) manySongsFileRef.current = file;
         setMarked((m) => ({ ...m, ...mergeGuess(m, result.guess) }));
-        setRead({ file, pages: result.pages });
+        setRead({ file, pages: result.pages, manySongs });
       },
       // An unreadable file keeps what its name gave; nothing is reported (no file names leave the device).
       () => { if (current) setSettledFile(file); },
@@ -172,6 +176,9 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
   const facts = file && read?.file === file
     ? [pagesLabel(read.pages), fileSizeLabel(file.size)].filter((part) => part !== '').join(', ')
     : null;
+
+  // Songs can be marked by hand in a PDF of two or more pages whose outline gave none.
+  const canMark = !!file && read?.file === file && !read.manySongs && read.pages !== null && read.pages >= 2;
 
   const readState: FileReadState = !file || settledFile === file ? 'settled' : waitedFile === file ? 'waited' : 'pending';
   const canAdd = canAddFile({ hasFile: !!file, title: draft.title, busy, read: readState });
@@ -221,6 +228,12 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
           <p className="text-xs text-ink-muted break-words">
             {copy.import.fileFacts.replace('{file}', file.name).replace('{facts}', facts)}
           </p>
+        )}
+        {canMark && (
+          <button type="button" disabled={busy} onClick={() => onPickedMany([file], { markSongs: true })}
+            className="min-h-11 px-4 bg-surface-raised hover:bg-surface-active text-ink-strong rounded-none font-medium disabled:opacity-50">
+            {manySongsCopy.markSongs}
+          </button>
         )}
         <p className="text-xs text-ink-muted">{copy.import.pickHint}</p>
         <p className="text-xs text-ink-muted">{scoreCopy.pickHint}</p>

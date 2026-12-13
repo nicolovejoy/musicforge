@@ -65,6 +65,7 @@ describe('a PDF with many songs in the import list', () => {
       asOne: false,
       makeSetlist: false,
       dropped: 0,
+      marked: false,
     });
   });
 

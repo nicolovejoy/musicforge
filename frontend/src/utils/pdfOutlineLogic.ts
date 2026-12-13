@@ -1,3 +1,4 @@
+import type { PageRange } from '../types/chartRef';
 import { PAGE_KEY_CHOICES, pageKeyChoice } from './pdfDetailsLogic';
 
 /** One bookmark of a PDF's outline. `page` is 1-based; null when its destination could not be resolved. */
@@ -37,6 +38,18 @@ function collectLeaves(nodes: readonly OutlineNode[], out: OutlineNode[]): void 
   }
 }
 
+/**
+ * The pages each start owns: up to the page before the next start, the last one to the end of the PDF.
+ * `starts` ascend; two starts on one page give the first that page alone and the second the run on.
+ */
+export function rangesFromStarts(starts: readonly number[], numPages: number): PageRange[] {
+  return starts.map((first, i): PageRange => {
+    const next = starts[i + 1];
+    const last = next === undefined ? numPages : next > first ? next - 1 : first;
+    return { first, last };
+  });
+}
+
 /** The songs of an outline: its leaves in page order, each running to the page before the next one starts. */
 export function entriesFromOutline(
   nodes: readonly OutlineNode[],
@@ -58,11 +71,10 @@ export function entriesFromOutline(
   // Array.prototype.sort is stable: a tie keeps outline order.
   kept.sort((a, b) => a.first - b.first);
 
-  const entries = kept.map((k, i): OutlineEntry => {
-    const next = kept[i + 1];
-    const last = !next ? numPages : next.first > k.first ? next.first - 1 : k.first;
-    return { title: k.title, first: k.first, last, pageKey: k.pageKey };
-  });
+  const ranges = rangesFromStarts(kept.map((k) => k.first), numPages);
+  const entries = kept.map((k, i): OutlineEntry => ({
+    title: k.title, first: ranges[i].first, last: ranges[i].last, pageKey: k.pageKey,
+  }));
   return { entries, dropped };
 }
 

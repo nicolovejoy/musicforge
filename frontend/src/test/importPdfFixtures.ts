@@ -140,7 +140,7 @@ function chordLines(chords: readonly (readonly [string, number, number])[]): Fix
 }
 
 export const IMPORT_FIXTURES: Record<
-  'stLouisBlues' | 'afterYouveGone' | 'avalon' | 'scan' | 'wordExport' | 'manySongs',
+  'stLouisBlues' | 'afterYouveGone' | 'avalon' | 'scan' | 'wordExport' | 'manySongs' | 'gigBook',
   { fileName: string; bytes: () => Uint8Array }
 > = {
   stLouisBlues: {
@@ -214,5 +214,10 @@ export const IMPORT_FIXTURES: Record<
           { title: 'Wave', page: 7 },
         ],
       }),
+  },
+  // Six pages, no bookmarks: the songs are marked by hand in the contents editor.
+  gigBook: {
+    fileName: 'Gig Book.pdf',
+    bytes: () => fixturePdf({ pages: 6 }),
   },
 };

@@ -4,6 +4,11 @@
     "many": "pp. {first}–{last}"
   },
   "songsFound": "{count} songs found in this PDF",
+  "markSongs": "Mark the songs in this PDF",
+  "songsMarked": {
+    "one": "1 song marked in this PDF",
+    "many": "{count} songs marked in this PDF"
+  },
   "dropped": {
     "one": "1 bookmark did not point at a page and is left out",
     "many": "{count} bookmarks did not point at a page and are left out"
@@ -25,6 +30,7 @@
     "first": "From page",
     "last": "To page"
   },
+  "editSongs": "Edit songs in this PDF",
   "leaveOutEntry": "Leave this song out",
   "includeEntry": "Include this song",
   "notes": {
@@ -33,5 +39,53 @@
     "noEntries": "Include at least one song, or import it as one chart",
     "sameSong": "A song above has this title and these pages: change one, or leave one out",
     "noFileTitle": "Give this PDF a title"
+  },
+  "editor": {
+    "heading": "Songs in {pdf}",
+    "hint": "Tap the page where a song starts, then type its title. A song runs to the page before the next one starts.",
+    "loading": "Opening the PDF…",
+    "openFailed": "This PDF could not be opened.",
+    "pageLabel": "Page {page}",
+    "startHere": "A song starts here",
+    "startHereName": "A song starts on page {page}",
+    "anotherHere": "Another song starts on this page",
+    "titleName": "Title of the song that starts on page {page}",
+    "titlePlaceholder": "Song title",
+    "startsOnPage": "Starts on page",
+    "removeStart": "Remove the song that starts on page {page}",
+    "pageFailed": "This page could not be drawn. You can still mark it.",
+    "goToPage": "Go to page",
+    "count": { "none": "No songs marked", "one": "1 song", "many": "{count} songs" },
+    "notes": { "sameSong": "Another song on these pages has this title", "noSongs": "Mark at least one song" },
+    "removedWarning": {
+      "one": "1 song will be removed. Setlist lines that open it will show as missing.",
+      "many": "{count} songs will be removed. Setlist lines that open them will show as missing."
+    },
+    "discard": "Discard the songs you marked?",
+    "use": "Use these songs",
+    "save": "Save songs",
+    "cancel": "Cancel",
+    "splitNote": "Saving turns this PDF into its songs. It will no longer open as one chart.",
+    "splitWarning": {
+      "one": "1 setlist line opens this PDF as one chart. When you save, you choose a song for it.",
+      "many": "{count} setlist lines open this PDF as one chart. When you save, you choose a song for them."
+    },
+    "wholeLines": {
+      "heading": "Setlist lines that open this PDF as one chart",
+      "line": "{title}, in {setlist}",
+      "pointAt": "Point them at",
+      "leave": "Leave them. They will show as missing.",
+      "back": "Back to the songs"
+    },
+    "saveFailed": "Couldn't save the songs: {reason}",
+    "loadFailed": "Couldn't open this PDF's songs: {reason}",
+    "pdfNotFound": "This PDF's list of songs was not found.",
+    "linesNotUpdated": {
+      "one": "The songs are saved. 1 setlist could not be updated.",
+      "many": "The songs are saved. {count} setlists could not be updated."
+    },
+    "retryLines": "Try again",
+    "close": "Close",
+    "saved": "Songs saved. Find them in Browse."
   }
 }

@@ -3,11 +3,11 @@ import { MF_FOLDER_NAME, type CollectionEntry, type StoredChart, type StoredColl
 import {
   rootFolderQuery, kindQuery, metaToChart, metaToDraft, chartFileName, draftFileName, chartAppProperties, draftAppProperties,
   fitAppPropertyValue, pdfUploadAppProperties, pdfDetailsProperties, sourceQuery, sourceAppProperties, metaToSource, sourceMimeType,
-  collectionAppProperties, contentsAppProperties, contentsFileName, contentsOf, metaToCollectionHead,
+  collectionAppProperties, contentsAppProperties, contentsFileName, contentsOf, metaToCollectionHead, splitAppProperties,
 } from './driveFileLogic';
 import {
-  chartTitleKey, DuplicateCollectionError, DuplicateTitleError, findCollectionBySha, findDuplicateTitle, findPdfClash, importedDefaultKey,
-  liveSources, mintsUploadChartId, mintUploadChartId, newCollectionEntries, withEntryDetails, withoutEntry, type ChartStore,
+  chartIdMinter, chartTitleKey, DuplicateCollectionError, DuplicateTitleError, findCollectionBySha, findDuplicateTitle, findPdfClash, importedDefaultKey,
+  liveSources, mintsUploadChartId, mintUploadChartId, newCollectionEntries, validPageCount, withEditedEntries, withEntryDetails, withoutEntry, type ChartStore,
   type PdfUploadInput,
 } from './chartStore';
 import { parseContents, serializeContents } from './collectionLogic';
@@ -219,9 +219,9 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
     return c;
   }
 
-  /** Writes the whole contents file with these entries, and keeps the cache in step. */
-  async function writeEntries(c: StoredCollection, entries: CollectionEntry[]): Promise<StoredCollection> {
-    const next = { ...c, entries };
+  /** Writes the whole contents file with these entries, and keeps the cache in step (set only once the write resolves). */
+  async function writeEntries(c: StoredCollection, entries: CollectionEntry[], nextEntry: number = c.nextEntry): Promise<StoredCollection> {
+    const next = { ...c, entries, nextEntry };
     const text = serializeContents(next);
     const meta = await client.updateContent(c.contentsId, text, JSON_TYPE);
     contentsCache.set(c.contentsId, { updatedAt: meta.modifiedTime ?? '', text });
@@ -285,6 +285,43 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
     async updateCollectionEntry(collectionId, entryId, details) {
       const c = await findCollection(collectionId);
       return writeEntries(c, withEntryDetails(c.entries, entryId, details));
+    },
+
+    async replaceCollectionEntries(collectionId, songs, opts) {
+      const [charts, collections] = await Promise.all([listChartMetas(), listCollectionsNow()]);
+      const c = collections.find((x) => x.id === collectionId);
+      if (!c) throw new Error('not found');
+      const mint = chartIdMinter(opts, charts, collections);
+      const { entries, nextEntry } = withEditedEntries(c, songs, mint, { writtenFor: c.entries[0]?.writtenFor });
+      return writeEntries(c, entries, nextEntry);
+    },
+
+    async splitPdfIntoCollection(chartId, songs, opts) {
+      const [charts, collections] = await Promise.all([listChartMetas(), listCollectionsNow()]);
+      const chart = charts.find((x) => x.id === chartId);
+      if (!chart) throw new Error('not found');
+      if (chart.format !== 'pdf-upload') throw new Error('not a PDF');
+      const mint = chartIdMinter(opts, charts, collections);
+      const { entries, nextEntry } = withEditedEntries({ entries: [], nextEntry: 1 }, songs, mint, { writtenFor: chart.writtenFor });
+      const pages = validPageCount(opts?.pages) ?? chart.pages;
+      const text = serializeContents({ sha256: chart.sha256, pages, entries, nextEntry });
+      // The contents file first: a PDF with no contents file is not listed, so a failure here leaves the chart whole.
+      const contentsMeta = await client.createFile(
+        { name: contentsFileName(chart.title), parents: [await folder()], appProperties: contentsAppProperties(chartId) },
+        text, JSON_TYPE,
+      );
+      let pdfMeta;
+      try {
+        pdfMeta = await client.updateMeta(chartId, { appProperties: splitAppProperties(opts?.pages) });
+      } catch (e) {
+        // The flip failed: the chart is still a chart, so the contents file just made is not left behind.
+        try { await trash(contentsMeta.id); } catch (trashErr) {
+          console.warn('A contents file whose PDF could not be split was not trashed:', trashErr);
+        }
+        throw e;
+      }
+      contentsCache.set(contentsMeta.id, { updatedAt: contentsMeta.modifiedTime ?? '', text });
+      return { ...metaToCollectionHead(pdfMeta)!, contentsId: contentsMeta.id, entries, nextEntry };
     },
 
     async removeCollectionEntry(collectionId, entryId) {

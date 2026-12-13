@@ -3,6 +3,7 @@ import {
   COLLECTION_MIN_ENTRIES,
   entriesFromOutline,
   holdsManySongs,
+  rangesFromStarts,
   splitBookmarkKey,
   type OutlineNode,
 } from './pdfOutlineLogic';
@@ -45,6 +46,16 @@ describe('entriesFromOutline', () => {
   });
   it('gives no entries for an empty outline', () => {
     expect(entriesFromOutline([], 5)).toEqual({ entries: [], dropped: 0 });
+  });
+});
+
+describe('rangesFromStarts', () => {
+  it('gives each start the pages up to the next start', () => {
+    expect(rangesFromStarts([2, 4, 4, 7], 12)).toEqual([
+      { first: 2, last: 3 }, { first: 4, last: 4 }, { first: 4, last: 6 }, { first: 7, last: 12 },
+    ]);
+    expect(rangesFromStarts([], 12)).toEqual([]);
+    expect(rangesFromStarts([1], 1)).toEqual([{ first: 1, last: 1 }]);
   });
 });
 

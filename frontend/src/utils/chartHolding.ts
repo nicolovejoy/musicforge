@@ -71,7 +71,7 @@ export function holdingOf(entry: SongSummary): ShelfHolding | null {
 }
 
 /** The number in an `eN` entry id; ids of any other shape sort after every `eN`, by text. */
-function compareEntryIds(a: string, b: string): number {
+export function compareEntryIds(a: string, b: string): number {
   const na = /^e(\d+)$/.exec(a);
   const nb = /^e(\d+)$/.exec(b);
   if (na && nb) return Number(na[1]) - Number(nb[1]);

@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap } from './toolbarVisibilityLogic';
@@ -12,7 +12,7 @@ import { SHOWN_AS_LAST_SAVED } from './offlineLastSavedCopy';
 import { swipeCloseBlocked, swipeCloses } from './barstockPagedLogic';
 import { Document, Page, pdfjs } from 'react-pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { PiXBold, PiCornersOutBold, PiCornersInBold, PiCaretLeftBold, PiCaretRightBold, PiDownloadSimpleFill, PiListPlusBold, PiDotsThreeVerticalBold, PiExportBold, PiBroadcastFill, PiPrinterFill, PiMetronomeFill, PiUserFill, PiGridFourBold, PiHeadphonesFill, PiTrashFill, PiLinkBold, PiPencilSimpleBold, PiStackBold } from 'react-icons/pi';
+import { PiXBold, PiCornersOutBold, PiCornersInBold, PiCaretLeftBold, PiCaretRightBold, PiDownloadSimpleFill, PiListPlusBold, PiDotsThreeVerticalBold, PiExportBold, PiBroadcastFill, PiPrinterFill, PiMetronomeFill, PiUserFill, PiGridFourBold, PiHeadphonesFill, PiTrashFill, PiLinkBold, PiPencilSimpleBold, PiStackBold, PiListBulletsBold } from 'react-icons/pi';
 import { GiLadybug } from 'react-icons/gi';
 import pdfDetailsCopy from '@/content/pdfDetails.json';
 import versionsCopy from '@/content/songVersions.json';
@@ -145,13 +145,16 @@ interface PDFViewerProps {
   deleteConfirmText?: string;
   /** Chart import Phase 1: present only for an uploaded PDF App lets the person edit. Renders a ⋯ row. */
   onEditDetails?: () => void;
+  /** Chart import's contents editor: present only for an uploaded PDF App lets the person edit; shown too when the PDF
+   *  has more than one page or the chart is a song of a PDF with many songs (showsEditSongsRow). Renders a ⋯ row. */
+  onEditSongs?: () => void;
   /** The open chart's song has two or more versions here (App decides when). Adds "Versions" to ⋯. */
   onShowVersions?: () => void;
   /** #886: the setlist write outcome toast; the print status wins if both exist. */
   notice?: { text: string; tone: 'ink' | 'danger' } | null;
 }
 
-export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onShowVersions, notice }: PDFViewerProps) {
+export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onShowVersions, notice }: PDFViewerProps) {
   const coveredRef = useRef(!!covered);
   coveredRef.current = !!covered;
   // Rendition propagation review, fix 1: the one rendition this viewer shows.
@@ -1655,6 +1658,19 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                   >
                     <PiPencilSimpleBold />
                     <span className="text-sm">{pdfDetailsCopy.edit.menuRow}</span>
+                  </button>
+                )}
+                {showsEditSongsRow(!!onEditSongs, pageRange, docPages) && (
+                  <button
+                    onClick={() => {
+                      setShowOverflowMenu(false);
+                      onEditSongs?.();
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 text-ink-strong hover:bg-black/20 transition-colors"
+                    aria-label={manySongsPdfCopy.editSongs}
+                  >
+                    <PiListBulletsBold />
+                    <span className="text-sm">{manySongsPdfCopy.editSongs}</span>
                   </button>
                 )}
                 {/* Send feedback sits below Share/Download, then a divider and Delete,

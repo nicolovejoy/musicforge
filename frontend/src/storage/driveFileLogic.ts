@@ -198,6 +198,19 @@ export function collectionAppProperties(title: string, input: { sha256?: string;
   };
 }
 
+/**
+ * The patch that turns an uploaded one-chart PDF into a PDF with many songs, in
+ * place: `mfKind: 'collection'`, the chart-only tags deleted (null; Drive merges
+ * appProperties), and `mfPages` when `pages` is a positive integer. `mfTitle`,
+ * `mfFormat` and `mfSha256` are not named, so Drive keeps them.
+ */
+export function splitAppProperties(pages?: number): Record<string, string | null> {
+  return {
+    mfKind: 'collection', mfChartId: null, mfDefaultKey: null, mfComposer: null, mfWrittenFor: null,
+    ...(Number.isInteger(pages) && pages! > 0 ? { mfPages: String(pages) } : {}),
+  };
+}
+
 /** The tags of the contents file beside a PDF with many songs; `mfCollectionOf` is that PDF's Drive file id. */
 export function contentsAppProperties(collectionId: string): Record<string, string> {
   return { mfKind: 'collectionContents', mfCollectionOf: collectionId };

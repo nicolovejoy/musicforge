@@ -172,6 +172,15 @@ export function songPagesActions(pagesMissing: boolean): { print: boolean; addTo
   return { print: !pagesMissing, addToSetlist: !pagesMissing, share: !pagesMissing };
 }
 
+/**
+ * Whether the ⋯ menu offers "Edit songs in this PDF": a handler is given, and the open chart is a song of a PDF with
+ * many songs (whatever its length) or a loaded PDF of more than one page. A Browse row has no page count for a
+ * one-chart PDF; the viewer's loaded document does, and 0 means not loaded yet.
+ */
+export function showsEditSongsRow(hasHandler: boolean, pageRange: PageRange | undefined, docPages: number): boolean {
+  return hasHandler && (pageRange !== undefined || docPages > 1);
+}
+
 /** The document's page number for the viewer's page `viewPage` (1-based within the song). */
 export function docPageOf(range: PageRange | undefined, viewPage: number): number {
   return range ? range.first + viewPage - 1 : viewPage;
