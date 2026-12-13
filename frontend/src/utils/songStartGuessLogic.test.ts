@@ -201,6 +201,33 @@ describe('guessSongStarts', () => {
     ]);
   });
 
+  describe('a book name printed on every page', () => {
+    const header = (size: number) => run('Gig Book 2026', 25, size);
+    const song = (title: string, size: number) => [
+      titledPage(title, [header(size)]), untitledPage([header(size)]), untitledPage([header(size)]),
+    ];
+
+    it('is not a title: three songs of three pages keep their starts', () => {
+      expect(starts([...song('Song A', 14), ...song('Song B', 14), ...song('Song C', 14)])).toEqual([
+        { page: 1, title: 'Song A' },
+        { page: 4, title: 'Song B' },
+        { page: 7, title: 'Song C' },
+      ]);
+    });
+
+    it('is not a title when it is larger than the titles', () => {
+      expect(startPages([...song('Song A', 30), ...song('Song B', 30), ...song('Song C', 30)])).toEqual([1, 4, 7]);
+    });
+
+    it('gives no guesses when it is the only title-sized line on every page', () => {
+      expect(starts(Array.from({ length: 6 }, () => pageOf([run('Gig Book 2026', 60, 24, 150)])))).toEqual([]);
+    });
+
+    it('leaves a two-page PDF alone', () => {
+      expect(startPages([titledPage('Song A', [header(14)]), titledPage('Song B', [header(14)])])).toEqual([1, 2]);
+    });
+  });
+
   it('gives nothing for fewer than two starts', () => {
     expect(starts([titledPage('Wave'), untitledPage(), untitledPage()])).toEqual([]);
     expect(starts([BLANK_PAGE, BLANK_PAGE])).toEqual([]);

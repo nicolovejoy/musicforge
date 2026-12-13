@@ -33,6 +33,7 @@ export const MAX_LINE_CHARS = 120;
 const TITLE_SIZE_FLOOR = 0.75;
 const MAX_TITLE_CHARS = 80;
 const MAX_TITLE_WORDS = 12;
+const RUNNING_HEADER_MIN_PAGES = 3;
 const BOOK_NUMBERING_MIN_PAGES = 3;
 const BOOK_NUMBERING_SHARE = 0.6;
 
@@ -143,6 +144,27 @@ function canBeTitle(line: PageLine): boolean {
 }
 
 /**
+ * Lines printed at the top of most pages (a book's name, a band's name), normalised: on at least
+ * RUNNING_HEADER_MIN_PAGES pages and on more than half of the pages that have text. Such a line is no song's title.
+ */
+function runningHeaders(pages: readonly PageTitleSummary[]): ReadonlySet<string> {
+  const counts = new Map<string, number>();
+  let textPages = 0;
+  for (const page of pages) {
+    if (!page.hasText) continue;
+    textPages += 1;
+    for (const norm of new Set(page.topLines.map((l) => normTitle(l.text)))) {
+      if (norm !== '') counts.set(norm, (counts.get(norm) ?? 0) + 1);
+    }
+  }
+  const headers = new Set<string>();
+  for (const [norm, count] of counts) {
+    if (count >= RUNNING_HEADER_MIN_PAGES && count * 2 > textPages) headers.add(norm);
+  }
+  return headers;
+}
+
+/**
  * The pages where a song starts, with the title printed there. A page starts a song when its top quarter has a
  * title-sized line, unless that title is the current song's (as printed, or with a "2", "page 2" or "cont." after it),
  * the page says "continued", or a bare number on it is the page's place in the current song. A book's printed page
@@ -152,7 +174,11 @@ export function guessSongStarts(pages: readonly PageTitleSummary[]): SongStartGu
   const body = bodyTextSize(pages);
   if (body === null) return [];
 
-  const found = pages.map((page) => guessTitle(page.topLines.filter(canBeTitle), body, page.width)?.line);
+  const headers = runningHeaders(pages);
+  const found = pages.map((page) => {
+    const candidates = page.topLines.filter((l) => canBeTitle(l) && !headers.has(normTitle(l.text)));
+    return guessTitle(candidates, body, page.width)?.line;
+  });
   const usual = mostCommon(found.flatMap((line) => (line ? [roundHalf(line.size)] : [])));
   if (!usual) return [];
   const titles = found.map((line) => (line && line.size >= TITLE_SIZE_FLOOR * usual.value ? collapse(line.text) : null));
