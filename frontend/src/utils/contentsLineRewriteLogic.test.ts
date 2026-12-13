@@ -3,8 +3,7 @@ import type { Setlist, SetlistItem } from '@/types/setlist';
 import type { CollectionEntry, StoredCollection } from '@/storage/driveTypes';
 import { collectionEntryToSummary } from '@/storage/catalogMergeLogic';
 import type { SongSummary } from '@/types/catalog';
-import { refFromRow } from '@/types/chartRef';
-import { findShelfEntry, resolveRow } from './chartHolding';
+import { resolveRow } from './chartHolding';
 import {
   entryMoves,
   entryOfLine,
@@ -246,13 +245,41 @@ describe('wholePdfLines', () => {
         ])).toBeNull();
       });
 
-      it('each line is the one findShelfEntry opens on that shelf', () => {
-        for (const rows of [[ABC, SECOND], [SECOND, ABC]]) {
-          const opened = bareLists[0].items
-            .filter((item) => findShelfEntry(refFromRow(item), rows)?.song_id === 'drv:abc')
-            .map((item) => item.id);
-          expect(found(rows)).toEqual(opened);
-        }
+      describe('against the app\'s own lookup over a whole shelf', () => {
+        // Rows that are not under the PDF's chart id: another chart, a PDF with this PDF's title under another chart
+        // id, a hosted chart with the other file's title.
+        const otherChart = held('other', 'Other Book', 'nico/other-book');
+        const sameTitle = held('twin', 'Gig Book', 'eric/gig-book');
+        const hostedElsewhere = { title: 'Gig Book, Sunday', song_id: 'gig-book-sunday', chart_id: 'eric/sunday' } as SongSummary;
+        // A hosted row under the PDF's own chart id, with the PDF's title.
+        const hostedSame = { title: 'Gig Book', song_id: 'gig-book-hosted', chart_id: 'nico/gig-book' } as SongSummary;
+        const around = (...middle: SongSummary[]) => [sameTitle, otherChart, ...middle, hostedElsewhere];
+        const shelves: [string, SongSummary[]][] = [
+          ['this file first', around(ABC, SECOND)],
+          ['the other file first', around(SECOND, ABC)],
+          ['this file alone under the chart id', around(ABC)],
+          ['a hosted row of the chart before both', around(hostedSame, ABC, SECOND)],
+          ['a hosted row of the chart after both', around(ABC, SECOND, hostedSame)],
+        ];
+        /** The lines the app opens on this PDF: `resolveRow`, what a setlist row is opened through. */
+        const opened = (shelf: SongSummary[]) => bareLists[0].items
+          .filter((item) => {
+            const resolved = resolveRow(item, shelf);
+            return resolved.held && resolved.holding.fileId === 'abc';
+          })
+          .map((item) => item.id);
+
+        it.each(shelves)('%s: the lines found are the lines the app opens on this PDF', (_name, shelf) => {
+          expect(found(heldRowsOfChart(shelf, ABC))).toEqual(opened(shelf));
+        });
+
+        it('the shelves differ in what they open, so the comparison is not empty', () => {
+          const results = shelves.map(([, shelf]) => opened(shelf).join(''));
+          expect(new Set(results).size).toBeGreaterThan(2);
+          for (const [, shelf] of shelves) expect(opened(shelf)).toContain('k');
+          expect(opened(shelves[0][1])).not.toContain('i');
+          expect(opened(shelves[2][1])).toContain('i');
+        });
       });
 
       it('with this file alone under the chart id, every one of them is counted', () => {
