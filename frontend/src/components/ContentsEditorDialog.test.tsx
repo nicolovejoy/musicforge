@@ -564,10 +564,10 @@ describe('guesses from the page text', () => {
   ];
   const textOf = (pages: readonly FirstPageText[]) => vi.fn(async (n: number) => pages[n - 1]);
   /** A `pageText` whose page 1 waits for `release`. */
-  function heldText() {
+  function heldText(pages: readonly FirstPageText[] = SONG_PAGES) {
     let release: () => void = () => {};
-    const first = new Promise<FirstPageText>((resolve) => { release = () => resolve(SONG_PAGES[0]); });
-    const pageText = vi.fn((n: number) => (n === 1 ? first : Promise.resolve(SONG_PAGES[n - 1])));
+    const first = new Promise<FirstPageText>((resolve) => { release = () => resolve(pages[0]); });
+    const pageText = vi.fn((n: number) => (n === 1 ? first : Promise.resolve(pages[n - 1])));
     return { pageText, release: () => act(async () => { release(); }) };
   }
   const openSongs = async (props: Parameters<typeof open>[0] = {}) => {
@@ -611,6 +611,33 @@ describe('guesses from the page text', () => {
     await release();
     await waitFor(() => expect(screen.queryByText(LOOKING)).toBeNull());
     expect(screen.getByText('4 songs')).toBeTruthy();
+  });
+
+  it('keeps the done button off while the pages are read, so guesses that land late are seen before they are used', async () => {
+    const { pageText, release } = heldText();
+    const { onDone } = await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    fireEvent.click(thumb(2));
+    fireEvent.change(titleBox(2), { target: { value: 'By hand' } });
+    expect(screen.getByText('1 song')).toBeTruthy();
+    expect(doneButton().disabled).toBe(true);
+    fireEvent.click(doneButton());
+    expect(onDone).not.toHaveBeenCalled();
+    await release();
+    expect(await screen.findByText('4 songs')).toBeTruthy();
+    expect(doneButton().disabled).toBe(false);
+  });
+
+  it('turns the done button on after a read that finds nothing, when the marks can be saved', async () => {
+    const { pageText, release } = heldText(Array.from({ length: 6 }, () => BLANK_PAGE));
+    await open({ numPages: 6, doc: fakeDoc(6, pageText) });
+    fireEvent.click(thumb(2));
+    expect(doneButton().disabled).toBe(true);
+    await release();
+    await waitFor(() => expect(screen.queryByText(LOOKING)).toBeNull());
+    // Still a mark with no title.
+    expect(doneButton().disabled).toBe(true);
+    fireEvent.change(titleBox(2), { target: { value: 'By hand' } });
+    expect(doneButton().disabled).toBe(false);
   });
 
   it('Clear the guesses removes them all and reads nothing again', async () => {

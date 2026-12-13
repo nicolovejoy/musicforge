@@ -288,7 +288,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
         <div className="flex gap-2">
           <button type="button" onClick={requestCancel} disabled={busy} className={`${BUTTON} flex-1`}>{text.cancel}</button>
           <button
-            type="button" onClick={finish} disabled={busy || !canSave}
+            type="button" onClick={finish} disabled={busy || !canSave || lookingForTitles}
             className={`${BUTTON} flex-1 bg-accent-tint font-medium`}
           >
             {doneLabel}
