@@ -52,7 +52,7 @@ function openPdf(pages: readonly FirstPageText[]) {
 }
 
 function renderDialog(row: SongSummary) {
-  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" takenChartIds={new Set()} onClose={vi.fn()} onSaved={vi.fn()} />);
+  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={[row]} takenChartIds={new Set()} onClose={vi.fn()} onSaved={vi.fn()} />);
 }
 
 const editor = () => screen.getByRole('dialog', { name: /^Songs in / });
