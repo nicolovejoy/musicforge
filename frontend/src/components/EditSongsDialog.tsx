@@ -15,7 +15,7 @@ import { repointCollectionLines, rewriteCollectionLines } from '@/services/setli
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
 import { fill, type EditorSeed, type EditorSong } from '@/utils/contentsEditorLogic';
-import { otherHeldFilesOfChart, wholePdfLines, type ChartIdMatch, type WholePdfLine } from '@/utils/contentsLineRewriteLogic';
+import { heldRowsOfChart, wholePdfLines, type ChartIdMatch, type WholePdfLine } from '@/utils/contentsLineRewriteLogic';
 import { ContentsEditorDialog } from './ContentsEditorDialog';
 import { Modal } from './Modal';
 
@@ -46,7 +46,7 @@ const BUTTON = 'min-h-11 flex-1 px-3 border-2 border-line text-ink-strong disabl
 export function EditSongsDialog({ chart, pdfUrl, shelf, takenChartIds, onClose, onSaved }: {
   /** The shelf row of the open chart: one song of a PDF with many songs (`collection_id`), or an uploaded one-chart PDF. */
   chart: SongSummary;
-  /** The shelf: read for the person's other files under this PDF's chart id, whose setlist lines a split leaves alone. */
+  /** The shelf: read for the rows under this PDF's chart id. A setlist line that opens another of them is left alone by a split. */
   shelf: readonly SongSummary[];
   /** A blob: URL of the whole PDF, the viewer's own. */
   pdfUrl: string;
@@ -93,12 +93,12 @@ export function EditSongsDialog({ chart, pdfUrl, shelf, takenChartIds, onClose, 
     () => (collection ? collection.entries.map((e) => ({ entryId: e.id, title: e.title, first: e.first, last: e.last })) : []),
     [collection],
   );
-  // A line may name a one-chart PDF by its chart id alone (a bundle import's line carries no Drive id). A line of that
-  // chart id whose Drive id is another file the person holds opens that file, so those files are told apart.
+  // A line may name a one-chart PDF by its chart id alone (a bundle import's line carries no Drive id). When the person
+  // holds another file under that chart id, a line opens whichever of the shelf's rows `findShelfEntry` picks for it.
   const lineChartId = chart.chart_id || undefined;
   const byChart = useMemo<ChartIdMatch | undefined>(
-    () => (lineChartId ? { chartId: lineChartId, otherHeldFileIds: otherHeldFilesOfChart(shelf, fileId, lineChartId) } : undefined),
-    [shelf, fileId, lineChartId],
+    () => (lineChartId ? { chartId: lineChartId, rows: heldRowsOfChart(shelf, chart) } : undefined),
+    [shelf, chart, lineChartId],
   );
   const wholeLines = useMemo(
     () => (collectionId ? [] : wholePdfLines(setlists, uid, fileId, byChart)),

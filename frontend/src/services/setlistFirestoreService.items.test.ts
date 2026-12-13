@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { SetlistItem } from '@/types/setlist';
+import type { SongSummary } from '@/types/catalog';
 
 /**
  * `mutateItems` and its callers (#294) — the transactional item writes.
@@ -542,12 +543,17 @@ describe('repointCollectionLines (a split one-chart PDF)', () => {
     expect(payloadOf(update).items[0].songID).toBe('drv:abc#p7-12.e2');
   });
 
+  const heldPdf = (fileId: string, title: string) =>
+    ({ title, format: 'pdf-upload', song_id: `drv:${fileId}`, pdf_file_id: fileId, chart_id: 'nico/gig-book' }) as SongSummary;
+  const heldAbc = heldPdf('abc', 'Gig Book');
+  const heldSecond = heldPdf('second', 'Gig Book, Sunday');
+
   it('repoints a line that names the PDF by its chart id only, when that chart id is given', async () => {
     const byChart: Row = { id: 'g2', songTitle: 'Gig Book', chartId: 'nico/gig-book', position: 0, notes: 'from a bundle' };
     const update = transactionOver({ items: [byChart, late] });
     await repointCollectionLines('s1', 'abc', entry);
     expect(update).not.toHaveBeenCalled();
-    await repointCollectionLines('s1', 'abc', entry, { chartId: 'nico/gig-book', otherHeldFileIds: [] });
+    await repointCollectionLines('s1', 'abc', entry, { chartId: 'nico/gig-book', rows: [heldAbc] });
     expect(update).toHaveBeenCalledTimes(1);
     const { items } = payloadOf(update);
     expect(items[0]).toEqual({ ...byChart, songID: 'drv:abc#p7-12.e2', pdfPages: '7-12', songTitle: 'Wave', chartId: 'nico/wave' });
@@ -557,7 +563,14 @@ describe('repointCollectionLines (a split one-chart PDF)', () => {
   it('does not write a setlist whose line of that chart id names another file the person holds', async () => {
     const second: Row = { id: 'g3', songTitle: 'Gig Book', songID: 'drv:second', chartId: 'nico/gig-book', position: 0, notes: null };
     const update = transactionOver({ items: [second, late] });
-    await repointCollectionLines('s1', 'abc', entry, { chartId: 'nico/gig-book', otherHeldFileIds: ['second'] });
+    await repointCollectionLines('s1', 'abc', entry, { chartId: 'nico/gig-book', rows: [heldAbc, heldSecond] });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('does not write a setlist whose line of that chart id has no Drive id and the title of the other file held', async () => {
+    const sunday: Row = { id: 'g4', songTitle: 'Gig Book, Sunday', chartId: 'nico/gig-book', position: 0, notes: null };
+    const update = transactionOver({ items: [sunday, late] });
+    await repointCollectionLines('s1', 'abc', entry, { chartId: 'nico/gig-book', rows: [heldAbc, heldSecond] });
     expect(update).not.toHaveBeenCalled();
   });
 });

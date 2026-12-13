@@ -2,12 +2,14 @@ import { describe, it, expect } from 'vitest';
 import type { Setlist, SetlistItem } from '@/types/setlist';
 import type { CollectionEntry, StoredCollection } from '@/storage/driveTypes';
 import { collectionEntryToSummary } from '@/storage/catalogMergeLogic';
-import { resolveRow } from './chartHolding';
+import type { SongSummary } from '@/types/catalog';
+import { refFromRow } from '@/types/chartRef';
+import { findShelfEntry, resolveRow } from './chartHolding';
 import {
   entryMoves,
   entryOfLine,
+  heldRowsOfChart,
   linesNamingWholePdf,
-  otherHeldFilesOfChart,
   repointWholePdfLines,
   rewriteLinesForMoves,
   setlistsToRewrite,
@@ -99,6 +101,15 @@ describe('entryMoves', () => {
   });
 });
 
+/** A one-chart PDF on the person's shelf. */
+const held = (fileId: string, title: string, chart_id: string | null = 'nico/gig-book'): SongSummary =>
+  ({ title, format: 'pdf-upload', song_id: `drv:${fileId}`, pdf_file_id: fileId, ...(chart_id ? { chart_id } : {}) }) as SongSummary;
+/** The PDF being split, and a second file a bundle import added under its chart id. */
+const ABC = held('abc', 'Gig Book');
+const SECOND = held('second', 'Gig Book, Sunday');
+/** The match for the PDF `abc`: the shelf rows under its chart id, in shelf order. */
+const gigBook = (rows: SongSummary[] = [ABC]) => ({ chartId: 'nico/gig-book', rows });
+
 function setlist(id: string, ownerId: string, items: SetlistItem[], sourceBook?: string): Setlist {
   return {
     id, name: id, ownerId, shares: [], createdAt: new Date(0), updatedAt: new Date(0), items,
@@ -166,8 +177,6 @@ describe('wholePdfLines', () => {
       setlist('s3', 'u', [byChart('h', 'nico/gig-book')]),
     ];
 
-    const gigBook = (otherHeldFileIds: string[] = []) => ({ chartId: 'nico/gig-book', otherHeldFileIds });
-
     it('counts and names them with the lines known by Drive id, in the owner\'s setlists only', () => {
       expect(wholePdfLines(chartLists, 'u', 'abc', gigBook()).map((l) => `${l.setlistId}:${l.itemId}`))
         .toEqual(['s1:a', 's1:b', 's1:c', 's3:h']);
@@ -176,7 +185,13 @@ describe('wholePdfLines', () => {
 
     it('finds only the lines known by Drive id when the PDF has no chart id', () => {
       expect(wholePdfLines(chartLists, 'u', 'abc').map((l) => l.itemId)).toEqual(['a']);
-      expect(wholePdfLines(chartLists, 'u', 'abc', { chartId: '', otherHeldFileIds: [] }).map((l) => l.itemId)).toEqual(['a']);
+      expect(wholePdfLines(chartLists, 'u', 'abc', { chartId: '', rows: [] }).map((l) => l.itemId)).toEqual(['a']);
+    });
+
+    it('a title-only line and a line of another chart id are never found through the shelf rows', () => {
+      // `f` has the row's title and no chart id; `d` names another chart.
+      expect(wholePdfLines(chartLists, 'u', 'abc', gigBook([ABC, SECOND])).map((l) => l.itemId)).not.toContain('f');
+      expect(wholePdfLines(chartLists, 'u', 'abc', gigBook([ABC, SECOND])).map((l) => l.itemId)).not.toContain('d');
     });
 
     it('leaves out a line whose Drive id names another file the person holds under the same chart id: it opens that file', () => {
@@ -189,29 +204,69 @@ describe('wholePdfLines', () => {
         byChart('e', 'nico/gig-book', 'drv:their-file'), // not held: resolves by the chart id
         byChart('f', 'nico/gig-book', 'drv:abc'), // this file
       ])];
-      expect(wholePdfLines(twoHeld, 'u', 'abc', gigBook(['second'])).map((l) => l.itemId)).toEqual(['a', 'b', 'e', 'f']);
-      expect(linesNamingWholePdf(twoHeld, 'u', 'abc', gigBook(['second']))).toBe(4);
+      // This file's row is titled otherwise than the lines, so no line is sent to it by its title.
+      const rows = [held('abc', 'Gig Book, Friday'), SECOND];
+      expect(wholePdfLines(twoHeld, 'u', 'abc', gigBook(rows)).map((l) => l.itemId)).toEqual(['a', 'b', 'e', 'f']);
+      expect(linesNamingWholePdf(twoHeld, 'u', 'abc', gigBook(rows))).toBe(4);
+    });
+
+    describe('two files held under the chart id, and a line with the chart id and no Drive id of either', () => {
+      const bare = (id: string, songTitle: string, songID?: string): SetlistItem => ({ ...byChart(id, 'nico/gig-book', songID), songTitle });
+      const bareLists = [setlist('s1', 'u', [
+        bare('a', 'Gig Book'), // this file's title
+        bare('b', 'Gig Book, Sunday'), // the other file's title: it opens that file
+        bare('c', 'Neither'), // no row of that title: the first row under the chart id, in shelf order
+        bare('d', 'Gig Book, Sunday', 'drv:their-file'), // a Drive id not held, the other file's title
+        bare('e', 'Gig Book', 'drv:their-file#Gig Book, Sunday'), // a Drive id not held, by a title
+        bare('f', 'Gig Book, Sunday', 'drv:abc'), // this file by its Drive id, whatever the title
+        // The other file by a title id (`drv:<file>#<title>`, saved when one chart was two rows): findShelfEntry
+        // looks for the row of the line's title on the chart first, so with this file's title it opens this file.
+        bare('g', 'Gig Book', 'drv:second#Old Title'),
+        bare('h', 'Old Title', 'drv:second#Old Title'), // no row of that title: the file it names
+      ])];
+      const found = (rows: SongSummary[]) => wholePdfLines(bareLists, 'u', 'abc', gigBook(rows)).map((l) => l.itemId);
+
+      it('the line whose title is the other file\'s is left alone; the one whose title is this file\'s is counted', () => {
+        expect(found([ABC, SECOND])).toEqual(['a', 'c', 'e', 'f', 'g']);
+      });
+
+      it('a title that is neither file\'s goes to the first of the two on the shelf', () => {
+        expect(found([SECOND, ABC])).toEqual(['a', 'e', 'f', 'g']);
+      });
+
+      it('each line is the one findShelfEntry opens on that shelf', () => {
+        for (const rows of [[ABC, SECOND], [SECOND, ABC]]) {
+          const opened = bareLists[0].items
+            .filter((item) => findShelfEntry(refFromRow(item), rows)?.song_id === 'drv:abc')
+            .map((item) => item.id);
+          expect(found(rows)).toEqual(opened);
+        }
+      });
+
+      it('with this file alone under the chart id, every one of them is counted', () => {
+        expect(found([ABC])).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+      });
     });
   });
 
-  describe('otherHeldFilesOfChart', () => {
-    const shelf = [
-      { song_id: 'drv:abc', chart_id: 'nico/gig-book' },
-      { song_id: 'drv:second', chart_id: 'nico/gig-book' },
-      { song_id: 'drv:second#Old Title', chart_id: 'nico/gig-book' },
-      { song_id: 'drv:third#p2-3.e1', chart_id: 'nico/gig-book' },
-      { song_id: 'drv:other', chart_id: 'nico/other-book' },
-      { song_id: 'gig-book-hosted', chart_id: 'nico/gig-book' },
-      { song_id: 'drv:none' },
-    ];
+  describe('heldRowsOfChart', () => {
+    const other = held('other', 'Other Book', 'nico/other-book');
+    const hosted = { title: 'Gig Book', song_id: 'gig-book-hosted', chart_id: 'nico/gig-book' } as SongSummary;
+    const none = held('none', 'No Chart Id', null);
+    const shelf = [SECOND, other, ABC, hosted, none];
 
-    it('is the Drive files, other than this one, of the shelf rows under the chart id, each once', () => {
-      expect(otherHeldFilesOfChart(shelf, 'abc', 'nico/gig-book')).toEqual(['second', 'third']);
+    it('is the shelf rows under the PDF\'s chart id, in shelf order', () => {
+      expect(heldRowsOfChart(shelf, ABC)).toEqual([SECOND, ABC, hosted]);
+      expect(heldRowsOfChart(shelf, other)).toEqual([other]);
     });
 
-    it('is empty with no chart id, or when only this file is under it', () => {
-      expect(otherHeldFilesOfChart(shelf, 'abc', undefined)).toEqual([]);
-      expect(otherHeldFilesOfChart(shelf, 'other', 'nico/other-book')).toEqual([]);
+    it('is empty for a PDF with no chart id', () => {
+      expect(heldRowsOfChart(shelf, none)).toEqual([]);
+    });
+
+    it('ends with the PDF\'s own row when the shelf does not hold it', () => {
+      expect(heldRowsOfChart([SECOND, other], ABC)).toEqual([SECOND, ABC]);
+      expect(heldRowsOfChart([], ABC)).toEqual([ABC]);
     });
   });
 });
@@ -254,14 +309,24 @@ describe('repointWholePdfLines', () => {
       rendition: { title: 'Gig Book', concertKey: 'c', octaveOffset: 0 },
     };
 
-    const gigBook = (otherHeldFileIds: string[] = []) => ({ chartId: 'nico/gig-book', otherHeldFileIds });
-
     it('is left alone when its Drive id names another file the person holds under the same chart id', () => {
       const second = { ...byChart, songID: 'drv:second' };
-      expect(repointWholePdfLines('abc', wave, gigBook(['second']))([second])).toBeNull();
-      const next = repointWholePdfLines('abc', wave, gigBook(['second']))([second, byChart])!;
+      expect(repointWholePdfLines('abc', wave, gigBook([ABC, SECOND]))([second])).toBeNull();
+      const next = repointWholePdfLines('abc', wave, gigBook([ABC, SECOND]))([second, byChart])!;
       expect(next[0]).toBe(second);
       expect(next[1].songID).toBe('drv:abc#p7-12.e2');
+    });
+
+    it('with no Drive id of either held file, is left alone when its title is the other file\'s and repointed when it is this file\'s', () => {
+      const sunday = { ...byChart, id: 'i5', songTitle: 'Gig Book, Sunday' };
+      expect(repointWholePdfLines('abc', wave, gigBook([ABC, SECOND]))([sunday])).toBeNull();
+      const next = repointWholePdfLines('abc', wave, gigBook([ABC, SECOND]))([sunday, byChart])!;
+      expect(next[0]).toBe(sunday);
+      expect(next[1]).toEqual({ ...byChart, songID: 'drv:abc#p7-12.e2', pdfPages: '7-12', songTitle: 'Wave', chartId: 'nico/wave' });
+      // The other file first on the shelf: a title that is neither file's opens that one.
+      const neither = { ...byChart, id: 'i6', songTitle: 'Neither' };
+      expect(repointWholePdfLines('abc', wave, gigBook([SECOND, ABC]))([neither])).toBeNull();
+      expect(repointWholePdfLines('abc', wave, gigBook([ABC, SECOND]))([neither])![0].songID).toBe('drv:abc#p7-12.e2');
     });
 
     it('is pointed at the entry as a line known by Drive id is, and keeps everything else', () => {
@@ -273,14 +338,14 @@ describe('repointWholePdfLines', () => {
 
     it('is pointed at the entry when it carries another person\'s Drive id', () => {
       const copied = { ...byChart, songID: 'drv:their-file' };
-      expect(repointWholePdfLines('abc', wave, gigBook(['second']))([copied])![0]).toMatchObject({
+      expect(repointWholePdfLines('abc', wave, gigBook([ABC, SECOND]))([copied])![0]).toMatchObject({
         songID: 'drv:abc#p7-12.e2', pdfPages: '7-12', chartId: 'nico/wave', notes: 'from a bundle',
       });
     });
 
     it('is left alone when no chart id is given, or the line names another chart', () => {
       expect(repointWholePdfLines('abc', wave)([byChart])).toBeNull();
-      expect(repointWholePdfLines('abc', wave, { chartId: 'nico/other-book', otherHeldFileIds: [] })([byChart])).toBeNull();
+      expect(repointWholePdfLines('abc', wave, { chartId: 'nico/other-book', rows: [ABC] })([byChart])).toBeNull();
     });
 
     it('is left alone the second time: a repointed line no longer names the whole PDF', () => {

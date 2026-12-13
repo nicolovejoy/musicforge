@@ -130,7 +130,7 @@ describe('EditSongsDialog with the real contents editor, a one-chart PDF that se
     const corcovado = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Corcovado')!;
     expect(corcovado).toMatchObject({ first: 4, last: 6 });
     expect(h.repoint).toHaveBeenCalledTimes(2);
-    const byChart = { chartId: CHART_ID, otherHeldFileIds: [] };
+    const byChart = { chartId: CHART_ID, rows: [expect.objectContaining({ song_id: `drv:${id}`, chart_id: CHART_ID })] };
     expect(h.repoint).toHaveBeenNthCalledWith(1, 'Friday', id, corcovado, byChart);
     expect(h.repoint).toHaveBeenNthCalledWith(2, 'Sunday', id, corcovado, byChart);
     expect(h.rewrite).not.toHaveBeenCalled();
