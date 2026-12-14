@@ -38,6 +38,8 @@ const MAX_TITLE_WORDS = 12;
 const TITLE_SIZED = 1.15;
 const BARE_BY_RE = /^by\s+\S/i;
 const RUNNING_HEADER_MIN_PAGES = 3;
+/** Under this many other titles on its pages, a line repeated on one run of pages is that song's own title. */
+const RUN_HEADER_MIN_OTHER_TITLES = 2;
 const BOOK_NUMBERING_MIN_PAGES = 3;
 const BOOK_NUMBERING_SHARE = 0.6;
 
@@ -162,28 +164,42 @@ function canBeTitle(line: PageLine, body: number): boolean {
 /**
  * Lines printed at the top of most pages (a book's name, a band's name), normalised: on at least
  * RUNNING_HEADER_MIN_PAGES pages and on more than half of the pages that have text. Such a line is no song's title.
- * A line on one unbroken run of pages that is not every text page is left alone: that is a long song's title
- * repeated on its own pages. The limit that leaves: a header printed on an unbroken run short of the whole PDF (on
- * every page but the cover, say) is not caught, and is read as before this rule: as a title when it is title-sized.
+ * A line on one unbroken run of pages that is not every text page may be a long song's title repeated on its own
+ * pages, or a header that the cover or the last pages lack. What tells them apart is the other title-sized lines on
+ * those pages: a header's pages carry the songs' titles, a song's pages carry at most one (a book's name over it).
+ * The limit that leaves: a header over pages with no title-sized line of their own is read as a title.
  */
-function runningHeaders(pages: readonly PageTitleSummary[]): ReadonlySet<string> {
-  // Per line: how many text pages carry it, and the first and last of them, counted among the text pages.
-  const seen = new Map<string, { count: number; first: number; last: number }>();
+function runningHeaders(pages: readonly PageTitleSummary[], body: number): ReadonlySet<string> {
+  // Per line: the text pages that carry it, each as its place among the text pages, and as its index in `pages`.
+  const seen = new Map<string, { places: number[]; indexes: number[] }>();
   let textPages = 0;
-  for (const page of pages) {
-    if (!page.hasText) continue;
+  pages.forEach((page, index) => {
+    if (!page.hasText) return;
     textPages += 1;
     for (const norm of new Set(page.topLines.map((l) => normTitle(l.text)))) {
       if (norm === '') continue;
-      const entry = seen.get(norm);
-      if (entry) { entry.count += 1; entry.last = textPages; } else seen.set(norm, { count: 1, first: textPages, last: textPages });
+      const entry = seen.get(norm) ?? { places: [], indexes: [] };
+      entry.places.push(textPages);
+      entry.indexes.push(index);
+      seen.set(norm, entry);
     }
-  }
+  });
   const headers = new Set<string>();
-  for (const [norm, { count, first, last }] of seen) {
+  for (const [norm, { places, indexes }] of seen) {
+    const count = places.length;
     if (count < RUNNING_HEADER_MIN_PAGES || count * 2 <= textPages) continue;
-    // One unbroken run of pages that is not the whole PDF is a song's own title repeated on its pages.
-    if (last - first + 1 === count && count < textPages) continue;
+    const unbroken = places[count - 1] - places[0] + 1 === count;
+    if (unbroken && count < textPages) {
+      const others = new Set<string>();
+      for (const index of indexes) {
+        for (const line of pages[index].topLines) {
+          const other = normTitle(line.text);
+          if (other !== '' && other !== norm && line.size >= TITLE_SIZED * body && canBeTitle(line, body)) others.add(other);
+        }
+      }
+      // A song's own title repeated on its pages.
+      if (others.size < RUN_HEADER_MIN_OTHER_TITLES) continue;
+    }
     headers.add(norm);
   }
   return headers;
@@ -200,7 +216,7 @@ export function guessSongStarts(pages: readonly PageTitleSummary[]): SongStartGu
   const body = bodyTextSize(pages);
   if (body === null) return [];
 
-  const headers = runningHeaders(pages);
+  const headers = runningHeaders(pages, body);
   const found = pages.map((page) => {
     const candidates = page.topLines.filter((l) => canBeTitle(l, body) && !headers.has(normTitle(l.text)));
     // Already filtered: guessTitle's own junk test would take "By Myself" for a credit.

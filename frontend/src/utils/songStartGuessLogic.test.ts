@@ -296,6 +296,26 @@ describe('guessSongStarts', () => {
       ]);
     });
 
+    it.each([14, 24, 30])('is not a title at size %d when the cover page lacks it', (size) => {
+      const pages = [titledPage('Cover Page'), ...song('Song A', size), ...song('Song B', size), ...song('Song C', size)];
+      expect(starts(pages)).toEqual([
+        { page: 1, title: 'Cover Page' },
+        { page: 2, title: 'Song A' },
+        { page: 5, title: 'Song B' },
+        { page: 8, title: 'Song C' },
+      ]);
+    });
+
+    it('is not a title when the cover and the last page lack it', () => {
+      const pages = [titledPage('Cover Page'), ...song('Song A', 30), ...song('Song B', 30), titledPage('Index')];
+      expect(startPages(pages)).toEqual([1, 2, 5, 8]);
+    });
+
+    it('a long song\'s title under a book name is still that song\'s, on most pages of a small PDF', () => {
+      const a = Array.from({ length: 3 }, () => titledPage('Song A', [header(14)]));
+      expect(startPages([...a, titledPage('Song B', [header(14)])])).toEqual([1, 4]);
+    });
+
     it('leaves a two-page PDF alone', () => {
       expect(startPages([titledPage('Song A', [header(14)]), titledPage('Song B', [header(14)])])).toEqual([1, 2]);
     });
