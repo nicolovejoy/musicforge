@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { InMemoryChartStore, type ChartStore } from '@/storage/chartStore';
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { Setlist, SetlistItem } from '@/types/setlist';
+import type { SongSummary } from '@/types/catalog';
 import { repointWholeLines, rewriteMovedLines, saveContentsEdit, type ContentsEditDeps } from './contentsEditSave';
 import type { repointCollectionLines, rewriteCollectionLines } from './setlistFirestoreService';
 
@@ -239,11 +240,18 @@ describe('saveContentsEdit, a one-chart PDF that lines name by its chart id', ()
     return { store, chart, setlists, songs, target };
   }
 
-  const BY_CHART = { chartId: CHART_ID, otherHeldFileIds: [] as string[] };
+  const heldRow = (fileId: string, title: string) =>
+    ({ title, format: 'pdf-upload', song_id: `drv:${fileId}`, pdf_file_id: fileId, chart_id: CHART_ID }) as SongSummary;
+  /** The match for the PDF `fileId`, alone under its chart id or with a second file held under it. */
+  const byChartOf = (fileId: string, withSecond = false) => ({
+    chartId: CHART_ID,
+    rows: [heldRow(fileId, 'Gig Book'), ...(withSecond ? [heldRow('second', 'Gig Book, Sunday')] : [])],
+  });
 
   it('repoints the owner\'s setlists that hold such a line too, and hands the chart id to the rewrite', async () => {
     const { store, chart, setlists, songs, target } = await oneChart();
     const d = deps(store, chart.id, { setlists });
+    const BY_CHART = byChartOf(chart.id);
     const saved = await saveContentsEdit({ ...target, linesByChart: BY_CHART }, songs, d);
 
     const entry = saved.collection.entries.find((e) => e.title === 'Wave')!;
@@ -257,8 +265,12 @@ describe('saveContentsEdit, a one-chart PDF that lines name by its chart id', ()
     const { store, chart, setlists, songs, target } = await oneChart();
     const second: SetlistItem = { id: 'i5', songTitle: 'Gig Book', songID: 'drv:second', chartId: CHART_ID, position: 0, notes: null };
     const copied: SetlistItem = { ...second, id: 'i6', songID: 'drv:their-file' };
-    const d = deps(store, chart.id, { setlists: [...setlists, setlist('second-file', UID, [second]), setlist('copied', UID, [copied])] });
-    const twoHeld = { chartId: CHART_ID, otherHeldFileIds: ['second'] };
+    // No Drive id of either file: the line's title is the second file's, so it opens that one.
+    const sunday: SetlistItem = { id: 'i7', songTitle: 'Gig Book, Sunday', chartId: CHART_ID, position: 0, notes: null };
+    const d = deps(store, chart.id, {
+      setlists: [...setlists, setlist('second-file', UID, [second]), setlist('copied', UID, [copied]), setlist('by-title', UID, [sunday])],
+    });
+    const twoHeld = byChartOf(chart.id, true);
     const saved = await saveContentsEdit({ ...target, linesByChart: twoHeld }, songs, d);
 
     expect(saved.repointedByChart).toEqual(twoHeld);
@@ -275,10 +287,10 @@ describe('saveContentsEdit, a one-chart PDF that lines name by its chart id', ()
     expect(d.repointLines).toHaveBeenCalledWith('by-drive', chart.id, saved.repointedTo);
   });
 
-  it('a retry names the chart id, and the other held files, again', async () => {
+  it('a retry names the chart id, and the rows held under it, again', async () => {
     const { store, chart, setlists, songs, target } = await oneChart();
     const failing = vi.fn<Repoint>(async (id) => { if (id === 'by-chart') throw new Error('contention'); });
-    const twoHeld = { chartId: CHART_ID, otherHeldFileIds: ['second'] };
+    const twoHeld = byChartOf(chart.id, true);
     const saved = await saveContentsEdit({ ...target, linesByChart: twoHeld }, songs, deps(store, chart.id, { setlists, repointLines: failing }));
     expect(saved.failedSetlists).toEqual(['by-chart']);
     const retry = vi.fn<Repoint>(async () => {});

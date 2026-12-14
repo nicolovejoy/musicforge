@@ -5,13 +5,14 @@
 // Pure logic; the one write goes through `mutateItems` (setlistFirestoreService).
 
 import type { CollectionEntry } from '@/storage/driveTypes';
+import type { SongSummary } from '@/types/catalog';
 import {
   collectionEntrySongId, driveFileIdOf, entryIdOfSongId, formatPageRange, isPlainEntrySongId, pageRangeOfSongId,
-  type PageRange,
+  refFromRow, type PageRange,
 } from '@/types/chartRef';
 import type { Setlist, SetlistItem } from '@/types/setlist';
 import type { ItemsMutation } from '@/services/setlistItemsLogic';
-import { compareEntryIds } from './chartHolding';
+import { compareEntryIds, findShelfEntry } from './chartHolding';
 
 export interface EntryMove { entryId: string; from: PageRange; to: PageRange }
 
@@ -101,47 +102,45 @@ export function setlistsToRewrite(
 export interface WholePdfLine { setlistId: string; setlistName: string; itemId: string; songTitle: string }
 
 /**
- * How lines name a one-chart PDF by its chart id: the PDF's own chart id (`publisher/song-id`), and the Drive file ids
- * of the other charts the person holds under that same chart id (`otherHeldFilesOfChart`; a bundle import can add a
+ * How lines name a one-chart PDF by its chart id: the PDF's own chart id (`publisher/song-id`), and the shelf rows
+ * under that chart id as they were before the split, in shelf order (`heldRowsOfChart`; a bundle import can add a
  * second file under one chart id).
  */
-export interface ChartIdMatch { chartId: string; otherHeldFileIds: readonly string[] }
+export interface ChartIdMatch { chartId: string; rows: readonly SongSummary[] }
 
 /**
- * The Drive file ids, other than `fileId`, of the shelf rows that carry `chartId`, each once in shelf order. A line with
- * that chart id whose song id names one of them opens that file, not this one (`findShelfEntry`).
+ * The shelf rows that carry the chart id of `chart` (the row of the PDF being split), in shelf order: what
+ * `findShelfEntry` chooses among for a line with that chart id. The PDF's own row ends the list when the shelf does not
+ * hold it, so its lines are never missed. Empty for a PDF with no chart id.
  */
-export function otherHeldFilesOfChart(
-  shelf: readonly { song_id?: string | null; chart_id?: string }[],
-  fileId: string,
-  chartId: string | undefined,
-): string[] {
-  if (!chartId) return [];
-  const others = new Set<string>();
-  for (const row of shelf) {
-    if (row.chart_id !== chartId) continue;
-    const held = driveFileIdOf(row.song_id);
-    if (held !== null && held !== fileId) others.add(held);
-  }
-  return [...others];
+export function heldRowsOfChart(shelf: readonly SongSummary[], chart: SongSummary): SongSummary[] {
+  if (!chart.chart_id) return [];
+  const rows = shelf.filter((s) => s.chart_id === chart.chart_id);
+  return rows.some((s) => s.song_id === chart.song_id) ? rows : [...rows, chart];
 }
 
 /**
  * Whether a line opens the PDF as one chart. One test for the list, the count and the repoint. A line whose song id
- * names pages is one song of a file, never the whole PDF. Otherwise the line opens it when its song id names the file
- * (`drv:<fileId>`), or when its chart id is the PDF's own (`byChart`, when the PDF has one) and its song id does not
- * name another file the person holds under that chart id. That is `findShelfEntry`'s order: among the shelf rows that
- * share a line's chart id it takes the row the line's song id names, and any row of the chart only when the song id
- * names none of them. So a line from a bundle import (no song id) or one copied from another person's setlist (a Drive
- * id the person does not hold) opens this PDF; a line whose Drive id is the person's second file of the chart opens
- * that file and is left alone.
+ * names pages is one song of a file, never the whole PDF. A line whose chart id is the PDF's own (`byChart`, when the
+ * PDF has one) opens it when, of the shelf rows under that chart id, the one `findShelfEntry` opens for the line is
+ * this file's; any other line opens it when its song id names the file (`drv:<fileId>`, a title id included). So with
+ * this PDF alone under the chart id every line of that chart id opens it: one from a bundle import (no song id), one
+ * copied from another person's setlist (a Drive id the person does not hold). With a second file under the chart id,
+ * a line whose plain Drive id is one of the two opens that one (`heldRowsOfChart` keeps this file's row among them);
+ * a title id (`drv:<file>#<title>`) opens the row of the line's title when the chart has one, else the file it names;
+ * a line that names neither file goes to the row of the line's title, else to the first of them on the shelf. A line
+ * that opens the other file is left alone.
  */
-function opensWhole(item: Pick<SetlistItem, 'songID' | 'chartId'>, fileId: string, byChart?: ChartIdMatch): boolean {
+function opensWhole(
+  item: Pick<SetlistItem, 'songID' | 'chartId' | 'songTitle'>,
+  fileId: string,
+  byChart?: ChartIdMatch,
+): boolean {
   if (pageRangeOfSongId(item.songID) !== null) return false;
-  const named = driveFileIdOf(item.songID);
-  if (named === fileId) return true;
-  if (!byChart || !byChart.chartId || item.chartId !== byChart.chartId) return false;
-  return named === null || !byChart.otherHeldFileIds.includes(named);
+  if (byChart?.chartId && item.chartId === byChart.chartId) {
+    return driveFileIdOf(findShelfEntry(refFromRow(item), byChart.rows)?.song_id) === fileId;
+  }
+  return driveFileIdOf(item.songID) === fileId;
 }
 
 /**

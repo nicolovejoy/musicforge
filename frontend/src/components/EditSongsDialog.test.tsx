@@ -532,7 +532,8 @@ describe('EditSongsDialog, a one-chart PDF that setlist lines open whole', () =>
 
   describe('lines that name the PDF by its chart id, with no Drive id', () => {
     const CHART_ID = 'nico/gig-book';
-    const BY_CHART = { chartId: CHART_ID, otherHeldFileIds: [] as string[] };
+    /** The match the dialog hands on: the PDF's chart id and the shelf rows under it. */
+    const byChartOf = (...rows: SongSummary[]) => ({ chartId: CHART_ID, rows });
     const byChart = (id: string): SetlistItem => ({ id, songTitle: 'Gig Book', chartId: CHART_ID, position: 0, notes: null });
     /** One line by Drive id in Friday, one by chart id in Sunday, one by chart id in another person's setlist. */
     async function withChartLines() {
@@ -577,8 +578,8 @@ describe('EditSongsDialog, a one-chart PDF that setlist lines open whole', () =>
       await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
       const wave = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Wave')!;
       expect(h.repoint).toHaveBeenCalledTimes(2);
-      expect(h.repoint).toHaveBeenNthCalledWith(1, 'Friday', id, wave, BY_CHART);
-      expect(h.repoint).toHaveBeenNthCalledWith(2, 'Sunday', id, wave, BY_CHART);
+      expect(h.repoint).toHaveBeenNthCalledWith(1, 'Friday', id, wave, byChartOf(row));
+      expect(h.repoint).toHaveBeenNthCalledWith(2, 'Sunday', id, wave, byChartOf(row));
     });
 
     it('a line whose Drive id names a second PDF the person holds under the same chart id is not counted, named or repointed', async () => {
@@ -601,10 +602,28 @@ describe('EditSongsDialog, a one-chart PDF that setlist lines open whole', () =>
       press('Save songs');
       await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
       const wave = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Wave')!;
-      const twoHeld = { chartId: CHART_ID, otherHeldFileIds: ['second'] };
+      const twoHeld = byChartOf(row, second);
       expect(h.repoint.mock.calls).toEqual([
         ['Friday', id, wave, twoHeld], ['Sunday', id, wave, twoHeld], ['Tuesday', id, wave, twoHeld],
       ]);
+    });
+
+    it('with a second PDF held under the chart id, a line with no Drive id and that PDF\'s title is left alone; one with this PDF\'s title is repointed', async () => {
+      const { row } = await withChartLines();
+      const second = { title: 'Gig Book (2)', format: 'pdf-upload', song_id: 'drv:second', pdf_file_id: 'second', chart_id: CHART_ID } as SongSummary;
+      // Monday's line carries the chart id and the second PDF's title; Sunday's carries this PDF's.
+      h.setlists = [...h.setlists, setlist('Monday', 'u1', [{ ...byChart('i6'), songTitle: 'Gig Book (2)' }])];
+      const { onSaved } = renderDialog(row, new Set(), [row, second]);
+      await editor();
+      expect(screen.getByTestId('notice').textContent).toContain('2 setlist lines open this PDF as one chart.');
+      press('Stub done, split');
+      await screen.findByRole('heading', { name: WHOLE_STEP });
+      expect(screen.queryByText('Gig Book (2), in Monday')).toBeNull();
+      expect(screen.getByText('Gig Book, in Sunday')).toBeTruthy();
+      fireEvent.click(screen.getByRole('radio', { name: 'Wave pp. 2–3' }));
+      press('Save songs');
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(h.repoint.mock.calls.map((c) => c[0])).toEqual(['Friday', 'Sunday']);
     });
 
     it('Try again repoints the failed setlist with the PDF\'s chart id', async () => {
@@ -619,7 +638,7 @@ describe('EditSongsDialog, a one-chart PDF that setlist lines open whole', () =>
       press('Try again');
       await waitFor(() => expect(h.repoint).toHaveBeenCalledTimes(1));
       const wave = (await h.store!.listCollections())[0].entries.find((e) => e.title === 'Wave')!;
-      expect(h.repoint).toHaveBeenCalledWith('Sunday', id, wave, BY_CHART);
+      expect(h.repoint).toHaveBeenCalledWith('Sunday', id, wave, byChartOf(row));
     });
   });
 
