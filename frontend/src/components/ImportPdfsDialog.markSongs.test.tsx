@@ -264,6 +264,34 @@ describe('ImportPdfsDialog: marking the songs of a PDF', () => {
     expect(screen.getByText('title: Wave')).toBeTruthy();
   });
 
+  it('a PDF left out for its title is imported as its marked songs, with no Include this file press', async () => {
+    renderDialog([pdf(PLAIN)], { shelf: [HELD_SAME_TITLE] });
+    await waitFor(() => expect(within(row(PLAIN)).getByText('Already in your charts')).toBeTruthy());
+    expect(within(row(PLAIN)).getByRole('button', { name: 'Include this file' })).toBeTruthy();
+    await openEditor(PLAIN);
+    fireEvent.click(screen.getByRole('button', { name: 'Stub done' }));
+    expect(within(row(PLAIN)).queryByRole('button', { name: 'Include this file' })).toBeNull();
+    expect(within(row(PLAIN)).queryByText('Already in your charts')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy());
+    const saved = await storage.store.listCollections();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].entries.map((e) => [e.title, e.first, e.last])).toEqual([['Wave', 2, 3], ['Corcovado', 4, 6]]);
+  });
+
+  it('the same when markSongsOnRead opens the editor by itself', async () => {
+    renderDialog([pdf(PLAIN)], { markSongsOnRead: true, shelf: [HELD_SAME_TITLE] });
+    await waitFor(() => expect(stub()).not.toBeNull());
+    // The read left the row out for its title before the editor is done.
+    expect(within(row(PLAIN)).getByText('Already in your charts')).toBeTruthy();
+    expect(within(row(PLAIN)).getByRole('button', { name: 'Include this file', hidden: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Stub done' }));
+    expect(within(row(PLAIN)).queryByRole('button', { name: 'Include this file' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy());
+    expect(await storage.store.listCollections()).toHaveLength(1);
+  });
+
   it('markSongsOnRead leaves a PDF already held alone', async () => {
     renderDialog([pdf(PLAIN)], { markSongsOnRead: true, shelf: [HELD_SAME_BYTES] });
     await waitFor(() => expect(within(row(PLAIN)).getByText('Already in your charts')).toBeTruthy());

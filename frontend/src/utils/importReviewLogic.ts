@@ -224,6 +224,11 @@ export interface ReviewRow {
   marks: Partial<Record<DraftField, GuessMark>>;
   edited: readonly DraftField[];
   skipped: boolean;
+  /** True from the moment READ leaves the row out for its title alone (a chart held, or an earlier row, of that title;
+   *  never the same bytes) until the person presses Leave out or Include on it. `skipped` alone cannot tell that from a
+   *  row left out by hand. MARK_SONGS includes such a row, and leaves it out again when the songs are taken away;
+   *  AS_ONE leaves it out as one chart and includes it as its songs. */
+  outForTitle: boolean;
   invalid: InvalidReason | null;
   /** A score row once read: what importMusicXml made of the file. Null for a PDF, or before the read. */
   score: ImportedScore | null;
@@ -341,6 +346,7 @@ function initialScoreRow(file: File, index: number, maxBytes: number): ReviewRow
     marks: title !== '' ? { title: { source: 'fileName' } } : {},
     edited: [],
     skipped: invalid !== null,
+    outForTitle: false,
     invalid,
     score: null,
     collection: null,
@@ -379,6 +385,7 @@ export function initialReview(
       marks,
       edited: [],
       skipped: invalid !== null,
+      outForTitle: false,
       invalid,
       score: null,
       collection: null,
@@ -421,7 +428,8 @@ function isCollectionRow(row: ReviewRow): boolean {
 
 /** Whether the row offers "Mark the songs in this PDF": a read PDF of two or more pages that has no bookmarked songs.
  *  A row whose songs were marked keeps offering it, to change them. A row left out keeps it too: a title clash leaves a
- *  row out, and marking its songs is what clears that clash (a PDF with many songs is not held to the title rule). */
+ *  row out, and marking its songs is what clears that clash (a PDF with many songs is not held to the title rule) and
+ *  includes the row (outForTitle). */
 export function offersMarkSongs(row: ReviewRow): boolean {
   return (
     row.kind === 'pdf' &&
@@ -576,12 +584,13 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       const rows = state.rows.map((r, i) => (i === index ? next : r));
       // A PDF with many songs is not one chart: only its bytes can clash.
       const pdf = rowPdf(next);
-      const clashes =
-        sameBytesNote(rows, index, action.held) !== null ||
-        (!isCollection &&
-          (findPdfClash(action.held, pdf) !== undefined ||
-            findPdfClash(earlierIncluded(rows, index), pdf) !== undefined));
-      if (clashes) next = { ...next, skipped: true };
+      const sameBytes = sameBytesNote(rows, index, action.held) !== null;
+      const sameTitle =
+        !isCollection &&
+        (findPdfClash(action.held, pdf) !== undefined ||
+          findPdfClash(earlierIncluded(rows, index), pdf) !== undefined);
+      // A row the person left out while it was still reading is out by hand, whatever the read finds.
+      if (sameBytes || sameTitle) next = { ...next, skipped: true, outForTitle: !sameBytes && !current.skipped };
       break;
     }
     case 'READ_SCORE': {
@@ -614,11 +623,11 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
     case 'SKIP':
       if (current.skipped) return state;
-      next = { ...current, skipped: true };
+      next = { ...current, skipped: true, outForTitle: false };
       break;
     case 'INCLUDE':
       if (!current.skipped || current.invalid !== null) return state;
-      next = { ...current, skipped: false };
+      next = { ...current, skipped: false, outForTitle: false };
       break;
     case 'ENTRY_EDIT':
     case 'ENTRY_SKIP':
@@ -645,6 +654,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     case 'AS_ONE':
       if (!current.collection || current.collection.asOne === action.asOne) return state;
       next = { ...current, collection: { ...current.collection, asOne: action.asOne } };
+      // A row out for its title is in only as its songs: one chart again it is left out again, as when unmarked.
+      if (current.outForTitle) next = { ...next, skipped: action.asOne };
       break;
     case 'MAKE_SETLIST':
       if (!current.collection || current.collection.makeSetlist === action.on) return state;
@@ -655,7 +666,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       if (!offersMarkSongs(current) || sameBytesNote(state.rows, index, action.held) !== null) return state;
       if (action.songs.length === 0) {
         if (current.collection === null) return state;
-        next = { ...current, collection: null };
+        // Without its songs the row is one chart again: left out as READ left it, unless the person chose since.
+        next = { ...current, collection: null, skipped: current.skipped || current.outForTitle };
         break;
       }
       // A PDF with many songs is titled by the file itself, never by page 1 (R13), unless the person typed a title.
@@ -663,6 +675,9 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       next = {
         ...current,
         ...titled,
+        // The marked songs replace the file's one title, so a row left out for that title alone is included. A row
+        // the person left out stays out.
+        skipped: current.skipped && !current.outForTitle,
         collection: {
           entries: action.songs.map((song, i) => ({
             key: `e${i}`,
