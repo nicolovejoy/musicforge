@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { RegisterSWOptions } from 'vite-plugin-pwa/types';
 
@@ -39,16 +40,58 @@ describe('registerServiceWorker', () => {
     expect(reportHandledError).not.toHaveBeenCalled();
   });
 
-  it('keeps an open tab where it is when a new deploy takes over (no reload)', () => {
+  describe('when a new deploy takes over', () => {
     const reload = vi.fn();
-    vi.stubGlobal('location', { reload });
-    registerServiceWorker();
-    const options = lastOptions();
-    // autoUpdate's default for this hook is window.location.reload(); the
-    // plugin's injected script never reloaded, so the hook is a no-op.
-    expect(options.onNeedReload).toBeTypeOf('function');
-    options.onNeedReload?.();
-    expect(reload).not.toHaveBeenCalled();
+    beforeEach(() => {
+      reload.mockReset();
+      sessionStorage.clear();
+      vi.stubGlobal('location', { reload, pathname: '/' });
+    });
+
+    it('reloads a page that just loaded and was not touched, so the first load shows the new app', () => {
+      registerServiceWorker();
+      lastOptions().onNeedReload?.();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the page where it is once the person has tapped', () => {
+      registerServiceWorker();
+      window.dispatchEvent(new Event('pointerdown'));
+      lastOptions().onNeedReload?.();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('keeps the page where it is once the person has typed', () => {
+      registerServiceWorker();
+      window.dispatchEvent(new Event('keydown'));
+      lastOptions().onNeedReload?.();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('keeps a chart address where it is', () => {
+      vi.stubGlobal('location', { reload, pathname: '/song/autumn-leaves' });
+      registerServiceWorker();
+      lastOptions().onNeedReload?.();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not reload a second time straight after its own reload', () => {
+      registerServiceWorker();
+      lastOptions().onNeedReload?.();
+      // The page that comes back from the reload: a fresh registration.
+      _resetServiceWorkerRegistrationForTests();
+      registerServiceWorker();
+      lastOptions().onNeedReload?.();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('a reload that throws is swallowed', () => {
+      reload.mockImplementation(() => {
+        throw new Error('no');
+      });
+      registerServiceWorker();
+      expect(() => lastOptions().onNeedReload?.()).not.toThrow();
+    });
   });
 
   it('names the reason when the registration rejects', () => {

@@ -14,6 +14,7 @@
 import { registerSW } from 'virtual:pwa-register';
 import { reportHandledError } from './errorCapture';
 import { setServiceWorkerStatus } from './serviceWorkerStatus';
+import { shouldReloadForNewShell } from './shellReloadLogic';
 
 export const SERVICE_WORKER_UNAVAILABLE_PREFIX = 'Service worker unavailable: ';
 export const SERVICE_WORKER_NOT_SUPPORTED = 'service workers are not supported';
@@ -37,6 +38,41 @@ function markUnavailable(reason: string, stack?: string): void {
   reportHandledError(`${SERVICE_WORKER_UNAVAILABLE_PREFIX}${reason}`, stack);
 }
 
+const SHELL_RELOAD_AT_KEY = 'musicforge:shell-reload-at';
+const INPUT_EVENTS = ['pointerdown', 'keydown', 'touchstart'] as const;
+let loadedAt = 0;
+let interacted = false;
+
+function onInput(): void {
+  interacted = true;
+  for (const type of INPUT_EVENTS) window.removeEventListener(type, onInput, true);
+}
+
+function watchForInput(): void {
+  if (typeof window === 'undefined') return;
+  for (const type of INPUT_EVENTS) window.addEventListener(type, onInput, true);
+}
+
+/** Reload for a new app shell when the page is one nobody is using yet. Never throws: storage may be refused. */
+function reloadForNewShell(): void {
+  try {
+    const now = Date.now();
+    const last = Number(sessionStorage.getItem(SHELL_RELOAD_AT_KEY));
+    const state = {
+      interacted,
+      msSinceLoad: now - loadedAt,
+      pathname: window.location.pathname,
+      msSinceLastReload: Number.isFinite(last) && last > 0 ? now - last : null,
+    };
+    if (!shouldReloadForNewShell(state)) return;
+    // Written before the reload: if storage refuses, there is no loop guard, so there is no reload.
+    sessionStorage.setItem(SHELL_RELOAD_AT_KEY, String(now));
+    window.location.reload();
+  } catch {
+    /* The page keeps the old app until its next load. */
+  }
+}
+
 /** Call once from main.tsx. Never throws; later calls are no-ops. */
 export function registerServiceWorker(): void {
   if (started) return;
@@ -50,12 +86,16 @@ export function registerServiceWorker(): void {
       setServiceWorkerStatus('unavailable');
       return;
     }
+    loadedAt = Date.now();
+    watchForInput();
     registerSW({
-      // autoUpdate's default here is window.location.reload() when a new
-      // deploy's worker activates. The injected script never reloaded an
-      // open tab (a reload mid-gig loses the page), so neither do we: the new
-      // worker still takes over through skipWaiting + clientsClaim.
-      onNeedReload: () => {},
+      // autoUpdate's default here is window.location.reload() whenever a new
+      // deploy's worker activates, which loses the page mid-gig. We reload
+      // only a page that just loaded and nobody has touched
+      // (shellReloadLogic.ts), so the first load after a deploy shows the new
+      // app; any other page keeps the old one until its next load. The new
+      // worker takes over either way through skipWaiting + clientsClaim.
+      onNeedReload: reloadForNewShell,
       onRegisteredSW: () => setServiceWorkerStatus('registered'),
       onRegisterError: (error: unknown) => {
         const { reason, stack } = reasonOf(error);
@@ -72,5 +112,7 @@ export function registerServiceWorker(): void {
 export function _resetServiceWorkerRegistrationForTests(): void {
   started = false;
   reported = false;
+  if (typeof window !== 'undefined') for (const type of INPUT_EVENTS) window.removeEventListener(type, onInput, true);
+  interacted = false;
   setServiceWorkerStatus('pending');
 }
