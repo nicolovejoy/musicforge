@@ -134,14 +134,14 @@ const KEY_LINE_RE = /\bconcert\s+key\s*:?\s*([A-G][b♭#♯]?)\s*(m|min|minor)?(
 const NOT_A_COMPOSER_RE =
   /^(?:transcribed by|transcription by|arranged by|arr\.|arr |played by|as recorded by|lyrics by|words by)/i;
 const STYLE_RE = /\b(swing|ballad|bossa|latin|medium|fast|slow|tempo|rock|funk|waltz|shuffle|groove|feel)\b/i;
-const MUSIC_FONT_RE = /[œ˙™‰¨‹›°¢]/;
-const THREE_LETTERS_RE = /[A-Za-zÀ-ÿ]{3,}/;
+export const MUSIC_FONT_RE = /[œ˙™‰¨‹›°¢]/;
+export const THREE_LETTERS_RE =/[A-Za-zÀ-ÿ]{3,}/;
 const WRITTEN_FOR_BARE_CHORD_RE = /^(b[b♭]|e[b♭])$/i;
 /** With a Concert Key line on the page, only a part that names its pitch or reads as concert says what it is written for. */
 const EXPLICIT_PART_RE = /^(?:[be](?:b|♭|-flat)(?![a-z])|concert\b|c\s+(?:inst|treble))/i;
 
 /** A line that cannot be a title or a composer, a credit line aside. */
-function isJunkText(text: string): boolean {
+export function isJunkText(text: string): boolean {
   const t = text.trim();
   if (!/\p{L}/u.test(t) || t.length < 2) return true;
   if (/©|copyright/i.test(t)) return true;
@@ -154,7 +154,7 @@ function isJunkText(text: string): boolean {
   return !THREE_LETTERS_RE.test(t);
 }
 
-function isJunkTitle(text: string): boolean {
+export function isJunkTitle(text: string): boolean {
   return isJunkText(text) || CREDIT_RE.test(text.trim());
 }
 
@@ -176,16 +176,22 @@ function median(values: number[]): number {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-interface TitleFound {
+export interface TitleFound {
   /** The title as one line: both lines of a wrapped title joined. */
   line: PageLine;
   parts: readonly PageLine[];
 }
 
-function guessTitle(lines: readonly PageLine[], medianSize: number, pageWidth: number): TitleFound | undefined {
-  let candidates = lines.filter((l) => l.size >= 1.15 * medianSize && !isJunkTitle(l.text));
+/** `isJunk` says which lines can never be a title; the song-start guesser passes its own, having filtered already. */
+export function guessTitle(
+  lines: readonly PageLine[],
+  medianSize: number,
+  pageWidth: number,
+  isJunk: (text: string) => boolean = isJunkTitle,
+): TitleFound | undefined {
+  let candidates = lines.filter((l) => l.size >= 1.15 * medianSize && !isJunk(l.text));
   // A page whose only words are the title has no smaller text to stand out from: take the largest line of 16 pt or more.
-  if (candidates.length === 0) candidates = lines.filter((l) => l.size >= TITLE_FALLBACK_SIZE && !isJunkTitle(l.text));
+  if (candidates.length === 0) candidates = lines.filter((l) => l.size >= TITLE_FALLBACK_SIZE && !isJunk(l.text));
   if (candidates.length === 0) return undefined;
   const largest = Math.max(...candidates.map((l) => l.size));
   const biggest = candidates.filter((l) => l.size >= largest - 0.5);
@@ -200,7 +206,7 @@ function guessTitle(lines: readonly PageLine[], medianSize: number, pageWidth: n
       Math.abs(l.size - chosen.size) <= 0.5 &&
       apart > SAME_BASELINE * chosen.size &&
       apart <= 1.6 * chosen.size &&
-      !isJunkTitle(l.text)
+      !isJunk(l.text)
     );
   });
   if (partners.length === 0) return { line: chosen, parts: [chosen] };

@@ -5,8 +5,9 @@ import { rangesFromStarts } from './pdfOutlineLogic';
 
 /** A song already in the contents file. */
 export interface EditorSeed { entryId: string; title: string; first: number; last: number }
-/** One hand-marked "a song starts here". `key` is 'm1', 'm2', … in creation order. */
-export interface SongMark { key: string; page: number; title: string; entryId?: string }
+/** One "a song starts here". `key` is 'm1', 'm2', … in creation order. `guessed`: as the text guesser left it; a
+ *  change of title or page by the person makes it an ordinary mark. */
+export interface SongMark { key: string; page: number; title: string; entryId?: string; guessed?: true }
 
 export interface ContentsEditorState {
   numPages: number;
@@ -15,6 +16,8 @@ export interface ContentsEditorState {
   seeds: readonly EditorSeed[];
   openKey: string | null;
   nextKey: number;
+  /** How many marks FILL_GUESSES added; absent until it adds one. */
+  guessesFilled?: number;
 }
 
 export type ContentsEditorAction =
@@ -24,7 +27,9 @@ export type ContentsEditorAction =
   | { type: 'SET_PAGE'; key: string; page: number } // move a start; keeps the mark's entryId
   | { type: 'REMOVE'; key: string }
   | { type: 'OPEN'; key: string }
-  | { type: 'CLOSE' };
+  | { type: 'CLOSE' }
+  | { type: 'FILL_GUESSES'; guesses: readonly { page: number; title: string }[] } // the text guesser's starts, once, onto a PDF with no songs
+  | { type: 'CLEAR_GUESSES' };
 
 export interface EditorSong { key: string; entryId?: string; title: string; first: number; last: number }
 export type EditorNote = 'noTitle' | 'sameSong';
@@ -71,13 +76,13 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
     case 'SET_TITLE': {
       const mark = state.marks.find((m) => m.key === action.key);
       if (!mark || mark.title === action.title) return state;
-      return { ...state, marks: state.marks.map((m) => (m === mark ? { ...m, title: action.title } : m)) };
+      return { ...state, marks: state.marks.map((m) => (m === mark ? { ...ordinary(m), title: action.title } : m)) };
     }
     case 'SET_PAGE': {
       const mark = state.marks.find((m) => m.key === action.key);
       if (!mark || mark.page === action.page || !pageInPdf(action.page, state.numPages)) return state;
       const others = state.marks.filter((m) => m !== mark);
-      return { ...state, marks: insertMark(others, { ...mark, page: action.page }) };
+      return { ...state, marks: insertMark(others, { ...ordinary(mark), page: action.page }) };
     }
     case 'REMOVE': {
       if (!state.marks.some((m) => m.key === action.key)) return state;
@@ -92,7 +97,39 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
       return { ...state, openKey: action.key };
     case 'CLOSE':
       return state.openKey === null ? state : { ...state, openKey: null };
+    case 'FILL_GUESSES': {
+      // Never onto a PDF that has songs (even with every one removed here), and only once per editor: not again
+      // after the guesses were cleared, edited or removed.
+      if (state.seeds.length > 0 || state.guessesFilled !== undefined) return state;
+      let marks = state.marks;
+      let nextKey = state.nextKey;
+      for (const guess of action.guesses) {
+        const title = tidyTitle(guess.title);
+        if (!pageInPdf(guess.page, state.numPages) || title === '' || marks.some((m) => m.page === guess.page)) continue;
+        marks = insertMark(marks, { key: `m${nextKey}`, page: guess.page, title, guessed: true });
+        nextKey += 1;
+      }
+      if (nextKey === state.nextKey) return state;
+      return { ...state, marks, nextKey, guessesFilled: nextKey - state.nextKey };
+    }
+    case 'CLEAR_GUESSES': {
+      if (!state.marks.some((m) => m.guessed)) return state;
+      const marks = state.marks.filter((m) => !m.guessed);
+      return { ...state, marks, openKey: marks.some((m) => m.key === state.openKey) ? state.openKey : null };
+    }
   }
+}
+
+/** The mark without its guess flag. */
+function ordinary(mark: SongMark): SongMark {
+  const plain: SongMark = { key: mark.key, page: mark.page, title: mark.title };
+  if (mark.entryId !== undefined) plain.entryId = mark.entryId;
+  return plain;
+}
+
+/** Marks still as the text guesser left them. */
+export function guessCount(state: ContentsEditorState): number {
+  return state.marks.filter((m) => m.guessed).length;
 }
 
 /** What the person has typed in a mark's "Starts on page" box and not yet committed. */
@@ -191,8 +228,17 @@ export function canFinishEditor(state: ContentsEditorState, draft: PageDraft | n
   return move !== null && canSaveEditor(contentsEditorReducer(state, move));
 }
 
-/** Whether the songs differ from the seeds in id, title or pages. */
+/** Whether the songs differ from the seeds in id, title or pages. The guesser's marks, every one still as it left
+ *  them, are not the person's work: nothing to discard. */
 export function isEditorDirty(state: ContentsEditorState): boolean {
+  if (
+    state.seeds.length === 0 &&
+    state.marks.length > 0 &&
+    state.marks.length === state.guessesFilled &&
+    state.marks.every((m) => m.guessed)
+  ) {
+    return false;
+  }
   const songs = editorSongs(state);
   if (songs.length !== state.seeds.length) return true;
   const stored = new Map(state.seeds.map((s) => [s.entryId, s]));
@@ -213,6 +259,27 @@ export function removedSeedCount(state: ContentsEditorState): number {
 export function thumbBox(listWidth: number, pageWidthPt: number, pageHeightPt: number): { width: number; height: number } {
   const width = Math.max(120, Math.min(listWidth - 32, 360));
   return { width, height: Math.round((width * pageHeightPt) / pageWidthPt) };
+}
+
+/**
+ * The index of the first row in view: the first of `count` rows whose bottom edge (`bottomOf(i)`, in viewport
+ * pixels) is below the list's top edge. Rows are in page order, so measuring stops at the row found. Null for none.
+ */
+export function firstRowInView(count: number, bottomOf: (index: number) => number, listTop: number): number | null {
+  for (let i = 0; i < count; i += 1) {
+    if (bottomOf(i) > listTop) return i;
+  }
+  return null;
+}
+
+/**
+ * The list's scroll position that puts a row back where it was on screen after content was added above it (guessed
+ * songs filling in, a taller header): `before` and `after` are the row's top edge in the viewport. A list at its top
+ * stays there: the person is looking at page 1, and the new songs should show from the top.
+ */
+export function anchoredScrollTop(scrollTop: number, before: number, after: number): number {
+  if (scrollTop <= 0) return 0;
+  return Math.max(0, scrollTop + (after - before));
 }
 
 /**
