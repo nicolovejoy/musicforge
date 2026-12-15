@@ -120,6 +120,8 @@ export default defineConfig({
         'engine-status-bar-probe-d': path.resolve(__dirname, 'engine/status-bar-probe-d.html'),
         // E is A plus a web app manifest (public/status-bar-probe-e.webmanifest), as the app has.
         'engine-status-bar-probe-e': path.resolve(__dirname, 'engine/status-bar-probe-e.html'),
+        // F has the app's shell and three switches for what the chart viewer does on open.
+        'engine-status-bar-probe-f': path.resolve(__dirname, 'engine/status-bar-probe-f.html'),
       },
     },
   },
