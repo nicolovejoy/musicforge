@@ -118,6 +118,8 @@ export default defineConfig({
         'engine-status-bar-probe-b': path.resolve(__dirname, 'engine/status-bar-probe-b.html'),
         'engine-status-bar-probe-c': path.resolve(__dirname, 'engine/status-bar-probe-c.html'),
         'engine-status-bar-probe-d': path.resolve(__dirname, 'engine/status-bar-probe-d.html'),
+        // E is A plus a web app manifest (public/status-bar-probe-e.webmanifest), as the app has.
+        'engine-status-bar-probe-e': path.resolve(__dirname, 'engine/status-bar-probe-e.html'),
       },
     },
   },
