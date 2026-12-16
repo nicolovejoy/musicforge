@@ -6,7 +6,8 @@
          blurred band over the top of the page once a PDF chart has been opened (public issue 111). This page has the
          app's shell (a fixed body, a scrolling #root, the default status bar style) and four switches, each one thing
          a viewer does on open: hold a screen wake lock, lay a fixed white layer over the whole screen, draw a large
-         canvas in that layer, play the metronome's preview clicks. Added to the Home Screen by itself. The page goes when the question is answered. -->
+         canvas in that layer, play the metronome's preview clicks, change the address with no page load. A readout line
+         prints what the page measures of its own top edge. Added to the Home Screen by itself. The page goes when the question is answered. -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -53,6 +54,11 @@
         <button id="b4" type="button">4. Open the white layer with a drawn page</button>
         <button id="b6" type="button">6. Play eight quiet clicks</button>
         <button id="b7" type="button">7. Close the audio</button>
+        <button id="b8" type="button">8. Change the address as a chart's open does</button>
+        <button id="b9" type="button">9. Go back to the first address</button>
+        <button id="b10" type="button">10. Take the nav row away for one second</button>
+        <button id="b11" type="button">11. Add the thin plain band under the status bar</button>
+        <p id="readout"></p>
         <p>After each button, look at "Home Setlists History Settings" above and at the ruler's numbers: sharp or blurred?</p>
       </main>
     </div>
@@ -111,6 +117,53 @@
         audio = null
         say('7: the audio is closed.')
       }
+
+      // As the router does on a chart's open: a new history entry at a song's address, no page load.
+      const firstAddress = location.pathname
+      document.getElementById('b8').onclick = () => {
+        history.pushState({ probe: 1 }, '', '/engine/song/probe-f-chart')
+        say('8: the address is now ' + location.pathname + '; history holds ' + history.length + '.')
+      }
+      document.getElementById('b9').onclick = () => {
+        if (location.pathname === firstAddress) return say('9: already at the first address.')
+        history.back()
+        setTimeout(() => say('9: the address is now ' + location.pathname + '.'), 300)
+      }
+
+      // iPadOS 26 fills the strip under the status bar with a plain colour only while a fixed box at least 90% of the
+      // screen wide and over 10px tall sits at the top edge; without one it blurs the page there, and it may keep the
+      // blur after a single frame without one. 10 takes the only such box away for a second, as a screen with no nav
+      // row does. 11 adds a 12px band that never leaves and paints nothing (background-clip: text).
+      const navRow = document.querySelector('header')
+      document.getElementById('b10').onclick = () => {
+        navRow.style.display = 'none'
+        say('10: the nav row is away.')
+        setTimeout(() => { navRow.style.display = ''; say('10: the nav row was away for one second and is back.') }, 1000)
+      }
+      document.getElementById('b11').onclick = () => {
+        if (document.getElementById('band')) return say('11: the band is already there.')
+        const band = document.createElement('div')
+        band.id = 'band'
+        band.style.cssText = 'position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;' +
+          'background-color:#F7F4EE;-webkit-background-clip:text;background-clip:text'
+        document.body.appendChild(band)
+        say('11: the thin band is at the top edge and stays.')
+      }
+
+      // What the page measures of its own top edge, refreshed twice a second.
+      const readout = document.getElementById('readout')
+      const measure = () => {
+        const v = window.visualViewport
+        const probe = document.createElement('div')
+        probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden'
+        document.body.appendChild(probe)
+        const inset = probe.getBoundingClientRect().height
+        probe.remove()
+        readout.textContent = 'Readout: window scroll ' + window.scrollY + ', viewport top ' + (v ? v.offsetTop : '?') +
+          ', viewport height ' + (v ? Math.round(v.height) : '?') + ' of ' + window.innerHeight + ', screen ' + screen.height +
+          ', top inset ' + inset + ', page height ' + document.documentElement.scrollHeight + '.'
+      }
+      measure(); setInterval(measure, 500)
 
       const layer = document.getElementById('layer')
       const canvas = layer.querySelector('canvas')
