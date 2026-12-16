@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Status bar probe F: what the chart viewer does, one switch at a time. The installed app on an iPad shows a
+         blurred band over the top of the page once a PDF chart has been opened (public issue 111). This page has the
+         app's shell (a fixed body, a scrolling #root, the default status bar style) and four switches, each one thing
+         a viewer does on open: hold a screen wake lock, lay a fixed white layer over the whole screen, draw a large
+         canvas in that layer, play the metronome's preview clicks, change the address with no page load. A readout line
+         prints what the page measures of its own top edge. Added to the Home Screen by itself. The page goes when the question is answered. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Probe F" />
+    <meta name="theme-color" content="#F7F4EE" />
+    <meta name="robots" content="noindex" />
+    <title>Probe F</title>
+    <style>
+      html, body { height: 100%; overflow: hidden; margin: 0; }
+      html { height: -webkit-fill-available; }
+      body { background: #F7F4EE; color: #1c1917; font: 16px/1.2 -apple-system, system-ui, sans-serif;
+        min-height: -webkit-fill-available; overscroll-behavior: none; position: fixed; width: 100%; }
+      #root { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      header { position: fixed; top: 0; left: 0; right: 0; z-index: 40; background: #F7F4EE; border-bottom: 1px solid #a8a29e;
+        padding: env(safe-area-inset-top) 16px 0; }
+      header div { height: 48px; display: flex; align-items: center; gap: 24px; font-weight: 600; }
+      main { padding-top: calc(env(safe-area-inset-top) + 49px); }
+      .ruler { position: fixed; top: 0; right: 0; z-index: 80; width: 56px; }
+      .ruler p { margin: 0; height: 10px; box-sizing: border-box; border-top: 1px solid #1c1917; font-size: 9px; line-height: 9px;
+        text-align: right; padding-right: 4px; }
+      main p { margin: 0; padding: 6px 16px; border-bottom: 1px solid #d6d3d1; }
+      button { font: inherit; font-weight: 600; margin: 8px 16px; padding: 12px 16px; border: 2px solid #1c1917; background: #fff;
+        color: #1c1917; display: block; min-width: 320px; text-align: left; }
+      #status { font-weight: 600; }
+      #layer { position: fixed; inset: 0; z-index: 50; background: #fff; display: none; flex-direction: column; }
+      #layer.open { display: flex; }
+      #layer .strip { flex-shrink: 0; background: #fff; height: env(safe-area-inset-top, 0px); }
+      #layer .body { flex: 1; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      #layer canvas { display: none; }
+      #layer.canvas canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <!-- iPadOS 26 reads the box at the top edge only until the first touch; after that it keeps the box it found for
+         as long as that box is on the page, and reads no other. So this band is in the page's own markup, there from
+         the first frame and never removed. It paints nothing (background-clip: text); its colour is pale blue, not
+         the page's, to show whether the system paints the strip under the status bar in the colour it read. -->
+    <div id="band" style="position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:#CFE3F7;-webkit-background-clip:text;background-clip:text"></div>
+    <div id="root">
+      <header><div><span>Probe F: the viewer's switches</span><span>Home</span><span>Setlists</span><span>History</span><span>Settings</span></div></header>
+      <div class="ruler" aria-hidden="true"></div>
+      <main>
+        <p id="status">Nothing switched on yet.</p>
+        <button id="b1" type="button">1. Hold the screen awake</button>
+        <button id="b2" type="button">2. Let the screen sleep again</button>
+        <button id="b3" type="button">3. Open the white layer</button>
+        <button id="b4" type="button">4. Open the white layer with a drawn page</button>
+        <button id="b6" type="button">6. Play eight quiet clicks</button>
+        <button id="b7" type="button">7. Close the audio</button>
+        <button id="b8" type="button">8. Change the address as a chart's open does</button>
+        <button id="b9" type="button">9. Go back to the first address</button>
+        <button id="b10" type="button">10. Take the nav row away for one second</button>
+        <button id="b11" type="button">11. Add the thin plain band under the status bar</button>
+        <button id="b12" type="button">12. Swap the nav row for the white layer, as a chart's open does</button>
+        <button id="b13" type="button">13. Swap the nav row for a twin of itself</button>
+        <button id="b14" type="button">14. Swap the nav row for a tall plain band</button>
+        <button id="b15" type="button">15. Change the nav row's colour by a hair</button>
+        <p id="readout"></p>
+        <p>After each button, look at "Home Setlists History Settings" above and at the ruler's numbers: sharp or blurred?</p>
+      </main>
+    </div>
+    <div id="layer">
+      <div class="strip"></div>
+      <div class="body">
+        <canvas></canvas>
+        <button id="b5" type="button">5. Close the white layer</button>
+      </div>
+    </div>
+    <script>
+      const status = document.getElementById('status')
+      const say = (text) => { status.textContent = text }
+      const ruler = document.querySelector('.ruler')
+      for (let n = 0; n <= 120; n += 10) { const p = document.createElement('p'); p.textContent = String(n); ruler.appendChild(p) }
+      const main = document.querySelector('main')
+      for (let n = 1; n <= 60; n += 1) { const p = document.createElement('p'); p.textContent = 'Line ' + n + ': the quick brown fox jumps over the lazy dog.'; main.appendChild(p) }
+
+      let sentinel = null
+      document.getElementById('b1').onclick = async () => {
+        if (!('wakeLock' in navigator)) return say('1: this device has no wake lock.')
+        try {
+          sentinel = await navigator.wakeLock.request('screen')
+          sentinel.addEventListener('release', () => say('The wake lock was released.'))
+          say('1: the wake lock is held.')
+        } catch (err) { say('1: the wake lock was refused: ' + err.name) }
+      }
+      document.getElementById('b2').onclick = async () => {
+        if (!sentinel) return say('2: no wake lock to release.')
+        await sentinel.release().catch(() => {})
+        sentinel = null
+      }
+
+      // As the metronome does on a chart's open: one AudioContext, kept after the clicks end.
+      let audio = null
+      document.getElementById('b6').onclick = async () => {
+        try {
+          if (!audio) audio = new AudioContext()
+          if (audio.state === 'suspended') await audio.resume()
+          const gain = audio.createGain()
+          gain.gain.value = 0.15
+          gain.connect(audio.destination)
+          for (let n = 0; n < 8; n += 1) {
+            const osc = audio.createOscillator()
+            osc.frequency.value = 1000
+            osc.connect(gain)
+            osc.start(audio.currentTime + n * 0.66)
+            osc.stop(audio.currentTime + n * 0.66 + 0.03)
+          }
+          say('6: the clicks were started; the audio is ' + audio.state + '.')
+        } catch (err) { say('6: the audio was refused: ' + err.name) }
+      }
+      document.getElementById('b7').onclick = async () => {
+        if (!audio) return say('7: no audio to close.')
+        await audio.close().catch(() => {})
+        audio = null
+        say('7: the audio is closed.')
+      }
+
+      // As the router does on a chart's open: a new history entry at a song's address, no page load.
+      const firstAddress = location.pathname
+      document.getElementById('b8').onclick = () => {
+        history.pushState({ probe: 1 }, '', '/engine/song/probe-f-chart')
+        say('8: the address is now ' + location.pathname + '; history holds ' + history.length + '.')
+      }
+      document.getElementById('b9').onclick = () => {
+        if (location.pathname === firstAddress) return say('9: already at the first address.')
+        history.back()
+        setTimeout(() => say('9: the address is now ' + location.pathname + '.'), 300)
+      }
+
+      // iPadOS 26 fills the strip under the status bar with a plain colour only while a fixed box at least 90% of the
+      // screen wide and over 10px tall sits at the top edge; without one it blurs the page there, and it may keep the
+      // blur after a single frame without one. 10 takes the only such box away for a second, as a screen with no nav
+      // row does. 11 adds a 12px band that never leaves and paints nothing (background-clip: text).
+      const navRow = document.querySelector('header')
+      document.getElementById('b10').onclick = () => {
+        navRow.style.display = 'none'
+        say('10: the nav row is away.')
+        setTimeout(() => { navRow.style.display = ''; say('10: the nav row was away for one second and is back.') }, 1000)
+      }
+      document.getElementById('b11').onclick = () => {
+        if (document.getElementById('band')) return say('11: the band is already there.')
+        const band = document.createElement('div')
+        band.id = 'band'
+        band.style.cssText = 'position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;' +
+          'background-color:#F7F4EE;-webkit-background-clip:text;background-clip:text'
+        document.body.appendChild(band)
+        say('11: the thin band is at the top edge and stays.')
+      }
+
+      // 12 to 14 take the nav row away and put another fixed box at the top edge in the same tick, so no frame is
+      // without one: the viewer's full-screen white layer (5 closes it and brings the nav row back), a second bar of
+      // the nav row's size and colour, and a painted band as tall as the status bar plus 12px. 13 and 14 swap back
+      // after two seconds. 15 tests the way back once the blur is there: the nav row in a colour one step off.
+      const stand = (css, text) => {
+        const box = document.createElement('div')
+        box.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:45;background:#F7F4EE;' + css
+        box.textContent = text
+        document.body.appendChild(box)
+        navRow.style.display = 'none'
+        setTimeout(() => { navRow.style.display = ''; box.remove(); say(text + ' The nav row is back.') }, 2000)
+      }
+      document.getElementById('b12').onclick = () => {
+        layer.className = 'open'
+        navRow.style.display = 'none'
+        say('12: the nav row was swapped for the white layer and is back.')
+      }
+      document.getElementById('b13').onclick = () => {
+        say('13: a twin stands in for the nav row.')
+        stand('box-sizing:border-box;height:calc(env(safe-area-inset-top) + 49px);padding:calc(env(safe-area-inset-top) + 14px) 16px 0;' +
+          'border-bottom:1px solid #a8a29e;font-weight:600', '13: a twin stood in for two seconds.')
+      }
+      document.getElementById('b14').onclick = () => {
+        say('14: a tall plain band stands in for the nav row.')
+        stand('height:calc(env(safe-area-inset-top) + 12px);font-size:0', '14: a tall plain band stood in for two seconds.')
+      }
+      let hair = false
+      document.getElementById('b15').onclick = () => {
+        hair = !hair
+        navRow.style.background = hair ? '#F6F3ED' : '#F7F4EE'
+        say('15: the nav row is now ' + (hair ? '#F6F3ED' : '#F7F4EE') + '.')
+      }
+
+      // What the page measures of its own top edge, refreshed twice a second.
+      const readout = document.getElementById('readout')
+      const measure = () => {
+        const v = window.visualViewport
+        const probe = document.createElement('div')
+        probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden'
+        document.body.appendChild(probe)
+        const inset = probe.getBoundingClientRect().height
+        probe.remove()
+        readout.textContent = 'Readout: window scroll ' + window.scrollY + ', viewport top ' + (v ? v.offsetTop : '?') +
+          ', viewport height ' + (v ? Math.round(v.height) : '?') + ' of ' + window.innerHeight + ', screen ' + screen.height +
+          ', top inset ' + inset + ', page height ' + document.documentElement.scrollHeight + '.'
+      }
+      measure(); setInterval(measure, 500)
+
+      const layer = document.getElementById('layer')
+      const canvas = layer.querySelector('canvas')
+      const draw = () => {
+        const ratio = window.devicePixelRatio || 1
+        const h = Math.round(window.innerHeight * 0.8), w = Math.round(h * 0.77)
+        canvas.width = w * ratio; canvas.height = h * ratio
+        canvas.style.width = w + 'px'; canvas.style.height = h + 'px'
+        const ctx = canvas.getContext('2d')
+        ctx.scale(ratio, ratio)
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h)
+        ctx.strokeStyle = '#1c1917'; ctx.strokeRect(0.5, 0.5, w - 1, h - 1)
+        for (let y = 40; y < h - 20; y += 12) { ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(w - 30, y); ctx.stroke() }
+      }
+      document.getElementById('b3').onclick = () => { layer.className = 'open'; say('3: the white layer was opened and closed.') }
+      document.getElementById('b4').onclick = () => { layer.className = 'open canvas'; draw(); say('4: the white layer with a drawn page was opened and closed.') }
+      document.getElementById('b5').onclick = () => { layer.className = ''; navRow.style.display = '' }
+    </script>
+  </body>
+</html>
