@@ -58,6 +58,10 @@
         <button id="b9" type="button">9. Go back to the first address</button>
         <button id="b10" type="button">10. Take the nav row away for one second</button>
         <button id="b11" type="button">11. Add the thin plain band under the status bar</button>
+        <button id="b12" type="button">12. Swap the nav row for the white layer, as a chart's open does</button>
+        <button id="b13" type="button">13. Swap the nav row for a twin of itself</button>
+        <button id="b14" type="button">14. Swap the nav row for a tall plain band</button>
+        <button id="b15" type="button">15. Change the nav row's colour by a hair</button>
         <p id="readout"></p>
         <p>After each button, look at "Home Setlists History Settings" above and at the ruler's numbers: sharp or blurred?</p>
       </main>
@@ -150,6 +154,39 @@
         say('11: the thin band is at the top edge and stays.')
       }
 
+      // 12 to 14 take the nav row away and put another fixed box at the top edge in the same tick, so no frame is
+      // without one: the viewer's full-screen white layer (5 closes it and brings the nav row back), a second bar of
+      // the nav row's size and colour, and a painted band as tall as the status bar plus 12px. 13 and 14 swap back
+      // after two seconds. 15 tests the way back once the blur is there: the nav row in a colour one step off.
+      const stand = (css, text) => {
+        const box = document.createElement('div')
+        box.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:45;background:#F7F4EE;' + css
+        box.textContent = text
+        document.body.appendChild(box)
+        navRow.style.display = 'none'
+        setTimeout(() => { navRow.style.display = ''; box.remove(); say(text + ' The nav row is back.') }, 2000)
+      }
+      document.getElementById('b12').onclick = () => {
+        layer.className = 'open'
+        navRow.style.display = 'none'
+        say('12: the nav row was swapped for the white layer and is back.')
+      }
+      document.getElementById('b13').onclick = () => {
+        say('13: a twin stands in for the nav row.')
+        stand('box-sizing:border-box;height:calc(env(safe-area-inset-top) + 49px);padding:calc(env(safe-area-inset-top) + 14px) 16px 0;' +
+          'border-bottom:1px solid #a8a29e;font-weight:600', '13: a twin stood in for two seconds.')
+      }
+      document.getElementById('b14').onclick = () => {
+        say('14: a tall plain band stands in for the nav row.')
+        stand('height:calc(env(safe-area-inset-top) + 12px);font-size:0', '14: a tall plain band stood in for two seconds.')
+      }
+      let hair = false
+      document.getElementById('b15').onclick = () => {
+        hair = !hair
+        navRow.style.background = hair ? '#F6F3ED' : '#F7F4EE'
+        say('15: the nav row is now ' + (hair ? '#F6F3ED' : '#F7F4EE') + '.')
+      }
+
       // What the page measures of its own top edge, refreshed twice a second.
       const readout = document.getElementById('readout')
       const measure = () => {
@@ -180,7 +217,7 @@
       }
       document.getElementById('b3').onclick = () => { layer.className = 'open'; say('3: the white layer was opened and closed.') }
       document.getElementById('b4').onclick = () => { layer.className = 'open canvas'; draw(); say('4: the white layer with a drawn page was opened and closed.') }
-      document.getElementById('b5').onclick = () => { layer.className = '' }
+      document.getElementById('b5').onclick = () => { layer.className = ''; navRow.style.display = '' }
     </script>
   </body>
 </html>
