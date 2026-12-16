@@ -46,6 +46,14 @@
     <title>MusicForge</title>
   </head>
   <body>
+    <!-- The installed app on iPadOS 26: the system blurs the strip under the status bar unless a fixed box sits at
+         the top edge, at least 90% of the screen wide and over 10px tall. It looks for that box only until the first
+         touch after a page load, then keeps the one it found for as long as that element is on the page. The nav row
+         leaves when a chart opens, and the sign-in screen has none, so the box is this band: in the page's own
+         markup, outside the app's root, there from the first frame. Never remove it, hide it or render it from a
+         component. It paints nothing (background-clip: text) and takes no touch. The system paints the strip in the
+         colour it read here at load, on every screen until the next page load. Public issue 111. -->
+    <div data-top-edge-band aria-hidden="true" style="position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:var(--mf-ground,#F7F4EE);-webkit-background-clip:text;background-clip:text"></div>
     <div id="root"></div>
     <!-- First-party anonymous page-view beacon (prompt-labs.org ecosystem dashboard).
          Anonymous by construction (daily-rotating visitor hash, no cookies); fails
