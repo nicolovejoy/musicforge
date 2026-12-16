@@ -43,6 +43,11 @@
     </style>
   </head>
   <body>
+    <!-- iPadOS 26 reads the box at the top edge only until the first touch; after that it keeps the box it found for
+         as long as that box is on the page, and reads no other. So this band is in the page's own markup, there from
+         the first frame and never removed. It paints nothing (background-clip: text); its colour is pale blue, not
+         the page's, to show whether the system paints the strip under the status bar in the colour it read. -->
+    <div id="band" style="position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:#CFE3F7;-webkit-background-clip:text;background-clip:text"></div>
     <div id="root">
       <header><div><span>Probe F: the viewer's switches</span><span>Home</span><span>Setlists</span><span>History</span><span>Settings</span></div></header>
       <div class="ruler" aria-hidden="true"></div>
