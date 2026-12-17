@@ -11,6 +11,20 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { PDFViewer } from './PDFViewer';
 import type { PdfMetadata } from '@/types/app';
 import { VIEWER_CHROME_WASH_ALPHA, VIEWER_MENU_SURFACE, VIEWER_PILL_BORDER, VIEWER_PILL_SURFACE } from '@/utils/viewerToolbarLogic';
+import { withFullscreenEnabled } from '@/test/fullscreenEnabled';
+
+// The Fullscreen row shows only where document.fullscreenEnabled is true, and
+// the test DOM does not define it. These tests find the open ⋯ menu by that
+// row, or tell it is closed by the row's absence.
+withFullscreenEnabled();
+
+/** The inline style React was given for `el`; happy-dom drops a declaration
+ *  holding env() from the element's own style. */
+const styleProp = (el: HTMLElement): Record<string, unknown> | undefined => {
+  const key = Object.keys(el).find(k => k.startsWith('__reactProps$'));
+  expect(key, 'React props on the node').toBeDefined();
+  return (el as unknown as Record<string, { style?: Record<string, unknown> }>)[key!].style;
+};
 
 afterEach(() => {
   cleanup();
@@ -149,14 +163,18 @@ describe('PDFViewer chrome backdrop (translucent chrome rule)', () => {
     expect(pill.classList.contains('border-line')).toBe(false);
   });
 
-  it('the toolbar row sits 24px below the safe area', () => {
+  it('the toolbar row sits 24px below the safe area, at the shared place', () => {
     renderViewer();
     const toolbar = screen.getByTestId('pdf-toolbar');
-    expect(toolbar.classList.contains('top-6')).toBe(true);
+    expect(toolbar.classList.contains('absolute')).toBe(true);
     expect(toolbar.classList.contains('top-[4.5rem]')).toBe(false);
-    // The inline top (env(safe-area-inset-top) + 1.5rem) is not checked here:
-    // happy-dom drops a style holding env(). e2e/notch-top-controls.spec.ts
-    // measures the row in a real browser.
+    // happy-dom drops a declaration holding env() from the element's style,
+    // so this reads the style React was given (as BarstockViewer.paged.test.tsx
+    // does). e2e/notch-top-controls.spec.ts measures the row in a real browser.
+    expect(styleProp(toolbar)).toEqual({
+      top: 'calc(env(safe-area-inset-top, 0px) + 1.5rem)',
+      right: 'max(1.25rem, env(safe-area-inset-right, 0px))',
+    });
   });
 
   it('the ⋯ panel keeps the dark floating ink inside the ember pill (ruled 2026-09-25)', () => {

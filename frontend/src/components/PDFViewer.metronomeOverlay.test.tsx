@@ -21,6 +21,12 @@ import type { PdfMetadata } from '@/types/app';
 import { INSTRUMENTS } from '@/types/catalog';
 import type { MetronomeState } from './Metronome';
 import { VIEWER_MENU_SURFACE } from '@/utils/viewerToolbarLogic';
+import { withFullscreenEnabled } from '@/test/fullscreenEnabled';
+
+// The Fullscreen row shows only where document.fullscreenEnabled is true, and
+// the test DOM does not define it. These tests find the open ⋯ menu by that
+// row, or tell it is closed by the row's absence.
+withFullscreenEnabled();
 
 afterEach(cleanup);
 

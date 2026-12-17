@@ -11,6 +11,12 @@ import { PDFViewer } from './PDFViewer';
 import type { PdfMetadata } from '@/types/app';
 import type { MetronomeState } from './Metronome';
 import { INSTRUMENTS } from '@/types/catalog';
+import { withFullscreenEnabled } from '@/test/fullscreenEnabled';
+
+// The Fullscreen row shows only where document.fullscreenEnabled is true, and
+// the test DOM does not define it. These tests find the open ⋯ menu by that
+// row, or tell it is closed by the row's absence.
+withFullscreenEnabled();
 
 // #753: Print draws the pages into the print surface; here it only has to
 // prove the ⋯ row reaches the handler (PDFViewer.print.test.tsx covers the rest).
