@@ -346,25 +346,38 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
   describe('menuRows', () => {
     const everything = {
       overflow: ['listen', 'versions'] as ViewerToolbarItem[],
-      inSetlist: true, fullscreen: true, download: true, editDetails: true, feedback: true, delete: true,
+      inSetlist: true, fullscreen: true, download: true, editDetails: true, editSongs: true, feedback: true, delete: true,
     };
 
     it('the full order with everything on', () => {
       expect(menuRows(everything)).toEqual([
         'prevSong', 'nextSong', 'divider',
         'listen', 'versions', 'divider',
-        'fullscreen', 'download', 'editDetails', 'feedback', 'divider',
+        'fullscreen', 'download', 'editDetails', 'editSongs', 'feedback', 'divider',
         'delete',
       ]);
     });
 
-    it('BarStock\'s shape: no fullscreen, download or edit details', () => {
-      expect(menuRows({ ...everything, fullscreen: false, download: false, editDetails: false })).toEqual([
+    it('BarStock\'s shape: no fullscreen, download, edit details or edit songs', () => {
+      expect(menuRows({ ...everything, fullscreen: false, download: false, editDetails: false, editSongs: false })).toEqual([
         'prevSong', 'nextSong', 'divider',
         'listen', 'versions', 'divider',
         'feedback', 'divider',
         'delete',
       ]);
+    });
+
+    it('Edit songs sits directly after Edit details and before Send feedback', () => {
+      const rows = menuRows(everything);
+      expect(rows.indexOf('editSongs')).toBe(rows.indexOf('editDetails') + 1);
+      expect(rows.indexOf('feedback')).toBe(rows.indexOf('editSongs') + 1);
+    });
+
+    it('with only Edit songs on, its group is that one row, no stray divider', () => {
+      expect(menuRows({
+        overflow: [], inSetlist: false, fullscreen: false, download: false, editDetails: false, editSongs: true,
+        feedback: false, delete: false,
+      })).toEqual(['editSongs']);
     });
 
     it('no leading divider outside a setlist', () => {
@@ -379,24 +392,24 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
     it('no doubled divider when the overflow is empty', () => {
       expect(menuRows({ ...everything, overflow: [] })).toEqual([
         'prevSong', 'nextSong', 'divider',
-        'fullscreen', 'download', 'editDetails', 'feedback', 'divider',
+        'fullscreen', 'download', 'editDetails', 'editSongs', 'feedback', 'divider',
         'delete',
       ]);
     });
 
     it('a follower (no feedback, no delete) ends on the overflow group', () => {
       expect(menuRows({
-        overflow: ['listen'], inSetlist: true, fullscreen: false, download: false, editDetails: false,
+        overflow: ['listen'], inSetlist: true, fullscreen: false, download: false, editDetails: false, editSongs: false,
         feedback: false, delete: false,
       })).toEqual(['prevSong', 'nextSong', 'divider', 'listen']);
     });
 
     it('never a leading, trailing or doubled divider, whatever is on', () => {
-      for (let mask = 0; mask < 128; mask++) {
+      for (let mask = 0; mask < 256; mask++) {
         const rows = menuRows({
           overflow: mask & 1 ? ['listen'] : [],
           inSetlist: !!(mask & 2), fullscreen: !!(mask & 4), download: !!(mask & 8),
-          editDetails: !!(mask & 16), feedback: !!(mask & 32), delete: !!(mask & 64),
+          editDetails: !!(mask & 16), feedback: !!(mask & 32), delete: !!(mask & 64), editSongs: !!(mask & 128),
         });
         expect(rows[0]).not.toBe('divider');
         expect(rows[rows.length - 1]).not.toBe('divider');
@@ -406,7 +419,7 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
 
     it('nothing on gives an empty menu', () => {
       expect(menuRows({
-        overflow: [], inSetlist: false, fullscreen: false, download: false, editDetails: false,
+        overflow: [], inSetlist: false, fullscreen: false, download: false, editDetails: false, editSongs: false,
         feedback: false, delete: false,
       })).toEqual([]);
     });
