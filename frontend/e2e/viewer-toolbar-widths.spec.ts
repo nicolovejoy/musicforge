@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AA_NORMAL, composite, contrastRatio, parseColor } from '../src/utils/contrast';
+import { ALL_OF_ME_CHANGES, ALL_OF_ME_CHANGES_TITLE, EVERY_MORNING_SONG, EVERY_MORNING_TITLE } from './fixtures/barstockSongs';
+import { showViewerToolbar } from './viewerChrome.js';
 
 /**
  * #340: the viewer toolbar at iPad and phone widths. At 390 the row used to
@@ -306,8 +308,8 @@ async function openPagingTwo(page: Page, remPx?: number) {
 type Box = { name: string; l: number; r: number; t: number; b: number };
 
 /** The pill's controls, Close and the count (when drawn), by box. */
-async function toolbarBoxes(page: Page): Promise<Box[]> {
-  return page.locator('[data-viewer-toolbar]').evaluate((bar) => {
+async function toolbarBoxes(page: Page, prefix: 'barstock' | 'pdf' = 'barstock'): Promise<Box[]> {
+  return page.locator('[data-viewer-toolbar]').evaluate((bar, countId) => {
     const out: { name: string; l: number; r: number; t: number; b: number }[] = [];
     const push = (name: string, el: Element) => {
       const r = el.getBoundingClientRect();
@@ -318,10 +320,10 @@ async function toolbarBoxes(page: Page): Promise<Box[]> {
       if (el.closest('[data-overflow-menu] > div')) continue;
       push(el.getAttribute('aria-label') ?? '', el);
     }
-    const count = bar.querySelector('[data-testid="barstock-toolbar-count"]');
+    const count = bar.querySelector(`[data-testid="${countId}"]`);
     if (count) push('count', count);
     return out;
-  });
+  }, `${prefix}-toolbar-count`);
 }
 
 function overlapsOf(boxes: Box[]): string[] {
@@ -426,4 +428,132 @@ test('barstock in a setlist: the count\'s ink and surface are the same at 834×1
     looks.push(JSON.stringify(look));
   }
   expect(looks[1]).toBe(looks[0]);
+});
+
+// PR 3: the PDF viewer draws the same shared toolbar. Both viewers, opened
+// from a row of the hermetic setlist (src/e2e/setlistNoteFixture.ts: All of
+// Me Changes, Every Morning, All of Me Changes), so `setlistNav` is set and
+// the count is drawn where the chart region is 640px or wider. Every Morning
+// is the row opened (the middle one); for the PDF case the three rows are
+// served as LilyPond charts and the generate route hands back the mock PDF.
+const SETLIST_OWNED = '/setlist/e2e-setlist-note';
+const SETLIST_SHARED = '/setlist/e2e-setlist-note-shared';
+type Viewer = 'pdf' | 'barstock';
+
+async function openSetlistRow(page: Page, viewer: Viewer, setlistPath = SETLIST_OWNED) {
+  const format = viewer === 'pdf' ? 'standard' : 'barstock';
+  const songs = [ALL_OF_ME_CHANGES, EVERY_MORNING_SONG].map((s) => ({ ...s, format }));
+  await page.route('**/api/v2/catalog**', (route) => route.fulfill({ json: { songs, total: songs.length } }));
+  await page.route('**/api/v2/songs?**', (route) => route.fulfill({ json: { songs, total: songs.length, limit: 50, offset: 0 } }));
+  await page.route('**/api/v2/generate', (route) => route.fulfill({ json: { url: '/setlist-width.pdf', cached: true, generation_time_ms: 1 } }));
+  await page.route('**/setlist-width.pdf', (route) => route.fulfill({ path: MOCK_PDF, contentType: 'application/pdf' }));
+  await page.goto(setlistPath);
+  await page.getByText(EVERY_MORNING_TITLE, { exact: true }).first().click();
+  const toolbar = page.getByTestId(`${viewer}-toolbar`);
+  await expect(toolbar).toBeVisible();
+  await expect(viewerHeading(page, viewer)).toHaveText(EVERY_MORNING_TITLE);
+  await expect(toolbar.getByText('Song 2 of 3', { exact: true })).toBeAttached();
+  return toolbar;
+}
+
+/** The viewer's own level-1 heading (the setlist page under it keeps its own). */
+const viewerHeading = (page: Page, viewer: Viewer) =>
+  page.getByTestId(viewer === 'pdf' ? 'pdf-chart-region' : 'barstock-viewer-root').getByRole('heading', { level: 1 });
+
+/** No two of the pill's controls, the count and Close overlap; all on screen; Close right of the pill. */
+async function expectToolbarClear(page: Page, viewer: Viewer, width: number) {
+  const boxes = await toolbarBoxes(page, viewer);
+  expect(boxes.map((b) => b.name)).toEqual(expect.arrayContaining(['Chart Options', 'More options', 'Close']));
+  expect(overlapsOf(boxes)).toEqual([]);
+  for (const b of boxes) {
+    expect(b.l, `${b.name} left`).toBeGreaterThanOrEqual(0);
+    expect(b.r, `${b.name} right`).toBeLessThanOrEqual(width);
+  }
+  const pill = (await page.getByTestId(`${viewer}-toolbar-pill`).boundingBox())!;
+  const close = (await page.locator('[data-viewer-toolbar] [data-viewer-close]').boundingBox())!;
+  expect(close.x).toBeGreaterThanOrEqual(pill.x + pill.width);
+  return { boxes, pill, close };
+}
+
+for (const viewer of ['pdf', 'barstock'] as const) {
+  for (const [width, height] of [[390, 844], [820, 1180], [1366, 1024]] as const) {
+    test(`${viewer} in a setlist at ${width}×${height}, toolbar showing: pill, count and Close clear of each other and on screen`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openSetlistRow(page, viewer);
+      await showViewerToolbar(page);
+      await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/opacity-100/);
+      const { boxes } = await expectToolbarClear(page, viewer, width);
+      const count = page.getByTestId(`${viewer}-toolbar-count`);
+      if (width >= 640) {
+        await expect(count).toBeVisible();
+        await expect(count).toHaveText('2/3');
+        expect(boxes.map((b) => b.name)).toContain('count');
+        const c = (await count.boundingBox())!;
+        const pill = (await page.getByTestId(`${viewer}-toolbar-pill`).boundingBox())!;
+        expect(c.x + c.width).toBeLessThanOrEqual(pill.x);
+      } else {
+        await expect(count).toHaveCount(0);
+      }
+    });
+  }
+}
+
+// Chart Options docks beside a PDF on a wide iPad in landscape: the chart
+// region narrows, and the toolbar (count, pill, Close) moves left with it.
+test('pdf in a setlist at 1366×1024 with Chart Options docked: Close and the pill are left of the panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  const toolbar = await openSetlistRow(page, 'pdf');
+  // The toolbar auto-hides and ignores real clicks when faded; dispatch it.
+  await toolbar.getByRole('button', { name: 'Chart Options', exact: true }).dispatchEvent('click');
+  const frame = page.locator('[data-chart-options-frame]');
+  await expect(frame).toHaveAttribute('data-docked', 'true');
+  const panel = (await frame.boundingBox())!;
+  expect(panel.x).toBeLessThan(1366);
+  const { pill, close } = await expectToolbarClear(page, 'pdf', panel.x);
+  expect(pill.x + pill.width).toBeLessThanOrEqual(panel.x);
+  expect(close.x + close.width).toBeLessThanOrEqual(panel.x);
+  // The region is still wider than 640, so the count stays.
+  await expect(page.getByTestId('pdf-toolbar-count')).toBeVisible();
+});
+
+// Song paging in the PDF viewer is ⋯'s first two rows.
+test('pdf in a setlist: ⋯ → Next song opens the next song, ⋯ → Previous song comes back', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const toolbar = await openSetlistRow(page, 'pdf');
+  const more = toolbar.getByRole('button', { name: 'More options' });
+  const rows = page.locator('[data-overflow-menu] > div').getByRole('button');
+  const pick = async (name: 'Previous song' | 'Next song') => {
+    await more.dispatchEvent('click');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(rows.nth(0)).toHaveAccessibleName('Previous song');
+    await expect(rows.nth(1)).toHaveAccessibleName('Next song');
+    await page.locator('[data-overflow-menu]').getByRole('button', { name, exact: true }).click();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+  };
+  await pick('Next song');
+  await expect(viewerHeading(page, 'pdf')).toHaveText(ALL_OF_ME_CHANGES_TITLE);
+  await expect(toolbar.getByText('Song 3 of 3', { exact: true })).toBeAttached();
+  await expect(page.getByTestId('pdf-toolbar-count')).toHaveText('3/3');
+  await pick('Previous song');
+  await expect(viewerHeading(page, 'pdf')).toHaveText(EVERY_MORNING_TITLE);
+  await expect(toolbar.getByText('Song 2 of 3', { exact: true })).toBeAttached();
+});
+
+// Below 640px Share is the pill's first button and its Groove Sync panel opens
+// rightward from Share's left edge. Before the shared component the PDF
+// viewer's panel was right-anchored and opened about 90px off the left edge.
+test('pdf at 390 with a band: the share panel off the pill\'s Share stays inside the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('e2e-groups', JSON.stringify([{ id: 'g1', name: 'Friday Band' }])));
+  const toolbar = await openSetlistRow(page, 'pdf');
+  const share = toolbar.getByTestId('pdf-toolbar-pill').getByRole('button', { name: 'Share with band', exact: true });
+  await expect(share).toHaveCount(1);
+  // The toolbar auto-hides and ignores real clicks when faded; dispatch it.
+  await share.dispatchEvent('click');
+  const panel = page.locator('[data-share-panel]');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Friday Band' })).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
 });
