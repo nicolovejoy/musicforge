@@ -35,8 +35,10 @@ export default defineConfig({
     // so the SW can never degrade the online experience. See docs/archive.md.
     VitePWA({
       // New deploys take over immediately: the fresh SW self-activates
-      // (skipWaiting + clientsClaim) — no stale-shell lockout. An open tab is
-      // not reloaded; it picks up the new shell on its next load.
+      // (skipWaiting + clientsClaim) — no stale-shell lockout. A page that just
+      // loaded and nobody has touched reloads itself onto the new shell
+      // (services/shellReloadLogic.ts); any other open page keeps the old one
+      // until its next load.
       registerType: 'autoUpdate',
       // The app registers the worker itself (services/serviceWorkerRegistration.ts,
       // called from main.tsx) so a refused registration is caught and named
