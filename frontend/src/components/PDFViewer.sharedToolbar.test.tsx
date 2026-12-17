@@ -142,7 +142,15 @@ describe('PDFViewer on the shared toolbar: the setlist count', () => {
     expect(screen.getByText('Song 3 of 12').className).toContain('sr-only');
   });
 
-  it('outside a setlist: no count and no song rows in ⋯', async () => {
+  it('paging the catalog (no setlistId): the count and the two song rows show', async () => {
+    renderViewer({ setlistNav: { currentIndex: 411, totalSongs: 842, onPrevSong: vi.fn(), onNextSong: vi.fn() } });
+    expect(screen.getByTestId('pdf-toolbar-count').textContent).toBe('412/842');
+    expect(screen.getByText('Song 412 of 842')).toBeTruthy();
+    const menu = await openMenu();
+    expect(rowNames(menu).slice(0, 2)).toEqual(['Previous song', 'Next song']);
+  });
+
+  it('with nothing paged: no count and no song rows in ⋯', async () => {
     renderViewer();
     expect(screen.queryByTestId('pdf-toolbar-count')).toBeNull();
     expect(screen.queryByText(/^Song \d+ of \d+$/)).toBeNull();

@@ -460,14 +460,25 @@ async function openSetlistRow(page: Page, viewer: Viewer, setlistPath = SETLIST_
 const viewerHeading = (page: Page, viewer: Viewer) =>
   page.getByTestId(viewer === 'pdf' ? 'pdf-chart-region' : 'barstock-viewer-root').getByRole('heading', { level: 1 });
 
-/** No two of the pill's controls, the count and Close overlap; all on screen; Close right of the pill. */
+/** Bring the toolbar up with a chart click and check it is showing (it fades
+ *  and ignores real clicks otherwise). */
+async function showToolbar(page: Page) {
+  await showViewerToolbar(page);
+  await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/opacity-100/);
+}
+
+/** No two of the pill's controls, the count and Close overlap; all on screen
+ *  (left of `width`, inside the viewport's top and bottom); Close right of the pill. */
 async function expectToolbarClear(page: Page, viewer: Viewer, width: number) {
   const boxes = await toolbarBoxes(page, viewer);
+  const height = page.viewportSize()!.height;
   expect(boxes.map((b) => b.name)).toEqual(expect.arrayContaining(['Chart Options', 'More options', 'Close']));
   expect(overlapsOf(boxes)).toEqual([]);
   for (const b of boxes) {
     expect(b.l, `${b.name} left`).toBeGreaterThanOrEqual(0);
     expect(b.r, `${b.name} right`).toBeLessThanOrEqual(width);
+    expect(b.t, `${b.name} top`).toBeGreaterThanOrEqual(0);
+    expect(b.b, `${b.name} bottom`).toBeLessThanOrEqual(height);
   }
   const pill = (await page.getByTestId(`${viewer}-toolbar-pill`).boundingBox())!;
   const close = (await page.locator('[data-viewer-toolbar] [data-viewer-close]').boundingBox())!;
@@ -480,8 +491,7 @@ for (const viewer of ['pdf', 'barstock'] as const) {
     test(`${viewer} in a setlist at ${width}×${height}, toolbar showing: pill, count and Close clear of each other and on screen`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await openSetlistRow(page, viewer);
-      await showViewerToolbar(page);
-      await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/opacity-100/);
+      await showToolbar(page);
       const { boxes } = await expectToolbarClear(page, viewer, width);
       const count = page.getByTestId(`${viewer}-toolbar-count`);
       if (width >= 640) {
@@ -503,10 +513,11 @@ for (const viewer of ['pdf', 'barstock'] as const) {
 test('pdf in a setlist at 1366×1024 with Chart Options docked: Close and the pill are left of the panel', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 1024 });
   const toolbar = await openSetlistRow(page, 'pdf');
-  // The toolbar auto-hides and ignores real clicks when faded; dispatch it.
-  await toolbar.getByRole('button', { name: 'Chart Options', exact: true }).dispatchEvent('click');
+  await showToolbar(page);
+  await toolbar.getByRole('button', { name: 'Chart Options', exact: true }).click();
   const frame = page.locator('[data-chart-options-frame]');
   await expect(frame).toHaveAttribute('data-docked', 'true');
+  await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/opacity-100/);
   const panel = (await frame.boundingBox())!;
   expect(panel.x).toBeLessThan(1366);
   const { pill, close } = await expectToolbarClear(page, 'pdf', panel.x);
@@ -523,7 +534,8 @@ test('pdf in a setlist: ⋯ → Next song opens the next song, ⋯ → Previous 
   const more = toolbar.getByRole('button', { name: 'More options' });
   const rows = page.locator('[data-overflow-menu] > div').getByRole('button');
   const pick = async (name: 'Previous song' | 'Next song') => {
-    await more.dispatchEvent('click');
+    await showToolbar(page);
+    await more.click();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
     await expect(rows.nth(0)).toHaveAccessibleName('Previous song');
     await expect(rows.nth(1)).toHaveAccessibleName('Next song');
@@ -548,12 +560,15 @@ test('pdf at 390 with a band: the share panel off the pill\'s Share stays inside
   const toolbar = await openSetlistRow(page, 'pdf');
   const share = toolbar.getByTestId('pdf-toolbar-pill').getByRole('button', { name: 'Share with band', exact: true });
   await expect(share).toHaveCount(1);
-  // The toolbar auto-hides and ignores real clicks when faded; dispatch it.
-  await share.dispatchEvent('click');
+  await showToolbar(page);
+  await share.click();
   const panel = page.locator('[data-share-panel]');
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Friday Band' })).toBeVisible();
+  await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/opacity-100/);
   const box = (await panel.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
 });

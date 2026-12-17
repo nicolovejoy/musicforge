@@ -102,14 +102,14 @@ test.describe('chart-open key capsule (#452)', () => {
 
 /**
  * The same below-pill slot over the BarStock viewer, which took the shared
- * pill in PR 2. The Groove Sync join badge sits at VIEWER_BELOW_PILL_TOP_CLASS
+ * pill in PR 2, and over the PDF viewer, which took it in PR 3. The Groove Sync join badge sits at VIEWER_BELOW_PILL_TOP_CLASS
  * whenever a chart is open (joinBadgeTopClass(true)); it needs a live leader
  * the e2e seam cannot produce, so the real GrooveSyncJoinBadge is mounted with
  * inViewer into the live viewer page, through the dev server's own copies of
  * React (the ones the app already loaded), so its place comes from the
  * component's own classes. BarStock mounts no key label capsule on open.
  */
-test.describe('the below-pill slot over the BarStock viewer', () => {
+test.describe('the below-pill slot over the BarStock and PDF viewers', () => {
   const BARSTOCK = {
     title: 'Below Pill Song',
     default_key: 'bf',
@@ -158,27 +158,34 @@ test.describe('the below-pill slot over the BarStock viewer', () => {
     await expect(page.getByTestId('groove-join-badge')).toBeVisible();
   }
 
-  for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {
-    test(`${viewport.width}px: the join badge does not touch the BarStock toolbar, and no key capsule shows`, async ({ page }) => {
+  for (const viewer of ['barstock', 'pdf'] as const) for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {
+    const what = viewer === 'barstock' ? 'the BarStock toolbar, and no key capsule shows' : 'the PDF viewer\'s toolbar';
+    test(`${viewport.width}px: the join badge does not touch ${what}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await seedInstrument(page, 'trumpet');
-      await openBarstock(page);
-      // BarStock announces no key on open (the PDF viewer does, above).
-      await expect(page.getByTestId('key-change-capsule')).toHaveCount(0);
+      if (viewer === 'barstock') {
+        await openBarstock(page);
+        // BarStock announces no key on open (the PDF viewer does, above).
+        await expect(page.getByTestId('key-change-capsule')).toHaveCount(0);
+      } else {
+        await installMocks(page);
+        await openLushLife(page);
+        await expect(page.getByTestId('pdf-toolbar-pill')).toBeVisible();
+      }
       await mountJoinBadge(page);
       await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/\bopacity-100\b/);
-      const boxes = await page.evaluate(() => {
+      const boxes = await page.evaluate((v) => {
         const box = (sel: string) => {
           const r = document.querySelector(sel)!.getBoundingClientRect();
           return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         };
         return {
           badge: box('[data-testid="groove-join-badge"]'),
-          toolbar: box('[data-testid="barstock-toolbar"]'),
-          pill: box('[data-testid="barstock-toolbar-pill"]'),
+          toolbar: box(`[data-testid="${v}-toolbar"]`),
+          pill: box(`[data-testid="${v}-toolbar-pill"]`),
           close: box('[data-viewer-close]'),
         };
-      });
+      }, viewer);
       type Box = typeof boxes.badge;
       const intersects = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       test.info().annotations.push({ type: 'boxes', description: JSON.stringify(boxes) });
@@ -187,7 +194,7 @@ test.describe('the below-pill slot over the BarStock viewer', () => {
       expect(intersects(boxes.badge, boxes.close), `badge ${JSON.stringify(boxes.badge)} against Close ${JSON.stringify(boxes.close)}`).toBe(false);
       // Below the pill, not beside it.
       expect(boxes.badge.top).toBeGreaterThanOrEqual(boxes.pill.bottom);
-      console.log(`[join badge ${viewport.width}] ${JSON.stringify(boxes)}`);
+      console.log(`[join badge ${viewer} ${viewport.width}] ${JSON.stringify(boxes)}`);
     });
   }
 });
