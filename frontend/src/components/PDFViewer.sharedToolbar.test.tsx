@@ -98,7 +98,7 @@ function baseMetronome(): MetronomeState {
 
 vi.mock('./Metronome', async () => {
   const actual = await vi.importActual<typeof import('./Metronome')>('./Metronome');
-  return { ...actual, useMetronome: () => baseMetronome(), MetronomeOverlay: () => null };
+  return { ...actual, useMetronome: () => baseMetronome(), MetronomeOverlay: () => <div data-metronome-overlay /> };
 });
 
 const CATALOG: PdfMetadata = {
@@ -213,6 +213,21 @@ describe('PDFViewer on the shared toolbar: the tail rows', () => {
     const download = 'share' in navigator ? 'Share' : 'Download';
     const tail = ['Fullscreen', download, 'Edit details', 'Edit songs in this PDF', 'Send feedback', 'Delete chart'];
     expect(names.slice(-tail.length)).toEqual(tail);
+  });
+});
+
+describe('PDFViewer on the shared toolbar: a folded Metronome', () => {
+  it('at 200 px Metronome is a row of ⋯; pressing it closes ⋯ and opens the metronome overlay', async () => {
+    setViewport(200, 844);
+    renderViewer();
+    const pill = screen.getByTestId('pdf-toolbar');
+    expect(Array.from(pill.querySelectorAll('button')).some(b => b.getAttribute('aria-label') === 'Metronome' && !b.closest('[data-overflow-menu]'))).toBe(false);
+    const menu = await openMenu();
+    expect(document.querySelector('[data-metronome-overlay]')).toBeNull();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Metronome' }));
+    expect(screen.getByLabelText('More options').getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Send feedback' })).toBeNull();
+    expect(document.querySelector('[data-metronome-overlay]')).not.toBeNull();
   });
 });
 

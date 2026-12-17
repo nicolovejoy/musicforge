@@ -1,15 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   fitToolbarRow,
-  pdfToolbarLayout,
   viewerChromeLayout,
   menuRows,
   closeTapAction,
   isMenuOnlyViewerItem,
-  PDF_ROW_GEOMETRY,
   VIEWER_PILL_GEOMETRY,
   VIEWER_ITEM_PRIORITY,
-  type PdfToolbarInput,
   type ViewerChromeInput,
   type ViewerToolbarItem,
 } from './viewerToolbarLogic';
@@ -51,113 +48,18 @@ describe('fitToolbarRow (#340)', () => {
   });
 });
 
-describe('pdfToolbarLayout (#340)', () => {
-  const everything: PdfToolbarInput['present'] = {
-    share: true, addToSetlist: true, chordChart: true, bandNote: true, listen: true, chartOptions: true,
-  };
-  const layout = (viewportWidth: number, present = everything) =>
-    pdfToolbarLayout({ viewportWidth, present });
-
-  it('iPad PDF: key chip, metronome, print, add to setlist inline; listen, note, chord chart in ⋯', () => {
-    const r = pdfToolbarLayout({ viewportWidth: 1024, present: { share: false, addToSetlist: true, chordChart: true, bandNote: true, listen: true, chartOptions: true } });
-    expect([...r.inline]).toEqual(['metronome', 'print', 'addToSetlist']);
-    expect(r.overflow).toEqual(['listen', 'bandNote', 'chordChart']);
-  });
-  it('390 phone with Share: share and metronome inline, print folds', () => {
-    const r = pdfToolbarLayout({ viewportWidth: 390, present: { share: true, addToSetlist: true, chordChart: true, bandNote: false, listen: true, chartOptions: true } });
-    expect([...r.inline]).toEqual(['share', 'metronome']);
-    expect(r.overflow[0]).toBe('print');
-  });
-  it('390 phone PDF upload (no chip, no share): metronome, print, add to setlist inline', () => {
-    const r = pdfToolbarLayout({ viewportWidth: 390, present: { share: false, addToSetlist: true, chordChart: false, bandNote: false, listen: true, chartOptions: false } });
-    expect([...r.inline]).toEqual(['metronome', 'print', 'addToSetlist']);
-  });
-
-  it('iPad portrait (820) with Share: share, metronome, print, add to setlist inline; the rest in ⋯', () => {
-    const l = layout(820);
-    expect([...l.inline]).toEqual(['share', 'metronome', 'print', 'addToSetlist']);
-    expect(l.overflow).toEqual(['listen', 'bandNote', 'chordChart']);
-  });
-
-  it('there is no zoom slot', () => {
-    expect(PDF_ROW_GEOMETRY).not.toHaveProperty('zoom');
-    for (const w of [390, 820, 1440]) {
-      const l = layout(w);
-      expect([...l.inline, ...l.overflow] as string[]).not.toContain('zoom');
-    }
-  });
-
-  it('an uploaded PDF (no key chip) gets the chip\'s width back', () => {
-    const present = { ...everything, chartOptions: false };
-    expect(layout(390, present).inline.size).toBeGreaterThan(layout(390).inline.size);
-  });
-
-  it('controls a chart does not have are in neither list', () => {
-    const l = layout(1440, { ...everything, share: false, chordChart: false });
-    expect(l.inline.has('share') || l.overflow.includes('share')).toBe(false);
-    expect(l.inline.has('chordChart') || l.overflow.includes('chordChart')).toBe(false);
-  });
-
-  it('the row never needs more than the viewport at any phone or tablet width, at 16px and 20px roots', () => {
-    const g = PDF_ROW_GEOMETRY;
-    for (const remPx of [16, 20]) {
-      const k = remPx / 16;
-      const fixed = (g.reserve + g.chartOptions + g.overflowTrigger) * k;
-      for (let w = 320; w <= 1440; w += 10) {
-        const l = pdfToolbarLayout({ viewportWidth: w, present: everything, remPx });
-        const used = fixed + l.inline.size * g.slot * k;
-        expect(used, `width ${w} at ${remPx}px`).toBeLessThanOrEqual(Math.max(w, fixed));
-      }
-    }
-  });
-
-  it('a larger root font (Chrome "Large", 20px) moves the fold point: fewer buttons fit at 390', () => {
-    const present = { ...everything, share: false, chordChart: false, bandNote: false };
-    const at16 = pdfToolbarLayout({ viewportWidth: 390, present, remPx: 16 });
-    const at20 = pdfToolbarLayout({ viewportWidth: 390, present, remPx: 20 });
-    expect([...at16.inline]).toEqual(['metronome', 'print']);
-    // Every slot is 1.25× wider: only the key chip, ⋯ and Close are left.
-    expect([...at20.inline]).toEqual([]);
-    expect(at20.overflow).toEqual(expect.arrayContaining(['metronome', 'print', 'addToSetlist']));
-    // No remPx is the 16px default.
-    expect([...pdfToolbarLayout({ viewportWidth: 390, present }).inline]).toEqual([...at16.inline]);
-  });
-
-  it('at 20px, 480 folds sooner than at 16px', () => {
-    const at16 = layout(480);
-    const at20 = pdfToolbarLayout({ viewportWidth: 480, present: everything, remPx: 20 });
-    expect(at20.inline.size).toBeLessThan(at16.inline.size);
-  });
-});
-
 // #825: Return to a minimized Groove Sync session joins both rows as the
 // highest-priority control, in the Groove Sync slot right before Share. It
 // folds into ⋯ like any other control, never while Share is still inline.
 describe('returnToSession in the viewer rows (#825)', () => {
-  const pdfPresent: PdfToolbarInput['present'] = {
-    share: true, addToSetlist: true, chordChart: true, bandNote: true, listen: true, chartOptions: true,
-  };
   const sharedPresent: ViewerChromeInput['present'] = { share: true, addToSetlist: true, listen: true, sheetMusic: true };
 
   it('is absent unless present (not following, or the follower view is up)', () => {
-    const pdf = pdfToolbarLayout({ viewportWidth: 1440, present: pdfPresent });
-    expect([...pdf.inline, ...pdf.overflow]).not.toContain('returnToSession');
     const shared = viewerChromeLayout({ chartWidth: 1440, keyChip: true, inSetlist: false, present: sharedPresent });
     expect([...shared.inline, ...shared.overflow]).not.toContain('returnToSession');
   });
 
-  it('PDF: first in priority, so it is inline at every width where Share is', () => {
-    for (let w = 320; w <= 1440; w += 10) {
-      const l = pdfToolbarLayout({ viewportWidth: w, present: { ...pdfPresent, returnToSession: true } });
-      if (l.inline.has('share')) expect(l.inline.has('returnToSession'), `width ${w}`).toBe(true);
-      expect(l.inline.has('returnToSession') || l.overflow.includes('returnToSession'), `width ${w}`).toBe(true);
-    }
-    // iPad portrait: both in the row, Return ahead of Share.
-    const ipad = pdfToolbarLayout({ viewportWidth: 820, present: { ...pdfPresent, returnToSession: true } });
-    expect([...ipad.inline].slice(0, 2)).toEqual(['returnToSession', 'share']);
-  });
-
-  it('shared pill: first in priority, so it is inline at every width where Share is, in and out of a setlist', () => {
+  it('first in priority, so it is inline at every width where Share is, in and out of a setlist', () => {
     for (const inSetlist of [false, true]) {
       for (const remPx of [16, 20]) {
         for (let w = 320; w <= 1440; w += 10) {
@@ -169,37 +71,29 @@ describe('returnToSession in the viewer rows (#825)', () => {
     }
   });
 
-  it('shared pill at 390 and a 20px root: Return folds into ⋯ ahead of Share', () => {
+  it('at 390 and a 20px root: Return folds into ⋯ ahead of Share', () => {
     const l = viewerChromeLayout({ chartWidth: 390, remPx: 20, keyChip: true, inSetlist: true, present: { ...sharedPresent, returnToSession: true } });
     expect([...l.inline]).toEqual([]);
     expect(l.overflow.slice(0, 2)).toEqual(['returnToSession', 'share']);
   });
 
-  it('the PDF row never needs more than the viewport with Return present, at 16px and 20px roots', () => {
-    const pg = PDF_ROW_GEOMETRY;
-    for (const remPx of [16, 20]) {
-      const k = remPx / 16;
-      const pdfFixed = (pg.reserve + pg.chartOptions + pg.overflowTrigger) * k;
-      for (let w = 320; w <= 1440; w += 10) {
-        const l = pdfToolbarLayout({ viewportWidth: w, present: { ...pdfPresent, returnToSession: true }, remPx });
-        const used = pdfFixed + l.inline.size * pg.slot * k;
-        expect(used, `pdf width ${w} at ${remPx}px`).toBeLessThanOrEqual(Math.max(w, pdfFixed));
-      }
-    }
+  it('iPad portrait (820) with the full chip: Return leads, then Share, in the row', () => {
+    const l = viewerChromeLayout({ chartWidth: 820, keyChip: true, inSetlist: false, present: { ...sharedPresent, returnToSession: true, bandNote: true, chordChart: true } });
+    expect([...l.inline].slice(0, 2)).toEqual(['returnToSession', 'share']);
   });
 });
 
 // Chart import Phase 3: Versions is a ⋯ row in both viewers, present only when
 // the open chart's song has two or more versions (App decides).
 describe('versions in the viewer rows (chart import Phase 3)', () => {
-  const pdfPresent: PdfToolbarInput['present'] = {
-    share: true, addToSetlist: true, chordChart: true, bandNote: true, listen: true, chartOptions: true,
-  };
   const sharedPresent: ViewerChromeInput['present'] = { share: true, addToSetlist: true, listen: true, sheetMusic: true };
 
   for (const w of [390, 1440]) {
-    it(`PDF at ${w}: in ⋯ right after Chord chart, never in the row`, () => {
-      const l = pdfToolbarLayout({ viewportWidth: w, present: { ...pdfPresent, versions: true } });
+    it(`a chart with no sheet music, at ${w}: in ⋯ right after Chord chart, never in the row`, () => {
+      const l = viewerChromeLayout({
+        chartWidth: w, keyChip: true, inSetlist: false,
+        present: { share: true, addToSetlist: true, chordChart: true, bandNote: true, listen: true, versions: true },
+      });
       expect(l.inline.has('versions')).toBe(false);
       expect(l.overflow).toContain('versions');
       expect(l.overflow[l.overflow.indexOf('chordChart') + 1]).toBe('versions');
@@ -213,8 +107,6 @@ describe('versions in the viewer rows (chart import Phase 3)', () => {
     });
 
     it(`absent at ${w} when not present`, () => {
-      const pdf = pdfToolbarLayout({ viewportWidth: w, present: pdfPresent });
-      expect([...pdf.inline, ...pdf.overflow]).not.toContain('versions');
       const shared = viewerChromeLayout({ chartWidth: w, keyChip: true, inSetlist: false, present: sharedPresent });
       expect([...shared.inline, ...shared.overflow]).not.toContain('versions');
     });
@@ -241,10 +133,75 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
     for (const i of MENU_ONLY) expect(isMenuOnlyViewerItem(i)).toBe(true);
   });
 
-  it('the geometry is the PDF pill\'s, plus the count on its own surface', () => {
-    // "12/12" measured 82px wide in headless Edge at a 16px root (19px bold
-    // type, px-3, a 2px border), plus the toolbar's 10px gap.
-    expect(VIEWER_PILL_GEOMETRY).toEqual({ ...PDF_ROW_GEOMETRY, count: 82 + 10 });
+  it('the geometry: slot, key chip, reserve, ⋯, and the count on its own surface', () => {
+    // reserve: right-5 (20), a 16px gutter, Close (56) and its 10px gap, the
+    // pill's padding and border (12). "12/12" measured 82px wide in headless
+    // Edge at a 16px root (19px bold type, px-3, a 2px border), plus the
+    // toolbar's 10px gap. There is no zoom slot.
+    expect(VIEWER_PILL_GEOMETRY).toEqual({ slot: 62, chartOptions: 86, reserve: 114, overflowTrigger: 56, count: 92 });
+    expect(VIEWER_PILL_GEOMETRY).not.toHaveProperty('zoom');
+  });
+
+  it('no zoom is ever in the row or ⋯', () => {
+    for (const chartWidth of [390, 820, 1440]) {
+      const l = layout({ chartWidth });
+      expect([...l.inline, ...l.overflow] as string[]).not.toContain('zoom');
+    }
+  });
+
+  describe('which controls a chart has, and the width its key chip takes', () => {
+    const catalog: ViewerChromeInput['present'] = { share: true, addToSetlist: true, chordChart: true, bandNote: true, listen: true };
+
+    it('iPad (1024), no Share: metronome, print, add to setlist inline; listen, note, chord chart in ⋯', () => {
+      const l = layout({ chartWidth: 1024, present: { addToSetlist: true, chordChart: true, bandNote: true, listen: true } });
+      expect([...l.inline]).toEqual(['metronome', 'print', 'addToSetlist']);
+      expect(l.overflow).toEqual(['listen', 'bandNote', 'chordChart']);
+    });
+
+    it('390 phone with Share: share and metronome inline, print folds', () => {
+      const l = layout({ chartWidth: 390, present: { share: true, addToSetlist: true, chordChart: true, listen: true } });
+      expect([...l.inline]).toEqual(['share', 'metronome']);
+      expect(l.overflow[0]).toBe('print');
+    });
+
+    it('390 phone, an uploaded PDF (no chip, no Share): metronome, print, add to setlist inline', () => {
+      const l = layout({ chartWidth: 390, keyChip: false, present: { addToSetlist: true, listen: true } });
+      expect([...l.inline]).toEqual(['metronome', 'print', 'addToSetlist']);
+    });
+
+    it('iPad portrait (820) with Share: share, metronome, print, add to setlist inline; the rest in ⋯', () => {
+      const l = layout({ chartWidth: 820, present: catalog });
+      expect([...l.inline]).toEqual(['share', 'metronome', 'print', 'addToSetlist']);
+      expect(l.overflow).toEqual(['listen', 'bandNote', 'chordChart']);
+    });
+
+    it('a chart with no key chip gets the chip\'s width back', () => {
+      expect(layout({ chartWidth: 390, keyChip: false, present: catalog }).inline.size)
+        .toBeGreaterThan(layout({ chartWidth: 390, present: catalog }).inline.size);
+    });
+
+    it('controls a chart does not have are in neither list', () => {
+      const l = layout({ chartWidth: 1440, present: { ...catalog, share: false, chordChart: false } });
+      expect(l.inline.has('share') || l.overflow.includes('share')).toBe(false);
+      expect(l.inline.has('chordChart') || l.overflow.includes('chordChart')).toBe(false);
+    });
+
+    it('a larger root font (Chrome "Large", 20px) moves the fold point: fewer buttons fit at 390', () => {
+      const present: ViewerChromeInput['present'] = { addToSetlist: true, listen: true };
+      const at16 = layout({ chartWidth: 390, present, remPx: 16 });
+      const at20 = layout({ chartWidth: 390, present, remPx: 20 });
+      expect([...at16.inline]).toEqual(['metronome', 'print']);
+      // Every slot is 1.25x wider: only the key chip, ⋯ and Close are left.
+      expect([...at20.inline]).toEqual([]);
+      expect(at20.overflow).toEqual(expect.arrayContaining(['metronome', 'print', 'addToSetlist']));
+      // No remPx is the 16px default.
+      expect([...layout({ chartWidth: 390, present }).inline]).toEqual([...at16.inline]);
+    });
+
+    it('at 20px, 480 folds sooner than at 16px', () => {
+      expect(layout({ chartWidth: 480, present: catalog, remPx: 20 }).inline.size)
+        .toBeLessThan(layout({ chartWidth: 480, present: catalog }).inline.size);
+    });
   });
 
   it('a 640 px chart in a setlist folds the fifth row item to make room for the count', () => {
@@ -337,6 +294,23 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
               + (l.count ? g.count : 0) + g.overflowTrigger) * k;
             expect(used, `${chartWidth}px ${remPx}px root setlist=${inSetlist} chip=${keyChip}`)
               .toBeLessThanOrEqual(chartWidth);
+          }
+        }
+      }
+    }
+  });
+
+  it('the row never needs more than the width at any phone or tablet width, at 16px and 20px roots', () => {
+    const g = VIEWER_PILL_GEOMETRY;
+    for (const remPx of [16, 20]) {
+      const k = remPx / 16;
+      for (const inSetlist of [false, true]) {
+        for (const keyChip of [false, true]) {
+          for (let w = 320; w <= 1440; w += 10) {
+            const l = layout({ chartWidth: w, remPx, inSetlist, keyChip, present: allPresent });
+            const fixed = (g.reserve + (keyChip ? g.chartOptions : 0) + (l.count ? g.count : 0) + g.overflowTrigger) * k;
+            const used = fixed + l.inline.size * g.slot * k;
+            expect(used, `${w}px ${remPx}px root setlist=${inSetlist} chip=${keyChip}`).toBeLessThanOrEqual(Math.max(w, fixed));
           }
         }
       }

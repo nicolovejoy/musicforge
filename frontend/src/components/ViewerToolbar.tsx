@@ -343,8 +343,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
             toolbar. Against the viewer's other chrome the whole toolbar
             stacks at `layer`: in BarStock (z-30) the metronome's floating
             control (fixed z-50) paints over the panel where they meet; at
-            z-[70] (the PDF viewer's layer, once it mounts this) the panel is
-            above it. Near-opaque
+            z-[70] (the PDF viewer's layer) the panel is above it. Near-opaque
             (VIEWER_MENU_SURFACE, ruled 2026-10-30), so no blur. */}
         <div className="relative" data-overflow-menu>
           <Tooltip label="More options">

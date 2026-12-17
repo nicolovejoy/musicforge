@@ -12,6 +12,7 @@ import { BarstockViewer } from './BarstockViewer';
 import { NAV_HIDE_MS } from './pdfViewerLogic';
 import { markChartRendered, markChartClosed } from '@/services/chartOpenWatch';
 import { reportHandledError } from '@/services/errorCapture';
+import { styleProp } from '@/test/styleProp';
 import type { Setlist } from '@/types/setlist';
 import type { SetlistNavigation } from '@/types/app';
 
@@ -200,14 +201,6 @@ function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>>
 const phone = () => setViewport(390, 844);
 const scrollPane = (c: HTMLElement) => c.querySelector('.overflow-y-auto');
 const indicator = () => screen.queryByTestId('barstock-page-indicator')?.textContent;
-/** The inline style React was given for `el`. happy-dom drops a declaration
- *  holding env() from the element's style, so the DOM cannot show these
- *  values; React's props on the node still hold what the viewer passed. */
-const styleProp = (el: HTMLElement): Record<string, unknown> | undefined => {
-  const key = Object.keys(el).find(k => k.startsWith('__reactProps$'));
-  expect(key, 'React props on the node').toBeDefined();
-  return (el as unknown as Record<string, { style?: Record<string, unknown> }>)[key!].style;
-};
 /** The shared toolbar's wrapper: absolute, its top and right as inline style
  *  (24px below the safe area, 20px or the safe area from the right). */
 const expectToolbarPlace = () => {

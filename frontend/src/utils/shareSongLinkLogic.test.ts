@@ -9,7 +9,7 @@ import {
   type ShareableRendition,
 } from './shareSongLinkLogic';
 import { resolveRouteParams } from '@/routes/songRouteLogic';
-import { pdfToolbarLayout, viewerChromeLayout } from './viewerToolbarLogic';
+import { viewerChromeLayout } from './viewerToolbarLogic';
 
 const abort = () => Object.assign(new Error('cancelled'), { name: 'AbortError' });
 const DATA = { title: 'Lush Life', url: 'https://www.musicforge.org/song/lush-life?key=af' };
@@ -214,18 +214,7 @@ describe('shareSongLink: share sheet, clipboard, by hand', () => {
 });
 
 describe('Share link in the viewer toolbar model', () => {
-  it('the PDF pill holds it in ⋯ only, at every width, when the chart has an address', () => {
-    for (let w = 320; w <= 1440; w += 40) {
-      const l = pdfToolbarLayout({
-        viewportWidth: w,
-        present: { share: true, addToSetlist: true, chordChart: false, bandNote: false, listen: true, chartOptions: true, shareLink: true },
-      });
-      expect(l.inline.has('shareLink'), `width ${w}`).toBe(false);
-      expect(l.overflow, `width ${w}`).toContain('shareLink');
-    }
-  });
-
-  it('the shared pill (BarStock) holds it in ⋯ only, at every width, when the chart has an address', () => {
+  it('the toolbar holds it in ⋯ only, at every width, with a key chip, when the chart has an address', () => {
     for (let w = 320; w <= 1440; w += 40) {
       const l = viewerChromeLayout({
         chartWidth: w,
@@ -238,18 +227,30 @@ describe('Share link in the viewer toolbar model', () => {
     }
   });
 
-  it('neither viewer lists it when the chart has no address (a Drive-held chart)', () => {
-    const pdf = pdfToolbarLayout({
-      viewportWidth: 1024,
-      present: { share: false, addToSetlist: true, chordChart: false, bandNote: false, listen: true, chartOptions: false },
-    });
-    expect([...pdf.inline, ...pdf.overflow]).not.toContain('shareLink');
-    const bar = viewerChromeLayout({
-      chartWidth: 1024,
-      keyChip: true,
-      inSetlist: false,
-      present: { share: false, addToSetlist: true, listen: true, shareLink: false },
-    });
-    expect([...bar.inline, ...bar.overflow]).not.toContain('shareLink');
+  it('and with no key chip (an uploaded PDF), in and out of a setlist', () => {
+    for (const inSetlist of [false, true]) {
+      for (let w = 320; w <= 1440; w += 40) {
+        const l = viewerChromeLayout({
+          chartWidth: w,
+          keyChip: false,
+          inSetlist,
+          present: { share: true, addToSetlist: true, listen: true, shareLink: true },
+        });
+        expect(l.inline.has('shareLink'), `width ${w}`).toBe(false);
+        expect(l.overflow, `width ${w}`).toContain('shareLink');
+      }
+    }
+  });
+
+  it('it is not listed when the chart has no address (a Drive-held chart), with or without a key chip', () => {
+    for (const keyChip of [false, true]) {
+      const l = viewerChromeLayout({
+        chartWidth: 1024,
+        keyChip,
+        inSetlist: false,
+        present: { share: false, addToSetlist: true, listen: true, shareLink: false },
+      });
+      expect([...l.inline, ...l.overflow]).not.toContain('shareLink');
+    }
   });
 });

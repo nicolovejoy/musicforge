@@ -31,7 +31,7 @@ import { KEY_CHIP_BUTTON } from '@/utils/viewerToolbarLogic';
  *
  * Below sm the chip's padding is px-2, not px-3: on a phone with BarStock
  * setlist paging the 8px it saves keeps the row from overlapping (#737 final
- * review). The PDF pill's geometry still budgets the wider chip.
+ * review). The pill's geometry (`VIEWER_PILL_GEOMETRY`) still budgets the wider chip.
  */
 const KEY_CHIP = 'h-10 min-w-10 px-2 sm:px-3 flex items-center gap-px rounded-full bg-accent-tint border border-accent-line text-ink-strong font-bold text-[19px] leading-none tabular-nums';
 

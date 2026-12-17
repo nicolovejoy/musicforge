@@ -12,19 +12,12 @@ import { PDFViewer } from './PDFViewer';
 import type { PdfMetadata } from '@/types/app';
 import { VIEWER_CHROME_WASH_ALPHA, VIEWER_MENU_SURFACE, VIEWER_PILL_BORDER, VIEWER_PILL_SURFACE } from '@/utils/viewerToolbarLogic';
 import { withFullscreenEnabled } from '@/test/fullscreenEnabled';
+import { styleProp } from '@/test/styleProp';
 
 // The Fullscreen row shows only where document.fullscreenEnabled is true, and
 // the test DOM does not define it. These tests find the open ⋯ menu by that
 // row, or tell it is closed by the row's absence.
 withFullscreenEnabled();
-
-/** The inline style React was given for `el`; happy-dom drops a declaration
- *  holding env() from the element's own style. */
-const styleProp = (el: HTMLElement): Record<string, unknown> | undefined => {
-  const key = Object.keys(el).find(k => k.startsWith('__reactProps$'));
-  expect(key, 'React props on the node').toBeDefined();
-  return (el as unknown as Record<string, { style?: Record<string, unknown> }>)[key!].style;
-};
 
 afterEach(() => {
   cleanup();
