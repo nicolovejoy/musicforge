@@ -138,6 +138,9 @@ async function mount(source: DriveListingSource, catalog: SongSummary[], items: 
 const stripOf = (title: string) => screen.getByText(title).closest('.cursor-pointer, .cursor-default') as HTMLElement;
 // The kept PDFs are read after the first render, so the words appear a moment later.
 const settled = () => waitFor(() => expect(screen.getByText(WORDS)).toBeTruthy());
+// The handler registered last. SetlistViewer registers it in an effect, which can run after the row's words are on
+// screen, so a Spin assertion waits for the handler rather than reading it once.
+const spinPick = (register: ReturnType<typeof vi.fn>) => register.mock.calls.map(([h]) => h).filter(Boolean).at(-1)();
 const flush = () => new Promise((r) => setTimeout(r, 20));
 
 beforeEach(() => {
@@ -230,8 +233,7 @@ describe('SetlistViewer: a line whose PDF is not saved on this device', () => {
     await settled();
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     try {
-      const pick = onRegisterSpinHandler.mock.calls.map(([h]) => h).filter(Boolean).at(-1);
-      expect(pick()?.songTitle).toBe(kept.title);
+      await waitFor(() => expect(spinPick(onRegisterSpinHandler)?.songTitle).toBe(kept.title));
     } finally {
       random.mockRestore();
     }
@@ -240,7 +242,6 @@ describe('SetlistViewer: a line whose PDF is not saved on this device', () => {
   it('Spin finds nothing when every line is not saved', async () => {
     const { onRegisterSpinHandler } = await mount('kept', [kept, missing], [line('i1', missing.title, 'drv:f2')]);
     await settled();
-    const pick = onRegisterSpinHandler.mock.calls.map(([h]) => h).filter(Boolean).at(-1);
-    expect(pick()).toBeNull();
+    await waitFor(() => expect(spinPick(onRegisterSpinHandler)).toBeNull());
   });
 });
