@@ -57,9 +57,11 @@ export interface ViewerToolbarProps {
   onInteract: () => void;
   layer: 'z-[70]' | 'z-30';
   layout: ViewerChromeLayout;
-  /** The setlist position; null outside a setlist. */
+  /** The song's position in what is being paged: a setlist, or the catalog
+   *  when it is paged from search. Null when nothing is being paged. */
   count: { n: number; of: number } | null;
-  /** Previous song / Next song, ⋯ rows; null outside a setlist. */
+  /** Previous song / Next song, ⋯ rows; set whenever `count` is (a setlist or
+   *  catalog paging), null when nothing is being paged. */
   songNav: { onPrev: () => void; onNext: () => void } | null;
   keyChip: { chip: KeyChipParts; tooltip: string; onOpen: () => void } | null;
   returnToSession: { leaderName: string | undefined; onReturn: () => void } | null;
@@ -166,7 +168,7 @@ const actionControl = (a: ViewerMenuAction): Control => ({
 });
 
 /**
- * The chart viewers' floating toolbar: the setlist count, the pill and Close,
+ * The chart viewers' floating toolbar: the position count, the pill and Close,
  * top right over the chart. Which controls sit in the pill and which fold
  * into ⋯ is `layout`'s (viewerChromeLayout); the ⋯ rows' order is
  * `menuRows`'. Ember ink on white at 72%, no blur (viewer-pill-ink, ruled

@@ -296,8 +296,9 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const [drawnPreference, setDrawnPreference] = useState({ pdfUrl, chartLayout });
   if (drawnPreference.pdfUrl !== pdfUrl) setDrawnPreference({ pdfUrl, chartLayout });
   const drawnChartLayout = drawnPreference.pdfUrl === pdfUrl ? drawnPreference.chartLayout : chartLayout;
-  // #340: the window width decides how many of those fit in one row — see
-  // viewerChromeLayout below the key chip.
+  // The window's size: splitLayout takes the chart region's width from it
+  // (that width decides what fits in the toolbar row, see viewerChromeLayout),
+  // and the floating metronome control is placed by it.
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
   const rootFontPx = useRootFontPx();

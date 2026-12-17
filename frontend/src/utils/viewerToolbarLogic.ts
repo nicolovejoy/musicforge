@@ -28,7 +28,8 @@ export const KEY_CHIP_BUTTON = 'h-14 min-w-14 px-1 flex items-center justify-cen
 
 /** The alpha (0-1) of the black wash behind the chrome that floats over a
  *  chart apart from the pill and its menus (the note panel, the page-count
- *  toast, the metronome's floating control — see `VIEWER_CHROME_BACKDROP`
+ *  toast, the metronome's floating control, the PDF viewer's "shown as last
+ *  saved" line — see `VIEWER_CHROME_BACKDROP`
  *  below, which is built from this number). Tailwind needs the literal
  *  class string, not a template using this value, so this constant exists
  *  purely so the contrast tests can read the real shipped alpha instead of a
@@ -41,7 +42,8 @@ export const VIEWER_CHROME_WASH_ALPHA = 0.25;
  * Backdrop for chrome that floats over the chart in both viewers, apart from
  * the pill (`VIEWER_PILL_SURFACE`) and the menus hung off it
  * (`VIEWER_MENU_SURFACE`): the note panel, the page-count toast, the
- * metronome's floating control. Translucent enough that the music reads
+ * metronome's floating control, the PDF viewer's "shown as last saved"
+ * line. Translucent enough that the music reads
  * through it (docs/decisions.md 2026-09-18). One constant so the opacity is
  * a single number to tune. The blurred variant is for surfaces that stand
  * alone over the chart; the flat variant is the same wash without the blur
@@ -205,12 +207,13 @@ export const isMenuOnlyViewerItem = (item: ViewerToolbarItem): boolean =>
  *  - `reserve`: right-5 (20), a 16px left gutter, Close (56) and its 10px
  *    gap, and the pill's padding and border (12).
  *  - `overflowTrigger`: ⋯ is the pill's last button, so no trailing gap.
- *  - `count`: the setlist count's width with its gap, taken off the budget
+ *  - `count`: the position count's width with its gap, taken off the budget
  *    only when the count is drawn: "12/12" on its own surface (19px bold,
  *    px-3, a 2px border) measured 82px in headless Edge, plus the toolbar's
  *    10px gap. Its type is in px, so scaling the whole reserve by the root
- *    font over-reserves at a larger root, never under. A three-digit setlist
- *    ("100/120", 105px) runs 23px past the reserve. */
+ *    font over-reserves at a larger root, never under. A three-digit position
+ *    (a long setlist's "100/120", 105px, or a catalog position such as
+ *    "412/842") runs about 23px past the reserve. */
 export const VIEWER_PILL_GEOMETRY = {
   slot: 62,
   chartOptions: 86,
@@ -241,6 +244,7 @@ export interface ViewerChromeInput {
   remPx?: number;
   /** The key chip (Chart Options) is in the row. */
   keyChip: boolean;
+  /** Songs are being paged (a setlist, or the catalog): the count shows. */
   inSetlist: boolean;
   /** Which controls this chart has at all. `metronome` and `print` are
    *  always present, whatever this says. */
@@ -251,14 +255,14 @@ export interface ViewerChromeLayout {
   inline: ReadonlySet<ViewerToolbarItem>;
   /** Every present item not inline, in priority order (menu-only included). */
   overflow: readonly ViewerToolbarItem[];
-  /** Draw the setlist position label. */
+  /** Draw the position count (setlist or catalog paging). */
   count: boolean;
 }
 
 export function viewerChromeLayout({ chartWidth, remPx, keyChip, inSetlist, present }: ViewerChromeInput): ViewerChromeLayout {
   const k = remScale(remPx);
   const g = VIEWER_PILL_GEOMETRY;
-  // A setlist costs no width at phone width: the label is not drawn there.
+  // Paging costs no width at phone width: the count is not drawn there.
   const count = inSetlist && chartWidth > PHONE_MAX_WIDTH;
   const presentItems = VIEWER_ITEM_PRIORITY.filter(
     item => item === 'metronome' || item === 'print' || !!present[item],
@@ -275,7 +279,7 @@ export type ViewerMenuRow =
   | ViewerToolbarItem
   | 'prevSong' | 'nextSong' | 'fullscreen' | 'download' | 'editDetails' | 'editSongs' | 'feedback' | 'delete' | 'divider';
 
-/** The ⋯ menu's rows, top to bottom: song paging (in a setlist), the items
+/** The ⋯ menu's rows, top to bottom: song paging (a setlist or the catalog), the items
  *  that did not fit the row, the chart's own actions, Delete. One divider
  *  between adjacent non-empty groups, never at either end. */
 export function menuRows(input: {
