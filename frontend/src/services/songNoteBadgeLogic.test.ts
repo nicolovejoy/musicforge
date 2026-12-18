@@ -1,208 +1,56 @@
 /**
- * Every transition of the viewer's note badge (#288/#290, badge v3), ported
- * one-for-one from iOS's SongNoteBadgeStateTests.swift — including the rule
- * that is invisible in a screenshot: the auto-collapse timer runs ONLY from the
- * initial untouched state.
- *
- * v3 has no dismissed state — the first iOS device smoke showed an irreversible
- * x next to a reversible caret reads as inconsistent. Every control is now
- * reversible: twiddle toggles clamped/expanded, zip goes to the pill, the pill
- * tap comes back.
- *
- * The test names match the Swift ones deliberately. When one platform's badge
- * is changed, `rg` on a name here finds the other platform's assertion for the
- * same rule.
+ * The viewer's note badge: a quiet mark that opens a card on a tap and never
+ * opens by itself (ruled 2026-12-18).
  */
 import { describe, it, expect } from 'vitest';
 import contract from '../../../tests/fixtures/gig-notes-contract.json';
 import {
-  BADGE_AUTO_COLLAPSE_MS,
-  BADGE_CLAMPED_LINE_LIMIT,
+  BADGE_CLOSE_LABEL,
   BADGE_EVENTS,
   BADGE_STAGES,
   EMPTY_BADGE_CONTENT,
   INITIAL_BADGE_STATE,
   badgeContent,
   badgeIdentity,
-  badgeClockKey,
-  badgePillLabel,
+  badgeMarkLabel,
   badgeSections,
   badgeSummary,
   isBadgeContentEmpty,
-  noteLineLimit,
   reduceBadge,
-  scrollsNoteText,
-  shouldArmAutoCollapse,
-  showsNoteText,
-  showsTwiddle,
-  showsZipControl,
-  twiddlePointsDown,
-  type SongNoteBadgeEvent,
+  showsNoteCard,
   type SongNoteBadgeState,
 } from './songNoteBadgeLogic';
 
-function reduce(
-  state: SongNoteBadgeState,
-  ...events: SongNoteBadgeEvent[]
-): SongNoteBadgeState {
-  return events.reduce(reduceBadge, state);
-}
-
-/** Every state reachable by tapping something, i.e. every state whose
- *  `hasInteracted` is true. */
-function touchedStates(): SongNoteBadgeState[] {
-  return [
-    reduce(INITIAL_BADGE_STATE, 'toggleTapped'), // expanded
-    reduce(INITIAL_BADGE_STATE, 'toggleTapped', 'toggleTapped'), // clamped again
-    reduce(INITIAL_BADGE_STATE, 'zipTapped'), // pill
-    reduce(INITIAL_BADGE_STATE, 'zipTapped', 'toggleTapped'), // clamped from the pill
-  ];
-}
-
 describe('opening', () => {
-  it('a song opens clamped with the clock running', () => {
-    const state = INITIAL_BADGE_STATE;
-    expect(state.stage).toBe('clamped');
-    expect(state.hasInteracted).toBe(false);
-    expect(shouldArmAutoCollapse(state)).toBe(true);
-    expect(showsNoteText(state)).toBe(true);
-    expect(showsTwiddle(state)).toBe(true);
-    expect(showsZipControl(state)).toBe(true);
-    expect(noteLineLimit(state)).toBe(2);
-  });
-
-  it('the clamp is two lines and the delay is three seconds', () => {
-    // Pinned rather than left to the view: both numbers are the product
-    // decision, not incidental styling.
-    expect(BADGE_CLAMPED_LINE_LIMIT).toBe(2);
-    expect(BADGE_AUTO_COLLAPSE_MS).toBe(3000);
-  });
-
-  it('the auto-collapse delay matches the cross-platform contract', () => {
-    // The iOS half asserts the same fixture key against
-    // SongNoteBadgeState.autoCollapseDelay (seconds, so it divides by 1000).
-    expect(BADGE_AUTO_COLLAPSE_MS).toBe(contract.badgeAutoCollapseMs);
+  it('a song opens with the mark alone', () => {
+    expect(INITIAL_BADGE_STATE).toEqual({ stage: 'mark' });
+    expect(showsNoteCard(INITIAL_BADGE_STATE)).toBe(false);
   });
 });
 
-describe('auto-collapse', () => {
-  it('untouched badge collapses to the pill when the delay elapses', () => {
-    const state = reduce(INITIAL_BADGE_STATE, 'autoCollapseElapsed');
-    expect(state.stage).toBe('pill');
-    expect(showsNoteText(state)).toBe(false);
-    // The pill carries no zip — it is already zipped.
-    expect(showsZipControl(state)).toBe(false);
+describe('the mark and the card', () => {
+  it('a tap on the mark opens the card and a second tap closes it', () => {
+    const open = reduceBadge(INITIAL_BADGE_STATE, 'markTapped');
+    expect(open.stage).toBe('open');
+    expect(showsNoteCard(open)).toBe(true);
+    expect(reduceBadge(open, 'markTapped').stage).toBe('mark');
   });
 
-  it('the pill does not re-arm the clock', () => {
-    const state = reduce(INITIAL_BADGE_STATE, 'autoCollapseElapsed');
-    expect(shouldArmAutoCollapse(state)).toBe(false);
+  it('Close and a press outside both close an open card', () => {
+    const open = reduceBadge(INITIAL_BADGE_STATE, 'markTapped');
+    expect(reduceBadge(open, 'closeTapped').stage).toBe('mark');
+    expect(reduceBadge(open, 'pressedOutside').stage).toBe('mark');
   });
 
-  it('the timer never fires again once anything has been tapped', () => {
-    // THE load-bearing rule, and the mutation guard for this file: flip the
-    // `hasInteracted` half of reduceBadge's autoCollapseElapsed guard and this
-    // goes red. The view cannot reliably cancel a pending timeout in every
-    // case, so it fires the tick regardless and this must swallow it —
-    // otherwise a badge someone deliberately expanded shrinks under them
-    // seconds later.
-    const expandedThenTicked = reduce(
-      INITIAL_BADGE_STATE,
-      'toggleTapped',
-      'autoCollapseElapsed'
-    );
-    expect(expandedThenTicked.stage).toBe('expanded');
-
-    for (const touched of touchedStates()) {
-      const after = reduce(touched, 'autoCollapseElapsed');
-      expect(after, `a tick changed a touched badge in stage ${touched.stage}`).toEqual(touched);
-      expect(shouldArmAutoCollapse(after)).toBe(false);
+  it('nothing but a tap on the mark opens the card', () => {
+    for (const event of BADGE_EVENTS) {
+      if (event === 'markTapped') continue;
+      expect(reduceBadge(INITIAL_BADGE_STATE, event).stage).toBe('mark');
     }
   });
 
-  it('a touched clamped badge ignores the tick and never rearms', () => {
-    // In v3 this state is genuinely reachable (expanded → twiddle → clamped,
-    // or pill → tap → clamped), so the `hasInteracted` latch is doing visible
-    // work: a badge the reader deliberately re-clamped must not collapse under
-    // them three seconds later.
-    const touchedClamped = reduce(INITIAL_BADGE_STATE, 'toggleTapped', 'toggleTapped');
-    expect(touchedClamped.stage).toBe('clamped');
-    expect(touchedClamped.hasInteracted).toBe(true);
-    expect(shouldArmAutoCollapse(touchedClamped)).toBe(false);
-    expect(
-      reduceBadge(touchedClamped, 'autoCollapseElapsed'),
-      'a tick collapsed a badge the reader had already touched'
-    ).toEqual(touchedClamped);
-  });
-});
-
-describe('twiddle / note text', () => {
-  it('twiddle from clamped shows the whole note and flips direction', () => {
-    expect(twiddlePointsDown(INITIAL_BADGE_STATE)).toBe(false);
-
-    const expanded = reduce(INITIAL_BADGE_STATE, 'toggleTapped');
-    expect(expanded.stage).toBe('expanded');
-    expect(noteLineLimit(expanded), 'the whole note is unclamped').toBeNull();
-    expect(scrollsNoteText(expanded), 'a tall note scrolls rather than burying the page').toBe(true);
-    expect(twiddlePointsDown(expanded)).toBe(true);
-    expect(showsZipControl(expanded)).toBe(true);
-  });
-
-  it('twiddle from the whole note returns to clamped, not the pill', () => {
-    // v2 sent the second toggle to the pill; v3's twiddle is a strict
-    // disclosure control. Getting out of the way entirely is the zip's job.
-    const clamped = reduce(INITIAL_BADGE_STATE, 'toggleTapped', 'toggleTapped');
-    expect(clamped.stage).toBe('clamped');
-    expect(clamped.hasInteracted).toBe(true);
-  });
-
-  it('the twiddle is an involution on the open states', () => {
-    const fromClamped = reduce(INITIAL_BADGE_STATE, 'toggleTapped', 'toggleTapped');
-    expect(fromClamped.stage).toBe('clamped');
-    const fromExpanded = reduce(
-      INITIAL_BADGE_STATE,
-      'toggleTapped',
-      'toggleTapped',
-      'toggleTapped'
-    );
-    expect(fromExpanded.stage).toBe('expanded');
-  });
-
-  it('pill tap reopens the clamped note', () => {
-    const pill = reduce(INITIAL_BADGE_STATE, 'autoCollapseElapsed');
-    expect(pill.stage).toBe('pill');
-
-    const reopened = reduce(pill, 'toggleTapped');
-    expect(reopened.stage, 'a pill reopens to the clamp, the badge’s resting reading state').toBe(
-      'clamped'
-    );
-    expect(reopened.hasInteracted).toBe(true);
-  });
-});
-
-describe('zip (collapse to pill)', () => {
-  it('zip from clamped goes to the pill', () => {
-    const state = reduce(INITIAL_BADGE_STATE, 'zipTapped');
-    expect(state.stage).toBe('pill');
-    expect(showsNoteText(state)).toBe(false);
-  });
-
-  it('zip from the whole note goes to the pill', () => {
-    const state = reduce(INITIAL_BADGE_STATE, 'toggleTapped', 'zipTapped');
-    expect(state.stage).toBe('pill');
-  });
-
-  it('zip is always recoverable in place', () => {
-    // The v2 regression this version exists to fix: x had no way back within
-    // the same viewing. Zip → tap must always reopen the note.
-    const reopened = reduce(INITIAL_BADGE_STATE, 'zipTapped', 'toggleTapped');
-    expect(reopened.stage).toBe('clamped');
-    expect(showsNoteText(reopened)).toBe(true);
-  });
-
-  it('zip on the pill is a no-op', () => {
-    const pill = reduce(INITIAL_BADGE_STATE, 'zipTapped');
-    expect(reduce(pill, 'zipTapped')).toEqual(pill);
+  it('the Close button is named', () => {
+    expect(BADGE_CLOSE_LABEL).toBe('Close the note');
   });
 });
 
@@ -223,41 +71,14 @@ describe('identity (what resets the badge)', () => {
 
   it('identity cannot be forged by a note that looks like a doc ID', () => {
     // Naive concatenation would make ("a", "bc") and ("ab", "c") the same
-    // badge, so a note could inherit another song's zipped-away state.
+    // badge, so a note could inherit another song's open card.
     expect(mine('a', 'bc')).not.toBe(mine('ab', 'c'));
-  });
-});
-
-describe('the auto-collapse clock vs the open editor', () => {
-  const identity = badgeIdentity('id-1', null, badgeContent(null, 'capo 3'));
-
-  it('the clock restarts when the editor closes', () => {
-    // Without this the clock is keyed to the note text alone, so every
-    // debounced autosave while the editor is open restarts it from the
-    // reader's last typing pause — and the badge collapses moments after the
-    // editor closes, before anyone has looked at it.
-    expect(badgeClockKey(identity, true)).not.toBe(badgeClockKey(identity, false));
-  });
-
-  it('the clock also restarts when the note changes', () => {
-    expect(badgeClockKey(identity, false)).not.toBe(
-      badgeClockKey(badgeIdentity('id-1', null, badgeContent(null, 'capo 5')), false)
-    );
-  });
-
-  it('opening and closing the editor does not reset the badge', () => {
-    // The reset is keyed to identity, the clock to identity + the editor.
-    // Folding the editor into identity would make a no-op visit to the editor
-    // yank a zipped badge back open.
-    expect(badgeIdentity('id-1', null, badgeContent(null, 'capo 3'))).toBe(
-      badgeIdentity('id-1', null, badgeContent(null, 'capo 3'))
-    );
   });
 });
 
 describe('both tiers on the badge (#290)', () => {
   it('a band-only note still gives the badge something to show', () => {
-    // The bug Nico hit on iOS: a setlist note existed, the song opened from the
+    // The bug Nico hit once: a setlist note existed, the song opened from the
     // setlist, and no badge appeared because the badge only ever asked about
     // the private note.
     const content = badgeContent('skip the second chorus', null);
@@ -302,37 +123,22 @@ describe('both tiers on the badge (#290)', () => {
       'a whitespace-only note would draw an empty chip over the music'
     ).toBe(true);
   });
-
-  it('the clamp is a budget for the whole chip, not per block', () => {
-    const state = INITIAL_BADGE_STATE;
-    expect(noteLineLimit(state, 1)).toBe(2);
-    expect(noteLineLimit(state, 2)).toBe(1);
-    expect(
-      noteLineLimit(state),
-      'the single-block clamp is the one a lone private note already used'
-    ).toBe(noteLineLimit(state, 1));
-
-    const expanded = reduce(INITIAL_BADGE_STATE, 'toggleTapped');
-    expect(noteLineLimit(expanded, 2), 'expanded is where a long note is read').toBeNull();
-    expect(noteLineLimit(expanded, 1)).toBeNull();
-  });
 });
 
 describe('identity across both tiers (#290)', () => {
   const both = (band: string, mine: string, item = 'setlist-1/item-1') =>
     badgeIdentity('id-1', item, badgeContent(band, mine));
 
-  it('a changed setlist note resurrects a dismissed badge', () => {
-    // The load-bearing case for a SHARED note: a bandmate edits it while the
-    // song is open, and a badge the reader had zipped to a pill has to come
-    // back carrying the new instruction. Nothing else can tell them.
+  it('a changed setlist note is a new badge', () => {
+    // A SHARED note can change while the song is open (a bandmate edits it);
+    // the badge resets to the mark rather than keep a card open on old text.
     expect(
       both('skip the second chorus', 'capo 3'),
-      'a band-note edit left the badge collapsed and stale'
+      'a band-note edit kept the old badge'
     ).not.toBe(both('take it out after the head', 'capo 3'));
   });
 
-  it('a changed private note still resurrects the badge with a setlist note present', () => {
+  it('a changed private note is a new badge with a setlist note present', () => {
     expect(both('skip the second chorus', 'capo 3')).not.toBe(
       both('skip the second chorus', 'capo 5')
     );
@@ -352,8 +158,7 @@ describe('identity across both tiers (#290)', () => {
 
   it('the two tiers cannot be confused for each other', () => {
     // Naive concatenation would make a band-only note and a private-only note
-    // with the same text the same badge, so moving text between tiers would
-    // leave a collapsed badge collapsed.
+    // with the same text the same badge.
     expect(badgeIdentity('id-1', null, badgeContent('capo 3', ''))).not.toBe(
       badgeIdentity('id-1', null, badgeContent('', 'capo 3'))
     );
@@ -373,54 +178,36 @@ describe('spoken forms', () => {
     // Trailing, a long note would push it out of earshot — and this is the part
     // that changes what the reader should do next.
     expect(badgeSummary(badgeContent(null, 'capo 3'), true)).toBe('Not saved. My note: capo 3');
-    expect(badgePillLabel(badgeContent(null, 'capo 3'), true)).toMatch(/^Not saved\./);
+    expect(badgeMarkLabel(badgeContent(null, 'capo 3'), true)).toMatch(/^Not saved\./);
   });
 
-  it('the pill says how many notes are behind it', () => {
-    expect(badgePillLabel(badgeContent(null, 'capo 3'))).toBe(
+  it('the mark says how many notes are behind it', () => {
+    expect(badgeMarkLabel(badgeContent(null, 'capo 3'))).toBe(
       'My note about this song. Tap to read it.'
     );
-    expect(badgePillLabel(badgeContent('swing it', null))).toBe(
+    expect(badgeMarkLabel(badgeContent('swing it', null))).toBe(
       'Setlist note about this song. Tap to read it.'
     );
-    expect(badgePillLabel(badgeContent('swing it', 'capo 3'))).toBe(
+    expect(badgeMarkLabel(badgeContent('swing it', 'capo 3'))).toBe(
       'Notes about this song. Tap to read them.'
     );
   });
 });
 
 describe('whole-machine sanity', () => {
-  function walk(visit: (state: SongNoteBadgeState) => void): Set<string> {
+  it('every stage is reachable and every event is total', () => {
     const seen = new Set<string>();
-    const visited = new Set<string>();
     const frontier: SongNoteBadgeState[] = [INITIAL_BADGE_STATE];
-
     while (frontier.length > 0) {
       const state = frontier.pop()!;
-      const fingerprint = `${state.stage}|${state.hasInteracted}`;
-      if (visited.has(fingerprint)) continue;
-      visited.add(fingerprint);
+      if (seen.has(state.stage)) continue;
       seen.add(state.stage);
-      visit(state);
-      for (const event of BADGE_EVENTS) frontier.push(reduceBadge(state, event));
+      for (const event of BADGE_EVENTS) {
+        const next = reduceBadge(state, event);
+        expect(BADGE_STAGES, `${state.stage} + ${event} left the machine`).toContain(next.stage);
+        frontier.push(next);
+      }
     }
-    return seen;
-  }
-
-  it('every stage is reachable and every event is total', () => {
-    // No event may trap the badge in a state the view cannot render, and every
-    // stage the type declares must be something a reader can get to.
-    expect([...walk(() => {})].sort()).toEqual([...BADGE_STAGES].sort());
-  });
-
-  it('no event ever hides the badge entirely', () => {
-    // v3's contract: there is no dismissed state. Whatever the reader taps,
-    // something (note or pill) is always on screen to tap again.
-    walk((state) => {
-      expect(
-        showsNoteText(state) || state.stage === 'pill',
-        `reached a state with nothing on screen: ${JSON.stringify(state)}`
-      ).toBe(true);
-    });
+    expect([...seen].sort()).toEqual([...BADGE_STAGES].sort());
   });
 });

@@ -1,63 +1,47 @@
 /**
- * The floating note badge — a note you can read WITHOUT opening anything
- * (#288/#290, badge v3; iOS parity with `SongNoteBadge` in SongNoteView.swift).
+ * The song note badge: a quiet mark over the chart that opens the whole note
+ * on a tap.
  *
- * The affordances that hold a song's notes both disappear exactly while you are
- * reading the music. The PDF viewer's toolbar auto-hides after two seconds, so
- * its filled-in note icon — the only sign a note existed — is invisible for the
- * whole time you are playing. The barstock viewer renders its note block inside
- * the scrolling chart, so it scrolls off the moment you are past the first
- * system. Nico's words after the first iOS smoke: "when viewing a PDF, you have
- * no visibility to the note being there."
+ * A song with a setlist note shows a 30 px round mark top left of the chart,
+ * whether the toolbar shows or not. A tap opens a card under it with the note;
+ * the mark stays. The card closes on its Close button, a second tap on the
+ * mark, a press anywhere outside the badge, a song or setlist-item change, a
+ * change to the note's text, or the note editor opening. The note never opens
+ * by itself (ruled 2026-12-18). Every transition lives in `songNoteBadgeLogic`.
  *
- * This is a small chip pinned over the chart that says what the note actually
- * is, then gets out of the way on its own. It opens showing a couple of lines,
- * collapses to a plain icon after `BADGE_AUTO_COLLAPSE_MS`, and offers two
- * controls — a disclosure twiddle toggling clamped/full, and a zip-left
- * shrinking to the pill. Every transition lives in `songNoteBadgeLogic`; this
- * component owns only the clock and the pixels, which is what makes the
- * timer-only-from-untouched rule testable.
+ * READ-ONLY: editing stays in the note panel.
  *
- * READ-ONLY by design: the badge is a reminder, not a second editor. Editing
- * stays where it was (the PDF toolbar's note button, the barstock viewer's
- * inline block), so a control that also resizes itself can never be the thing
- * that opens a text box over the music.
+ * It carries both tiers, the band's note for this setlist item above the
+ * reader's own; on web only the band tier is wired (see the `mine` prop).
  *
- * Since #290 it carries BOTH tiers — the band's note for this setlist item
- * above the reader's own, in the same order the editor stacks them, each block
- * labelled whenever the pair appears together. On web today only the band tier
- * is wired (see the `mine` prop's note), so in practice this is a band-note
- * chip; the machinery is here so the private tier is one prop away if #296 is
- * decided the other way.
- *
- * Styling departs from iOS's fixed orange because web's accent has to work over
- * two very different grounds — white sheet music in the PDF viewer, a dark
- * chart surface in the barstock viewer. `ground` picks the accent tier that
- * clears WCAG AA against each; `songNoteBadgeContrast.test.ts` measures the
- * rendered selection so a future token sweep cannot silently dim this.
+ * The mark and the card take the toolbar pill's ember ink and border colour
+ * (`.viewer-pill-ink`) on the pill's and the menus' white surfaces, so they
+ * read the same over the white PDF page and the studio ground;
+ * `songNoteBadgeContrast.test.ts` measures both.
  */
-import { useEffect, useState } from 'react';
-import { PiArrowLineLeftBold, PiCaretDownBold, PiCaretRightBold, PiNoteFill } from 'react-icons/pi';
+import { useEffect, useRef, useState } from 'react';
+import { PiNoteFill, PiXBold } from 'react-icons/pi';
 import { NoteWarningMark } from './NoteWarningMark';
 import {
-  BADGE_AUTO_COLLAPSE_MS,
+  BADGE_CARD_WIDTH,
+  BADGE_CLOSE_LABEL,
   BADGE_EXPANDED_MAX_HEIGHT,
   INITIAL_BADGE_STATE,
-  badgeClockKey,
   badgeContent,
   badgeIdentity,
-  badgePillLabel,
+  badgeMarkLabel,
   badgeSections,
   badgeSummary,
   badgeTierLabel,
   isBadgeContentEmpty,
-  noteLineLimit,
   reduceBadge,
-  scrollsNoteText,
-  showsNoteText,
-  twiddlePointsDown,
+  showsNoteCard,
   type SongNoteBadgeEvent,
 } from '@/services/songNoteBadgeLogic';
+import { VIEWER_MENU_SURFACE, VIEWER_PILL_SURFACE } from '@/utils/viewerToolbarLogic';
+
+/** The pill's border colour at 1 px; `VIEWER_PILL_BORDER` is the pill's 2 px. */
+const BADGE_BORDER = 'border border-[var(--mf-pill-border)]';
 
 interface SongNoteBadgeProps {
   /**
@@ -69,12 +53,9 @@ interface SongNoteBadgeProps {
    * The reader's own private note.
    *
    * Wired to nothing on web today: #296 phase 1 hid the private ("Mine") tier
-   * from every web render surface (see the comments at PDFViewer.tsx:25 and
-   * BarstockViewer.tsx:44), and surfacing it HERE would resurrect it on a
-   * surface with no editor behind it — read-only text the reader could not
-   * change or clear. The prop exists so wiring it is one line if that decision
-   * is revisited, and so the badge's logic stays honest parity with iOS, where
-   * both tiers are live.
+   * from every web render surface, and surfacing it HERE would resurrect it on
+   * a surface with no editor behind it. The prop exists so wiring it is one
+   * line if that decision is revisited.
    */
   mine?: string | null;
   /** Firestore document identity for the song — see `badgeIdentity`. */
@@ -85,24 +66,15 @@ interface SongNoteBadgeProps {
    */
   gigTargetKey?: string | null;
   /**
-   * True while a note editor is open over this viewer. The badge hides (it
-   * would otherwise sit beside the panel redrawing itself on every autosave)
-   * and its clock stands down until the editor closes.
+   * True while a note editor is open over this viewer. The badge hides and
+   * comes back closed when the editor closes.
    */
   suppressed?: boolean;
   /**
-   * N3: a note on this song is holding text the store refused. The badge is the
-   * surface that matters most for this, because it is the one thing still on
-   * screen while you read the music — and what it is SHOWING is the stored
-   * note, i.e. not what was typed.
+   * N3: a note on this song is holding text the store refused. What the badge
+   * shows is the stored note, i.e. not what was typed.
    */
   warned?: boolean;
-  /**
-   * What the badge sits on. `light` = the PDF viewer's white page, `dark` = the
-   * barstock viewer's chart surface. Picks the accent tier with the contrast,
-   * NOT a theme concern — the PDF page is white in every theme.
-   */
-  ground: 'light' | 'dark';
 }
 
 export function SongNoteBadge({
@@ -112,54 +84,41 @@ export function SongNoteBadge({
   gigTargetKey,
   suppressed = false,
   warned = false,
-  ground,
 }: SongNoteBadgeProps) {
   const content = badgeContent(band, mine);
   const sections = badgeSections(content);
   const identity = badgeIdentity(docId, gigTargetKey, content);
 
   const [state, setState] = useState(INITIAL_BADGE_STATE);
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  // Reset is keyed to identity ALONE: the badge reopens clamped when the song
-  // is reopened or either note's content changes, and NOT merely because the
-  // editor was opened and closed.
-  //
-  // A render-phase adjustment rather than an effect. Both viewers reuse ONE
-  // badge across a setlist page-through, so an effect would paint one frame of
-  // the previous song's badge state over the new song — the same class of stale
-  // frame #309 left behind, and the house pattern here (GigNote's
-  // `renderedTarget`) is this one.
+  // Back to the mark on a new song, setlist item or note text, and when the
+  // note editor opens. A render-phase adjustment rather than an effect: both
+  // viewers reuse ONE badge across a setlist page-through, so an effect would
+  // paint one frame of the previous song's open card over the new song.
   const [renderedIdentity, setRenderedIdentity] = useState(identity);
   if (renderedIdentity !== identity) {
     setRenderedIdentity(identity);
     setState(INITIAL_BADGE_STATE);
+  } else if (suppressed && state.stage !== INITIAL_BADGE_STATE.stage) {
+    setState(INITIAL_BADGE_STATE);
   }
 
-  // The view drives the clock; the reducer decides whether the tick still means
-  // anything. A pending timeout is cleared on the way out where it can be, but
-  // it is allowed to fire and be ignored — `reduceBadge` swallows the tick once
-  // anything has been tapped, which is what makes a stale timer harmless.
-  //
-  // Keyed on clockKey (identity + suppressed), so the three seconds restart
-  // when the badge becomes something the reader can actually see again, rather
-  // than from their last keystroke inside the editor.
-  const clockKey = badgeClockKey(identity, suppressed);
+  const open = showsNoteCard(state);
+
+  // A press anywhere outside the badge closes the card. Capture phase on the
+  // document, so it is seen before anything below can stop it; it neither
+  // stops nor prevents the event, so the viewer still gets the press.
   useEffect(() => {
-    if (suppressed) return;
-    const timer = setTimeout(() => {
-      setState((prev) => reduceBadge(prev, 'autoCollapseElapsed'));
-    }, BADGE_AUTO_COLLAPSE_MS);
-    return () => clearTimeout(timer);
-    // Deliberately NOT keyed on the badge's own state, and deliberately not
-    // guarded by `shouldArmAutoCollapse` here. Depending on state would re-arm
-    // the clock on the very taps that are supposed to disarm it — a reader who
-    // collapses the badge back to clamped would start a fresh three seconds —
-    // and the guard is redundant at this point anyway: the effect only runs on
-    // a clockKey change, and identity's render-phase reset has just put the
-    // state back to `clamped`/untouched. Letting the tick fire and be swallowed
-    // is the design: `reduceBadge` is the one thing that decides whether an
-    // elapsed clock still means anything.
-  }, [clockKey, suppressed]);
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const root = rootRef.current;
+      if (root && e.target instanceof Node && root.contains(e.target)) return;
+      setState((prev) => reduceBadge(prev, 'pressedOutside'));
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [open]);
 
   if (suppressed || isBadgeContentEmpty(content)) return null;
 
@@ -168,17 +127,9 @@ export function SongNoteBadge({
   }
 
   /**
-   * The chrome guard.
-   *
-   * The PDF viewer shows its auto-hiding toolbar on any window-level click or
-   * touch (`handleInteraction`, PDFViewer.tsx), and the barstock viewer's
-   * scroll container has handlers of its own. A twiddle tap that also slid the
-   * toolbar in over the music is exactly the regression the iOS device smoke
-   * caught — iOS needs a callback for it, because a SwiftUI Button does not
-   * consume the container's `simultaneousGesture`. The DOM does give us real
-   * propagation control, so here the guard is simply not letting the tap out:
-   * one wrapper, all three event families, rather than a callback the viewers
-   * would have to remember to pass.
+   * The chrome guard. Both viewers show their auto-hiding toolbar on a
+   * window-level click or touch; a tap on the badge must not slide it in over
+   * the music, so the badge keeps its own taps.
    */
   const stopTap = {
     onClick: (e: React.SyntheticEvent) => e.stopPropagation(),
@@ -186,160 +137,63 @@ export function SongNoteBadge({
     onTouchStart: (e: React.SyntheticEvent) => e.stopPropagation(),
   };
 
-  // Fully transparent fill, stroke only (Nico, after the first iOS device
-  // smoke: a material backing "looked like a solid block sitting over the
-  // music"). The chart stays readable straight through the badge.
-  // The PDF sheet stays literal white inside the Studio viewer. Pin its
-  // badge to Paper's pressed ember: inherited accent-press would become
-  // Studio's light ember and lose contrast against that white sheet.
-  const accent = ground === 'light' ? 'text-[#8A3D1E]' : 'text-accent';
-  const stroke = ground === 'light' ? 'border-[#8A3D1E]/40' : 'border-accent-line';
-
-  const summary = badgeSummary(content, warned);
-  const lineLimit = noteLineLimit(state, sections.length);
-
-  if (!showsNoteText(state)) {
-    return (
-      <div className="print:hidden" data-testid="song-note-badge" data-badge-stage="pill" {...stopTap}>
-        <button
-          type="button"
-          onClick={() => send('toggleTapped')}
-          // 30px is the tap target iOS settled on for these controls; without a
-          // background fill nothing else implies it.
-          className={`relative flex h-[30px] w-[30px] items-center justify-center rounded-full border ${stroke} ${accent} transition-colors`}
-          aria-label={badgePillLabel(content, warned)}
-        >
-          <PiNoteFill className="text-[0.85rem]" />
-          {warned && <NoteWarningMark />}
-        </button>
-      </div>
-    );
-  }
-
   return (
     <div
-      className={`flex max-w-[340px] items-start gap-3 rounded-2xl border px-2 py-1 print:hidden ${stroke} ${accent}`}
+      ref={rootRef}
       data-testid="song-note-badge"
       data-badge-stage={state.stage}
+      className="relative viewer-pill-ink text-ink-strong print:hidden"
       {...stopTap}
     >
-      {/* The twiddle: › closed, ⌄ open. Standard disclosure orientation,
-          derived from the stage so it always agrees with what a tap does. */}
       <button
         type="button"
-        onClick={() => send('toggleTapped')}
-        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center"
-        aria-label={twiddlePointsDown(state) ? 'Show less of the note' : 'Show the whole note'}
+        onClick={() => send('markTapped')}
+        aria-expanded={open}
+        aria-label={badgeMarkLabel(content, warned)}
+        className={`relative flex h-[30px] w-[30px] items-center justify-center rounded-full ${VIEWER_PILL_SURFACE} ${BADGE_BORDER}`}
       >
-        {twiddlePointsDown(state) ? (
-          <PiCaretDownBold className="text-[0.8rem]" />
-        ) : (
-          <PiCaretRightBold className="text-[0.8rem]" />
-        )}
+        <PiNoteFill className="text-[0.85rem]" />
+        {warned && <NoteWarningMark />}
       </button>
 
-      {/* N3, on the open chip: beside the text rather than overlaid on a
-          control, because here there is no single icon to badge and a mark
-          floating over prose would read as punctuation. Top-aligned with the
-          first line, which is where the eye already is. */}
-      {warned && <NoteWarningMark className="mt-2 shrink-0 text-[0.8rem] text-danger" />}
-
-      {scrollsNoteText(state) ? (
-        // Capped, not unbounded: a long note scrolls inside the badge rather
-        // than growing into a panel over the staff. ONE scroll region around
-        // both blocks, not one each, and deliberately NOT inside a button — a
-        // click target wrapping a scroller is how the iOS v2 badge made long
-        // notes unscrollable.
+      {open && (
         <div
-          className="min-w-0 flex-1 overflow-y-auto py-1.5"
-          style={{ maxHeight: BADGE_EXPANDED_MAX_HEIGHT }}
-          aria-label={summary}
+          className={`absolute left-0 rounded-2xl shadow-lg ${VIEWER_MENU_SURFACE} ${BADGE_BORDER}`}
+          style={{ top: 'calc(100% + 8px)', width: BADGE_CARD_WIDTH }}
         >
-          <div className="flex flex-col gap-2.5">
-            {sections.map((section) => (
-              <Block key={section.tier} label={section.showsLabel ? badgeTierLabel(section.tier) : null} text={section.text} lineLimit={null} />
-            ))}
+          {/* One scroll region around every block, and NOT inside a button: a
+              click target wrapping a scroller makes a long note unscrollable. */}
+          <div
+            className="flex items-start gap-2 overflow-y-auto py-2.5 pl-3 pr-10"
+            style={{ maxHeight: BADGE_EXPANDED_MAX_HEIGHT }}
+            aria-label={badgeSummary(content, warned)}
+          >
+            {warned && <NoteWarningMark className="mt-0.5 shrink-0 text-[0.8rem] text-danger" />}
+            <div className="flex min-w-0 flex-col gap-2.5">
+              {sections.map((section) => (
+                <div key={section.tier}>
+                  {section.showsLabel && (
+                    <div className="text-[0.6rem] font-semibold tracking-wider opacity-75">
+                      {badgeTierLabel(section.tier)}
+                    </div>
+                  )}
+                  <p className="whitespace-pre-wrap break-words text-[0.85rem] leading-snug">
+                    {section.text}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      ) : (
-        // Clamped text is tappable as a bigger target for the same toggle the
-        // twiddle performs — one button over both blocks, because the blocks
-        // are not separately actionable (the badge is read-only).
-        <button
-          type="button"
-          onClick={() => send('toggleTapped')}
-          className="min-w-0 flex-1 py-1.5 text-left"
-          aria-label={summary}
-          title="Tap to read the whole note"
-        >
-          <div className="flex flex-col gap-1.5">
-            {sections.map((section) => (
-              <Block key={section.tier} label={section.showsLabel ? badgeTierLabel(section.tier) : null} text={section.text} lineLimit={lineLimit} />
-            ))}
-          </div>
-        </button>
-      )}
-
-      {/* Zip-left: out of the way, down to the pill. Reversible — the pill tap
-          brings the note back (unlike the iOS v2 x, which had no way back
-          inside the same viewing). */}
-      <button
-        type="button"
-        onClick={() => send('zipTapped')}
-        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center"
-        aria-label="Collapse the note to an icon"
-      >
-        <PiArrowLineLeftBold className="text-[0.75rem]" />
-      </button>
-    </div>
-  );
-}
-
-/**
- * One tier's block.
- *
- * The label is drawn here rather than reusing `NoteStack`: that component is
- * styled for a panel's chrome (`text-ink-dim` on a solid surface) and would be
- * invisible over white sheet music, where this badge lives. The label TEXT
- * still comes from `gigNotesLogic` via `badgeTierLabel`, so the two surfaces
- * cannot end up calling the same tier different things.
- */
-function Block({
-  label,
-  text,
-  lineLimit,
-}: {
-  label: string | null;
-  text: string;
-  lineLimit: number | null;
-}) {
-  return (
-    <div>
-      {label && (
-        <div className="text-[0.6rem] font-semibold tracking-wider opacity-75" data-note-tier-label={label}>
-          {label}
+          <button
+            type="button"
+            onClick={() => send('closeTapped')}
+            aria-label={BADGE_CLOSE_LABEL}
+            className="absolute right-1 top-1 flex h-[30px] w-[30px] items-center justify-center rounded-full"
+          >
+            <PiXBold className="text-[0.8rem]" />
+          </button>
         </div>
       )}
-      <p
-        className="whitespace-pre-wrap break-words text-[0.8rem] leading-snug"
-        // Tailwind's line-clamp utilities are static classes; the limit here is
-        // a value from the reducer (2 alone, 1 when both tiers stack), so it
-        // goes on as a style rather than a generated class name that the
-        // production build would purge.
-        style={
-          lineLimit == null
-            ? undefined
-            : {
-                display: '-webkit-box',
-                WebkitBoxOrient: 'vertical',
-                WebkitLineClamp: lineLimit,
-                overflow: 'hidden',
-              }
-        }
-        data-note-line-clamp={lineLimit ?? 'none'}
-      >
-        {text}
-      </p>
     </div>
   );
 }

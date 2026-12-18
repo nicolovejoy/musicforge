@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
 //
-// The note badge inside the two viewers that carry it (#288 v3 web leg).
+// The note badge inside the two viewers that carry it.
 //
 // The reducer's rules are pinned in services/songNoteBadgeLogic.test.ts. What
-// is pinned HERE is the wiring — the part a unit test on the reducer cannot
-// see and a smoke would have to catch: does the badge appear at all in each
-// viewer, does it carry the setlist note from setlist context, is it absent when
+// is pinned HERE is the wiring: does the mark appear in each viewer, does a tap
+// open the setlist note under it and never anything else, is it absent when
 // there is no note or no setlist, does the editor suppress it, and does a tap
 // on it stay out of the viewer's own chrome handlers.
 //
@@ -22,7 +21,6 @@ import { BarstockViewer } from './BarstockViewer';
 import type { PdfMetadata, SetlistNavigation } from '@/types/app';
 import type { MetronomeState } from './Metronome';
 import type { Setlist, SetlistItem } from '@/types/setlist';
-import { BADGE_AUTO_COLLAPSE_MS } from '@/services/songNoteBadgeLogic';
 import { resetGigNoteFailures } from '@/services/gigNoteFailures';
 
 afterEach(() => {
@@ -156,14 +154,13 @@ const NAV: SetlistNavigation = {
   onNextSong: vi.fn(),
 };
 
-/** Put a setlist carrying `notes` on item-1 behind `useSetlist`. */
-function seedBandNote(notes: string | null) {
-  const item = {
-    id: 'item-1',
-    songTitle: 'All of Me',
-    position: 0,
-    notes,
-  } as unknown as SetlistItem;
+/** Put a setlist carrying `notes` on item-1 (and `next` on item-2) behind
+ *  `useSetlist`. */
+function seedBandNote(notes: string | null, next: string | null = null) {
+  const items = [
+    { id: 'item-1', songTitle: 'All of Me', position: 0, notes },
+    { id: 'item-2', songTitle: 'All of Me', position: 1, notes: next },
+  ] as unknown as SetlistItem[];
   setlistState.value = {
     setlist: {
       id: 'sl-1',
@@ -171,14 +168,16 @@ function seedBandNote(notes: string | null) {
       ownerId: 'u1',
       createdAt: new Date(),
       updatedAt: new Date(),
-      items: [item],
+      items,
     } as Setlist,
     loading: false,
   };
 }
 
-function renderPdf(nav: SetlistNavigation | null = NAV) {
-  return render(
+const NAV_2: SetlistNavigation = { ...NAV, itemId: 'item-2', currentIndex: 1 };
+
+function pdfElement(nav: SetlistNavigation | null) {
+  return (
     <PDFViewer
       pdfUrl="https://s3.example.com/chart.pdf"
       metadata={METADATA}
@@ -188,8 +187,8 @@ function renderPdf(nav: SetlistNavigation | null = NAV) {
   );
 }
 
-function renderChart(nav: SetlistNavigation | null = NAV) {
-  return render(
+function chartElement(nav: SetlistNavigation | null) {
+  return (
     <BarstockViewer
       chartContent={CHART}
       songTitle="All of Me"
@@ -205,19 +204,29 @@ function renderChart(nav: SetlistNavigation | null = NAV) {
   );
 }
 
+function renderPdf(nav: SetlistNavigation | null = NAV) {
+  return render(pdfElement(nav));
+}
+
+function renderChart(nav: SetlistNavigation | null = NAV) {
+  return render(chartElement(nav));
+}
+
 const badge = () => screen.queryByTestId('song-note-badge');
+const stage = () => badge()!.getAttribute('data-badge-stage');
+const mark = () => within(badge()!).getByRole('button', { name: /Tap to read it/ });
+const NOTE = 'skip the second chorus';
 
 describe.each([
-  ['PDF viewer', renderPdf] as const,
-  ['barstock viewer', renderChart] as const,
-])('the note badge in the %s', (_name, renderViewer) => {
-  it('shows the setlist note without the reader opening anything', () => {
-    // The whole point: the affordance that holds this note is either behind an
-    // auto-hiding toolbar or scrolled off the top of the chart.
-    seedBandNote('skip the second chorus');
+  ['PDF viewer', renderPdf, pdfElement] as const,
+  ['barstock viewer', renderChart, chartElement] as const,
+])('the note badge in the %s', (_name, renderViewer, viewerElement) => {
+  it('shows the mark and not the note when the song opens', () => {
+    seedBandNote(NOTE);
     renderViewer();
-    expect(badge()).toBeTruthy();
-    expect(screen.getAllByText('skip the second chorus').length).toBeGreaterThan(0);
+    expect(stage()).toBe('mark');
+    expect(within(badge()!).queryByText(NOTE)).toBeNull();
+    expect(mark().getAttribute('aria-expanded')).toBe('false');
   });
 
   it('renders nothing when the song has no note', () => {
@@ -242,88 +251,128 @@ describe.each([
     expect(badge()).toBeNull();
   });
 
-  it('opens clamped, and the twiddle unclamps then re-clamps', () => {
-    seedBandNote('skip the second chorus');
-    renderViewer();
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('clamped');
-
-    fireEvent.click(screen.getByLabelText('Show the whole note'));
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('expanded');
-
-    fireEvent.click(screen.getByLabelText('Show less of the note'));
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('clamped');
-  });
-
-  it('zips to the pill and the pill brings the note back', () => {
-    // The v2 regression this version exists to fix: the collapse must be
-    // reversible in place, without leaving the song.
-    seedBandNote('skip the second chorus');
-    renderViewer();
-
-    fireEvent.click(screen.getByLabelText('Collapse the note to an icon'));
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('pill');
-    // Scoped to the badge: the barstock viewer also renders the same note
-    // inline under its chart header, which is exactly the surface this badge
-    // exists to survive scrolling away from.
-    expect(within(badge()!).queryByText('skip the second chorus')).toBeNull();
-
-    fireEvent.click(screen.getByLabelText(/Tap to read it/));
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('clamped');
-    expect(within(badge()!).getByText('skip the second chorus')).toBeTruthy();
-  });
-
-  it('collapses to the pill on its own after the contract delay', () => {
+  it('the note does not open by itself, however long the song stays up', () => {
     vi.useFakeTimers();
-    seedBandNote('skip the second chorus');
+    seedBandNote(NOTE);
     renderViewer();
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('clamped');
-
     act(() => {
-      vi.advanceTimersByTime(BADGE_AUTO_COLLAPSE_MS + 50);
+      vi.advanceTimersByTime(60_000);
     });
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('pill');
+    expect(stage()).toBe('mark');
   });
 
-  it('MUTATION GUARD — the clock never fires on a badge the reader has touched', () => {
-    // The rule that is invisible in a screenshot, and the one that would ship
-    // broken if the reducer's `hasInteracted` guard were dropped.
-    //
-    // The sequence matters, and the obvious one does not test this: leaving the
-    // badge EXPANDED when the tick lands is caught by the stage check alone, so
-    // that version passes with the latch removed. The discriminating case is a
-    // badge the reader deliberately put BACK to clamped — same stage the clock
-    // fires from, and their choice rather than the clock's. Verified by
-    // deleting the `hasInteracted` half of the guard: this goes red, that one
-    // does not.
-    vi.useFakeTimers();
-    seedBandNote('skip the second chorus');
+  it('a tap on the mark opens the whole note under it, and the mark stays', () => {
+    seedBandNote(NOTE);
     renderViewer();
-
-    fireEvent.click(screen.getByLabelText('Show the whole note'));
-    fireEvent.click(screen.getByLabelText('Show less of the note'));
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('clamped');
-
-    act(() => {
-      vi.advanceTimersByTime(BADGE_AUTO_COLLAPSE_MS * 3);
-    });
-    expect(badge()!.getAttribute('data-badge-stage')).toBe('clamped');
+    fireEvent.click(mark());
+    expect(stage()).toBe('open');
+    expect(within(badge()!).getByText(NOTE)).toBeTruthy();
+    expect(mark().getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('a tap on the badge does not reach the viewer’s own handlers', () => {
-    // The regression the iOS device smoke caught: a twiddle tap that also
-    // summoned the auto-hiding chrome over the music. On web the guard is
-    // stopPropagation rather than a callback, so what is asserted is that the
-    // click never arrives at the window.
-    seedBandNote('skip the second chorus');
+  it('Close, a second tap on the mark, and a press outside each close the note', () => {
+    seedBandNote(NOTE);
+    renderViewer();
+
+    fireEvent.click(mark());
+    fireEvent.click(within(badge()!).getByRole('button', { name: 'Close the note' }));
+    expect(stage()).toBe('mark');
+    expect(within(badge()!).queryByText(NOTE)).toBeNull();
+
+    fireEvent.click(mark());
+    expect(stage()).toBe('open');
+    fireEvent.click(mark());
+    expect(stage()).toBe('mark');
+
+    fireEvent.click(mark());
+    expect(stage()).toBe('open');
+    fireEvent.pointerDown(document.body);
+    expect(stage()).toBe('mark');
+  });
+
+  it('a press inside the open note does not close it', () => {
+    seedBandNote(NOTE);
+    renderViewer();
+    fireEvent.click(mark());
+    fireEvent.pointerDown(within(badge()!).getByText(NOTE));
+    expect(stage()).toBe('open');
+  });
+
+  it('a long note scrolls inside the card', () => {
+    const long = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join('\n');
+    seedBandNote(long);
+    renderViewer();
+    fireEvent.click(mark());
+    const scroller = badge()!.querySelector<HTMLElement>('.overflow-y-auto');
+    expect(scroller).toBeTruthy();
+    expect(scroller!.style.maxHeight).toBe('220px');
+    expect(scroller!.textContent).toContain('line 40');
+  });
+
+  it('a changed note closes the card and does not reopen it', () => {
+    seedBandNote(NOTE);
+    const { rerender } = renderViewer();
+    fireEvent.click(mark());
+    expect(stage()).toBe('open');
+
+    seedBandNote('take it out after the head');
+    rerender(viewerElement(NAV));
+    expect(stage()).toBe('mark');
+    expect(within(badge()!).queryByText('take it out after the head')).toBeNull();
+  });
+
+  it("paging to another setlist song shows that song's mark, closed", () => {
+    seedBandNote(NOTE, 'take it out after the head');
+    const { rerender } = renderViewer();
+    fireEvent.click(mark());
+    expect(stage()).toBe('open');
+
+    rerender(viewerElement(NAV_2));
+    expect(stage()).toBe('mark');
+    expect(within(badge()!).queryByText(NOTE)).toBeNull();
+  });
+
+  it('a tap on the mark or in the card does not reach the window', () => {
+    // Both viewers show their auto-hiding toolbar on a window-level tap; a tap
+    // on the badge must not slide it in over the music.
+    seedBandNote(NOTE);
     renderViewer();
     const seen = vi.fn();
     window.addEventListener('click', seen);
     try {
-      fireEvent.click(screen.getByLabelText('Show the whole note'));
+      fireEvent.click(mark());
+      fireEvent.click(within(badge()!).getByText(NOTE));
       expect(seen).not.toHaveBeenCalled();
     } finally {
       window.removeEventListener('click', seen);
     }
+  });
+
+  it('a press outside still reaches the viewer', () => {
+    seedBandNote(NOTE);
+    renderViewer();
+    fireEvent.click(mark());
+    const seen = vi.fn();
+    window.addEventListener('pointerdown', seen);
+    try {
+      fireEvent.pointerDown(document.body);
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('pointerdown', seen);
+    }
+  });
+
+  it('after the note panel closes the mark is back, closed', () => {
+    seedBandNote(NOTE);
+    renderViewer();
+    fireEvent.click(mark());
+    expect(stage()).toBe('open');
+
+    fireEvent.click(screen.getByLabelText('More options'));
+    fireEvent.click(screen.getByLabelText('Notes about this song'));
+    expect(badge()).toBeNull();
+    fireEvent.click(screen.getByLabelText('Close the note panel'));
+    expect(stage()).toBe('mark');
   });
 
   it('never prints — the badge is screen chrome, not part of the chart', () => {
@@ -336,7 +385,7 @@ describe.each([
 describe('the note badge and the note editor', () => {
   it('PDF viewer: the badge stands down while the note panel is open', () => {
     // It would otherwise sit beside the panel redrawing itself on every
-    // autosave, and its clock would restart from the reader's last keystroke.
+    // autosave.
     seedBandNote('skip the second chorus');
     renderPdf();
     expect(badge()).toBeTruthy();

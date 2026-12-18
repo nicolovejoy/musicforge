@@ -1220,24 +1220,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
           read but not drawn (no title in the chrome, ruled 2026-12-08 round 2). */}
       {metadata && <h1 className="sr-only">{metadata.songTitle}</h1>}
 
-      {/* Song note badge (#288/#290). The toolbar above auto-hides after two
-          seconds, so its filled-in note icon — the only sign a note existed —
-          was invisible for the entire time you are reading the music. This
-          says what the note actually IS, then collapses to a quiet icon on its
-          own. Read-only: editing stays on the toolbar button.
-
-          Top-LEFT (VIEWER_NOTE_BADGE_PLACE, BarStock's place for it too),
-          chosen when the toolbar sat top-right at 4.5rem so the
-          two could not collide. Since the pill moved up to 24px (2026-12-08,
-          round 2) they DO collide at phone width while the badge is expanded:
-          at 390px the expanded badge (16 to 356 by 16 to 88) lies under the
-          pill (48 to 304 by 24 to 92) and the Close button. Awaits a ruling;
-          the badge is not moved yet. Below the toolbar's z-[70]
-          so an open note panel or menu covers it rather than the reverse, and
-          it sits outside the toolbar's opacity wrapper because being visible
-          while the chrome is hidden is the entire point.
-
-          `ground="light"` — a PDF page is white sheet music in every theme. */}
+      {/* Song note badge: a quiet mark, always there while the song has a
+          setlist note; a tap opens the whole note in a card under it. Read-only.
+          Top left at VIEWER_NOTE_BADGE_PLACE, as in BarStock. One layer under
+          the toolbar (z-[60] under z-[70]), so an open menu or note panel
+          covers it, and while the toolbar shows on a phone the pill covers the
+          card's top right corner. Under 390 px the mark slips under the pill
+          while the toolbar shows; awaits a ruling. */}
       {metadata && (
         <div
           className="absolute z-[60] print:hidden"
@@ -1255,10 +1244,6 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
             // beside it redrawing itself on every autosave.
             suppressed={showNotePanel}
             warned={noteWarning}
-            ground="light"
-            // The badge stops its own taps from reaching the window-level
-            // interaction listeners above — see its `stopTap` comment — so a
-            // twiddle tap does not slide the toolbar in over the music.
           />
         </div>
       )}

@@ -1200,13 +1200,14 @@ export function BarstockViewer({
         <SetlistNotePanel note={setlistNote} songTitle={songTitle} />
       </ViewerToolbar>
 
-      {/* Song note badge (#288/#290): says what the setlist note is, then
-          collapses to a quiet icon on its own. Read-only. Top left, where the
-          PDF viewer has it. On a phone the open badge (up to 340px) reaches
-          under the pill and Close, and it stops and keeps every tap it gets,
-          so it sits one layer under the toolbar (z-20 under z-30, as the PDF
-          viewer's z-[60] under z-[70]): there the toolbar takes the tap. A
-          hidden toolbar is pointer-events-none, so the badge then takes it. */}
+      {/* Song note badge: a quiet mark, always there while the song has a
+          setlist note; a tap opens the whole note in a card under it. Read-only.
+          Top left at VIEWER_NOTE_BADGE_PLACE, as in the PDF viewer. One layer
+          under the toolbar (z-20 under z-30, as the PDF viewer's z-[60] under
+          z-[70]), so while the toolbar shows on a phone the pill covers the
+          card's top right corner and takes the tap there; a hidden toolbar is
+          pointer-events-none. Under 390 px the mark slips under the pill while
+          the toolbar shows; awaits a ruling. */}
       <div
         data-testid="barstock-note-badge"
         className="absolute z-20 print:hidden"
@@ -1224,8 +1225,6 @@ export function BarstockViewer({
           // beside it redrawing itself on every autosave (#742).
           suppressed={setlistNote.open}
           warned={setlistNote.warning}
-          // `ground="dark"` — the chart renders on bg-deep.
-          ground="dark"
         />
       </div>
 
