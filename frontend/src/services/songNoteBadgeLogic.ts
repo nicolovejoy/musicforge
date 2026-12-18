@@ -10,7 +10,7 @@
  * The badge is READ-ONLY. Editing stays in the note panel.
  */
 
-import { NOTE_TIER_ORDER, NOTE_TIER_LABELS, type NoteTier } from './gigNotesLogic';
+import { NOTE_TIER_ORDER, type NoteTier } from './gigNotesLogic';
 
 // MARK: - Constants
 
@@ -134,8 +134,9 @@ export function showsNoteCard(state: SongNoteBadgeState): boolean {
 // MARK: - Identity
 
 /**
- * A unit separator: a note is free text that could otherwise be crafted to collide with a doc ID, so naive concatenation
- * would make ("a", "bc") and ("ab", "c") the same badge.
+ * A unit separator: a note is free text that could otherwise be crafted to
+ * collide with a doc ID, so naive concatenation would make ("a", "bc") and
+ * ("ab", "c") the same badge.
  */
 const UNIT_SEPARATOR = '';
 
@@ -189,9 +190,8 @@ export function badgeMarkLabel(content: SongNoteBadgeContent, warned = false): s
   return warned ? `Not saved. ${base}` : base;
 }
 
-/** The label drawn on a block, uppercased. Text comes from `gigNotesLogic` so
- *  the badge and the editor cannot end up calling the same tier different
- *  things. */
+/** The label drawn on a block: the spoken phrase, uppercased ("SETLIST NOTE",
+ *  "MY NOTE"), so the card reads as it is announced. */
 export function badgeTierLabel(tier: NoteTier): string {
-  return NOTE_TIER_LABELS[tier].toUpperCase();
+  return badgeTierPhrase(tier).toUpperCase();
 }

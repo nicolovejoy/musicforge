@@ -166,6 +166,8 @@ export function SongNoteBadge({
           <div
             className="flex items-start gap-2 overflow-y-auto py-2.5 pl-3 pr-10"
             style={{ maxHeight: BADGE_EXPANDED_MAX_HEIGHT }}
+            role="group"
+            tabIndex={0}
             aria-label={badgeSummary(content, warned)}
           >
             {warned && <NoteWarningMark className="mt-0.5 shrink-0 text-[0.8rem] text-danger" />}

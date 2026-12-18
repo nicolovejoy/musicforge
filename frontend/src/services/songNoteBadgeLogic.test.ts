@@ -15,6 +15,7 @@ import {
   badgeMarkLabel,
   badgeSections,
   badgeSummary,
+  badgeTierLabel,
   isBadgeContentEmpty,
   reduceBadge,
   showsNoteCard,
@@ -179,6 +180,11 @@ describe('spoken forms', () => {
     // that changes what the reader should do next.
     expect(badgeSummary(badgeContent(null, 'capo 3'), true)).toBe('Not saved. My note: capo 3');
     expect(badgeMarkLabel(badgeContent(null, 'capo 3'), true)).toMatch(/^Not saved\./);
+  });
+
+  it('the card names each tier in full, uppercased', () => {
+    expect(badgeTierLabel('band')).toBe('SETLIST NOTE');
+    expect(badgeTierLabel('mine')).toBe('MY NOTE');
   });
 
   it('the mark says how many notes are behind it', () => {

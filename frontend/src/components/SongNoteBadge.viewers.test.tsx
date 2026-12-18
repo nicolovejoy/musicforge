@@ -307,6 +307,11 @@ describe.each([
     expect(scroller).toBeTruthy();
     expect(scroller!.style.maxHeight).toBe('220px');
     expect(scroller!.textContent).toContain('line 40');
+    // Reachable by keyboard, so a long note can be scrolled without a pointer,
+    // and named so a screen reader announces it.
+    expect(scroller!.getAttribute('tabindex')).toBe('0');
+    expect(scroller!.getAttribute('role')).toBe('group');
+    expect(scroller!.getAttribute('aria-label')).toMatch(/^Setlist note: line 1/);
   });
 
   it('a changed note closes the card and does not reopen it', () => {
