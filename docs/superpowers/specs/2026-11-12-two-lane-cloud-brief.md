@@ -4,7 +4,7 @@ One cloud session acts as controller and runs two lanes as subagents. Nico is no
 
 Paths below were checked on main at `de8e9064`. Line numbers taken from `docs/superpowers/specs/2026-11-10-retire-fly-design.md` were read at `768501c0` and have moved: grep before relying on any of them.
 
-Meanwhile, on the laptop, retire-Fly lane 2 (Web) is being built from `docs/superpowers/plans/2026-11-12-retire-fly-lane-2-web.md`. It owns `frontend/`. Neither lane here touches `frontend/`.
+Meanwhile, on the laptop, retire-Fly lane 2 (Web) is being built from its plan (listed in `docs/archive.md`). It owns `frontend/`. Neither lane here touches `frontend/`.
 
 ## Background both lanes need
 

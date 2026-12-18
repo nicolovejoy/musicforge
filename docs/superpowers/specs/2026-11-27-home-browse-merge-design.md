@@ -55,7 +55,7 @@ Each phase is its own PR, green on `npm test`, `npm run lint`, `tsc -b` and the 
 
 ### Phase 5: Home's layout (added 11-28)
 
-Ruled by Nico 2026-11-28: the box and Spin over a narrower two-column catalog on wide, recents as a grid, bands as one line, Upload a PDF in the menu bar. Spec `docs/superpowers/specs/2026-11-28-home-layout-and-lyrics-search-design.md`, plan `docs/superpowers/plans/2026-11-28-home-layout.md`. Search by lyrics is its own PR after it (`docs/superpowers/plans/2026-11-28-lyrics-search.md`).
+Ruled by Nico 2026-11-28: the box and Spin over a narrower two-column catalog on wide, recents as a grid, bands as one line, Upload a PDF in the menu bar. Spec `docs/superpowers/specs/2026-11-28-home-layout-and-lyrics-search-design.md`; its plan is listed in `docs/archive.md`. Search by lyrics is its own PR after it (`docs/superpowers/plans/2026-11-28-lyrics-search.md`).
 
 ### Phase 6: words and docs (was Phase 5)
 

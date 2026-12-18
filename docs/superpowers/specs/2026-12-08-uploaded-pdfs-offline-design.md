@@ -1,7 +1,7 @@
 # Uploaded PDFs offline: the Drive listing and a setlist's PDFs kept on the device
 
 Status: ruled 2026-12-08 (its seventeen calls, call 13 amended); plan
-`docs/superpowers/plans/2026-12-08-uploaded-pdfs-offline.md`. Platform: **Web**. No Backend work.
+listed in `docs/archive.md`. Platform: **Web**. No Backend work.
 Issue: https://github.com/nicolovejoy/musicforge/issues/89 (ruled 2026-12-07:
 build it before the first product email). Builds on the "Offline" section of
 `2026-11-30-chart-import-design.md`, which this spec replaces where they differ.
