@@ -47,6 +47,14 @@ async function expectNoNoteInMenu(page: Page) {
   await page.keyboard.press('Escape');
   await expect(more(page)).toHaveAttribute('aria-expanded', 'false');
 }
+/** The mark opens the card: the note never opens by itself (ruled 2026-12-18). */
+async function openBadgeCard(page: Page) {
+  const badge = page.getByTestId('song-note-badge');
+  await expect(badge).toHaveAttribute('data-badge-stage', 'mark');
+  await badge.getByRole('button', { name: /Tap to read (it|them)/ }).click();
+  await expect(badge).toHaveAttribute('data-badge-stage', 'open');
+  return badge;
+}
 const noteControls = (page: Page) => page.getByRole('button', { name: /note about this song/i });
 
 /** The viewer's title: no title in the chrome; the viewer's one level-1
@@ -87,9 +95,10 @@ test('owner: ⋯ → Setlist note, type, close, reopen — the text is there, on
   // check; the badge comes back with the text once the panel closes.
   await panel(page).getByRole('button', { name: 'Close the note panel' }).click();
   await expect(panel(page)).toHaveCount(0);
-  const badge = page.getByTestId('song-note-badge');
-  await expect(badge).toBeVisible();
-  await expect(badge).toContainText('smoke 742');
+  // The badge is back as its mark, closed; a tap on it opens the card with the text.
+  await expect(page.getByTestId('song-note-badge')).toBeVisible();
+  await expect(page.getByTestId('song-note-badge')).not.toContainText('smoke 742');
+  await expect(await openBadgeCard(page)).toContainText('smoke 742');
 
   // Reopen: the stored text is there, with the icon now saying a note exists.
   await openNoteFromMenu(page, /^Notes about this song/);
@@ -105,7 +114,7 @@ test('owner: ⋯ → Setlist note, type, close, reopen — the text is there, on
   await page.keyboard.press('Escape');
   await changeSong(page, 'Previous song');
   await expect(viewerTitle(page)).toHaveText(EVERY_MORNING_TITLE);
-  await expect(page.getByTestId('song-note-badge')).toContainText('smoke 742');
+  await expect(await openBadgeCard(page)).toContainText('smoke 742');
 });
 
 test('owner: Escape closes the panel and the chart stays; a tap on the page closes it too', async ({ page }) => {
@@ -123,7 +132,8 @@ test('owner: Escape closes the panel and the chart stays; a tap on the page clos
 
 test('reader with a note: the control shows a read-only panel; reader with no note: no control', async ({ page }) => {
   await openBarstockRow(page, SHARED);
-  await expect(page.getByTestId('song-note-badge')).toContainText(NOTE_FROM_OWNER);
+  await expect(page.getByTestId('song-note-badge')).not.toContainText(NOTE_FROM_OWNER);
+  await expect(await openBadgeCard(page)).toContainText(NOTE_FROM_OWNER);
   await openNoteFromMenu(page, /^Notes about this song/);
   await expect(panel(page).getByText(NOTE_FROM_OWNER)).toBeVisible();
   await expect(panel(page).getByRole('button', { name: /setlist note for this song/ })).toHaveCount(0);
@@ -165,37 +175,50 @@ test('phone (390×844): the panel is a bottom sheet inside the viewport, and the
   await expect(panel(page)).toBeVisible();
 });
 
-// On a phone the open note badge (top left, up to 340 px wide) reaches under
-// the pill and Close. The badge sits under the toolbar's layer, so a tap there
-// lands on the toolbar, not on the badge (which stops the tap and toggles
-// itself). With the toolbar hidden the badge is still on top and tappable.
-test('phone (390×844): where the open note badge meets the toolbar, the toolbar takes the tap', async ({ page }) => {
+// The note never opens by itself: the mark is there on arrival and is still
+// the mark after the toolbar has come and gone (it used to open, then shrink
+// to an icon after 3 s).
+test('phone (390×844): the note is closed on arrival and still closed 4 s later', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openBarstockRow(page, SHARED);
   const badge = page.getByTestId('song-note-badge');
-  await expect(badge).toContainText(NOTE_FROM_OWNER);
+  await expect(badge).toHaveAttribute('data-badge-stage', 'mark');
+  await expect(page.getByText(NOTE_FROM_OWNER)).toHaveCount(0);
+  await page.waitForTimeout(4000);
+  await expect(badge).toHaveAttribute('data-badge-stage', 'mark');
+  await expect(page.getByText(NOTE_FROM_OWNER)).toHaveCount(0);
+});
+
+// On a phone the open card (top left, 300 px wide) reaches under the pill. The
+// card sits under the toolbar's layer, so a tap there lands on the toolbar, not
+// on the card (which stops the tap and would swallow it). With the toolbar
+// hidden the card is still open and on top.
+test('phone (390×844): where the open card meets the toolbar, the toolbar takes the tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openBarstockRow(page, SHARED);
+  const badge = await openBadgeCard(page);
   const toolbar = page.locator('[data-viewer-toolbar]');
   const hits = await page.evaluate(() => {
     type R = { left: number; right: number; top: number; bottom: number };
-    const box = (sel: string): R => {
-      const r = document.querySelector(sel)!.getBoundingClientRect();
+    const rectOf = (el: Element): R => {
+      const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     };
     const meet = (a: R, b: R): R | null => {
       const o = { left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) };
       return o.left < o.right && o.top < o.bottom ? o : null;
     };
-    const badgeBox = box('[data-testid="song-note-badge"]');
-    const closeBox = box('[data-viewer-close]');
-    const chipBox = box('[data-testid="barstock-toolbar-pill"] [aria-label="Chart Options"]');
-    const atClose = meet(badgeBox, closeBox);
+    const cardEl = document.querySelector('[data-testid="song-note-badge"] [role="group"]')!.parentElement!;
+    const cardBox = rectOf(cardEl);
+    const pillBox = rectOf(document.querySelector('[data-testid="barstock-toolbar-pill"]')!);
+    const chipBox = rectOf(document.querySelector('[data-testid="barstock-toolbar-pill"] [aria-label="Chart Options"]')!);
+    const atPill = meet(cardBox, pillBox);
     // The key chip's upper half only.
-    const atChip = meet(badgeBox, { ...chipBox, bottom: (chipBox.top + chipBox.bottom) / 2 });
+    const atChip = meet(cardBox, { ...chipBox, bottom: (chipBox.top + chipBox.bottom) / 2 });
     const hit = (o: R | null) => {
       if (!o) return null;
       const el = document.elementFromPoint((o.left + o.right) / 2, (o.top + o.bottom) / 2);
       return {
-        inClose: !!el?.closest('[data-viewer-close]'),
         inPill: !!el?.closest('[data-testid="barstock-toolbar-pill"]'),
         inBadge: !!el?.closest('[data-testid="song-note-badge"]'),
       };
@@ -203,26 +226,25 @@ test('phone (390×844): where the open note badge meets the toolbar, the toolbar
     return {
       toolbarShowing: document.querySelector('[data-viewer-toolbar]')!.classList.contains('opacity-100'),
       badgeStage: document.querySelector('[data-testid="song-note-badge"]')!.getAttribute('data-badge-stage'),
-      badgeBox, closeBox, chipBox,
-      atClose: hit(atClose),
+      cardBox, pillBox, chipBox,
+      atPill: hit(atPill),
       atChip: hit(atChip),
+      pillPoint: atPill && { x: (atPill.left + atPill.right) / 2, y: (atPill.top + atPill.bottom) / 2 },
     };
   });
   const why = JSON.stringify(hits);
-  // Both shown at the moment of measuring: the note text and the toolbar.
+  // Both shown at the moment of measuring: the open card and the toolbar.
   expect(hits.toolbarShowing, why).toBe(true);
-  expect(hits.badgeStage, why).not.toBe('pill');
-  expect(hits.atClose, why).toEqual({ inClose: true, inPill: false, inBadge: false });
-  expect(hits.atChip, why).toEqual({ inClose: false, inPill: true, inBadge: false });
+  expect(hits.badgeStage, why).toBe('open');
+  // The card does reach the pill (else this proves nothing), and there the pill wins.
+  expect(hits.atPill, why).toEqual({ inPill: true, inBadge: false });
+  expect(hits.atChip, why).toEqual({ inPill: true, inBadge: false });
 
-  // The toolbar hides on its own; the badge (now its icon) is on top and takes a tap.
+  // The toolbar hides on its own; the card is still open, on top, and takes a tap there.
   await expect(toolbar).toHaveClass(/opacity-0/, { timeout: 5000 });
-  await expect(badge).toHaveAttribute('data-badge-stage', 'pill', { timeout: 5000 });
-  const atBadge = await badge.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[data-testid="song-note-badge"]');
-  });
-  expect(atBadge).toBe(true);
+  await expect(badge).toHaveAttribute('data-badge-stage', 'open');
+  const atCard = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid="song-note-badge"]'), hits.pillPoint!);
+  expect(atCard).toBe(true);
 });
 
 // Ruling 4: the panel floats over the chart on the shared translucent wash;
