@@ -197,6 +197,17 @@ for (const viewer of VIEWERS) {
     await expect(page.getByText(NOTE)).toHaveCount(0);
   });
 
+  test(`${viewer}: Escape closes the open card and nothing else, and focus is back on the mark; a second Escape closes the viewer`, async ({ page }) => {
+    await openRow(page, viewer, 820, 1180);
+    await openCard(page);
+    await page.keyboard.press('Escape');
+    await expect(badge(page)).toHaveAttribute('data-badge-stage', 'mark');
+    await expect(mark(page)).toBeFocused();
+    await expect(heading(page, viewer)).toHaveText(EVERY_MORNING_TITLE);
+    await page.keyboard.press('Escape');
+    await expect(heading(page, viewer)).toHaveCount(0);
+  });
+
   test(`${viewer}: with the card open and the toolbar showing, a press on a toolbar button closes the card`, async ({ page }) => {
     await openRow(page, viewer, 820, 1180);
     await openCardWithToolbarShowing(page);

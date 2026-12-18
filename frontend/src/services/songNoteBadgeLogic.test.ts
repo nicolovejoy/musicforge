@@ -58,6 +58,14 @@ describe('the mark and the card', () => {
     }
   });
 
+  it('Escape, Close and a press outside each close an open card', () => {
+    const open = reduceBadge(INITIAL_BADGE_STATE, 'markTapped');
+    expect(open.stage).toBe('open');
+    for (const event of ['escapePressed', 'closeTapped', 'pressedOutside'] as const) {
+      expect(reduceBadge(open, event).stage).toBe('mark');
+    }
+  });
+
   it('the Close button is named', () => {
     expect(BADGE_CLOSE_LABEL).toBe('Close the note');
   });

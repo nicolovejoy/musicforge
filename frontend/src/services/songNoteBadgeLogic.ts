@@ -2,8 +2,8 @@
  * The viewer's note badge, as a state machine.
  *
  * A song with a note shows a quiet mark over the chart. A tap on the mark
- * opens a card under it with the whole note; the card closes on its Close
- * button, a second tap on the mark, or a press anywhere else. The note never
+ * opens a card with the whole note; the card closes on its Close button,
+ * Escape, a second tap on the mark, or a press anywhere else. The note never
  * opens by itself: not on load, not on a song change, not when its text
  * changes (ruled 2026-12-18).
  *
@@ -110,12 +110,13 @@ export type SongNoteBadgeStage = 'mark' | 'open';
 export const BADGE_STAGES: readonly SongNoteBadgeStage[] = ['mark', 'open'];
 
 /** Everything the badge can be told. */
-export type SongNoteBadgeEvent = 'markTapped' | 'closeTapped' | 'pressedOutside';
+export type SongNoteBadgeEvent = 'markTapped' | 'closeTapped' | 'pressedOutside' | 'escapePressed';
 
 export const BADGE_EVENTS: readonly SongNoteBadgeEvent[] = [
   'markTapped',
   'closeTapped',
   'pressedOutside',
+  'escapePressed',
 ];
 
 export interface SongNoteBadgeState {
@@ -127,7 +128,7 @@ export const INITIAL_BADGE_STATE: SongNoteBadgeState = { stage: 'mark' };
 
 // MARK: - Transitions
 
-/** The mark toggles the card; Close and a press outside close it. */
+/** The mark toggles the card; Close, Escape and a press outside close it. */
 export function reduceBadge(
   state: SongNoteBadgeState,
   event: SongNoteBadgeEvent

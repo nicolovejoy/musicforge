@@ -5,10 +5,12 @@
  * A song with a setlist note shows a 30 px round mark top left of the chart,
  * whether the toolbar shows or not. A tap opens a card with the note, 8 px
  * below the toolbar pill's bottom line at every width so the toolbar never
- * covers it (`BADGE_CARD_TOP_CLASS`); the mark stays. The card closes on its Close button, a second tap on the
- * mark, a press anywhere outside the badge, a song or setlist-item change, a
- * change to the note's text, or the note editor opening. The note never opens
- * by itself (ruled 2026-12-18). Every transition lives in `songNoteBadgeLogic`.
+ * covers it (`BADGE_CARD_TOP_CLASS`); the mark stays. The card closes on its
+ * Close button, on Escape (which then closes nothing else, and returns focus
+ * to the mark), a second tap on the mark, a press anywhere outside the badge,
+ * a song or setlist-item change, a change to the note's text, or the note
+ * editor opening. The note never opens by itself (ruled 2026-12-18). Every
+ * transition lives in `songNoteBadgeLogic`.
  *
  * READ-ONLY: editing stays in the note panel.
  *
@@ -93,6 +95,7 @@ export function SongNoteBadge({
 
   const [state, setState] = useState(INITIAL_BADGE_STATE);
   const rootRef = useRef<HTMLDivElement>(null);
+  const markRef = useRef<HTMLButtonElement>(null);
 
   // Back to the mark on a new song, setlist item or note text, and when the
   // note editor opens. A render-phase adjustment rather than an effect: both
@@ -122,6 +125,23 @@ export function SongNoteBadge({
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, [open]);
 
+  // Escape with the card open closes the card and nothing else: the viewers
+  // close themselves on Escape from a window listener, so this one sits in the
+  // capture phase on the document and stops the press there. Focus goes back
+  // to the mark, where the reader's keyboard was before the card opened.
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setState((prev) => reduceBadge(prev, 'escapePressed'));
+      markRef.current?.focus();
+    };
+    document.addEventListener('keydown', onEscape, true);
+    return () => document.removeEventListener('keydown', onEscape, true);
+  }, [open]);
+
   if (suppressed || isBadgeContentEmpty(content)) return null;
 
   function send(event: SongNoteBadgeEvent) {
@@ -131,11 +151,13 @@ export function SongNoteBadge({
   /**
    * The chrome guard. Both viewers show their auto-hiding toolbar on a
    * window-level click or touch; a tap on the badge must not slide it in over
-   * the music, so the badge keeps its own taps.
+   * the music, so the badge keeps its own clicks and touches. A pointerdown is
+   * left to bubble: the viewers' open menus (⋯, Share) close on a press outside
+   * themselves from a document listener, and a press on the mark is one (one
+   * floating surface at a time).
    */
   const stopTap = {
     onClick: (e: React.SyntheticEvent) => e.stopPropagation(),
-    onPointerDown: (e: React.SyntheticEvent) => e.stopPropagation(),
     onTouchStart: (e: React.SyntheticEvent) => e.stopPropagation(),
   };
 
@@ -148,6 +170,7 @@ export function SongNoteBadge({
       {...stopTap}
     >
       <button
+        ref={markRef}
         type="button"
         onClick={() => send('markTapped')}
         aria-expanded={open}
@@ -191,7 +214,10 @@ export function SongNoteBadge({
           </div>
           <button
             type="button"
-            onClick={() => send('closeTapped')}
+            onClick={() => {
+              send('closeTapped');
+              markRef.current?.focus();
+            }}
             aria-label={BADGE_CLOSE_LABEL}
             className="absolute right-1 top-1 flex h-[30px] w-[30px] items-center justify-center rounded-full"
           >

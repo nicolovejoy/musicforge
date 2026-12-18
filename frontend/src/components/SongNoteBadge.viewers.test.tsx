@@ -367,6 +367,36 @@ describe.each([
     }
   });
 
+  it('a press on the mark closes an open ⋯ menu, and the tap does that one thing', () => {
+    // One floating surface at a time: the mark's pointerdown is not stopped, so
+    // the viewer's own press-outside listener closes the menu. That listener
+    // also swallows the tap's click (one action per tap, #676), so the card
+    // stays closed; the next tap opens it.
+    seedBandNote(NOTE);
+    renderViewer();
+    const more = screen.getByLabelText('More options');
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.pointerDown(mark());
+    fireEvent.click(mark());
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(stage()).toBe('mark');
+
+    fireEvent.pointerDown(mark());
+    fireEvent.click(mark());
+    expect(stage()).toBe('open');
+  });
+
+  it('Close returns focus to the mark', () => {
+    seedBandNote(NOTE);
+    renderViewer();
+    fireEvent.click(mark());
+    fireEvent.click(within(badge()!).getByRole('button', { name: 'Close the note' }));
+    expect(stage()).toBe('mark');
+    expect(document.activeElement).toBe(mark());
+  });
+
   it('after the note panel closes the mark is back, closed', () => {
     seedBandNote(NOTE);
     renderViewer();
@@ -384,6 +414,50 @@ describe.each([
     seedBandNote('skip the second chorus');
     renderViewer();
     expect(badge()!.className).toContain('print:hidden');
+  });
+});
+
+// Escape: the viewers close themselves on it from a window listener; with the
+// card open the card takes it first and nothing else happens.
+describe.each([
+  ['PDF viewer', (onClose: () => void) => <PDFViewer pdfUrl="https://s3.example.com/chart.pdf" metadata={METADATA} setlistNav={NAV} onClose={onClose} />] as const,
+  ['barstock viewer', (onClose: () => void) => (
+    <BarstockViewer
+      chartContent={CHART}
+      songTitle="All of Me"
+      songID="song-1"
+      defaultKey="C"
+      tempoBpm={null}
+      tempoStyle={null}
+      timeSignature={null}
+      composer={null}
+      setlistNav={NAV}
+      onClose={onClose}
+    />
+  )] as const,
+])('Escape and the open note in the %s', (_name, element) => {
+  it('closes the card and leaves the viewer open; a second Escape closes the viewer', () => {
+    seedBandNote(NOTE);
+    const onClose = vi.fn();
+    render(element(onClose));
+    fireEvent.click(mark());
+    expect(stage()).toBe('open');
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(stage()).toBe('mark');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(mark());
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('with the card closed, Escape is the viewer\'s as before', () => {
+    seedBandNote(NOTE);
+    const onClose = vi.fn();
+    render(element(onClose));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 
