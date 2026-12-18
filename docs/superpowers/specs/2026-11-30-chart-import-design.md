@@ -2,7 +2,7 @@
 
 Ruled 2026-11-30 (Nico): all eight questions in the last section, as
 recommended. Platform: **Web** throughout; no Backend work in Phases 1 to 4.
-Phase 1's build plan: `docs/superpowers/plans/2026-11-30-chart-import-phase-1.md`.
+Phase 1's build plan: listed in `docs/archive.md`.
 
 ## Why now
 

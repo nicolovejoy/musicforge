@@ -1,6 +1,6 @@
 # Home's layout, and search by lyrics (#1019)
 
-**Web.** Ruled by Nico 2026-11-28 on the mock at https://claude.ai/artifact/2BvaN1Eng1uS8rkxBydBkS ("looks great"; its widths are indicative, not binding). Two PRs: the layout (A to G, plan `docs/superpowers/plans/2026-11-28-home-layout.md`) and search by lyrics (H, plan `docs/superpowers/plans/2026-11-28-lyrics-search.md`). The layout does not wait on the lyrics.
+**Web.** Ruled by Nico 2026-11-28 on the mock at https://claude.ai/artifact/2BvaN1Eng1uS8rkxBydBkS ("looks great"; its widths are indicative, not binding). Two PRs: the layout (A to G, plan listed in `docs/archive.md`) and search by lyrics (H, plan `docs/superpowers/plans/2026-11-28-lyrics-search.md`). The layout does not wait on the lyrics.
 
 ## Where this sits in the merge
 

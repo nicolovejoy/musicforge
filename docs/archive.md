@@ -324,6 +324,35 @@ The rule of this pass: a record goes once its work is done, CLAUDE.md "Active wo
 
 - `docs/superpowers/specs/2026-10-28-resync-and-roadmap-review.md` — the record of the 2026-10-28 deep resync and the long-term roadmap review (shipped-but-open issues, duplicate pairs, the two directions: a public-domain-only catalog and LilyPond compiled in the browser) — done: the eleven issues in its paste block are closed, its docs edits landed, the first direction is in `docs/roadmap.md` (#833) and the second is live as render on device (#834); deleted 2026-11-20, `git show b3d9b3f8:docs/superpowers/specs/2026-10-28-resync-and-roadmap-review.md`. The 2026-10-28 line under "CLAUDE.md rotations" still names it.
 
+## docs/superpowers/plans/ — build plans of shipped work (deleted 2026-12-18)
+
+The rule of this pass: a build plan goes once every file, function or test it names is on `main` (checked against the tree and `git log`, not the plan's own word) and no code comment or test names it. Where a kept doc, spec or `docs/decisions.md` named one, the sentence now points here. Kept: every plan with work not built (the toolbar pill, retire Fly lane 5, the public repo move, render on device, the chart layout setting's Phase 4, the 12-07 rulings' one Lyrics heading, search by lyrics, MusicXML import's MuseScore lead sheet, chart import's larger size limit) and every plan a code comment or test names. `git show 4413c815:docs/superpowers/<path>` recovers any of them.
+
+- `plans/2026-11-12-retire-fly-lane-2-web.md` — Retire Fly, lane 2 (Web): the catalog from Firestore behind the `VITE_CATALOG_SOURCE` setting, and the flip — shipped; the default is `firestore` (`frontend/src/services/catalogSourceSetting.ts`).
+- `plans/2026-11-16-580-consent-gate.md` — Sign-up consent gate (#580): the blocking terms screen and the create-only consent record — shipped (`frontend/src/components/ConsentGate.tsx`, `rules-tests/consents.rules.test.ts`).
+- `plans/2026-11-23-groove-sync-follower-load-state.md` — Groove Sync follower: one load state, one load at a time (#1073, steps 1 and 2) — shipped (`frontend/src/utils/followerLoadLogic.ts`).
+- `plans/2026-11-24-groove-sync-leader-one-writer.md` — Groove Sync leader: one writer, and the playhead carries the song counter (#1073, steps 3 and 4) — shipped (`frontend/src/contexts/GrooveSyncContext.leaderWriter.test.tsx`).
+- `plans/2026-11-26-email-confirmation.md` — Email confirmation at sign-up (#1097) — shipped (`frontend/src/components/EmailConfirmScreen.tsx`).
+- `plans/2026-11-27-home-browse-merge-phase-1.md` — Home and Browse merge, Phase 1: Browse lifted into `CatalogSection` (#1019) — shipped; the spec is kept.
+- `plans/2026-11-27-home-browse-merge-phase-2.md` — Home and Browse merge, Phase 2: wide Home in two panes (#1019) — shipped (`frontend/src/hooks/useWideLayout.ts`).
+- `plans/2026-11-27-home-browse-merge-phase-3.md` — Home and Browse merge, Phase 3: narrow Home with the folded Browse section (#1019) — shipped (`frontend/src/components/homeCatalogFoldLogic.ts`).
+- `plans/2026-11-27-home-browse-merge-phase-4.md` — Home and Browse merge, Phase 4: the Browse tab goes and `/browse` becomes an address (#1019) — shipped (`frontend/src/routes/HomeRoute.tsx`).
+- `plans/2026-11-27-melody-playback-spike.md` — Melody playback spike page at `/engine/melody-spike.html` (#1105) — shipped (`frontend/engine/melody-spike.html`); what follows it is not planned here.
+- `plans/2026-11-28-home-layout.md` — Home and Browse merge, Phase 5: Home's layout (#1019) — shipped (`frontend/src/components/homeFrameLogic.ts`); the spec is kept.
+- `plans/2026-11-29-chords-view-fit.md` — Chords view fit: square rows, four bars to a row, type as large as fits — shipped (`frontend/src/lib/chordsViewFit.ts`).
+- `plans/2026-11-29-chords-view-phase-2.md` — Chords view, Phase 2: the chords view of Eric's charts, projected from the form file — shipped (`frontend/src/lib/formProjectionLogic.ts`).
+- `plans/2026-11-29-chords-view-phase-3-offline-sync.md` — Chords view, Phase 3: Lyrics per account, offline forms, the Groove Sync follower — shipped (`frontend/src/services/coreFormSource.ts`).
+- `plans/2026-11-29-core-form-files-phase-1.md` — Core form files, Phase 1 (Backend): the catalog workflow writes one form file per Core — shipped (`tools/core_form_builder.py`, `lilypond/core-form.ily`).
+- `plans/2026-11-30-chart-import-phase-1.md` — Chart import, Phase 1: details on an uploaded PDF, Edit details, a chart id, a copy kept on the device — shipped (`frontend/src/components/EditPdfDetailsDialog.tsx`); its two open questions were built as uploaded PDFs offline.
+- `plans/2026-12-01-chart-import-phase-3.md` — Chart import, Phase 3: song and versions, and Part B, the stand-in chart — shipped (`frontend/src/utils/songVersionsLogic.ts`, `frontend/src/utils/standInLogic.ts`); its rulings are in `docs/decisions.md` 2026-11-30 and 2026-12-01.
+- `plans/2026-12-05-chart-import-books-pr-notes.md` — notes for the pull request of a PDF with many songs, Phase 1 — merged as #86; the plan itself is kept.
+- `plans/2026-12-05-chords-view-landscape-four-bars.md` — Chords view: four bars a row on a landscape page — merged as #81.
+- `plans/2026-12-05-import-polish-musescore-derivedcharts.md` — Import list copy, the MuseScore MusicXML check, `derivedCharts` retired — merged as #76, #79 and #77.
+- `plans/2026-12-08-import-copy.md` — Import copy follow-ups: "Import setlist" and an Import dialog that names MusicXML — merged as #94.
+- `plans/2026-12-08-uploaded-pdfs-offline.md` — Uploaded PDFs offline: the kept listing and Save offline keeping a setlist's PDFs — merged as #99 and #101; the spec is kept.
+- `plans/2026-12-11-chart-import-contents-editor.md` — Chart import: the contents editor, marking the songs of a PDF by hand — merged as #112.
+- `plans/2026-12-13-chart-import-text-guesser.md` — Chart import: the text guesser that pre-fills the contents editor — merged as #115.
+
 ## tools/ — dead tools (deleted 2026-11-24)
 
 - `tools/groove-sync-repro/` — the #229 and #186 A4 Groove Sync repro rig (a Python fake leader, mock backend and seeder, four Playwright scripts, a README) — nothing ran it, and it could not run as written: it opened port 5173 (dev is pinned to 5180), wrote to session scratch folders that no longer exist, and its fake leader replaced the whole `currentSong` on a page turn, which the web leader does not (#1073); `git show 49dd54c1:tools/groove-sync-repro/<file>`.
