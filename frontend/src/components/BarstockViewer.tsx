@@ -78,7 +78,7 @@ import { resolvePageTextStep } from '@/lib/songbookTextStep';
 import { capturesArrowKeys } from '@/utils/textEntry';
 import { hasCommandModifier } from '@/utils/keyModifiers';
 import { showReturnToSession } from '@/utils/grooveSyncReturnLogic';
-import { closeTapAction, viewerChromeLayout, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
+import { closeTapAction, showsSongPosition, viewerChromeLayout, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
 import { ViewerToolbar } from './ViewerToolbar';
 import { ViewerSharePanel } from './ViewerSharePanel';
 
@@ -978,13 +978,16 @@ export function BarstockViewer({
     : null;
   const canShareWithBand = groups.length > 0 && canShare;
   const returnToSession = !!onReturnToFollower && showReturnToSession(isFollowing, showFollowerView);
+  // The count and the song rows are a setlist's; paging the catalog keeps
+  // its keys and swipes and shows neither.
+  const songPositionNav = setlistNav && showsSongPosition(setlistNav) ? setlistNav : null;
   const layout = viewerChromeLayout({
     // #660: the pill's budget is the chart region (the root's inset width), not
     // the window; panelWidth is 0 when not split.
     chartWidth: viewportWidth - panelWidth,
     remPx: rootFontPx,
     keyChip: true,
-    inSetlist: !!setlistNav,
+    inSetlist: !!songPositionNav,
     present: {
       share: canShareWithBand,
       addToSetlist: true,
@@ -1091,8 +1094,8 @@ export function BarstockViewer({
         visible={showToolbar}
         onInteract={extendToolbarLinger}
         layout={layout}
-        count={setlistNav ? { n: setlistNav.currentIndex + 1, of: setlistNav.totalSongs } : null}
-        songNav={setlistNav ? { onPrev: setlistNav.onPrevSong, onNext: setlistNav.onNextSong } : null}
+        count={songPositionNav ? { n: songPositionNav.currentIndex + 1, of: songPositionNav.totalSongs } : null}
+        songNav={songPositionNav ? { onPrev: songPositionNav.onPrevSong, onNext: songPositionNav.onNextSong } : null}
         // The key chip opens Chart Options; its slot is reserved, so it never folds into ⋯ (#737).
         keyChip={{
           chip: splitKeyLabel(formatKey(displayKey)),

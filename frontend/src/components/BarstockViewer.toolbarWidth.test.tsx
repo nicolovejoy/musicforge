@@ -105,7 +105,11 @@ const openMenu = () => {
   fireEvent.click(screen.getByLabelText('More options'));
   return within(screen.getByLabelText('More options').closest('[data-overflow-menu]') as HTMLElement);
 };
-const nav = () => ({ currentIndex: 0, totalSongs: 3, onPrevSong: vi.fn(), onNextSong: vi.fn() });
+/** A chart opened from a setlist: the nav carries the setlist's id. */
+const nav = (over: { setlistId?: string } = {}) =>
+  ({ setlistId: 's1', itemId: 'i1', currentIndex: 0, totalSongs: 3, onPrevSong: vi.fn(), onNextSong: vi.fn(), ...over });
+/** Paging the catalog: the same nav with no setlist id. */
+const catalogNav = () => ({ currentIndex: 411, totalSongs: 842, onPrevSong: vi.fn(), onNextSong: vi.fn() });
 
 describe('Barstock toolbar row by width (#340)', () => {
   it('desktop width: Metronome, Print and Add to Setlist inline; Listen and feedback only in ⋯', () => {
@@ -289,6 +293,26 @@ describe('no title or song arrows in the chrome; paging is in ⋯', () => {
     renderChart({ setlistNav: nav() });
     expect(screen.queryByText('1/3')).toBeNull();
     expect(screen.getByText('Song 1 of 3')).toBeTruthy();
+  });
+
+  it('a setlist whose id is the empty string: the count and the two song rows show', () => {
+    setWidth(820);
+    renderChart({ setlistNav: nav({ setlistId: '' }) });
+    expect(screen.getByTestId('barstock-toolbar-count').textContent).toBe('1/3');
+    expect(screen.getByText('Song 1 of 3')).toBeTruthy();
+    const menu = openMenu();
+    expect(menu.getByRole('button', { name: 'Previous song' })).toBeTruthy();
+    expect(menu.getByRole('button', { name: 'Next song' })).toBeTruthy();
+  });
+
+  it('paging the catalog (no setlistId): no count, no hidden line and no song rows in ⋯', () => {
+    setWidth(820);
+    renderChart({ setlistNav: catalogNav() });
+    expect(screen.queryByTestId('barstock-toolbar-count')).toBeNull();
+    expect(screen.queryByText(/^Song \d+ of \d+$/)).toBeNull();
+    const menu = openMenu();
+    expect(menu.queryByRole('button', { name: 'Previous song' })).toBeNull();
+    expect(menu.queryByRole('button', { name: 'Next song' })).toBeNull();
   });
 });
 

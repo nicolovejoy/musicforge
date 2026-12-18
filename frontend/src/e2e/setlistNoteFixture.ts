@@ -24,27 +24,36 @@ export const E2E_SETLIST_NOTE_SHARED_ID = 'e2e-setlist-note-shared';
 /** Owned by someone else: one row naming a Drive PDF the reader does not hold (chart import Phase 3, Part B). */
 export const E2E_SETLIST_STAND_IN_ID = 'e2e-setlist-stand-in';
 
+/** Owned by the e2e user: the middle row is kept in B♭ minor, the widest key chip, for the viewer toolbar's width pins (e2e/viewer-toolbar-widths.spec.ts). */
+export const E2E_SETLIST_WIDE_KEY_ID = 'e2e-setlist-wide-key';
+
 export const E2E_NOTE_BARSTOCK_TITLE = 'Every Morning';
 /** A BarStock neighbour on each side, so Next/Previous song stay in the paged viewer. */
 export const E2E_NOTE_NEIGHBOUR_TITLE = 'All of Me Changes';
 /** The owner's reader-side fixture carries this note on its BarStock row. */
 export const E2E_NOTE_FROM_OWNER = 'from the owner: skip the second chorus';
 
-function item(id: string, songTitle: string, position: number, notes: string | null): SetlistItem {
-  return { id, songTitle, position, notes, rendition: { title: songTitle, concertKey: 'c', octaveOffset: 0 } };
+function item(id: string, songTitle: string, position: number, notes: string | null, concertKey = 'c'): SetlistItem {
+  return { id, songTitle, position, notes, rendition: { title: songTitle, concertKey, octaveOffset: 0 } };
 }
 
-function build(id: string, ownerId: string, barstockNotes: string | null): Setlist {
+const NAMES: Record<string, string> = {
+  [E2E_SETLIST_NOTE_ID]: 'Note Smoke',
+  [E2E_SETLIST_NOTE_SHARED_ID]: 'Shared Note Smoke',
+  [E2E_SETLIST_WIDE_KEY_ID]: 'Wide Key Smoke',
+};
+
+function build(id: string, ownerId: string, barstockNotes: string | null, barstockKey = 'c'): Setlist {
   return {
     id,
-    name: id === E2E_SETLIST_NOTE_ID ? 'Note Smoke' : 'Shared Note Smoke',
+    name: NAMES[id],
     ownerId,
     shares: ownerId === 'e2e-test-user' ? [] : [{ kind: 'user', id: 'e2e-test-user' }],
     createdAt: new Date(0),
     updatedAt: new Date(0),
     items: [
       item('neighbour-before', E2E_NOTE_NEIGHBOUR_TITLE, 0, null),
-      item('barstock-row', E2E_NOTE_BARSTOCK_TITLE, 1, barstockNotes),
+      item('barstock-row', E2E_NOTE_BARSTOCK_TITLE, 1, barstockNotes, barstockKey),
       item('neighbour-after', E2E_NOTE_NEIGHBOUR_TITLE, 2, null),
     ],
   };
@@ -82,12 +91,13 @@ function ensure(): Map<string, Setlist> {
     [E2E_SETLIST_NOTE_ID, build(E2E_SETLIST_NOTE_ID, 'e2e-test-user', null)],
     [E2E_SETLIST_NOTE_SHARED_ID, build(E2E_SETLIST_NOTE_SHARED_ID, 'someone-else', E2E_NOTE_FROM_OWNER)],
     [E2E_SETLIST_STAND_IN_ID, buildStandIn()],
+    [E2E_SETLIST_WIDE_KEY_ID, build(E2E_SETLIST_WIDE_KEY_ID, 'e2e-test-user', null, 'bfm')],
   ]);
   return store;
 }
 
 export function isE2eNoteSetlist(id: string | null | undefined): id is string {
-  return id === E2E_SETLIST_NOTE_ID || id === E2E_SETLIST_NOTE_SHARED_ID || id === E2E_SETLIST_STAND_IN_ID;
+  return id === E2E_SETLIST_NOTE_ID || id === E2E_SETLIST_NOTE_SHARED_ID || id === E2E_SETLIST_STAND_IN_ID || id === E2E_SETLIST_WIDE_KEY_ID;
 }
 
 /** The current document, or null for any other id. Stable between writes. */

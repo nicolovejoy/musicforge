@@ -57,11 +57,11 @@ export interface ViewerToolbarProps {
   onInteract: () => void;
   layer: 'z-[70]' | 'z-30';
   layout: ViewerChromeLayout;
-  /** The song's position in what is being paged: a setlist, or the catalog
-   *  when it is paged from search. Null when nothing is being paged. */
+  /** The song's position in the setlist the chart was opened from. Null
+   *  outside a setlist, paging the catalog included. */
   count: { n: number; of: number } | null;
-  /** Previous song / Next song, ⋯ rows; set whenever `count` is (a setlist or
-   *  catalog paging), null when nothing is being paged. */
+  /** Previous song / Next song, ⋯ rows; set whenever `count` is (a setlist),
+   *  null otherwise. */
   songNav: { onPrev: () => void; onNext: () => void } | null;
   keyChip: { chip: KeyChipParts; tooltip: string; onOpen: () => void } | null;
   returnToSession: { leaderName: string | undefined; onReturn: () => void } | null;

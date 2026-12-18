@@ -16,7 +16,7 @@ import { PiXBold, PiCaretLeftBold, PiCaretRightBold, PiDownloadSimpleFill, PiBro
 import pdfDetailsCopy from '@/content/pdfDetails.json';
 import versionsCopy from '@/content/songVersions.json';
 import manySongsPdfCopy from '@/content/manySongsPdf.json';
-import { closeTapAction, viewerChromeLayout, VIEWER_CHROME_BACKDROP, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
+import { closeTapAction, showsSongPosition, viewerChromeLayout, VIEWER_CHROME_BACKDROP, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
 import { ViewerToolbar } from './ViewerToolbar';
 import { ViewerSharePanel } from './ViewerSharePanel';
 import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useViewportWidth';
@@ -1122,13 +1122,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const canAddToSetlist = !!(metadata && viewCaps.addToSetlistFromViewer) && pagesActions.addToSetlist;
   const showsKeyChip = !!(instrument && onUpdateRendition && metadata && keyChip);
   const returnToSession = !!onReturnToFollower && showReturnToSession(isFollowing, showFollowerView);
+  // The count and the song rows are a setlist's; paging the catalog keeps
+  // its keys and swipes and shows neither.
+  const songPositionNav = setlistNav && showsSongPosition(setlistNav) ? setlistNav : null;
   const layout = viewerChromeLayout({
     // #660: the row's budget is the chart region, not the window — a docked
     // panel takes its width off the right. Equal to viewportWidth when not split.
     chartWidth,
     remPx: rootFontPx,
     keyChip: showsKeyChip,
-    inSetlist: !!setlistNav,
+    inSetlist: !!songPositionNav,
     present: {
       share: canShareWithBand,
       addToSetlist: canAddToSetlist,
@@ -1271,8 +1274,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         visible={showNav}
         onInteract={extendNavLinger}
         layout={layout}
-        count={setlistNav ? { n: setlistNav.currentIndex + 1, of: setlistNav.totalSongs } : null}
-        songNav={setlistNav ? { onPrev: setlistNav.onPrevSong, onNext: setlistNav.onNextSong } : null}
+        count={songPositionNav ? { n: songPositionNav.currentIndex + 1, of: songPositionNav.totalSongs } : null}
+        songNav={songPositionNav ? { onPrev: songPositionNav.onPrevSong, onNext: songPositionNav.onNextSong } : null}
         // The key chip opens Chart Options ("Chart Options" everywhere
         // user-facing). An uploaded PDF has no key and no chip.
         keyChip={showsKeyChip && keyChip && metadata ? {

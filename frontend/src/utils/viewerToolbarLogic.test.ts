@@ -5,11 +5,36 @@ import {
   menuRows,
   closeTapAction,
   isMenuOnlyViewerItem,
+  showsSongPosition,
   VIEWER_PILL_GEOMETRY,
   VIEWER_ITEM_PRIORITY,
   type ViewerChromeInput,
   type ViewerToolbarItem,
 } from './viewerToolbarLogic';
+
+// The count and the Previous song / Next song rows are a setlist's: paging
+// the catalog carries a nav too, with no `setlistId`.
+describe('showsSongPosition', () => {
+  const paging = { currentIndex: 411, totalSongs: 842, onPrevSong: () => {}, onNextSong: () => {} };
+
+  it('a chart opened from a setlist shows the position', () => {
+    expect(showsSongPosition({ ...paging, setlistId: 's1', itemId: 'i1' })).toBe(true);
+  });
+
+  it('a setlist whose id is the empty string still counts as a setlist', () => {
+    expect(showsSongPosition({ ...paging, setlistId: '' })).toBe(true);
+  });
+
+  it('paging the catalog (no setlistId) does not', () => {
+    expect(showsSongPosition(paging)).toBe(false);
+    expect(showsSongPosition({ ...paging, setlistId: undefined })).toBe(false);
+  });
+
+  it('nothing paged does not', () => {
+    expect(showsSongPosition(null)).toBe(false);
+    expect(showsSongPosition(undefined)).toBe(false);
+  });
+});
 
 describe('fitToolbarRow (#340)', () => {
   const c = (key: string, width: number) => ({ key, width });
