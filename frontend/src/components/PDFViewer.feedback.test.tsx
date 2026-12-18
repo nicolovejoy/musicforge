@@ -8,6 +8,12 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { PDFViewer } from './PDFViewer';
 import type { PdfMetadata } from '@/types/app';
 import type { MetronomeState } from './Metronome';
+import { withFullscreenEnabled } from '@/test/fullscreenEnabled';
+
+// The Fullscreen row shows only where document.fullscreenEnabled is true, and
+// the test DOM does not define it. These tests find the open ⋯ menu by that
+// row, or tell it is closed by the row's absence.
+withFullscreenEnabled();
 
 afterEach(() => {
   cleanup();

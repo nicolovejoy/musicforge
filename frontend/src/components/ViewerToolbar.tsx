@@ -57,9 +57,11 @@ export interface ViewerToolbarProps {
   onInteract: () => void;
   layer: 'z-[70]' | 'z-30';
   layout: ViewerChromeLayout;
-  /** The setlist position; null outside a setlist. */
+  /** The song's position in what is being paged: a setlist, or the catalog
+   *  when it is paged from search. Null when nothing is being paged. */
   count: { n: number; of: number } | null;
-  /** Previous song / Next song, ⋯ rows; null outside a setlist. */
+  /** Previous song / Next song, ⋯ rows; set whenever `count` is (a setlist or
+   *  catalog paging), null when nothing is being paged. */
   songNav: { onPrev: () => void; onNext: () => void } | null;
   keyChip: { chip: KeyChipParts; tooltip: string; onOpen: () => void } | null;
   returnToSession: { leaderName: string | undefined; onReturn: () => void } | null;
@@ -89,6 +91,7 @@ export interface ViewerToolbarProps {
     fullscreen: { active: boolean; onToggle: () => void } | null;
     download: ViewerMenuAction | null;
     editDetails: ViewerMenuAction | null;
+    editSongs: ViewerMenuAction | null;
     feedback: (() => void) | null;
     delete: { label: 'Delete chart' | 'Delete song'; onDelete: () => void } | null;
   };
@@ -165,7 +168,7 @@ const actionControl = (a: ViewerMenuAction): Control => ({
 });
 
 /**
- * The chart viewers' floating toolbar: the setlist count, the pill and Close,
+ * The chart viewers' floating toolbar: the position count, the pill and Close,
  * top right over the chart. Which controls sit in the pill and which fold
  * into ⋯ is `layout`'s (viewerChromeLayout); the ⋯ rows' order is
  * `menuRows`'. Ember ink on white at 72%, no blur (viewer-pill-ink, ruled
@@ -243,6 +246,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
     fullscreen,
     download: tail.download != null,
     editDetails: tail.editDetails != null,
+    editSongs: tail.editSongs != null,
     feedback: tail.feedback != null,
     delete: tail.delete != null,
   });
@@ -263,6 +267,8 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         return tail.download && <MenuButton key={row} closeMenu={closeMenu} c={actionControl(tail.download)} />;
       case 'editDetails':
         return tail.editDetails && <MenuButton key={row} closeMenu={closeMenu} c={actionControl(tail.editDetails)} />;
+      case 'editSongs':
+        return tail.editSongs && <MenuButton key={row} closeMenu={closeMenu} c={actionControl(tail.editSongs)} />;
       case 'feedback':
         return tail.feedback && <MenuButton key={row} closeMenu={closeMenu} c={{ label: 'Send feedback', text: 'Send feedback', Icon: GiLadybug, onPress: tail.feedback }} />;
       case 'delete':
@@ -339,8 +345,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
             toolbar. Against the viewer's other chrome the whole toolbar
             stacks at `layer`: in BarStock (z-30) the metronome's floating
             control (fixed z-50) paints over the panel where they meet; at
-            z-[70] (the PDF viewer's layer, once it mounts this) the panel is
-            above it. Near-opaque
+            z-[70] (the PDF viewer's layer) the panel is above it. Near-opaque
             (VIEWER_MENU_SURFACE, ruled 2026-10-30), so no blur. */}
         <div className="relative" data-overflow-menu>
           <Tooltip label="More options">

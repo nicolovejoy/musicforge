@@ -37,7 +37,7 @@ function baseProps(over: Partial<ViewerToolbarProps> = {}): ViewerToolbarProps {
     addToSetlist: null,
     menu: { open: false, onToggle: vi.fn(), onClose: vi.fn(), triggerRef: createRef(), panelRef: createRef() },
     menuItems: {},
-    tail: { fullscreen: null, download: null, editDetails: null, feedback: null, delete: null },
+    tail: { fullscreen: null, download: null, editDetails: null, editSongs: null, feedback: null, delete: null },
     onClose: vi.fn(),
     ...over,
   };
@@ -199,7 +199,7 @@ describe('ViewerToolbar', () => {
   it('names Delete from tail.delete.label, and leaves no orphan divider without feedback', () => {
     const onDelete = vi.fn();
     const panelRef = createRef<HTMLDivElement>();
-    const tail = { fullscreen: null, download: null, editDetails: null, feedback: null, delete: { label: 'Delete song' as const, onDelete } };
+    const tail = { fullscreen: null, download: null, editDetails: null, editSongs: null, feedback: null, delete: { label: 'Delete song' as const, onDelete } };
     render(<Harness {...baseProps({ tail, layout: layoutOf(['metronome', 'print'], ['listen']), menu: { ...baseProps().menu, panelRef }, menuItems: { listen: { label: 'Listen', icon: PiHeadphonesFill, onPress: vi.fn() } } })} />);
     openMenu();
     expect(screen.queryByRole('button', { name: 'Send feedback' })).toBeNull();
@@ -213,12 +213,37 @@ describe('ViewerToolbar', () => {
   it('with only feedback and Delete in the tail, one divider parts them, and Send feedback acts', () => {
     const panelRef = createRef<HTMLDivElement>();
     const feedback = vi.fn();
-    const tail = { fullscreen: null, download: null, editDetails: null, feedback, delete: { label: 'Delete chart' as const, onDelete: vi.fn() } };
+    const tail = { fullscreen: null, download: null, editDetails: null, editSongs: null, feedback, delete: { label: 'Delete chart' as const, onDelete: vi.fn() } };
     render(<Harness {...baseProps({ tail, menu: { ...baseProps().menu, panelRef } })} />);
     openMenu();
     expect(panelRef.current!.querySelectorAll('[data-menu-divider]')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
     expect(feedback).toHaveBeenCalledTimes(1);
+  });
+
+  it('Edit songs lists directly after Edit details; pressing it closes the menu, then acts', () => {
+    const calls: string[] = [];
+    const onPress = vi.fn(() => { calls.push('press'); });
+    const panelRef = createRef<HTMLDivElement>();
+    const tail = {
+      fullscreen: null, download: null,
+      editDetails: { label: 'Edit details', icon: PiHeadphonesFill, onPress: vi.fn() },
+      editSongs: { label: 'Edit songs', icon: PiHeadphonesFill, onPress },
+      feedback: vi.fn(), delete: null,
+    };
+    render(<Harness {...baseProps({ tail, menu: { ...baseProps().menu, panelRef } })} onMenuClose={() => { calls.push('close'); }} />);
+    openMenu();
+    const names = within(panelRef.current!).getAllByRole('button').map(r => r.getAttribute('aria-label'));
+    expect(names).toEqual(['Edit details', 'Edit songs', 'Send feedback']);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit songs' }));
+    expect(calls).toEqual(['close', 'press']);
+    expect(screen.queryByRole('button', { name: 'Edit songs' })).toBeNull();
+  });
+
+  it('with tail.editSongs null there is no Edit songs row', () => {
+    render(<Harness {...baseProps({ tail: { fullscreen: null, download: null, editDetails: null, editSongs: null, feedback: vi.fn(), delete: null } })} />);
+    openMenu();
+    expect(screen.queryByRole('button', { name: 'Edit songs' })).toBeNull();
   });
 
   it('a menu-only render row gets the row class and a close callback', () => {
