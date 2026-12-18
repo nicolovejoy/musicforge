@@ -3,10 +3,9 @@
  * on a tap.
  *
  * A song with a setlist note shows a 30 px round mark top left of the chart,
- * whether the toolbar shows or not. A tap opens a card with the note: 8 px
- * under the mark from 640 px up, and under 640 px 8 px below the toolbar
- * pill's bottom line, so the pill never covers it (`BADGE_CARD_TOP_CLASS`);
- * the mark stays. The card closes on its Close button, a second tap on the
+ * whether the toolbar shows or not. A tap opens a card with the note, 8 px
+ * below the toolbar pill's bottom line at every width so the toolbar never
+ * covers it (`BADGE_CARD_TOP_CLASS`); the mark stays. The card closes on its Close button, a second tap on the
  * mark, a press anywhere outside the badge, a song or setlist-item change, a
  * change to the note's text, or the note editor opening. The note never opens
  * by itself (ruled 2026-12-18). Every transition lives in `songNoteBadgeLogic`.
@@ -161,6 +160,7 @@ export function SongNoteBadge({
 
       {open && (
         <div
+          data-note-card
           className={`absolute left-0 rounded-2xl shadow-lg ${BADGE_CARD_TOP_CLASS} ${VIEWER_MENU_SURFACE} ${BADGE_BORDER}`}
           style={{ width: BADGE_CARD_WIDTH }}
         >

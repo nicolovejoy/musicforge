@@ -24,16 +24,17 @@ export const BADGE_EXPANDED_MAX_HEIGHT = 220;
 export const BADGE_CARD_WIDTH = 'min(300px, calc(100vw - 2rem))';
 
 /**
- * The card's top, as Tailwind literals (the classes must appear whole in the
- * source). From `sm` (640 px) up it hangs 8 px under the mark. Under 640 px the
- * toolbar pill reaches under the card's column, so the card starts 8 px below
- * the pill's bottom line instead, whether the toolbar shows or not: the pill is
- * 24 to 92 px below the safe area, the mark starts at 16 px, so 100 - 16 =
- * 84 px = 5.25rem from the mark's top (rem, as the pill's own sizes are).
- * `songNoteBadgeLogic.test.ts` recomputes 5.25 from the pill's and the mark's
- * places and fails if they drift.
+ * The card's top below the mark's top, as a Tailwind literal (the class must
+ * appear whole in the source): the card opens 8 px below the toolbar pill's
+ * bottom line at every width, whether the toolbar shows or not. The toolbar
+ * row grows leftward with Share and Return to session and is laid out in the
+ * chart region, so at no width can it be assumed to stay clear of a card hung
+ * from the mark. The pill is 24 to 92 px below the safe area and the mark
+ * starts at 16 px, so 100 - 16 = 84 px = 5.25rem (rem, as the pill's own sizes
+ * are). `songNoteBadgeLogic.test.ts` recomputes 5.25 from the pill's and the
+ * mark's places and fails if they drift.
  */
-export const BADGE_CARD_TOP_CLASS = 'top-[5.25rem] sm:top-[calc(100%+8px)]';
+export const BADGE_CARD_TOP_CLASS = 'top-[5.25rem]';
 
 /** The accessible name of the card's Close button. */
 export const BADGE_CLOSE_LABEL = 'Close the note';

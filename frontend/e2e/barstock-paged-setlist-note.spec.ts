@@ -202,12 +202,11 @@ test('phone (390×844): the open card sits below the pill, clear of the toolbar'
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     };
-    const card = rectOf(document.querySelector('[data-testid="song-note-badge"] [role="group"]')!.parentElement!);
+    const card = rectOf(document.querySelector('[data-note-card]')!);
     const pill = rectOf(document.querySelector('[data-testid="barstock-toolbar-pill"]')!);
     const close = rectOf(document.querySelector('[data-viewer-close]')!);
     const meets = (a: typeof card, b: typeof card) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     return {
-      toolbarShowing: document.querySelector('[data-viewer-toolbar]')!.classList.contains('opacity-100'),
       stage: document.querySelector('[data-testid="song-note-badge"]')!.getAttribute('data-badge-stage'),
       card, pill, close,
       meetsPill: meets(card, pill),
@@ -215,8 +214,7 @@ test('phone (390×844): the open card sits below the pill, clear of the toolbar'
     };
   });
   const why = JSON.stringify(m);
-  // Both shown at the moment of measuring: the open card and the toolbar.
-  expect(m.toolbarShowing, why).toBe(true);
+  // Positions do not depend on the toolbar fading, so there is nothing to race.
   expect(m.stage, why).toBe('open');
   expect(m.meetsPill, why).toBe(false);
   expect(m.meetsClose, why).toBe(false);

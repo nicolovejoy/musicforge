@@ -26,8 +26,10 @@ type Viewer = 'pdf' | 'barstock';
 const VIEWERS: readonly Viewer[] = ['barstock', 'pdf'];
 const SIZES = [[820, 1180], [390, 844]] as const;
 
-async function openRow(page: Page, viewer: Viewer, width: number, height: number) {
+async function openRow(page: Page, viewer: Viewer, width: number, height: number, { band = false } = {}) {
   await page.setViewportSize({ width, height });
+  // A band in the account puts Share with band in the toolbar: the widest row the fixture draws.
+  if (band) await page.addInitScript(() => localStorage.setItem('e2e-groups', JSON.stringify([{ id: 'g1', name: 'Friday Band' }])));
   const format = viewer === 'pdf' ? 'standard' : 'barstock';
   const songs = [ALL_OF_ME_CHANGES, EVERY_MORNING_SONG].map((s) => ({ ...s, format }));
   await page.route('**/api/v2/catalog**', (route) => route.fulfill({ json: { songs, total: songs.length } }));
@@ -45,14 +47,74 @@ const heading = (page: Page, viewer: Viewer) =>
   page.getByTestId(viewer === 'pdf' ? 'pdf-chart-region' : 'barstock-viewer-root').getByRole('heading', { level: 1 });
 const badge = (page: Page) => page.getByTestId('song-note-badge');
 const mark = (page: Page) => badge(page).getByRole('button', { name: /Tap to read (it|them)/ });
-/** The card is the scroll region's parent; the region is the one `group` in the badge. */
-const card = (page: Page) => badge(page).getByRole('group').locator('..');
+const card = (page: Page) => badge(page).locator('[data-note-card]');
 const toolbar = (page: Page) => page.locator('[data-viewer-toolbar]');
 
 /** Bring the toolbar up with a chart click and check it is showing. */
 async function showToolbar(page: Page) {
   await showViewerToolbar(page);
   await expect(toolbar(page)).toHaveClass(/opacity-100/);
+}
+
+type Rect = { left: number; right: number; top: number; bottom: number };
+const meets = (a: Rect, b: Rect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** The boxes of what the toolbar draws (the pill, every button in it, the count
+ *  and Close) and of the open card, in one read. */
+async function cardAndToolbar(page: Page, viewer: Viewer) {
+  return page.evaluate((v) => {
+    const rect = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    };
+    const bar = document.querySelector('[data-viewer-toolbar]')!;
+    const items = [...bar.querySelectorAll('button, [data-testid="' + v + '-toolbar-count"]')]
+      .filter((el) => !el.closest('[data-overflow-menu] > div'))
+      .map(rect)
+      .filter((r) => r.right > r.left);
+    return {
+      card: rect(document.querySelector('[data-note-card]')!),
+      pill: rect(document.querySelector('[data-testid="' + v + '-toolbar-pill"]')!),
+      items,
+    };
+  }, viewer);
+}
+
+/** The card opens 8 px below the pill's bottom line, clear of everything the
+ *  toolbar draws, and its Close button is what a tap at its centre reaches. */
+async function expectCardClearOfToolbar(page: Page, viewer: Viewer) {
+  const m = await cardAndToolbar(page, viewer);
+  const why = JSON.stringify({ card: m.card, pill: m.pill });
+  expect(Math.abs(m.card.top - (m.pill.bottom + 8)), why).toBeLessThanOrEqual(1);
+  expect(meets(m.card, m.pill), why).toBe(false);
+  expect(m.items.length, why).toBeGreaterThan(2);
+  for (const item of m.items) expect(meets(m.card, item), JSON.stringify({ item, card: m.card })).toBe(false);
+  const close = badge(page).getByRole('button', { name: 'Close the note', exact: true });
+  const topmost = await close.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === el;
+  });
+  expect(topmost, 'the Close button is the element at its own centre').toBe(true);
+  return close;
+}
+
+/** Open the card with the toolbar up (a chart click shows the toolbar, and
+ *  closes a card, so the toolbar is shown first and the mark tapped after; if
+ *  the toolbar faded in between, go again). */
+async function openCardWithToolbarShowing(page: Page) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await showToolbar(page);
+    await mark(page).click();
+    const state = await page.evaluate(() => ({
+      stage: document.querySelector('[data-testid="song-note-badge"]')?.getAttribute('data-badge-stage'),
+      showing: document.querySelector('[data-viewer-toolbar]')?.classList.contains('opacity-100'),
+    }));
+    if (state.stage === 'open' && state.showing) {
+      await expect(badge(page)).toContainText(NOTE);
+      return;
+    }
+  }
+  throw new Error('the card did not open with the toolbar showing');
 }
 
 /** A tap on the mark opens the card, and the note's text is in it. */
@@ -67,8 +129,7 @@ for (const viewer of VIEWERS) {
     test(`${viewer} at ${width}×${height}: the mark is there with the toolbar showing and with it gone, and the note is not open`, async ({ page }) => {
       await openRow(page, viewer, width, height);
       // On arrival, before anything is pressed (a press on the chart would close
-      // a card that had opened by itself): the toolbar is up, the note is closed.
-      await expect(toolbar(page)).toHaveClass(/opacity-100/);
+      // a card that had opened by itself): the note is closed.
       await expect(badge(page)).toHaveAttribute('data-badge-stage', 'mark');
       await expect(mark(page)).toBeVisible();
       await expect(mark(page)).toHaveAttribute('aria-expanded', 'false');
@@ -89,21 +150,20 @@ for (const viewer of VIEWERS) {
       expect(hit).toBe(true);
     });
 
-    test(`${viewer} at ${width}×${height}: a tap opens the note under the mark, and a tap on the chart closes it`, async ({ page }) => {
+    test(`${viewer} at ${width}×${height}: a tap opens the note below the pill, and a tap on the chart closes it`, async ({ page }) => {
       await openRow(page, viewer, width, height);
       const m = (await mark(page).boundingBox())!;
       await openCard(page);
+      const pillBox = (await page.getByTestId(`${viewer}-toolbar-pill`).boundingBox())!;
       // The mark stays; the card hangs under it from its left edge, inside the screen.
       await expect(mark(page)).toBeVisible();
       await expect(mark(page)).toHaveAttribute('aria-expanded', 'true');
       const c = (await card(page).boundingBox())!;
       expect(c.y, 'card top is below the mark bottom').toBeGreaterThanOrEqual(m.y + m.height);
+      expect(Math.abs(c.y - (pillBox.y + pillBox.height + 8)), 'card top is 8 px below the pill').toBeLessThanOrEqual(1);
       expect(Math.abs(c.x - m.x), 'card left edge is the mark left edge').toBeLessThanOrEqual(1);
       expect(c.x + c.width, 'card right edge is inside the viewport').toBeLessThanOrEqual(width);
       expect(c.width).toBeLessThanOrEqual(301);
-      if (width >= 640) {
-        expect(Math.abs(c.y - (m.y + m.height + 8)), 'from 640 px up the card is 8 px under the mark').toBeLessThanOrEqual(1);
-      }
 
       // Its own Close button, named exactly, closes it too; open it again for the chart tap.
       await badge(page).getByRole('button', { name: 'Close the note', exact: true }).click();
@@ -139,35 +199,37 @@ for (const viewer of VIEWERS) {
 
   test(`${viewer}: with the card open and the toolbar showing, a press on a toolbar button closes the card`, async ({ page }) => {
     await openRow(page, viewer, 820, 1180);
-    await showToolbar(page);
-    await openCard(page);
+    await openCardWithToolbarShowing(page);
     // First press only: ⋯ opens a menu, which is not what is asserted.
     await toolbar(page).getByRole('button', { name: 'More options' }).click();
     await expect(badge(page)).toHaveAttribute('data-badge-stage', 'mark');
     await expect(page.getByText(NOTE)).toHaveCount(0);
   });
 
-  test(`${viewer} at 390×844: the open card sits below the pill, and its Close button takes the tap`, async ({ page }) => {
-    await openRow(page, viewer, 390, 844);
-    await showToolbar(page);
-    await openCard(page);
-    await expect(toolbar(page)).toHaveClass(/opacity-100/);
-    const c = (await card(page).boundingBox())!;
-    const pill = (await page.getByTestId(`${viewer}-toolbar-pill`).boundingBox())!;
-    const close = badge(page).getByRole('button', { name: 'Close the note', exact: true });
-    const x = (await close.boundingBox())!;
-    const why = JSON.stringify({ card: c, pill });
-    // Under 640 px the card starts 8 px below the pill's bottom line: no overlap.
-    const meets = c.x < pill.x + pill.width && pill.x < c.x + c.width && c.y < pill.y + pill.height && pill.y < c.y + c.height;
-    expect(meets, why).toBe(false);
-    expect(Math.abs(c.y - (pill.y + pill.height + 8)), why).toBeLessThanOrEqual(1);
-    // The Close button is what a tap at its centre reaches (nothing floats over it).
-    const topmost = await close.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return hit?.closest('button') === el;
+  for (const [width, height, band] of [[390, 844, false], [820, 1180, true]] as const) {
+    test(`${viewer} at ${width}×${height}${band ? ' with a band' : ''}: the open card sits below the toolbar, and its Close button takes the tap`, async ({ page }) => {
+      await openRow(page, viewer, width, height, { band });
+      if (band) {
+        // The widest row the fixture draws: Share with band is in the pill or its menu.
+        await expect(toolbar(page).getByRole('button', { name: 'Share with band', exact: true })).toHaveCount(1);
+      }
+      await openCardWithToolbarShowing(page);
+      const close = await expectCardClearOfToolbar(page, viewer);
+      await close.click();
+      await expect(badge(page)).toHaveAttribute('data-badge-stage', 'mark');
     });
-    expect(topmost, JSON.stringify(x)).toBe(true);
+  }
+
+  test(`${viewer} at 1024×768 with Chart Options docked: the open card is clear of the toolbar`, async ({ page }) => {
+    await openRow(page, viewer, 1024, 768);
+    await showToolbar(page);
+    await toolbar(page).getByRole('button', { name: 'Chart Options', exact: true }).click();
+    await expect(page.locator('[data-chart-options-frame]')).toHaveAttribute('data-docked', 'true');
+    // A chart click would close the dock, so the card is opened straight from
+    // the mark. Positions do not depend on the toolbar still showing.
+    await openCard(page);
+    await expect(page.locator('[data-chart-options-frame]')).toHaveAttribute('data-docked', 'true');
+    const close = await expectCardClearOfToolbar(page, viewer);
     await close.click();
     await expect(badge(page)).toHaveAttribute('data-badge-stage', 'mark');
   });

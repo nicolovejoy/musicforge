@@ -77,10 +77,7 @@ for (const ground of ['light', 'dark'] as const) {
     const textInk = parseColor(await text.evaluate((el) => getComputedStyle(el).color))!;
     const cardSurface = composite(
       parseColor(
-        await text.evaluate((el) => {
-          const card = el.closest('.absolute') as HTMLElement;
-          return getComputedStyle(card).backgroundColor;
-        })
+        await text.evaluate((el) => getComputedStyle(el.closest('[data-note-card]')!).backgroundColor)
       )!,
       background
     );

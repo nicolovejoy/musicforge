@@ -5,7 +5,12 @@
 import { describe, it, expect } from 'vitest';
 import contract from '../../../tests/fixtures/gig-notes-contract.json';
 import { VIEWER_BELOW_PILL_TOP_CLASS } from '@/components/joinBadgeLogic';
-import { VIEWER_NOTE_BADGE_PLACE, VIEWER_TOOLBAR_PLACE } from '@/utils/viewerToolbarLogic';
+import {
+  VIEWER_NOTE_BADGE_PLACE,
+  VIEWER_PILL_BORDER,
+  VIEWER_PILL_GEOMETRY,
+  VIEWER_TOOLBAR_PLACE,
+} from '@/utils/viewerToolbarLogic';
 import {
   BADGE_CARD_TOP_CLASS,
   BADGE_CLOSE_LABEL,
@@ -57,19 +62,24 @@ describe('the mark and the card', () => {
     expect(BADGE_CLOSE_LABEL).toBe('Close the note');
   });
 
-  it('under 640 px the card starts 8 px below the pill; from 640 px up, 8 px under the mark', () => {
+  it('the card starts 8 px below the pill, at every width', () => {
     const rem = (value: string) => Number(/([\d.]+)rem\)?$/.exec(value)![1]);
     const pillTop = rem(VIEWER_TOOLBAR_PLACE.top); // 1.5rem below the safe area
     const markTop = rem(VIEWER_NOTE_BADGE_PLACE.top); // 1rem below it
-    // The pill: a 3.5rem button, 0.5rem of padding and 4px of border.
-    const pillBottomPx = (root: number) => (pillTop + 3.5 + 0.5) * root + 4;
-    const phoneTop = Number(/^top-\[([\d.]+)rem\]/.exec(BADGE_CARD_TOP_CLASS)![1]);
+    // The pill's height: its 56 px button (`overflowTrigger`, the last button
+    // with no gap after it), p-1 (4 px, in rem) and the border of
+    // `VIEWER_PILL_BORDER` (2 px, not scaled) on each side.
+    const button = VIEWER_PILL_GEOMETRY.overflowTrigger;
+    expect(VIEWER_PILL_GEOMETRY.slot - button).toBe(6); // the gap, as documented
+    const border = Number(/border-(\d+)/.exec(VIEWER_PILL_BORDER)![1]);
+    const padding = 4;
+    const pillBottomPx = (root: number) => pillTop * root + ((button + 2 * padding) * root) / 16 + 2 * border;
+    const offset = Number(/^top-\[([\d.]+)rem\]$/.exec(BADGE_CARD_TOP_CLASS)![1]);
     // The card's top below the safe area is the mark's top plus the offset.
-    expect(markTop + phoneTop).toBe(6.25);
-    expect(`top-[${markTop + phoneTop}rem]`).toBe(VIEWER_BELOW_PILL_TOP_CLASS);
-    expect((markTop + phoneTop) * 16 - pillBottomPx(16)).toBe(8);
-    expect((markTop + phoneTop) * 20).toBeGreaterThan(pillBottomPx(20));
-    expect(BADGE_CARD_TOP_CLASS).toContain(' sm:top-[calc(100%+8px)]');
+    expect(markTop + offset).toBe(6.25);
+    expect(`top-[${markTop + offset}rem]`).toBe(VIEWER_BELOW_PILL_TOP_CLASS);
+    expect((markTop + offset) * 16 - pillBottomPx(16)).toBe(8);
+    expect((markTop + offset) * 20).toBeGreaterThan(pillBottomPx(20));
   });
 });
 
