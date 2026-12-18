@@ -189,62 +189,42 @@ test('phone (390×844): the note is closed on arrival and still closed 4 s later
   await expect(page.getByText(NOTE_FROM_OWNER)).toHaveCount(0);
 });
 
-// On a phone the open card (top left, 300 px wide) reaches under the pill. The
-// card sits under the toolbar's layer, so a tap there lands on the toolbar, not
-// on the card (which stops the tap and would swallow it). With the toolbar
-// hidden the card is still open and on top.
-test('phone (390×844): where the open card meets the toolbar, the toolbar takes the tap', async ({ page }) => {
+// On a phone the open card (top left, 300 px wide) starts 8 px below the
+// pill's bottom line, so nothing of it is under the toolbar and every tap on
+// it is the card's own. It stays open when the toolbar fades.
+test('phone (390×844): the open card sits below the pill, clear of the toolbar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openBarstockRow(page, SHARED);
   const badge = await openBadgeCard(page);
   const toolbar = page.locator('[data-viewer-toolbar]');
-  const hits = await page.evaluate(() => {
-    type R = { left: number; right: number; top: number; bottom: number };
-    const rectOf = (el: Element): R => {
+  const m = await page.evaluate(() => {
+    const rectOf = (el: Element) => {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     };
-    const meet = (a: R, b: R): R | null => {
-      const o = { left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) };
-      return o.left < o.right && o.top < o.bottom ? o : null;
-    };
-    const cardEl = document.querySelector('[data-testid="song-note-badge"] [role="group"]')!.parentElement!;
-    const cardBox = rectOf(cardEl);
-    const pillBox = rectOf(document.querySelector('[data-testid="barstock-toolbar-pill"]')!);
-    const chipBox = rectOf(document.querySelector('[data-testid="barstock-toolbar-pill"] [aria-label="Chart Options"]')!);
-    const atPill = meet(cardBox, pillBox);
-    // The key chip's upper half only.
-    const atChip = meet(cardBox, { ...chipBox, bottom: (chipBox.top + chipBox.bottom) / 2 });
-    const hit = (o: R | null) => {
-      if (!o) return null;
-      const el = document.elementFromPoint((o.left + o.right) / 2, (o.top + o.bottom) / 2);
-      return {
-        inPill: !!el?.closest('[data-testid="barstock-toolbar-pill"]'),
-        inBadge: !!el?.closest('[data-testid="song-note-badge"]'),
-      };
-    };
+    const card = rectOf(document.querySelector('[data-testid="song-note-badge"] [role="group"]')!.parentElement!);
+    const pill = rectOf(document.querySelector('[data-testid="barstock-toolbar-pill"]')!);
+    const close = rectOf(document.querySelector('[data-viewer-close]')!);
+    const meets = (a: typeof card, b: typeof card) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     return {
       toolbarShowing: document.querySelector('[data-viewer-toolbar]')!.classList.contains('opacity-100'),
-      badgeStage: document.querySelector('[data-testid="song-note-badge"]')!.getAttribute('data-badge-stage'),
-      cardBox, pillBox, chipBox,
-      atPill: hit(atPill),
-      atChip: hit(atChip),
-      pillPoint: atPill && { x: (atPill.left + atPill.right) / 2, y: (atPill.top + atPill.bottom) / 2 },
+      stage: document.querySelector('[data-testid="song-note-badge"]')!.getAttribute('data-badge-stage'),
+      card, pill, close,
+      meetsPill: meets(card, pill),
+      meetsClose: meets(card, close),
     };
   });
-  const why = JSON.stringify(hits);
+  const why = JSON.stringify(m);
   // Both shown at the moment of measuring: the open card and the toolbar.
-  expect(hits.toolbarShowing, why).toBe(true);
-  expect(hits.badgeStage, why).toBe('open');
-  // The card does reach the pill (else this proves nothing), and there the pill wins.
-  expect(hits.atPill, why).toEqual({ inPill: true, inBadge: false });
-  expect(hits.atChip, why).toEqual({ inPill: true, inBadge: false });
+  expect(m.toolbarShowing, why).toBe(true);
+  expect(m.stage, why).toBe('open');
+  expect(m.meetsPill, why).toBe(false);
+  expect(m.meetsClose, why).toBe(false);
+  expect(Math.abs(m.card.top - (m.pill.bottom + 8)), why).toBeLessThanOrEqual(1);
 
-  // The toolbar hides on its own; the card is still open, on top, and takes a tap there.
+  // The toolbar hides on its own; the card is still open.
   await expect(toolbar).toHaveClass(/opacity-0/, { timeout: 5000 });
   await expect(badge).toHaveAttribute('data-badge-stage', 'open');
-  const atCard = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid="song-note-badge"]'), hits.pillPoint!);
-  expect(atCard).toBe(true);
 });
 
 // Ruling 4: the panel floats over the chart on the shared translucent wash;

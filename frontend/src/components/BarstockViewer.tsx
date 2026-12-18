@@ -1204,10 +1204,10 @@ export function BarstockViewer({
           setlist note; a tap opens the whole note in a card under it. Read-only.
           Top left at VIEWER_NOTE_BADGE_PLACE, as in the PDF viewer. One layer
           under the toolbar (z-20 under z-30, as the PDF viewer's z-[60] under
-          z-[70]), so while the toolbar shows on a phone the pill covers the
-          card's top right corner and takes the tap there; a hidden toolbar is
-          pointer-events-none. Under 390 px the mark slips under the pill while
-          the toolbar shows; awaits a ruling. */}
+          z-[70]). Under 640 px the card opens below the pill's bottom line
+          (BADGE_CARD_TOP_CLASS), so the pill never covers it. Under 390 px
+          the mark slips under the pill while the toolbar shows; awaits a
+          ruling. */}
       <div
         data-testid="barstock-note-badge"
         className="absolute z-20 print:hidden"

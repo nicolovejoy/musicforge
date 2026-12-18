@@ -3,7 +3,9 @@
  * on a tap.
  *
  * A song with a setlist note shows a 30 px round mark top left of the chart,
- * whether the toolbar shows or not. A tap opens a card under it with the note;
+ * whether the toolbar shows or not. A tap opens a card with the note: 8 px
+ * under the mark from 640 px up, and under 640 px 8 px below the toolbar
+ * pill's bottom line, so the pill never covers it (`BADGE_CARD_TOP_CLASS`);
  * the mark stays. The card closes on its Close button, a second tap on the
  * mark, a press anywhere outside the badge, a song or setlist-item change, a
  * change to the note's text, or the note editor opening. The note never opens
@@ -23,6 +25,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PiNoteFill, PiXBold } from 'react-icons/pi';
 import { NoteWarningMark } from './NoteWarningMark';
 import {
+  BADGE_CARD_TOP_CLASS,
   BADGE_CARD_WIDTH,
   BADGE_CLOSE_LABEL,
   BADGE_EXPANDED_MAX_HEIGHT,
@@ -158,8 +161,8 @@ export function SongNoteBadge({
 
       {open && (
         <div
-          className={`absolute left-0 rounded-2xl shadow-lg ${VIEWER_MENU_SURFACE} ${BADGE_BORDER}`}
-          style={{ top: 'calc(100% + 8px)', width: BADGE_CARD_WIDTH }}
+          className={`absolute left-0 rounded-2xl shadow-lg ${BADGE_CARD_TOP_CLASS} ${VIEWER_MENU_SURFACE} ${BADGE_BORDER}`}
+          style={{ width: BADGE_CARD_WIDTH }}
         >
           {/* One scroll region around every block, and NOT inside a button: a
               click target wrapping a scroller makes a long note unscrollable. */}

@@ -4,7 +4,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import contract from '../../../tests/fixtures/gig-notes-contract.json';
+import { VIEWER_BELOW_PILL_TOP_CLASS } from '@/components/joinBadgeLogic';
+import { VIEWER_NOTE_BADGE_PLACE, VIEWER_TOOLBAR_PLACE } from '@/utils/viewerToolbarLogic';
 import {
+  BADGE_CARD_TOP_CLASS,
   BADGE_CLOSE_LABEL,
   BADGE_EVENTS,
   BADGE_STAGES,
@@ -52,6 +55,21 @@ describe('the mark and the card', () => {
 
   it('the Close button is named', () => {
     expect(BADGE_CLOSE_LABEL).toBe('Close the note');
+  });
+
+  it('under 640 px the card starts 8 px below the pill; from 640 px up, 8 px under the mark', () => {
+    const rem = (value: string) => Number(/([\d.]+)rem\)?$/.exec(value)![1]);
+    const pillTop = rem(VIEWER_TOOLBAR_PLACE.top); // 1.5rem below the safe area
+    const markTop = rem(VIEWER_NOTE_BADGE_PLACE.top); // 1rem below it
+    // The pill: a 3.5rem button, 0.5rem of padding and 4px of border.
+    const pillBottomPx = (root: number) => (pillTop + 3.5 + 0.5) * root + 4;
+    const phoneTop = Number(/^top-\[([\d.]+)rem\]/.exec(BADGE_CARD_TOP_CLASS)![1]);
+    // The card's top below the safe area is the mark's top plus the offset.
+    expect(markTop + phoneTop).toBe(6.25);
+    expect(`top-[${markTop + phoneTop}rem]`).toBe(VIEWER_BELOW_PILL_TOP_CLASS);
+    expect((markTop + phoneTop) * 16 - pillBottomPx(16)).toBe(8);
+    expect((markTop + phoneTop) * 20).toBeGreaterThan(pillBottomPx(20));
+    expect(BADGE_CARD_TOP_CLASS).toContain(' sm:top-[calc(100%+8px)]');
   });
 });
 

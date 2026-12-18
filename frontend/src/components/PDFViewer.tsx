@@ -1224,9 +1224,10 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
           setlist note; a tap opens the whole note in a card under it. Read-only.
           Top left at VIEWER_NOTE_BADGE_PLACE, as in BarStock. One layer under
           the toolbar (z-[60] under z-[70]), so an open menu or note panel
-          covers it, and while the toolbar shows on a phone the pill covers the
-          card's top right corner. Under 390 px the mark slips under the pill
-          while the toolbar shows; awaits a ruling. */}
+          covers it. Under 640 px the card opens below the pill's bottom line
+          (BADGE_CARD_TOP_CLASS), so the pill never covers it. Under 390 px
+          the mark slips under the pill while the toolbar shows; awaits a
+          ruling. */}
       {metadata && (
         <div
           className="absolute z-[60] print:hidden"

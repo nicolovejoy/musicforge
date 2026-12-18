@@ -101,6 +101,9 @@ for (const viewer of VIEWERS) {
       expect(Math.abs(c.x - m.x), 'card left edge is the mark left edge').toBeLessThanOrEqual(1);
       expect(c.x + c.width, 'card right edge is inside the viewport').toBeLessThanOrEqual(width);
       expect(c.width).toBeLessThanOrEqual(301);
+      if (width >= 640) {
+        expect(Math.abs(c.y - (m.y + m.height + 8)), 'from 640 px up the card is 8 px under the mark').toBeLessThanOrEqual(1);
+      }
 
       // Its own Close button, named exactly, closes it too; open it again for the chart tap.
       await badge(page).getByRole('button', { name: 'Close the note', exact: true }).click();
@@ -142,6 +145,31 @@ for (const viewer of VIEWERS) {
     await toolbar(page).getByRole('button', { name: 'More options' }).click();
     await expect(badge(page)).toHaveAttribute('data-badge-stage', 'mark');
     await expect(page.getByText(NOTE)).toHaveCount(0);
+  });
+
+  test(`${viewer} at 390×844: the open card sits below the pill, and its Close button takes the tap`, async ({ page }) => {
+    await openRow(page, viewer, 390, 844);
+    await showToolbar(page);
+    await openCard(page);
+    await expect(toolbar(page)).toHaveClass(/opacity-100/);
+    const c = (await card(page).boundingBox())!;
+    const pill = (await page.getByTestId(`${viewer}-toolbar-pill`).boundingBox())!;
+    const close = badge(page).getByRole('button', { name: 'Close the note', exact: true });
+    const x = (await close.boundingBox())!;
+    const why = JSON.stringify({ card: c, pill });
+    // Under 640 px the card starts 8 px below the pill's bottom line: no overlap.
+    const meets = c.x < pill.x + pill.width && pill.x < c.x + c.width && c.y < pill.y + pill.height && pill.y < c.y + c.height;
+    expect(meets, why).toBe(false);
+    expect(Math.abs(c.y - (pill.y + pill.height + 8)), why).toBeLessThanOrEqual(1);
+    // The Close button is what a tap at its centre reaches (nothing floats over it).
+    const topmost = await close.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit?.closest('button') === el;
+    });
+    expect(topmost, JSON.stringify(x)).toBe(true);
+    await close.click();
+    await expect(badge(page)).toHaveAttribute('data-badge-stage', 'mark');
   });
 
   test(`${viewer} at 390×844: the mark's right edge is left of the pill while the toolbar shows`, async ({ page }) => {
