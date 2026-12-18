@@ -12,6 +12,8 @@
  * BarStock both read it.
  */
 
+import type { SetlistNavigation } from '@/types/app';
+
 /**
  * One toolbar icon button, in the pill both viewers draw (#638). 56px squares
  * with 28px glyphs: people on older iPads were missing the individual icons,
@@ -212,8 +214,7 @@ export const isMenuOnlyViewerItem = (item: ViewerToolbarItem): boolean =>
  *    px-3, a 2px border) measured 82px in headless Edge, plus the toolbar's
  *    10px gap. Its type is in px, so scaling the whole reserve by the root
  *    font over-reserves at a larger root, never under. A three-digit position
- *    (a long setlist's "100/120", 105px, or a catalog position such as
- *    "412/842") runs about 23px past the reserve. */
+ *    (a long setlist's "100/120", 105px) runs about 23px past the reserve. */
 export const VIEWER_PILL_GEOMETRY = {
   slot: 62,
   chartOptions: 86,
@@ -244,7 +245,8 @@ export interface ViewerChromeInput {
   remPx?: number;
   /** The key chip (Chart Options) is in the row. */
   keyChip: boolean;
-  /** Songs are being paged (a setlist, or the catalog): the count shows. */
+  /** The chart was opened from a setlist (`showsSongPosition`): the count
+   *  shows. Paging the catalog is not a setlist. */
   inSetlist: boolean;
   /** Which controls this chart has at all. `metronome` and `print` are
    *  always present, whatever this says. */
@@ -255,8 +257,17 @@ export interface ViewerChromeLayout {
   inline: ReadonlySet<ViewerToolbarItem>;
   /** Every present item not inline, in priority order (menu-only included). */
   overflow: readonly ViewerToolbarItem[];
-  /** Draw the position count (setlist or catalog paging). */
+  /** Draw the setlist position count. */
   count: boolean;
+}
+
+/** Whether the viewers show the song's position (the count beside the pill)
+ *  and the Previous song / Next song rows in ⋯: only for a chart opened from
+ *  a setlist. The nav is also set while the catalog is paged, by key and by
+ *  swipe; that nav carries no `setlistId`. A setlist's id may be the empty
+ *  string, so the test is for the key, not for a truthy value. */
+export function showsSongPosition(nav: SetlistNavigation | null | undefined): boolean {
+  return nav != null && nav.setlistId !== undefined;
 }
 
 export function viewerChromeLayout({ chartWidth, remPx, keyChip, inSetlist, present }: ViewerChromeInput): ViewerChromeLayout {
@@ -279,7 +290,7 @@ export type ViewerMenuRow =
   | ViewerToolbarItem
   | 'prevSong' | 'nextSong' | 'fullscreen' | 'download' | 'editDetails' | 'editSongs' | 'feedback' | 'delete' | 'divider';
 
-/** The ⋯ menu's rows, top to bottom: song paging (a setlist or the catalog), the items
+/** The ⋯ menu's rows, top to bottom: song paging (a setlist only), the items
  *  that did not fit the row, the chart's own actions, Delete. One divider
  *  between adjacent non-empty groups, never at either end. */
 export function menuRows(input: {

@@ -281,9 +281,9 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-// Song paging (catalog paging and a setlist take the same `setlistNav` path):
-// three B♭m charts, B♭m being the widest chip. The chart opened is the middle
-// one, so Previous song and Next song both exist.
+// Paging the catalog: three B♭m charts, the middle one opened, so there is a
+// song on each side. The catalog is paged by key and by swipe; the count and
+// the Previous song / Next song rows are a setlist's and are not drawn.
 const PAGING_SONGS = ['Paging One', 'Paging Two', 'Paging Three'].map((title) => ({
   title, default_key: 'bfm', format: 'barstock', tempo_bpm: 120, time_signature: '4/4',
   chart_content: `Title: ${title}\nKey: Bbm\nTempo: 120\nTime: 4/4\n\n[A]\n| Bbm | F7 |`,
@@ -297,6 +297,51 @@ async function openPagingTwo(page: Page, remPx?: number) {
   await page.goto('/browse');
   if (remPx) await page.addStyleTag({ content: `html { font-size: ${remPx}px !important; }` });
   await page.getByRole('heading', { name: 'Paging Two' }).click();
+  const toolbar = page.locator('[data-viewer-toolbar]');
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Chart Options', exact: true })).toHaveText('Bm');
+  return toolbar;
+}
+
+for (const [width, height] of [[390, 844], [820, 1180]] as const) {
+  test(`barstock paging the catalog at ${width}×${height}: no count, no song position, no song rows in ⋯; the arrow key still pages`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const toolbar = await openPagingTwo(page);
+    const heading = page.getByTestId('barstock-viewer-root').getByRole('heading', { level: 1 });
+    await expect(heading).toHaveText('Paging Two');
+    await expect(page.getByTestId('barstock-toolbar-count')).toHaveCount(0);
+    await expect(toolbar.getByText(/^Song \d+ of \d+$/)).toHaveCount(0);
+    const more = toolbar.getByRole('button', { name: 'More options' });
+    await more.dispatchEvent('click');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    const menu = page.locator('[data-overflow-menu] > div');
+    await expect(menu.getByRole('button').first()).toBeVisible();
+    await expect(menu.getByRole('button', { name: /^(Previous|Next) song$/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    // One page each, so the arrow keys move between songs.
+    await page.keyboard.press('ArrowRight');
+    await expect(heading).toHaveText('Paging Three');
+    await page.keyboard.press('ArrowLeft');
+    await expect(heading).toHaveText('Paging Two');
+    await expect(page.getByTestId('barstock-toolbar-count')).toHaveCount(0);
+  });
+}
+
+// A setlist: the hermetic "Wide Key Smoke" (src/e2e/setlistNoteFixture.ts),
+// whose middle row is kept in B♭m, the widest chip, with a row on each side,
+// so Previous song and Next song both exist.
+async function openSetlistBbm(page: Page, remPx?: number) {
+  const wide = {
+    ...EVERY_MORNING_SONG, default_key: 'bfm',
+    chart_content: `Title: ${EVERY_MORNING_TITLE}\nKey: Bbm\nTempo: 120\nTime: 4/4\n\n[A]\n| Bbm | F7 |`,
+  };
+  const songs = [ALL_OF_ME_CHANGES, wide];
+  await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs, total: songs.length } }));
+  await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs, total: songs.length, limit: 50, offset: 0 } }));
+  await page.goto('/setlist/e2e-setlist-wide-key');
+  if (remPx) await page.addStyleTag({ content: `html { font-size: ${remPx}px !important; }` });
+  await page.getByText(EVERY_MORNING_TITLE, { exact: true }).first().click();
   const toolbar = page.locator('[data-viewer-toolbar]');
   await expect(toolbar).toBeVisible();
   await expect(toolbar.getByRole('button', { name: 'Chart Options', exact: true })).toHaveText('Bm');
@@ -347,7 +392,7 @@ function overlapsOf(boxes: Box[]): string[] {
 for (const remPx of [16, 20] as const) {
   test(`barstock at 390 in a setlist, ${remPx}px root: no two toolbar controls overlap, none off screen, Close right of the pill`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const toolbar = await openPagingTwo(page, remPx);
+    const toolbar = await openSetlistBbm(page, remPx);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${remPx}px`);
     // No song paging and no count in the chrome at phone width.
     await expect(toolbar.getByRole('button', { name: /^(Previous|Next) song$/ })).toHaveCount(0);
@@ -377,7 +422,7 @@ for (const remPx of [16, 20] as const) {
 // pill, overlapping nothing.
 test('barstock at 820×1180 in a setlist: the count is visible, left of the pill, overlapping nothing', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
-  await openPagingTwo(page);
+  await openSetlistBbm(page);
   await expect(page.getByTestId('barstock-paged-body')).toBeVisible();
   const count = page.getByTestId('barstock-toolbar-count');
   await expect(count).toBeVisible();
@@ -394,7 +439,7 @@ test('barstock at 820×1180 in a setlist: the count is visible, left of the pill
   // Vertically centred on the pill, within a pixel.
   expect(Math.abs((c.y + c.height / 2) - (pill.y + pill.height / 2))).toBeLessThanOrEqual(1);
   // The count overlaps neither the page indicator nor, when one is up, the
-  // Groove Sync join badge (none in this fixture). This paging setlist has no
+  // Groove Sync join badge (none in this fixture). This setlist row has no
   // note, so the song note badge is not checked here.
   const hits = await count.evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -416,7 +461,7 @@ test('barstock in a setlist: the count\'s ink and surface are the same at 834×1
   const looks: string[] = [];
   for (const viewport of [{ width: 834, height: 1194 }, { width: 820, height: 1180 }]) {
     await page.setViewportSize(viewport);
-    if (looks.length === 0) await openPagingTwo(page);
+    if (looks.length === 0) await openSetlistBbm(page);
     const count = page.getByTestId('barstock-toolbar-count');
     await expect(count).toBeVisible();
     const look = await count.evaluate((el) => {

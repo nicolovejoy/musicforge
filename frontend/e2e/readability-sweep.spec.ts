@@ -449,19 +449,19 @@ const SURFACES: Surface[] = [
     name: 'BarStock viewer, letterbox through the toolbar text',
     viewport: { width: 834, height: 1150 },
     open: async (page) => {
-      await openBarstockViewer(page);
+      await openBarstockInSetlist(page);
       await wakeToolbar(page);
     },
     scope: (page) => page.locator('body'),
-    expects: [WAYFARING_STRANGER_TITLE, '2/4', 'A', 'm', '(1 page)'],
+    expects: [EVERY_MORNING_TITLE, '2/3', 'C'],
     underChrome: 'head',
   },
   {
     name: 'BarStock viewer, letterbox through the toolbar text, toolbar hidden',
     viewport: { width: 834, height: 1150 },
-    open: (page) => withToolbarHidden(page, openBarstockViewer),
+    open: (page) => withToolbarHidden(page, openBarstockInSetlist),
     scope: (page) => page.locator('body'),
-    expects: [WAYFARING_STRANGER_TITLE, 'Key of Am', '♩ = 84', '(1 page)'],
+    expects: [EVERY_MORNING_TITLE, 'Key of C', '♩ = 60'],
   },
 ];
 
