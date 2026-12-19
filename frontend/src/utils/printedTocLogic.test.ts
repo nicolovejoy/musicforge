@@ -5,6 +5,7 @@ import {
   TOC_CONFIRMED_SHARE,
   TOC_KEEP_PAGES,
   TOC_MAX_OFFSET,
+  TOC_MAX_ROW_CHARS,
   TOC_MIN_CONFIRMED,
   TOC_MIN_ROWS,
   TOC_SEARCH_PAGES,
@@ -124,7 +125,7 @@ describe('parseTocRow', () => {
   it('keeps dots, digits, dashes and parentheses inside a name', () => {
     expect(parseTocRow('A-11 - D Chords . . . . 9')).toEqual({ name: 'A-11 - D Chords', printedPage: 9 });
     expect(parseTocRow('Song - G to A (Capo 2) . . . . 31')).toEqual({ name: 'Song - G to A (Capo 2)', printedPage: 31 });
-    expect(parseTocRow('St. Louis Rag . . . . 31')).toEqual({ name: 'St. Louis Rag', printedPage: 31 });
+    expect(parseTocRow('Mt. Alder Rag . . . . 31')).toEqual({ name: 'Mt. Alder Rag', printedPage: 31 });
     expect(parseTocRow('Vol. 2 Medley......88')).toEqual({ name: 'Vol. 2 Medley', printedPage: 88 });
   });
 
@@ -159,8 +160,22 @@ describe('parseTocRow', () => {
   });
 
   it('keeps one or two dots inside a name', () => {
-    expect(parseTocRow('Mr. P.C Blues . . . . 12')).toEqual({ name: 'Mr. P.C Blues', printedPage: 12 });
+    expect(parseTocRow('Dr. Q.T Blues . . . . 12')).toEqual({ name: 'Dr. Q.T Blues', printedPage: 12 });
     expect(parseTocRow('Vol. 2 .. Medley . . . . 9')).toEqual({ name: 'Vol. 2 .. Medley', printedPage: 9 });
+  });
+
+  it('is no entry for a row longer than TOC_MAX_ROW_CHARS', () => {
+    const row = (chars: number) => `Amber Song ${'.'.repeat(chars - 'Amber Song '.length - ' 45'.length)} 45`;
+    expect(row(TOC_MAX_ROW_CHARS)).toHaveLength(TOC_MAX_ROW_CHARS);
+    expect(parseTocRow(row(TOC_MAX_ROW_CHARS))).toEqual({ name: 'Amber Song', printedPage: 45 });
+    expect(row(TOC_MAX_ROW_CHARS + 1)).toHaveLength(TOC_MAX_ROW_CHARS + 1);
+    expect(parseTocRow(row(TOC_MAX_ROW_CHARS + 1))).toBeNull();
+  });
+
+  it('gives up promptly on a very long run of leader marks', () => {
+    const started = performance.now();
+    expect(parseTocRow(`Amber Song ${'.'.repeat(20000)}`)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });
 
@@ -493,6 +508,35 @@ describe('startsFromPrintedToc', () => {
       // +1 confirms 5, 0 confirms only the last one
       expect(startsFromPrintedToc(toc, pages, 40)?.[0].page).toBe(11);
     });
+
+    /** Two-page songs whose second page repeats the title; the table's numbers sit `offset` pages from the PDF's. */
+    const twoPageSongs = (offset: number) => {
+      const toc = tocOf(run(6, 10, 3), 1, 1);
+      const pages = bookPages(
+        40,
+        toc.entries.flatMap((e) => [
+          [e.printedPage + offset, e.name],
+          [e.printedPage + offset + 1, `${e.name} (continued)`],
+        ] as const),
+      );
+      return { toc, pages, firsts: toc.entries.map((e) => e.printedPage + offset) };
+    };
+
+    it('starts a song whose second page repeats its title on its first page, at offset -2', () => {
+      const { toc, pages, firsts } = twoPageSongs(-2);
+      expect(firsts).toEqual([8, 11, 14, 17, 20, 23]);
+      expect(startsFromPrintedToc(toc, pages, 40)?.map((s) => s.page)).toEqual(firsts);
+    });
+
+    it('starts a song whose second page repeats its title on its first page, at offset +3', () => {
+      const { toc, pages, firsts } = twoPageSongs(3);
+      expect(startsFromPrintedToc(toc, pages, 40)?.map((s) => s.page)).toEqual(firsts);
+    });
+
+    it('starts a song whose second page repeats its title on its first page, at offset 0', () => {
+      const { toc, pages, firsts } = twoPageSongs(0);
+      expect(startsFromPrintedToc(toc, pages, 40)?.map((s) => s.page)).toEqual(firsts);
+    });
   });
 
   it('matches a page title that is the first words of the name', () => {
@@ -518,6 +562,15 @@ describe('startsFromPrintedToc', () => {
     expect(starts).toHaveLength(6);
     expect(starts?.find((s) => s.page === 5)?.title).toBe('Cedar Garden');
     expect(starts?.some((s) => s.title === 'Zeta Garden')).toBe(false);
+  });
+
+  it('keeps, of two entries on one page, the one the page names, over an earlier heading', () => {
+    const entries = [{ name: 'Ballads', printedPage: 10 }, { name: 'Amber Garden', printedPage: 10 }, ...run(6, 3).slice(1)];
+    const toc = tocOf(entries);
+    const pages = bookPages(20, [[10, 'Amber Garden'], ...run(6, 3).slice(1).map((e) => [e.printedPage, e.name] as const)]);
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts?.find((s) => s.page === 10)?.title).toBe('Amber Garden');
+    expect(starts?.some((s) => s.title === 'Ballads')).toBe(false);
   });
 
   it('gives the starts ascending by page whatever the table order', () => {

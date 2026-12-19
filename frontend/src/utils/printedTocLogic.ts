@@ -31,6 +31,9 @@ export const TOC_MIN_CONFIRMED = 5;
 /** Of the entries whose page was read at that offset, the share that must name their page. */
 export const TOC_CONFIRMED_SHARE = 0.6;
 
+/** A row longer than this is no entry; the row pattern is quadratic on a very long run of leader marks. */
+export const TOC_MAX_ROW_CHARS = 300;
+
 const MIN_NAME_CHARS = 3;
 const SAME_BASELINE = 0.3;
 const MIN_LEADER_MARKS = 3;
@@ -63,9 +66,12 @@ export function tocRows(lines: readonly PageLine[]): string[] {
 
 /** "12. Name . . . . 45", "Name......45", "Name … 45": optional item number, name, three or more leader marks
  *  (. · …, spaces between allowed), a page number of 1 to 4 digits ending the row. Null for anything else,
- *  including a name that itself holds a leader run (a two-column row "Alpha . . . 5 Bravo . . . 7"). */
+ *  including a name that itself holds a leader run (a two-column row "Alpha . . . 5 Bravo . . . 7") and a row
+ *  longer than TOC_MAX_ROW_CHARS (trimmed). */
 export function parseTocRow(row: string): TocEntry | null {
-  const m = ROW_RE.exec(row.trim());
+  const trimmed = row.trim();
+  if (trimmed.length > TOC_MAX_ROW_CHARS) return null;
+  const m = ROW_RE.exec(trimmed);
   if (!m) return null;
   const name = m[1].replace(/\s+/g, ' ').trim();
   if (!/\p{L}/u.test(name) || LEADER_IN_NAME_RE.test(name)) return null;
@@ -119,18 +125,19 @@ const OFFSETS: readonly number[] = [0, ...Array.from({ length: TOC_MAX_OFFSET },
  *  pages read; the PDF may have more). For each offset from -TOC_MAX_OFFSET to +TOC_MAX_OFFSET, count the entries
  *  whose page (printedPage + offset) was read, is not one of the table's own pages (a table row cannot confirm itself,
  *  nor count as read) and names the entry (pageNamesEntry). The best count wins, a tie going
- *  to the offset nearest zero, then the positive one. Accepted when the best count is at least TOC_MIN_CONFIRMED and
- *  at least TOC_CONFIRMED_SHARE of the entries whose page at that offset was read. Accepted, every entry (confirmed
- *  or not) is returned as { page: printedPage + offset, title: name }, ascending by page, leaving out a page outside
- *  1..numPages, a page inside the table's own pages, and a second entry on a page another entry already has (the
- *  first in table order stays). Fewer than two starts left is null. */
+ *  to the offset nearest zero, then the positive one. Within a run of adjacent offsets tied at the best count, the
+ *  lowest wins, so a song whose second page repeats its title starts on its first. Accepted when the best count is at
+ *  least TOC_MIN_CONFIRMED and at least TOC_CONFIRMED_SHARE of the entries whose page at the offset finally chosen was
+ *  read. Accepted, every entry (confirmed or not) is returned as { page: printedPage + offset, title: name }, ascending
+ *  by page, leaving out a page outside 1..numPages, a page inside the table's own pages, and a second entry on a page
+ *  another entry already has (the one the page names stays; when both or neither are named, the first in table
+ *  order). Fewer than two starts left is null. */
 export function startsFromPrintedToc(
   toc: PrintedToc,
   pages: readonly PageTitleSummary[],
   numPages: number,
 ): SongStartGuess[] | null {
-  let best = { offset: 0, confirmed: -1, readable: 0 };
-  for (const offset of OFFSETS) {
+  const countAt = (offset: number) => {
     let confirmed = 0;
     let readable = 0;
     for (const e of toc.entries) {
@@ -139,18 +146,31 @@ export function startsFromPrintedToc(
       readable++;
       if (pageNamesEntry(pages[at - 1], e.name)) confirmed++;
     }
-    if (confirmed > best.confirmed) best = { offset, confirmed, readable };
+    return { offset, confirmed, readable };
+  };
+
+  let best = { offset: 0, confirmed: -1, readable: 0 };
+  for (const offset of OFFSETS) {
+    const counted = countAt(offset);
+    if (counted.confirmed > best.confirmed) best = counted;
+  }
+  // A second page headed "Name (continued)" confirms too: of adjacent offsets tied at the best count, the lowest.
+  while (best.offset - 1 >= -TOC_MAX_OFFSET) {
+    const lower = countAt(best.offset - 1);
+    if (lower.confirmed !== best.confirmed) break;
+    best = lower;
   }
   if (best.confirmed < TOC_MIN_CONFIRMED || best.confirmed / best.readable < TOC_CONFIRMED_SHARE) return null;
 
-  const taken = new Set<number>();
-  const starts: SongStartGuess[] = [];
+  const kept = new Map<number, { title: string; named: boolean }>();
   for (const e of toc.entries) {
     const page = e.printedPage + best.offset;
-    if (page < 1 || page > numPages || (page >= toc.firstPage && page <= toc.lastPage) || taken.has(page)) continue;
-    taken.add(page);
-    starts.push({ page, title: e.name });
+    if (page < 1 || page > numPages || (page >= toc.firstPage && page <= toc.lastPage)) continue;
+    const named = page <= pages.length && pageNamesEntry(pages[page - 1], e.name);
+    const held = kept.get(page);
+    if (!held || (named && !held.named)) kept.set(page, { title: e.name, named });
   }
+  const starts: SongStartGuess[] = [...kept].map(([page, { title }]) => ({ page, title }));
   starts.sort((a, b) => a.page - b.page);
   return starts.length < 2 ? null : starts;
 }

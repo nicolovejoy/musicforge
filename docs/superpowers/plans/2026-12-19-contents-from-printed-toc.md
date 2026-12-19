@@ -77,7 +77,8 @@ export function pageNamesEntry(page: PageTitleSummary, name: string): boolean;
 /** The song starts a printed table gives, or null when the table cannot be trusted. `pages[i]` is page i + 1 (the
  *  pages read; the PDF may have more). For each offset from -TOC_MAX_OFFSET to +TOC_MAX_OFFSET, count the entries
  *  whose page (printedPage + offset) was read and names the entry (pageNamesEntry). The best count wins, a tie going
- *  to the offset nearest zero, then the positive one. Accepted when the best count is at least TOC_MIN_CONFIRMED and
+ *  to the offset nearest zero, then the positive one. Within a run of adjacent offsets tied at the best count, the
+ *  lowest wins, so a song whose second page repeats its title starts on its first. Accepted when the best count is at least TOC_MIN_CONFIRMED and
  *  at least TOC_CONFIRMED_SHARE of the entries whose page at that offset was read. */
 export function startsFromPrintedToc(toc: PrintedToc, pages: readonly PageTitleSummary[], numPages: number): SongStartGuess[] | null;
 ```
