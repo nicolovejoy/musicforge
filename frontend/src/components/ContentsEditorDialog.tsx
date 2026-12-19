@@ -8,9 +8,10 @@ import copy from '@/content/manySongsPdf.json';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { useSongStartGuesses } from '@/hooks/useSongStartGuesses';
 import { drawPageThumb, loadThumbDoc, type ThumbDoc } from '@/services/pdfPageThumb';
+import type { SongStartsFound, SongStartsSource } from '@/services/pdfSongStartsReading';
 import {
   anchoredScrollTop, firstRowInView,
-  canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, guessCount, initialEditor, isEditorDirty,
+  canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, guessCount, guessSource, initialEditor, isEditorDirty,
   pageDraftAction,
   removedSeedCount, thumbBox,
   type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type PageDraft, type SongMark,
@@ -54,7 +55,7 @@ interface DraftBox { read: () => PageDraft | null; write: (draft: PageDraft | nu
  *  them (before CLEAR_GUESSES, so a guess whose page was just corrected is an ordinary song and stays). */
 const OPENS_ANOTHER: ReadonlySet<ContentsEditorAction['type']> = new Set(['TAP_PAGE', 'OPEN', 'CLOSE', 'ADD_ON_PAGE', 'CLEAR_GUESSES']);
 
-interface Block { mark: SongMark; song: EditorSong; notes: readonly EditorNote[]; open: boolean }
+interface Block { mark: SongMark; song: EditorSong; notes: readonly EditorNote[]; open: boolean; guessFrom: SongStartsSource }
 const NO_BLOCKS: readonly Block[] = [];
 
 const BUTTON = 'min-h-11 min-w-11 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
@@ -156,7 +157,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   // before it and put back after it (Safari does not anchor the scroll itself). The open song's row, else the first in view.
   const listRef = useRef<HTMLDivElement>(null);
   const scrollAnchor = useRef<{ row: Element; top: number } | null>(null);
-  const fillGuesses = useCallback((guesses: readonly { page: number; title: string }[]) => {
+  const fillGuesses = useCallback((found: SongStartsFound) => {
     const list = listRef.current;
     if (list) {
       const rows = list.querySelectorAll('[data-page]');
@@ -164,7 +165,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
       const row = list.querySelector('[data-open-input]')?.closest('[data-page]') ?? (inView === null ? null : rows[inView]);
       scrollAnchor.current = row ? { row, top: row.getBoundingClientRect().top } : null;
     }
-    dispatch({ type: 'FILL_GUESSES', guesses });
+    dispatch({ type: 'FILL_GUESSES', guesses: found.starts, from: found.from });
   }, []);
   const lookingForTitles = useSongStartGuesses(doc, seeds.length === 0, fillGuesses);
   // Runs in the commit that shows the filled guesses, and in no other: the reducer fills once.
@@ -201,7 +202,9 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
     for (const mark of state.marks) {
       const song = songByKey.get(mark.key);
       if (!song) continue;
-      const block: Block = { mark, song, notes: notes.get(mark.key) ?? [], open: state.openKey === mark.key };
+      const block: Block = {
+        mark, song, notes: notes.get(mark.key) ?? [], open: state.openKey === mark.key, guessFrom: guessSource(state),
+      };
       const onPage = byPage.get(mark.page);
       if (onPage) onPage.push(block); else byPage.set(mark.page, [block]);
     }
@@ -291,7 +294,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
         <h2 id={headingId} tabIndex={0} className="text-lg font-bold">{fill(text.heading, { pdf: pdfTitle })}</h2>
         <p className="text-sm text-ink-muted">{text.hint}</p>
         <p role="status" className="text-sm font-medium">{count}</p>
-        <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} busy={busy} onClear={clearGuesses} />
+        <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} from={guessSource(state)} busy={busy} onClear={clearGuesses} />
         <label className="flex items-center gap-2 text-sm text-ink-muted">
           <span className="shrink-0">{text.goToPage}</span>
           <input
@@ -408,8 +411,9 @@ function SongBlock({ block, numPages, busy, send, draftBox }: {
   block: Block; numPages: number; busy: boolean; send: Send; draftBox: DraftBox;
 }) {
   const { mark, song, open } = block;
+  const guessLabel = block.guessFrom === 'contents' ? text.guess.labelFromContents : text.guess.label;
   const noteLines = [
-    ...(mark.guessed ? [<p key="guess" className="text-sm text-ink-muted">{text.guess.label}</p>] : []),
+    ...(mark.guessed ? [<p key="guess" className="text-sm text-ink-muted">{guessLabel}</p>] : []),
     ...block.notes.map((note) => (
       <p key={note} className="text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
     )),

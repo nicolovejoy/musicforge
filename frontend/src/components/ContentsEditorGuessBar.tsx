@@ -2,15 +2,17 @@
 // guesses, and the one button that removes them all.
 import type { ReactNode } from 'react';
 import copy from '@/content/manySongsPdf.json';
+import type { SongStartsSource } from '@/services/pdfSongStartsReading';
 
 const text = copy.editor.guess;
 
-export function ContentsEditorGuessBar({ looking, count, busy, onClear }: {
-  looking: boolean; count: number; busy: boolean; onClear: () => void;
+export function ContentsEditorGuessBar({ looking, count, from, busy, onClear }: {
+  looking: boolean; count: number; from: SongStartsSource; busy: boolean; onClear: () => void;
 }): ReactNode {
+  const found = from === 'contents' ? text.fromContents : text.found;
   const line = looking ? text.looking
     : count === 0 ? ''
-      : count === 1 ? text.found.one : text.found.many.replaceAll('{count}', String(count));
+      : count === 1 ? found.one : found.many.replaceAll('{count}', String(count));
   return (
     <>
       {/* One status line, mounted from the start and only its text changing: a screen reader announces a change

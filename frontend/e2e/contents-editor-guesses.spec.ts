@@ -20,7 +20,13 @@ const many = readJson<{
     hint: string;
     titleName: string;
     use: string;
-    guess: { label: string; found: { many: string }; clear: string };
+    guess: {
+      label: string;
+      labelFromContents: string;
+      found: { many: string };
+      fromContents: { many: string };
+      clear: string;
+    };
   };
 }>('manySongsPdf.json');
 
@@ -53,6 +59,9 @@ const closedSong = (page: Page, title: string, first: number, last: number) =>
 const guessesLine = (page: Page, count: number) =>
   editor(page).getByText(fill(many.editor.guess.found.many, { count }), { exact: true });
 const guessLabels = (page: Page) => editor(page).getByText(many.editor.guess.label, { exact: true });
+const contentsLine = (page: Page, count: number) =>
+  editor(page).getByText(fill(many.editor.guess.fromContents.many, { count }), { exact: true });
+const contentsLabels = (page: Page) => editor(page).getByText(many.editor.guess.labelFromContents, { exact: true });
 
 test.describe('Chart import contents editor, pre-filled from the page text (in-memory seam)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -114,5 +123,41 @@ test.describe('Chart import contents editor, pre-filled from the page text (in-m
     await expect(heading(page, 'Wave')).toBeVisible();
     await expect(heading(page, 'Desafinado (Off Key)')).toBeVisible();
     await expect(heading(page, 'Desafinado')).toHaveCount(0);
+  });
+
+  test('a PDF with a printed table of contents opens with every song from the table, and they are saved', async ({
+    page,
+  }) => {
+    const book = SONGBOOK_FIXTURES.tocSongbook;
+    await page.goto('/browse');
+
+    // 1. Import, pick the PDF (page 1 is its table; its songs' titles are body-sized, so the text alone gives none).
+    await upload(page).click();
+    await page.getByLabel('PDF file').setInputFiles({
+      name: book.fileName,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(book.bytes()),
+    });
+    await page.getByRole('button', { name: many.markSongs, exact: true }).click();
+
+    // 2. The editor opens with all six songs from the table, the status line and every row saying so.
+    await expect(editor(page)).toBeVisible();
+    for (const { title, page: first } of book.starts) {
+      await expect(closedSong(page, title, first, first + 1)).toBeVisible();
+    }
+    await expect(contentsLine(page, book.starts.length)).toBeVisible();
+    await expect(contentsLabels(page)).toHaveCount(book.starts.length);
+    // Not the page-text copy.
+    await expect(guessLabels(page)).toHaveCount(0);
+    await expect(guessesLine(page, book.starts.length)).toHaveCount(0);
+
+    // 3. Use them; the import list counts the songs; Import, Done.
+    await page.getByRole('button', { name: many.editor.use, exact: true }).click();
+    await expect(page.getByText(fill(many.songsMarked.many, { count: book.starts.length }), { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: fill(details.import.importCount, { count: 1 }), exact: true }).click();
+    await page.getByRole('button', { name: details.import.saving.done, exact: true }).click();
+
+    // 4. Browse lists all six songs under the titles in the table.
+    for (const { title } of book.starts) await expect(heading(page, title)).toBeVisible();
   });
 });

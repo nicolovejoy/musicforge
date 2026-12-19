@@ -61,7 +61,7 @@ function collapse(text: string): string {
 }
 
 /** Lower case, every run of characters that are not letters or digits turned into one space, trimmed. */
-function normTitle(text: string): string {
+export function normTitle(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
