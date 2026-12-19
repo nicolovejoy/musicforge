@@ -1,0 +1,86 @@
+import type { PageLine } from './pageTextGuessLogic';
+import { THREE_LETTERS_RE } from './pageTextGuessLogic';
+
+export interface TocEntry {
+  name: string;
+  printedPage: number;
+}
+
+/** 1-based pages of the table itself. */
+export interface PrintedToc {
+  entries: TocEntry[];
+  firstPage: number;
+  lastPage: number;
+}
+
+/** The table starts on one of these pages. */
+export const TOC_SEARCH_PAGES = 12;
+/** Pages whose full lines the reader keeps; the table ends within them. */
+export const TOC_KEEP_PAGES = 24;
+/** Parsed rows for a page to count as a table page. */
+export const TOC_MIN_ROWS = 5;
+/** Of a page's rows holding three letters, the share that must parse. */
+export const TOC_ROW_SHARE = 0.5;
+
+const SAME_BASELINE = 0.3;
+const MIN_LEADER_MARKS = 3;
+/** An ellipsis character is the whole leader of "Name … 45", so it counts as three marks. */
+const ELLIPSIS_MARKS = 3;
+const ROW_RE = /^(?:\d+\.\s+)?(.+?)\s*((?:[.·…]\s*)+)(\d{1,4})$/u;
+const OWN_NAMES = new Set(['table of contents', 'contents', 'index']);
+
+/** Lines on one baseline (|top difference| <= 0.3 x the larger size) joined left to right with one space; rows top down. */
+export function tocRows(lines: readonly PageLine[]): string[] {
+  const sorted = [...lines].sort((a, b) => a.top - b.top || a.x - b.x);
+  const groups: PageLine[][] = [];
+  let refTop = 0;
+  let groupSize = 0;
+  for (const l of sorted) {
+    const current = groups[groups.length - 1];
+    if (current && Math.abs(l.top - refTop) <= SAME_BASELINE * Math.max(l.size, groupSize)) {
+      current.push(l);
+      groupSize = Math.max(groupSize, l.size);
+    } else {
+      groups.push([l]);
+      refTop = l.top;
+      groupSize = l.size;
+    }
+  }
+  return groups.map((g) => [...g].sort((a, b) => a.x - b.x).map((l) => l.text).join(' '));
+}
+
+/** "12. Name . . . . 45", "Name......45", "Name … 45": optional item number, name, three or more leader marks
+ *  (. · …, spaces between allowed), a page number of 1 to 4 digits ending the row. Null for anything else. */
+export function parseTocRow(row: string): TocEntry | null {
+  const m = ROW_RE.exec(row.trim());
+  if (!m) return null;
+  const name = m[1].replace(/\s+/g, ' ').trim();
+  if (!/\p{L}/u.test(name)) return null;
+  const marks = [...m[2]].reduce((n, c) => n + (c === '…' ? ELLIPSIS_MARKS : /[.·]/u.test(c) ? 1 : 0), 0);
+  if (marks < MIN_LEADER_MARKS) return null;
+  return { name, printedPage: Number(m[3]) };
+}
+
+/** The entries of one page, and whether it is a table page (TOC_MIN_ROWS and TOC_ROW_SHARE). */
+export function tocPage(lines: readonly PageLine[]): { entries: TocEntry[]; isToc: boolean } {
+  const rows = tocRows(lines);
+  const entries = rows.map(parseTocRow).filter((e): e is TocEntry => e !== null);
+  const wordRows = rows.filter((r) => THREE_LETTERS_RE.test(r)).length;
+  return { entries, isToc: entries.length >= TOC_MIN_ROWS && entries.length >= TOC_ROW_SHARE * wordRows };
+}
+
+/** `pages[i]` is page i + 1. The table is the first run of consecutive table pages that starts within
+ *  TOC_SEARCH_PAGES; its entries in order. Null when there is none. An entry naming the table itself
+ *  ("Table of Contents", "Contents", "Index", compared lower-cased and trimmed) is dropped. */
+export function readPrintedToc(pages: readonly (readonly PageLine[])[]): PrintedToc | null {
+  const read = pages.slice(0, TOC_KEEP_PAGES).map(tocPage);
+  const first = read.slice(0, TOC_SEARCH_PAGES).findIndex((p) => p.isToc);
+  if (first < 0) return null;
+  let last = first;
+  while (last + 1 < read.length && read[last + 1].isToc) last++;
+  const entries = read
+    .slice(first, last + 1)
+    .flatMap((p) => p.entries)
+    .filter((e) => !OWN_NAMES.has(e.name.toLowerCase().trim()));
+  return { entries, firstPage: first + 1, lastPage: last + 1 };
+}
