@@ -1,5 +1,7 @@
 import type { PageLine } from './pageTextGuessLogic';
 import { THREE_LETTERS_RE } from './pageTextGuessLogic';
+import type { PageTitleSummary, SongStartGuess } from './songStartGuessLogic';
+import { normTitle } from './songStartGuessLogic';
 
 export interface TocEntry {
   name: string;
@@ -22,6 +24,14 @@ export const TOC_MIN_ROWS = 5;
 /** Of a page's rows holding three letters, the share that must parse. */
 export const TOC_ROW_SHARE = 0.5;
 
+/** The printed numbers may sit this many pages either side of the PDF's own. */
+export const TOC_MAX_OFFSET = 30;
+/** Entries a page must name, at the best offset, for the table to be trusted. */
+export const TOC_MIN_CONFIRMED = 5;
+/** Of the entries whose page was read at that offset, the share that must name their page. */
+export const TOC_CONFIRMED_SHARE = 0.6;
+
+const MIN_NAME_CHARS = 3;
 const SAME_BASELINE = 0.3;
 const MIN_LEADER_MARKS = 3;
 /** An ellipsis character is the whole leader of "Name … 45", so it counts as three marks. */
@@ -88,4 +98,58 @@ export function readPrintedToc(pages: readonly (readonly PageLine[])[]): Printed
   }
   const entries = run.flatMap((p) => p.entries).filter((e) => !OWN_NAMES.has(e.name.toLowerCase().trim()));
   return { entries, firstPage: first + 1, lastPage: first + run.length };
+}
+
+/** Whether one of the page's top lines is the entry's name or its first words: with both through normTitle, the
+ *  line (3 characters or more) equals the name, or the name starts with the line plus a space, or the line starts
+ *  with the name plus a space. */
+export function pageNamesEntry(page: PageTitleSummary, name: string): boolean {
+  const norm = normTitle(name);
+  if (norm === '') return false;
+  return page.topLines.some((l) => {
+    const top = normTitle(l.text);
+    return top.length >= MIN_NAME_CHARS && (top === norm || norm.startsWith(`${top} `) || top.startsWith(`${norm} `));
+  });
+}
+
+/** Offsets by distance from zero, the positive one first: 0, 1, -1, 2, -2 ... */
+const OFFSETS: readonly number[] = [0, ...Array.from({ length: TOC_MAX_OFFSET }, (_, i) => [i + 1, -(i + 1)]).flat()];
+
+/** The song starts a printed table gives, or null when the table cannot be trusted. `pages[i]` is page i + 1 (the
+ *  pages read; the PDF may have more). For each offset from -TOC_MAX_OFFSET to +TOC_MAX_OFFSET, count the entries
+ *  whose page (printedPage + offset) was read and names the entry (pageNamesEntry). The best count wins, a tie going
+ *  to the offset nearest zero, then the positive one. Accepted when the best count is at least TOC_MIN_CONFIRMED and
+ *  at least TOC_CONFIRMED_SHARE of the entries whose page at that offset was read. Accepted, every entry (confirmed
+ *  or not) is returned as { page: printedPage + offset, title: name }, ascending by page, leaving out a page outside
+ *  1..numPages, a page inside the table's own pages, and a second entry on a page another entry already has (the
+ *  first in table order stays). Fewer than two starts left is null. */
+export function startsFromPrintedToc(
+  toc: PrintedToc,
+  pages: readonly PageTitleSummary[],
+  numPages: number,
+): SongStartGuess[] | null {
+  let best = { offset: 0, confirmed: -1, readable: 0 };
+  for (const offset of OFFSETS) {
+    let confirmed = 0;
+    let readable = 0;
+    for (const e of toc.entries) {
+      const at = e.printedPage + offset;
+      if (at < 1 || at > pages.length) continue;
+      readable++;
+      if (pageNamesEntry(pages[at - 1], e.name)) confirmed++;
+    }
+    if (confirmed > best.confirmed) best = { offset, confirmed, readable };
+  }
+  if (best.confirmed < TOC_MIN_CONFIRMED || best.confirmed / best.readable < TOC_CONFIRMED_SHARE) return null;
+
+  const taken = new Set<number>();
+  const starts: SongStartGuess[] = [];
+  for (const e of toc.entries) {
+    const page = e.printedPage + best.offset;
+    if (page < 1 || page > numPages || (page >= toc.firstPage && page <= toc.lastPage) || taken.has(page)) continue;
+    taken.add(page);
+    starts.push({ page, title: e.name });
+  }
+  starts.sort((a, b) => a.page - b.page);
+  return starts.length < 2 ? null : starts;
 }

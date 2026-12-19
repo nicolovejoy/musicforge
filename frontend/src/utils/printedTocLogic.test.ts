@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { PageLine } from './pageTextGuessLogic';
+import type { PageTitleSummary } from './songStartGuessLogic';
 import {
+  TOC_CONFIRMED_SHARE,
   TOC_KEEP_PAGES,
+  TOC_MAX_OFFSET,
+  TOC_MIN_CONFIRMED,
   TOC_MIN_ROWS,
   TOC_SEARCH_PAGES,
+  pageNamesEntry,
   parseTocRow,
   readPrintedToc,
+  startsFromPrintedToc,
   tocPage,
   tocRows,
 } from './printedTocLogic';
+import type { PrintedToc, TocEntry } from './printedTocLogic';
 
 const SIZE = 11;
 
@@ -50,6 +57,9 @@ describe('constants', () => {
     expect(TOC_SEARCH_PAGES).toBe(12);
     expect(TOC_KEEP_PAGES).toBe(24);
     expect(TOC_MIN_ROWS).toBe(5);
+    expect(TOC_MAX_OFFSET).toBe(30);
+    expect(TOC_MIN_CONFIRMED).toBe(5);
+    expect(TOC_CONFIRMED_SHARE).toBe(0.6);
   });
 });
 
@@ -302,5 +312,266 @@ describe('readPrintedToc', () => {
   it('stops at TOC_KEEP_PAGES', () => {
     const pages = Array.from({ length: TOC_KEEP_PAGES + 3 }, () => tablePage(titles('A')));
     expect(readPrintedToc(pages)?.lastPage).toBe(TOC_KEEP_PAGES);
+  });
+});
+
+/** A page whose top lines are `titles` (a page with none is blank). */
+function summary(...titles: string[]): PageTitleSummary {
+  return { hasText: titles.length > 0, width: 600, topLines: titles.map((t, i) => line(t, 50, 40 + i * 20, 20)), wordSizes: [] };
+}
+
+const NAMES = ['Amber', 'Birch', 'Cedar', 'Dune', 'Ember', 'Fjord', 'Grove', 'Heath', 'Isle', 'Jade', 'Kelp', 'Lake'];
+
+function songName(i: number): string {
+  return `${NAMES[i % NAMES.length]} Garden`;
+}
+
+function entry(i: number, printedPage: number): TocEntry {
+  return { name: songName(i), printedPage };
+}
+
+/** `count` pages of filler, then each (page, title) placed over them. Filler titles never match a song name. */
+function bookPages(count: number, placed: ReadonlyArray<readonly [page: number, ...titles: string[]]>): PageTitleSummary[] {
+  const pages = Array.from({ length: count }, (_, i) => summary(`Filler number ${i + 1}`));
+  for (const [page, ...titles] of placed) pages[page - 1] = summary(...titles);
+  return pages;
+}
+
+function tocOf(entries: TocEntry[], firstPage = 1, lastPage = firstPage): PrintedToc {
+  return { entries, firstPage, lastPage };
+}
+
+/** `count` entries named songName(0..), printed page `first + i * step`. */
+function run(count: number, first: number, step = 1): TocEntry[] {
+  return Array.from({ length: count }, (_, i) => entry(i, first + i * step));
+}
+
+describe('pageNamesEntry', () => {
+  it('is true when a top line equals the name, case, spacing and marks aside', () => {
+    expect(pageNamesEntry(summary('AMBER  garden'), 'Amber Garden')).toBe(true);
+    expect(pageNamesEntry(summary('Amber Garden!'), 'Amber Garden')).toBe(true);
+  });
+
+  it('is true for any one of the top lines', () => {
+    expect(pageNamesEntry(summary('By Nobody', 'Amber Garden', 'Page 4'), 'Amber Garden')).toBe(true);
+  });
+
+  it('is true when the name starts with the line plus a space ("A-11" for "A-11 - D Chords")', () => {
+    expect(pageNamesEntry(summary('A-11'), 'A-11 - D Chords')).toBe(true);
+  });
+
+  it('is true when the line starts with the name plus a space', () => {
+    expect(pageNamesEntry(summary('Amber Garden (continued)'), 'Amber Garden')).toBe(true);
+  });
+
+  it('is not true for a line that only shares letters with the name', () => {
+    expect(pageNamesEntry(summary('Amber Gardens'), 'Amber Garden')).toBe(false);
+    expect(pageNamesEntry(summary('Amber Gard'), 'Amber Garden')).toBe(false);
+    expect(pageNamesEntry(summary('The Amber Garden'), 'Amber Garden')).toBe(false);
+  });
+
+  it('needs a line of 3 characters or more', () => {
+    expect(pageNamesEntry(summary('Go'), 'Go')).toBe(false);
+    expect(pageNamesEntry(summary('Go'), 'Go Home')).toBe(false);
+    expect(pageNamesEntry(summary('Joy'), 'Joy')).toBe(true);
+    expect(pageNamesEntry(summary('A-1'), 'A-1 - Chords')).toBe(true);
+  });
+
+  it('treats curly and straight apostrophes alike', () => {
+    expect(pageNamesEntry(summary('Don\u2019t Stop'), "Don't Stop")).toBe(true);
+    expect(pageNamesEntry(summary("Don't Stop"), 'Don\u2019t Stop')).toBe(true);
+  });
+
+  it('is false for a page with no top lines or a name with no letter or digit', () => {
+    expect(pageNamesEntry(summary(), 'Amber Garden')).toBe(false);
+    expect(pageNamesEntry(summary('Amber Garden'), '...')).toBe(false);
+  });
+});
+
+describe('startsFromPrintedToc', () => {
+  it('reads a book whose printed numbers are the page numbers (offset 0)', () => {
+    const toc = tocOf(run(8, 3, 2));
+    const pages = bookPages(
+      20,
+      toc.entries.map((e) => [e.printedPage, e.name] as const),
+    );
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts).toEqual(toc.entries.map((e) => ({ page: e.printedPage, title: e.name })));
+  });
+
+  it('finds the offset of a book with four unnumbered front pages', () => {
+    const toc = tocOf(run(8, 1), 3, 3);
+    const pages = bookPages(
+      20,
+      toc.entries.map((e) => [e.printedPage + 4, e.name] as const),
+    );
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts?.map((s) => s.page)).toEqual([5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(starts?.[0]).toEqual({ page: 5, title: 'Amber Garden' });
+  });
+
+  it('finds a negative offset', () => {
+    const toc = tocOf(run(6, 10, 3));
+    const pages = bookPages(
+      30,
+      toc.entries.map((e) => [e.printedPage - 2, e.name] as const),
+    );
+    expect(startsFromPrintedToc(toc, pages, 30)?.map((s) => s.page)).toEqual([8, 11, 14, 17, 20, 23]);
+  });
+
+  it('is null when the names match no page', () => {
+    const toc = tocOf(run(8, 3));
+    expect(startsFromPrintedToc(toc, bookPages(20, []), 20)).toBeNull();
+  });
+
+  it('is null for a table with no entries', () => {
+    expect(startsFromPrintedToc(tocOf([]), bookPages(20, []), 20)).toBeNull();
+  });
+
+  it('does not look beyond TOC_MAX_OFFSET', () => {
+    const toc = tocOf(run(6, 1, 1), 1, 1);
+    const at = (offset: number) =>
+      startsFromPrintedToc(
+        toc,
+        bookPages(
+          60,
+          toc.entries.map((e) => [e.printedPage + offset, e.name] as const),
+        ),
+        60,
+      );
+    expect(at(TOC_MAX_OFFSET)?.map((s) => s.page)).toEqual([31, 32, 33, 34, 35, 36]);
+    expect(at(TOC_MAX_OFFSET + 1)).toBeNull();
+  });
+
+  describe('thresholds', () => {
+    it('accepts exactly TOC_MIN_CONFIRMED confirmed entries and refuses one fewer', () => {
+      const five = tocOf(run(5, 3));
+      expect(
+        startsFromPrintedToc(five, bookPages(20, five.entries.map((e) => [e.printedPage, e.name] as const)), 20),
+      ).toHaveLength(5);
+      const four = tocOf(run(4, 3));
+      expect(startsFromPrintedToc(four, bookPages(20, four.entries.map((e) => [e.printedPage, e.name] as const)), 20)).toBeNull();
+    });
+
+    it('accepts exactly TOC_CONFIRMED_SHARE of the readable entries and refuses just under', () => {
+      const toc = tocOf(run(10, 3));
+      const matching = (n: number) => toc.entries.slice(0, n).map((e) => [e.printedPage, e.name] as const);
+      const six = startsFromPrintedToc(toc, bookPages(20, matching(6)), 20);
+      expect(six).toHaveLength(10); // unconfirmed entries are returned too
+      expect(startsFromPrintedToc(toc, bookPages(20, matching(5)), 20)).toBeNull();
+    });
+
+    it('accepts a share just over', () => {
+      const toc = tocOf(run(8, 3));
+      const pages = bookPages(20, toc.entries.slice(0, 5).map((e) => [e.printedPage, e.name] as const)); // 5 of 8
+      expect(startsFromPrintedToc(toc, pages, 20)).toHaveLength(8);
+      const nine = tocOf(run(9, 3)); // 5 of 9 = 0.555
+      expect(startsFromPrintedToc(nine, bookPages(20, nine.entries.slice(0, 5).map((e) => [e.printedPage, e.name] as const)), 20)).toBeNull();
+    });
+  });
+
+  describe('offset ties', () => {
+    it('goes to the positive offset when +1 and -1 tie', () => {
+      const toc = tocOf(run(5, 10, 3), 1, 1);
+      // page p - 1 and page p + 1 both carry the name; offsets are checked for both
+      const pages = bookPages(40, toc.entries.flatMap((e) => [[e.printedPage - 1, e.name], [e.printedPage + 1, e.name]] as const));
+      expect(startsFromPrintedToc(toc, pages, 40)?.map((s) => s.page)).toEqual([11, 14, 17, 20, 23]);
+    });
+
+    it('goes to the offset nearest zero when 0 and +1 tie', () => {
+      const toc = tocOf(run(5, 10, 3), 1, 1);
+      const pages = bookPages(40, toc.entries.flatMap((e) => [[e.printedPage, e.name], [e.printedPage + 1, e.name]] as const));
+      expect(startsFromPrintedToc(toc, pages, 40)?.map((s) => s.page)).toEqual([10, 13, 16, 19, 22]);
+    });
+
+    it('prefers the offset confirming more entries over the one nearer zero', () => {
+      const toc = tocOf(run(6, 10, 3), 1, 1);
+      const pages = bookPages(
+        40,
+        toc.entries.flatMap((e, i) => (i < 5 ? [[e.printedPage + 1, e.name]] : [[e.printedPage, e.name]]) as ReadonlyArray<readonly [number, string]>),
+      );
+      // +1 confirms 5, 0 confirms only the last one
+      expect(startsFromPrintedToc(toc, pages, 40)?.[0].page).toBe(11);
+    });
+  });
+
+  it('matches a page title that is the first words of the name', () => {
+    const toc = tocOf(Array.from({ length: 6 }, (_, i) => ({ name: `A-${11 + i} - D Chords`, printedPage: 3 + i })));
+    const pages = bookPages(20, toc.entries.map((_, i) => [3 + i, `A-${11 + i}`] as const));
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts).toHaveLength(6);
+    expect(starts?.[0]).toEqual({ page: 3, title: 'A-11 - D Chords' });
+  });
+
+  it('matches curly against straight apostrophes and returns the name as printed', () => {
+    const toc = tocOf(Array.from({ length: 6 }, (_, i) => ({ name: `Don't Stop ${NAMES[i]}`, printedPage: 3 + i })));
+    const pages = bookPages(20, toc.entries.map((_, i) => [3 + i, `Don\u2019t Stop ${NAMES[i]}`] as const));
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts?.[0]).toEqual({ page: 3, title: "Don't Stop Amber" });
+  });
+
+  it('keeps the first of two entries on one page', () => {
+    const entries = [...run(6, 3), { name: 'Zeta Garden', printedPage: 5 }];
+    const toc = tocOf(entries);
+    const pages = bookPages(20, run(6, 3).map((e) => [e.printedPage, e.name] as const));
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts).toHaveLength(6);
+    expect(starts?.find((s) => s.page === 5)?.title).toBe('Cedar Garden');
+    expect(starts?.some((s) => s.title === 'Zeta Garden')).toBe(false);
+  });
+
+  it('gives the starts ascending by page whatever the table order', () => {
+    const toc = tocOf([...run(8, 3)].reverse());
+    const pages = bookPages(20, run(8, 3).map((e) => [e.printedPage, e.name] as const));
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts?.map((s) => s.page)).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it('leaves out an entry whose page is past the last page', () => {
+    const entries = [...run(6, 3), { name: 'Zeta Garden', printedPage: 21 }, { name: 'Eta Garden', printedPage: 400 }];
+    const toc = tocOf(entries);
+    const pages = bookPages(20, run(6, 3).map((e) => [e.printedPage, e.name] as const));
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts).toHaveLength(6);
+    expect(starts?.at(-1)?.page).toBe(8);
+  });
+
+  it('leaves out an entry on a page of the table itself', () => {
+    const entries = [{ name: 'Zeta Garden', printedPage: 2 }, ...run(6, 3)];
+    const toc = tocOf(entries, 1, 2);
+    const pages = bookPages(20, run(6, 3).map((e) => [e.printedPage, e.name] as const));
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts?.map((s) => s.page)).toEqual([3, 4, 5, 6, 7, 8]);
+  });
+
+  it('leaves out an entry whose page falls before page 1 at the winning offset', () => {
+    const entries = [{ name: 'Zeta Garden', printedPage: 1 }, ...run(6, 5)];
+    const toc = tocOf(entries, 1, 1);
+    const pages = bookPages(30, run(6, 5).map((e) => [e.printedPage - 3, e.name] as const));
+    const starts = startsFromPrintedToc(toc, pages, 30);
+    expect(starts?.map((s) => s.page)).toEqual([2, 3, 4, 5, 6, 7]);
+  });
+
+  it('is null when fewer than two starts are left', () => {
+    const toc = tocOf(run(6, 3));
+    const pages = bookPages(20, toc.entries.map((e) => [e.printedPage, e.name] as const));
+    expect(startsFromPrintedToc(toc, pages, 3)).toBeNull(); // only page 3 is inside the PDF
+    expect(startsFromPrintedToc(toc, pages, 4)).toHaveLength(2);
+  });
+
+  it('returns entries beyond the pages read unconfirmed, and does not count them in the share', () => {
+    // Ten entries on pages 3..12, but only 8 pages read; 6 of the 6 readable entries are confirmed.
+    const toc = tocOf(run(10, 3));
+    const pages = bookPages(8, toc.entries.slice(0, 6).map((e) => [e.printedPage, e.name] as const));
+    const starts = startsFromPrintedToc(toc, pages, 40);
+    expect(starts).toHaveLength(10);
+    expect(starts?.at(-1)).toEqual({ page: 12, title: songName(9) });
+  });
+
+  it('counts only readable entries in the share', () => {
+    // 5 confirmed of 8 readable (0.625) accepted even though 10 more entries lie past the pages read.
+    const toc = tocOf(run(18, 3));
+    const pages = bookPages(10, toc.entries.slice(0, 5).map((e) => [e.printedPage, e.name] as const));
+    expect(startsFromPrintedToc(toc, pages, 60)).toHaveLength(18);
   });
 });
