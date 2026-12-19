@@ -312,29 +312,6 @@
     "labels": { "band": "Band", "mine": "Mine" }
   },
 
-  "_badgeComment": [
-    "The floating note badge (#288 v3, extended to both tiers by #290).",
-    "",
-    "The badge opens showing the note, then collapses to a plain icon on its",
-    "own after this delay — but ONLY from the untouched opening state. Once the",
-    "reader has tapped anything on the badge, its size is their choice and an",
-    "elapsed tick means nothing. That rule lives in each platform's reducer",
-    "(iOS SongNoteBadgeState.reduce, web reduceBadge); what is pinned HERE is",
-    "the timing, because it is the part a reader FEELS and would have to",
-    "relearn moving between the iPad at the stand and the laptop.",
-    "",
-    "Milliseconds, to match `autosaveDebounceMs` above. iOS stores it as a",
-    "TimeInterval in seconds (SongNoteBadgeState.autoCollapseDelay = 3) and its",
-    "contract test divides; web stores milliseconds directly.",
-    "",
-    "Three seconds: one glance at the note, then it follows the toolbar (2s",
-    "auto-hide) out of the way. Shortened from eight after the first web smoke",
-    "(2026-08-24, Nico) — the badge outliving the chrome by six seconds read as",
-    "lingering. Deliberately NOT a user setting — a preference row for this",
-    "would cost more attention than the badge does."
-  ],
-  "badgeAutoCollapseMs": 3000,
-
   "_heldFailureWarningComment": [
     "Decision N3. A rejected write's text is HELD (see failureSupersession",
     "above), and under autosave the editor holding it is usually CLOSED — there",

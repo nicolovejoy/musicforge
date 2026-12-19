@@ -28,7 +28,6 @@
   "frontend/src/components/settings/SettingsPage.tsx": 1,
   "frontend/src/components/settings/StorageSection.tsx": 2,
   "frontend/src/components/SongListItem.tsx": 1,
-  "frontend/src/components/SongNoteBadge.tsx": 2,
   "frontend/src/components/SongwriterView.tsx": 7,
   "frontend/src/components/ToggleSwitch.tsx": 3,
   "frontend/src/components/TopNav.tsx": 2,

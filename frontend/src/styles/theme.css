@@ -308,7 +308,8 @@
   --mf-surface-active: rgba(0, 0, 0, 0.2);
 }
 
-/* Ember ink for the toolbar pill alone, on its white 72% surface with no blur
+/* Ember ink for the toolbar pill and the song note's mark and card, on the white
+   surfaces of the pill (72%) and the menus (95%) with no blur
    (VIEWER_PILL_SURFACE in viewerToolbarLogic.ts; ruled 2026-12-08, round 2).
    A sibling of .viewer-floating-ink: it re-points every token that scope does,
    so a child that reads any of them lands on ember. Text, accent and live are

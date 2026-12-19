@@ -65,9 +65,10 @@ export const VIEWER_CHROME_BACKDROP_FLAT = 'bg-black/25';
 
 /**
  * The toolbar pill's own surface, ink and border: white at 72% with a 2px
- * ember border and ember ink, no blur. Used by the toolbar pill alone; ruled
- * 2026-12-08 (round 2). There is no `backdrop-blur` on purpose, so nothing
- * blurred sits in the installed app's top strip.
+ * ember border and ember ink, no blur. Used by the toolbar pill and by the song
+ * note's mark and card (`SongNoteBadge`); ruled 2026-12-08 (round 2). There is
+ * no `backdrop-blur` on purpose, so nothing blurred sits in the installed
+ * app's top strip.
  *
  * Tailwind needs the literal class strings, so `VIEWER_PILL_SURFACE` repeats
  * `VIEWER_PILL_SURFACE_ALPHA` by hand (0.72 -> `[0.72]`); `viewerPillInk.test.ts`

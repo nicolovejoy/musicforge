@@ -62,10 +62,10 @@ interface GigNoteProps {
   /**
    * Reports whether this note's editor is open.
    *
-   * Added for the floating note badge (#288 v3): the badge resets and reopens
-   * whenever the note's text changes, and an autosave commits ~1s after every
-   * typing pause — so without this the badge pops back open over the chart
-   * repeatedly while someone is mid-sentence in the inline editor a few
+   * Added for the floating note badge (#288 v3): the badge goes back to its
+   * closed mark whenever the note's text changes, and an autosave commits ~1s
+   * after every typing pause — so without this the badge redraws over the
+   * chart repeatedly while someone is mid-sentence in the inline editor a few
    * hundred pixels below it. The PDF viewer gets the same signal for free from
    * its own `showNotePanel`; the inline variant keeps `editing` internal, so it
    * has to say so.

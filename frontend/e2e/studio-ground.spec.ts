@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { contrastRatio, parseColor } from '../src/utils/contrast';
+import { AA_LARGE, AA_NORMAL, composite, contrastRatio, parseColor } from '../src/utils/contrast';
 
 const SONG = {
   title: 'Lush Life',
@@ -31,7 +31,7 @@ async function installMocks(page: Page) {
 }
 
 for (const ground of ['light', 'dark'] as const) {
-  test(`real ${ground} song-note badge clears AA inside a Studio viewer`, async ({ page }) => {
+  test(`real ${ground} song-note mark and card clear AA inside a Studio viewer`, async ({ page }) => {
     await installMocks(page);
     await page.goto('/');
     await expect(page.getByLabel('Search the catalog')).toBeVisible();
@@ -51,18 +51,37 @@ for (const ground of ['light', 'dark'] as const) {
       host.setAttribute('data-testid', 'badge-ground');
       document.body.append(host);
       ReactDOM.createRoot(host).render(React.createElement(SongNoteBadge, {
-        ground: badgeGround, band: 'Skip the second chorus', docId: 'contrast-proof',
+        band: 'Skip the second chorus', docId: 'contrast-proof',
       }));
     }, ground);
     const badge = page.getByTestId('song-note-badge');
     await expect(badge).toBeVisible();
-    const background = await page.getByTestId('badge-ground').evaluate((el) => getComputedStyle(el).backgroundColor);
+    await expect(badge).toHaveAttribute('data-badge-stage', 'mark');
+    const background = parseColor(
+      await page.getByTestId('badge-ground').evaluate((el) => getComputedStyle(el).backgroundColor)
+    )!;
+
+    // The mark: its glyph (a glyph alone, so the 3:1 floor) against its own translucent surface laid over the ground.
+    const mark = badge.getByRole('button', { name: /Tap to read it/ });
+    const markInk = parseColor(await mark.evaluate((el) => getComputedStyle(el).color))!;
+    const markSurface = composite(
+      parseColor(await mark.evaluate((el) => getComputedStyle(el).backgroundColor))!,
+      background
+    );
+    expect(contrastRatio(markInk, markSurface)).toBeGreaterThanOrEqual(AA_LARGE);
+
+    // The open card: the note's text against the card's near-opaque surface.
+    await mark.click();
+    await expect(badge).toHaveAttribute('data-badge-stage', 'open');
     const text = badge.getByText('Skip the second chorus');
-    const foreground = await text.evaluate((el) => getComputedStyle(el).color);
-    expect(contrastRatio(parseColor(foreground)!, parseColor(background)!)).toBeGreaterThanOrEqual(4.5);
-    await badge.getByRole('button', { name: 'Collapse the note to an icon' }).click();
-    const pillColor = await badge.getByRole('button').evaluate((el) => getComputedStyle(el).color);
-    expect(contrastRatio(parseColor(pillColor)!, parseColor(background)!)).toBeGreaterThanOrEqual(4.5);
+    const textInk = parseColor(await text.evaluate((el) => getComputedStyle(el).color))!;
+    const cardSurface = composite(
+      parseColor(
+        await text.evaluate((el) => getComputedStyle(el.closest('[data-note-card]')!).backgroundColor)
+      )!,
+      background
+    );
+    expect(contrastRatio(textInk, cardSurface)).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 }
 
