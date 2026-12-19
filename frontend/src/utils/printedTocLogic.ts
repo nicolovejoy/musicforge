@@ -117,7 +117,8 @@ const OFFSETS: readonly number[] = [0, ...Array.from({ length: TOC_MAX_OFFSET },
 
 /** The song starts a printed table gives, or null when the table cannot be trusted. `pages[i]` is page i + 1 (the
  *  pages read; the PDF may have more). For each offset from -TOC_MAX_OFFSET to +TOC_MAX_OFFSET, count the entries
- *  whose page (printedPage + offset) was read and names the entry (pageNamesEntry). The best count wins, a tie going
+ *  whose page (printedPage + offset) was read, is not one of the table's own pages (a table row cannot confirm itself,
+ *  nor count as read) and names the entry (pageNamesEntry). The best count wins, a tie going
  *  to the offset nearest zero, then the positive one. Accepted when the best count is at least TOC_MIN_CONFIRMED and
  *  at least TOC_CONFIRMED_SHARE of the entries whose page at that offset was read. Accepted, every entry (confirmed
  *  or not) is returned as { page: printedPage + offset, title: name }, ascending by page, leaving out a page outside
@@ -134,7 +135,7 @@ export function startsFromPrintedToc(
     let readable = 0;
     for (const e of toc.entries) {
       const at = e.printedPage + offset;
-      if (at < 1 || at > pages.length) continue;
+      if (at < 1 || at > pages.length || (at >= toc.firstPage && at <= toc.lastPage)) continue;
       readable++;
       if (pageNamesEntry(pages[at - 1], e.name)) confirmed++;
     }

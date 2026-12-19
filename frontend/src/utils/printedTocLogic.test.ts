@@ -544,6 +544,18 @@ describe('startsFromPrintedToc', () => {
     expect(starts?.map((s) => s.page)).toEqual([3, 4, 5, 6, 7, 8]);
   });
 
+  it('does not let a table page confirm its own rows at the offset under test', () => {
+    // The table fills pages 1 to 6 and each of its pages lists every name; the songs are on pages 11 to 16.
+    const toc = tocOf(run(6, 1), 1, 6);
+    const names = toc.entries.map((e) => e.name);
+    const pages = bookPages(20, [
+      ...[1, 2, 3, 4, 5, 6].map((p) => [p, ...names] as const),
+      ...toc.entries.map((e) => [e.printedPage + 10, e.name] as const),
+    ]);
+    const starts = startsFromPrintedToc(toc, pages, 20);
+    expect(starts?.map((s) => s.page)).toEqual([11, 12, 13, 14, 15, 16]);
+  });
+
   it('leaves out an entry whose page falls before page 1 at the winning offset', () => {
     const entries = [{ name: 'Zeta Garden', printedPage: 1 }, ...run(6, 5)];
     const toc = tocOf(entries, 1, 1);
