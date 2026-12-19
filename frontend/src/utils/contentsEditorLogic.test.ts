@@ -253,6 +253,26 @@ describe('guesses', () => {
     ]);
   });
 
+  it('FILL_GUESSES records where the starts came from: pageText when it says nothing, contents when told', () => {
+    expect(filled.guessesFrom).toBe('pageText');
+    expect(run(initialEditor(6), { type: 'FILL_GUESSES', guesses, from: 'pageText' }).guessesFrom).toBe('pageText');
+    const fromContents = run(initialEditor(6), { type: 'FILL_GUESSES', guesses, from: 'contents' });
+    expect(fromContents.guessesFrom).toBe('contents');
+    // A table start is a guess like any other.
+    expect(fromContents.marks.map((m) => m.guessed)).toEqual([true, true, true]);
+    expect(guessCount(fromContents)).toBe(3);
+    expect(isEditorDirty(fromContents)).toBe(false);
+    expect(guessCount(run(fromContents, { type: 'CLEAR_GUESSES' }))).toBe(0);
+  });
+
+  it('FILL_GUESSES that adds nothing records no source, and a second fill keeps the first one\'s', () => {
+    expect(initialEditor(6).guessesFrom).toBeUndefined();
+    const none = run(initialEditor(6), { type: 'FILL_GUESSES', guesses: [{ page: 9, title: 'x' }], from: 'contents' });
+    expect(none.guessesFrom).toBeUndefined();
+    const fromContents = run(initialEditor(6), { type: 'FILL_GUESSES', guesses, from: 'contents' });
+    expect(run(fromContents, { type: 'FILL_GUESSES', guesses: [{ page: 2, title: 'Other' }], from: 'pageText' }).guessesFrom).toBe('contents');
+  });
+
   it('FILL_GUESSES never fills a PDF that has songs, even with every seed mark removed', () => {
     const seeded = initialEditor(6, [seed]);
     expect(contentsEditorReducer(seeded, fill)).toBe(seeded);

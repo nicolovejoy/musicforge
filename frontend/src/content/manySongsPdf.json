@@ -91,6 +91,11 @@
       "looking": "Looking for song titles…",
       "label": "A guess from the page. Check the title and the page.",
       "found": { "one": "1 song is a guess from the page text.", "many": "{count} songs are guesses from the page text." },
+      "labelFromContents": "From the table of contents. Check the title and the page.",
+      "fromContents": {
+        "one": "1 song is from the PDF's table of contents. Check its title and page.",
+        "many": "{count} songs are from the PDF's table of contents. Check the titles and the pages."
+      },
       "clear": "Clear the guesses"
     }
   }

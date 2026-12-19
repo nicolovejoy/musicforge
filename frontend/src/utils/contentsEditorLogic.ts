@@ -1,3 +1,4 @@
+import type { SongStartsSource } from '../services/pdfSongStartsReading';
 import { sameSongOnPages } from '../storage/collectionLogic';
 import { isUploadedPdfSong, type SongSummary } from '../types/catalog';
 import type { PageRange } from '../types/chartRef';
@@ -18,6 +19,8 @@ export interface ContentsEditorState {
   nextKey: number;
   /** How many marks FILL_GUESSES added; absent until it adds one. */
   guessesFilled?: number;
+  /** Where the starts FILL_GUESSES added came from; absent until it adds one. */
+  guessesFrom?: SongStartsSource;
 }
 
 export type ContentsEditorAction =
@@ -28,7 +31,8 @@ export type ContentsEditorAction =
   | { type: 'REMOVE'; key: string }
   | { type: 'OPEN'; key: string }
   | { type: 'CLOSE' }
-  | { type: 'FILL_GUESSES'; guesses: readonly { page: number; title: string }[] } // the text guesser's starts, once, onto a PDF with no songs
+  // the guesser's starts, once, onto a PDF with no songs; `from` absent means the page text
+  | { type: 'FILL_GUESSES'; guesses: readonly { page: number; title: string }[]; from?: SongStartsSource }
   | { type: 'CLEAR_GUESSES' };
 
 export interface EditorSong { key: string; entryId?: string; title: string; first: number; last: number }
@@ -110,7 +114,7 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
         nextKey += 1;
       }
       if (nextKey === state.nextKey) return state;
-      return { ...state, marks, nextKey, guessesFilled: nextKey - state.nextKey };
+      return { ...state, marks, nextKey, guessesFilled: nextKey - state.nextKey, guessesFrom: action.from ?? 'pageText' };
     }
     case 'CLEAR_GUESSES': {
       if (!state.marks.some((m) => m.guessed)) return state;
@@ -130,6 +134,11 @@ function ordinary(mark: SongMark): SongMark {
 /** Marks still as the text guesser left them. */
 export function guessCount(state: ContentsEditorState): number {
   return state.marks.filter((m) => m.guessed).length;
+}
+
+/** Where the guessed marks came from, for the lines that say so: the page text unless the table of contents gave them. */
+export function guessSource(state: ContentsEditorState): SongStartsSource {
+  return state.guessesFrom ?? 'pageText';
 }
 
 /** What the person has typed in a mark's "Starts on page" box and not yet committed. */

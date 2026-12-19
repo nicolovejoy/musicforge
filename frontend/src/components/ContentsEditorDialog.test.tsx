@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ThumbDoc } from '@/services/pdfPageThumb';
-import { BLANK_PAGE, titledPage, untitledPage } from '@/test/pageTextFakes';
+import { BLANK_PAGE, pageOf, run, titledPage, untitledPage } from '@/test/pageTextFakes';
 import type { FirstPageText } from '@/utils/pageTextGuessLogic';
 import { __resetDialogStack } from '@/utils/dialogStack';
 
@@ -858,5 +858,48 @@ describe('guesses from the page text', () => {
     );
     expect(clearButton()!.disabled).toBe(true);
     expect(guessLines()).toHaveLength(3);
+  });
+
+  describe('from the PDF\'s printed table of contents', () => {
+    const CONTENTS_LINE = 'From the table of contents. Check the title and the page.';
+    const GARDENS = ['Amber', 'Birch', 'Cedar', 'Dune', 'Ember', 'Fjord'].map((w) => `${w} Garden`);
+    // A table on page 1, then the six songs on pages 2 to 7, each borne out by its own title.
+    const BOOK: readonly FirstPageText[] = [
+      pageOf(GARDENS.map((name, i) => run(`${name} . . . . ${i + 2}`, 100 + i * 20, 11)), { bare: true }),
+      ...GARDENS.map((name) => titledPage(name)),
+    ];
+    const openBook = () => open({ numPages: 7, doc: fakeDoc(7, textOf(BOOK)) });
+    const contentsLines = () => screen.queryAllByText(CONTENTS_LINE);
+
+    it('says the songs came from the table, on the line and on each row, with the titles as printed', async () => {
+      await openBook();
+      expect(await screen.findByText('6 songs')).toBeTruthy();
+      const status = screen.getByText("6 songs are from the PDF's table of contents. Check the titles and the pages.");
+      expect(status.getAttribute('role')).toBe('status');
+      expect(contentsLines()).toHaveLength(6);
+      expect(guessLines()).toHaveLength(0);
+      expect(screen.queryByText(/from the page text/)).toBeNull();
+      expect(closedSongs().map((b) => b.textContent)).toEqual(GARDENS.map((name, i) => `${name}p. ${i + 2}`));
+      expect(within(row(2)).getByText(CONTENTS_LINE)).toBeTruthy();
+    });
+
+    it('Clear the guesses empties it, line and rows', async () => {
+      await openBook();
+      await screen.findByText('6 songs');
+      fireEvent.click(clearButton()!);
+      expect(screen.getByText('No songs marked')).toBeTruthy();
+      expect(clearButton()).toBeNull();
+      expect(contentsLines()).toHaveLength(0);
+      expect(screen.queryByText(/table of contents/)).toBeNull();
+    });
+
+    it('keeps the table\'s wording on a row the person leaves alone, and drops it from one they edit', async () => {
+      await openBook();
+      await screen.findByText('6 songs');
+      fireEvent.click(within(row(3)).getByRole('button', { name: /Birch Garden/ }));
+      fireEvent.change(titleBox(3), { target: { value: 'Birch Garden (live)' } });
+      expect(contentsLines()).toHaveLength(5);
+      expect(screen.getByText("5 songs are from the PDF's table of contents. Check the titles and the pages.")).toBeTruthy();
+    });
   });
 });
