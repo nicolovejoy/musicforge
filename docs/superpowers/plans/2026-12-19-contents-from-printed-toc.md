@@ -85,7 +85,7 @@ export function startsFromPrintedToc(toc: PrintedToc, pages: readonly PageTitleS
 
 Accepted, it returns every entry (confirmed or not) as `{ page: printedPage + offset, title: name }`, ascending by
 page, leaving out: a page outside 1..numPages; a page inside the table's own pages (firstPage..lastPage); a second
-entry on a page another entry already has (the first in table order stays). Fewer than two starts left is null.
+entry on a page another entry already has (the one the page names stays, else the first in table order). Fewer than two starts left is null.
 
 Tests cover: offset 0; a book with four unnumbered front pages (offset 4); a negative offset; a table whose names
 match no pages (null); exactly at and just under each threshold; a page title that is the name's first words
