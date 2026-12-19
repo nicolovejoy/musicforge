@@ -25,8 +25,18 @@ const TITLED: readonly (readonly [title: string, composer: string])[] = [
   ['Wave', 'Antonio Carlos Jobim'],
 ];
 
+/** Invented songs of a book whose printed table of contents is page 1: two pages each, from page 2. */
+const TOC_SONGS = [
+  'Moonlight Harbor',
+  'Paper Lanterns',
+  'Slow River Waltz',
+  'Copper Sky',
+  'Northern Lights Blues',
+  'Velvet Morning',
+] as const;
+
 export const SONGBOOK_FIXTURES: Record<
-  'titledSongbook' | 'multiPageSongbook',
+  'titledSongbook' | 'multiPageSongbook' | 'tocSongbook',
   { fileName: string; bytes: () => Uint8Array; starts: readonly { page: number; title: string }[] }
 > = {
   // A song on every page, each with the book's own page number in the corner and a copyright line at the foot.
@@ -66,5 +76,27 @@ export const SONGBOOK_FIXTURES: Record<
       { page: 3, title: 'Wave' },
       { page: 5, title: 'Desafinado' },
     ],
+  },
+  // A table of contents on page 1 ("Name . . . . 2", the page numbers the PDF's own), then six songs of two pages
+  // each whose titles are set at the body size, so the text guesser alone finds none of them.
+  tocSongbook: {
+    fileName: 'Gig Book.pdf',
+    bytes: () =>
+      fixturePdf({
+        pages: 1 + 2 * TOC_SONGS.length,
+        pageLines: [
+          [
+            { text: 'Contents', x: 72, y: 740, size: 11, font: 'F2' },
+            ...TOC_SONGS.map(
+              (song, i): FixtureLine => ({ text: `${song} . . . . . ${2 + 2 * i}`, x: 72, y: 700 - 24 * i, size: 11, font: 'F2' }),
+            ),
+          ],
+          ...TOC_SONGS.flatMap((song): FixtureLine[][] => [
+            [{ text: song, x: 72, y: 740, size: 11, font: 'F2' }, ...lyrics(500)],
+            lyrics(600),
+          ]),
+        ],
+      }),
+    starts: TOC_SONGS.map((song, i) => ({ page: 2 + 2 * i, title: song })),
   },
 };

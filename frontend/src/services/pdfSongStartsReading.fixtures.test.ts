@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { IMPORT_FIXTURES, fixturePdf } from '@/test/importPdfFixtures';
 import { SONGBOOK_FIXTURES } from '@/test/songbookPdfFixtures';
+import { guessSongStarts } from '@/utils/songStartGuessLogic';
 import { pageTextOf, type ImportGetDocument } from './pdfImportReading';
 import { readPageSummaries, readSongStartGuesses, type PageTextSource } from './pdfSongStartsReading';
 
@@ -69,6 +70,18 @@ describe('the song-start guesser on generated PDFs', () => {
   it('finds three songs of two pages each: no title, the same title, a numbered second page', async () => {
     const fixture = SONGBOOK_FIXTURES.multiPageSongbook;
     expect(await withSource(fixture.bytes(), (s) => readSongStartGuesses(s, never))).toEqual({ starts: fixture.starts, from: 'pageText' });
+  });
+
+  it('takes the songs from a printed table of contents when their titles are body-sized (the text guesser finds none)', async () => {
+    const fixture = SONGBOOK_FIXTURES.tocSongbook;
+    expect(fixture.starts).toHaveLength(6);
+    const read = await withSource(fixture.bytes(), async (s) => ({
+      found: await readSongStartGuesses(s, never),
+      summaries: await readPageSummaries(s, never),
+    }));
+    expect(read.found).toEqual({ starts: fixture.starts, from: 'contents' });
+    // The text guesser alone finds fewer than two, so the table is what filled the list.
+    expect(guessSongStarts(read.summaries!.pages).length).toBeLessThan(2);
   });
 
   it('reads a scan as no text and guesses nothing', async () => {
