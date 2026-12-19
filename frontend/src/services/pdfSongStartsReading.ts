@@ -78,7 +78,13 @@ export async function readPageSummaries(doc: PageTextSource, opts: ReadOptions):
 export async function readSongStartGuesses(doc: PageTextSource, opts: ReadOptions): Promise<SongStartsFound> {
   const read = await readPageSummaries(doc, opts);
   if (!read) return { starts: [], from: 'pageText' };
-  const toc = readPrintedToc(read.firstLines);
-  const fromToc = toc ? startsFromPrintedToc(toc, read.pages, doc.numPages) : null;
+  // A table path that throws costs only the table: the text guesser still answers.
+  let fromToc: SongStartGuess[] | null = null;
+  try {
+    const toc = readPrintedToc(read.firstLines);
+    fromToc = toc ? startsFromPrintedToc(toc, read.pages, doc.numPages) : null;
+  } catch {
+    fromToc = null;
+  }
   return fromToc ? { starts: fromToc, from: 'contents' } : { starts: guessSongStarts(read.pages), from: 'pageText' };
 }

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BLANK_PAGE, pageOf, run, titledPage, untitledPage } from '@/test/pageTextFakes';
 import { pageLines, type FirstPageText } from '@/utils/pageTextGuessLogic';
+import * as printedToc from '@/utils/printedTocLogic';
 import { TOC_KEEP_PAGES } from '@/utils/printedTocLogic';
 import { summarizePage } from '@/utils/songStartGuessLogic';
 import {
@@ -207,6 +208,23 @@ describe('readSongStartGuesses', () => {
     const found = await readSongStartGuesses(sourceOf([TABLE, ...others.map((name) => titledPage(name)), untitledPage()]), never);
     expect(found.from).toBe('pageText');
     expect(found.starts).toEqual(others.map((title, i) => ({ page: i + 2, title })));
+  });
+
+  it('keeps the guesser\'s result when the table path throws', async () => {
+    const spy = vi.spyOn(printedToc, 'readPrintedToc').mockImplementation(() => { throw new Error('table path'); });
+    try {
+      const found = await readSongStartGuesses(sourceOf(SONGS), never);
+      expect(found).toEqual({
+        starts: [
+          { page: 1, title: 'Autumn Leaves' },
+          { page: 3, title: 'Wave' },
+          { page: 5, title: 'Desafinado' },
+        ],
+        from: 'pageText',
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   describe('when the time budget cuts the read', () => {
