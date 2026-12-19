@@ -13,7 +13,10 @@ describe('useSongStartGuesses', () => {
     const { result } = renderHook(() => useSongStartGuesses(source(), true, onGuesses));
     expect(result.current).toBe(true);
     await waitFor(() => expect(result.current).toBe(false));
-    expect(onGuesses).toHaveBeenCalledWith([{ page: 1, title: 'Autumn Leaves' }, { page: 2, title: 'Wave' }]);
+    expect(onGuesses).toHaveBeenCalledWith({
+      starts: [{ page: 1, title: 'Autumn Leaves' }, { page: 2, title: 'Wave' }],
+      from: 'pageText',
+    });
   });
 
   it('stops reading when the callback throws', async () => {

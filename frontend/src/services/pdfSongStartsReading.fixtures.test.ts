@@ -63,22 +63,22 @@ describe('fixturePdf', () => {
 describe('the song-start guesser on generated PDFs', () => {
   it('finds a song on every page of a songbook that numbers its pages', async () => {
     const fixture = SONGBOOK_FIXTURES.titledSongbook;
-    expect(await withSource(fixture.bytes(), (s) => readSongStartGuesses(s, never))).toEqual(fixture.starts);
+    expect(await withSource(fixture.bytes(), (s) => readSongStartGuesses(s, never))).toEqual({ starts: fixture.starts, from: 'pageText' });
   });
 
   it('finds three songs of two pages each: no title, the same title, a numbered second page', async () => {
     const fixture = SONGBOOK_FIXTURES.multiPageSongbook;
-    expect(await withSource(fixture.bytes(), (s) => readSongStartGuesses(s, never))).toEqual(fixture.starts);
+    expect(await withSource(fixture.bytes(), (s) => readSongStartGuesses(s, never))).toEqual({ starts: fixture.starts, from: 'pageText' });
   });
 
   it('reads a scan as no text and guesses nothing', async () => {
     const bytes = IMPORT_FIXTURES.scan.bytes();
     expect(await withSource(bytes, (s) => readPageSummaries(s, never))).toBeNull();
-    expect(await withSource(IMPORT_FIXTURES.scan.bytes(), (s) => readSongStartGuesses(s, never))).toEqual([]);
+    expect(await withSource(IMPORT_FIXTURES.scan.bytes(), (s) => readSongStartGuesses(s, never))).toEqual({ starts: [], from: 'pageText' });
   });
 
   it('guesses nothing for six blank pages (the fixture of the hand-marking e2e)', async () => {
-    expect(await withSource(IMPORT_FIXTURES.gigBook.bytes(), (s) => readSongStartGuesses(s, never))).toEqual([]);
+    expect(await withSource(IMPORT_FIXTURES.gigBook.bytes(), (s) => readSongStartGuesses(s, never))).toEqual({ starts: [], from: 'pageText' });
   });
 
   it('guesses nothing for a one-page chart', async () => {
@@ -86,6 +86,6 @@ describe('the song-start guesser on generated PDFs', () => {
     const read = await withSource(bytes, (s) => readPageSummaries(s, never));
     expect(read?.pages).toHaveLength(1);
     expect(read?.pages[0].hasText).toBe(true);
-    expect(await withSource(IMPORT_FIXTURES.stLouisBlues.bytes(), (s) => readSongStartGuesses(s, never))).toEqual([]);
+    expect(await withSource(IMPORT_FIXTURES.stLouisBlues.bytes(), (s) => readSongStartGuesses(s, never))).toEqual({ starts: [], from: 'pageText' });
   });
 });

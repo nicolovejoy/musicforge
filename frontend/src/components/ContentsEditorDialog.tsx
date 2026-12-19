@@ -8,6 +8,7 @@ import copy from '@/content/manySongsPdf.json';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { useSongStartGuesses } from '@/hooks/useSongStartGuesses';
 import { drawPageThumb, loadThumbDoc, type ThumbDoc } from '@/services/pdfPageThumb';
+import type { SongStartsFound } from '@/services/pdfSongStartsReading';
 import {
   anchoredScrollTop, firstRowInView,
   canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, guessCount, initialEditor, isEditorDirty,
@@ -156,7 +157,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   // before it and put back after it (Safari does not anchor the scroll itself). The open song's row, else the first in view.
   const listRef = useRef<HTMLDivElement>(null);
   const scrollAnchor = useRef<{ row: Element; top: number } | null>(null);
-  const fillGuesses = useCallback((guesses: readonly { page: number; title: string }[]) => {
+  const fillGuesses = useCallback((found: SongStartsFound) => {
     const list = listRef.current;
     if (list) {
       const rows = list.querySelectorAll('[data-page]');
@@ -164,7 +165,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
       const row = list.querySelector('[data-open-input]')?.closest('[data-page]') ?? (inView === null ? null : rows[inView]);
       scrollAnchor.current = row ? { row, top: row.getBoundingClientRect().top } : null;
     }
-    dispatch({ type: 'FILL_GUESSES', guesses });
+    dispatch({ type: 'FILL_GUESSES', guesses: found.starts });
   }, []);
   const lookingForTitles = useSongStartGuesses(doc, seeds.length === 0, fillGuesses);
   // Runs in the commit that shows the filled guesses, and in no other: the reducer fills once.
