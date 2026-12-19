@@ -139,6 +139,19 @@ describe('parseTocRow', () => {
   it('is not an entry for a line of lyrics', () => {
     expect(parseTocRow('The morning light comes over the hill')).toBeNull();
   });
+
+  it('is not an entry when the name would hold a leader run (a two-column row)', () => {
+    expect(parseTocRow('Alpha . . . 5 Bravo . . . 7')).toBeNull();
+    expect(parseTocRow('Alpha......5 Bravo......7')).toBeNull();
+    expect(parseTocRow('Alpha · · · 5 Bravo · · · 7')).toBeNull();
+    expect(parseTocRow('Alpha … 5 Bravo … 7')).toBeNull();
+    expect(parseTocRow('Alpha… Bravo . . . 7')).toBeNull();
+  });
+
+  it('keeps one or two dots inside a name', () => {
+    expect(parseTocRow('Mr. P.C Blues . . . . 12')).toEqual({ name: 'Mr. P.C Blues', printedPage: 12 });
+    expect(parseTocRow('Vol. 2 .. Medley . . . . 9')).toEqual({ name: 'Vol. 2 .. Medley', printedPage: 9 });
+  });
 });
 
 describe('tocPage', () => {
@@ -161,8 +174,13 @@ describe('tocPage', () => {
   });
 
   it('is not a table page when under half of the rows holding three letters parse', () => {
-    const page = tocPage([...tablePage(titles('A')), ...lyricsPage(), ...lyricsPage().map((l) => ({ ...l, top: l.top + 400 }))]);
-    expect(page.entries).toHaveLength(5);
+    // Lyrics well below the table (rows end at 180), so no lyric row merges into a table row.
+    const page = tocPage([
+      ...tablePage(titles('A')),
+      ...lyricsPage().map((l) => ({ ...l, top: l.top + 300 })),
+      ...lyricsPage().map((l) => ({ ...l, top: l.top + 600 })),
+    ]);
+    expect(page.entries.map((e) => e.name)).toEqual(titles('A'));
     expect(page.isToc).toBe(false);
   });
 
@@ -260,6 +278,25 @@ describe('readPrintedToc', () => {
   it('reads rows that arrive as single lines as well as split ones', () => {
     const rows = titles('A').map((t, i) => line(`${t} . . . . ${i + 2}`, 50, 100 + i * 20));
     expect(readPrintedToc([rows])?.entries).toHaveLength(5);
+  });
+
+  it('keeps a last table page of two entries, then a lyrics page ends the run', () => {
+    const toc = readPrintedToc([tablePage(titles('A')), tablePage(titles('B', 2), 6), lyricsPage(), tablePage(titles('C', 2), 8)]);
+    expect(toc?.firstPage).toBe(1);
+    expect(toc?.lastPage).toBe(2);
+    expect(toc?.entries).toHaveLength(7);
+    expect(toc?.entries[6]).toEqual({ name: 'B Birch Song', printedPage: 7 });
+  });
+
+  it('does not continue the table with a page of one row among much lyrics', () => {
+    const mixed = [...tablePage(titles('B', 1), 6), ...lyricsPage().map((l) => ({ ...l, top: l.top + 300 }))];
+    const toc = readPrintedToc([tablePage(titles('A')), mixed]);
+    expect(toc?.lastPage).toBe(1);
+    expect(toc?.entries).toHaveLength(5);
+  });
+
+  it('does not start the table on a page of two rows', () => {
+    expect(readPrintedToc([tablePage(titles('A', 2)), lyricsPage()])).toBeNull();
   });
 
   it('stops at TOC_KEEP_PAGES', () => {

@@ -27,6 +27,8 @@ const MIN_LEADER_MARKS = 3;
 /** An ellipsis character is the whole leader of "Name … 45", so it counts as three marks. */
 const ELLIPSIS_MARKS = 3;
 const ROW_RE = /^(?:\d+\.\s+)?(.+?)\s*((?:[.·…]\s*)+)(\d{1,4})$/u;
+/** A leader run inside a name: an ellipsis, or three marks with optional spaces between. */
+const LEADER_IN_NAME_RE = /…|[.·]\s*[.·]\s*[.·]/u;
 const OWN_NAMES = new Set(['table of contents', 'contents', 'index']);
 
 /** Lines on one baseline (|top difference| <= 0.3 x the larger size) joined left to right with one space; rows top down. */
@@ -50,37 +52,40 @@ export function tocRows(lines: readonly PageLine[]): string[] {
 }
 
 /** "12. Name . . . . 45", "Name......45", "Name … 45": optional item number, name, three or more leader marks
- *  (. · …, spaces between allowed), a page number of 1 to 4 digits ending the row. Null for anything else. */
+ *  (. · …, spaces between allowed), a page number of 1 to 4 digits ending the row. Null for anything else,
+ *  including a name that itself holds a leader run (a two-column row "Alpha . . . 5 Bravo . . . 7"). */
 export function parseTocRow(row: string): TocEntry | null {
   const m = ROW_RE.exec(row.trim());
   if (!m) return null;
   const name = m[1].replace(/\s+/g, ' ').trim();
-  if (!/\p{L}/u.test(name)) return null;
+  if (!/\p{L}/u.test(name) || LEADER_IN_NAME_RE.test(name)) return null;
   const marks = [...m[2]].reduce((n, c) => n + (c === '…' ? ELLIPSIS_MARKS : /[.·]/u.test(c) ? 1 : 0), 0);
   if (marks < MIN_LEADER_MARKS) return null;
   return { name, printedPage: Number(m[3]) };
 }
 
-/** The entries of one page, and whether it is a table page (TOC_MIN_ROWS and TOC_ROW_SHARE). */
-export function tocPage(lines: readonly PageLine[]): { entries: TocEntry[]; isToc: boolean } {
+/** The entries of one page, and whether it is a table page (`minRows`, TOC_MIN_ROWS unless given, and TOC_ROW_SHARE). */
+export function tocPage(lines: readonly PageLine[], minRows = TOC_MIN_ROWS): { entries: TocEntry[]; isToc: boolean } {
   const rows = tocRows(lines);
   const entries = rows.map(parseTocRow).filter((e): e is TocEntry => e !== null);
   const wordRows = rows.filter((r) => THREE_LETTERS_RE.test(r)).length;
-  return { entries, isToc: entries.length >= TOC_MIN_ROWS && entries.length >= TOC_ROW_SHARE * wordRows };
+  return { entries, isToc: entries.length >= minRows && entries.length >= TOC_ROW_SHARE * wordRows };
 }
 
 /** `pages[i]` is page i + 1. The table is the first run of consecutive table pages that starts within
- *  TOC_SEARCH_PAGES; its entries in order. Null when there is none. An entry naming the table itself
- *  ("Table of Contents", "Contents", "Index", compared lower-cased and trimmed) is dropped. */
+ *  TOC_SEARCH_PAGES (TOC_MIN_ROWS on its first page; a following page continues it with one parsed row and
+ *  TOC_ROW_SHARE, a table's last page being short); its entries in order. Null when there is none. An entry
+ *  naming the table itself ("Table of Contents", "Contents", "Index", compared lower-cased and trimmed) is dropped. */
 export function readPrintedToc(pages: readonly (readonly PageLine[])[]): PrintedToc | null {
-  const read = pages.slice(0, TOC_KEEP_PAGES).map(tocPage);
-  const first = read.slice(0, TOC_SEARCH_PAGES).findIndex((p) => p.isToc);
+  const kept = pages.slice(0, TOC_KEEP_PAGES);
+  const first = kept.slice(0, TOC_SEARCH_PAGES).findIndex((lines) => tocPage(lines).isToc);
   if (first < 0) return null;
-  let last = first;
-  while (last + 1 < read.length && read[last + 1].isToc) last++;
-  const entries = read
-    .slice(first, last + 1)
-    .flatMap((p) => p.entries)
-    .filter((e) => !OWN_NAMES.has(e.name.toLowerCase().trim()));
-  return { entries, firstPage: first + 1, lastPage: last + 1 };
+  const run = [tocPage(kept[first])];
+  for (let i = first + 1; i < kept.length; i++) {
+    const next = tocPage(kept[i], 1);
+    if (!next.isToc) break;
+    run.push(next);
+  }
+  const entries = run.flatMap((p) => p.entries).filter((e) => !OWN_NAMES.has(e.name.toLowerCase().trim()));
+  return { entries, firstPage: first + 1, lastPage: first + run.length };
 }
