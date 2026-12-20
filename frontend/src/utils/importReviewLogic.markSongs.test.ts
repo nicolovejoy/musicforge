@@ -388,3 +388,53 @@ describe('MARK_SONGS', () => {
     expect(items[0].collection!.entries).toEqual([{ title: 'Wave', first: 2, last: 6 }]);
   });
 });
+
+describe('MARK_SONGS with a song the catalog already has', () => {
+  const WITH_LEFT_OUT = [
+    { title: 'Lush Life - Db Chords', first: 1, last: 2, leftOut: true as const },
+    { title: 'Wave', first: 3, last: 4 },
+    { title: 'Corcovado', first: 5, last: 6 },
+  ];
+  const marked = () => mark(readRow(), WITH_LEFT_OUT);
+
+  it('arrives left out, flagged, with its pages', () => {
+    expect(marked().rows[0].collection!.entries).toEqual([
+      { key: 'e0', title: 'Lush Life - Db Chords', first: '1', last: '2', pageKey: '', included: false, inCatalog: true },
+      { key: 'e1', title: 'Wave', first: '3', last: '4', pageKey: '', included: true },
+      { key: 'e2', title: 'Corcovado', first: '5', last: '6', pageKey: '', included: true },
+    ]);
+  });
+
+  it('cannot be included or edited in the list', () => {
+    const state = marked();
+    expect(reviewReducer(state, { type: 'ENTRY_INCLUDE', id: 'row-0', entryKey: 'e0' })).toBe(state);
+    expect(reviewReducer(state, { type: 'ENTRY_EDIT', id: 'row-0', entryKey: 'e0', field: 'title', value: 'Other' })).toBe(state);
+  });
+
+  it('is not imported: Import writes only the kept songs, with their own pages', () => {
+    const state = marked();
+    const items = importItemsOf(state, rowNotes(state, [], EMPTY));
+    expect(items[0].collection!.entries).toEqual([
+      { title: 'Wave', first: 3, last: 4 },
+      { title: 'Corcovado', first: 5, last: 6 },
+    ]);
+    expect(reviewSummary(state, rowNotes(state, [], EMPTY)).canImport).toBe(true);
+  });
+
+  it('takes no note of its own and gives none to a kept song', () => {
+    expect(entryNotes(marked().rows[0]).size).toBe(0);
+  });
+
+  it('goes back to the editor as a seed, so it still bounds the song before it', () => {
+    expect(markSeeds(marked().rows[0])).toEqual([
+      { entryId: 'e0', title: 'Lush Life - Db Chords', first: 1, last: 2 },
+      { entryId: 'e1', title: 'Wave', first: 3, last: 4 },
+      { entryId: 'e2', title: 'Corcovado', first: 5, last: 6 },
+    ]);
+  });
+
+  it('marked again without the flag, is an ordinary song', () => {
+    const again = mark(marked(), SONGS);
+    expect(again.rows[0].collection!.entries.every((e) => e.included && e.inCatalog === undefined)).toBe(true);
+  });
+});

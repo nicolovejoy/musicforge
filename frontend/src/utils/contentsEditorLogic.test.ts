@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  keptSongs,
+  type LeftOut,
   anchoredScrollTop,
   firstRowInView,
   canFinishEditor,
@@ -397,5 +399,55 @@ describe('guesses', () => {
     expect(s.marks.map((m) => m.key)).toEqual(['m1', 'm3']);
     expect(s.openKey).toBeNull();
     expect(editorSongs(s).map((song) => [song.first, song.last])).toEqual([[1, 4], [5, 6]]);
+  });
+});
+
+describe('songs left out (LeftOut)', () => {
+  // Three songs on pages 1, 5 and 9 of 12; the middle one is left out by its title.
+  const three = run(
+    initialEditor(12),
+    { type: 'TAP_PAGE', page: 1 }, { type: 'SET_TITLE', key: 'm1', title: 'Wave' },
+    { type: 'TAP_PAGE', page: 5 }, { type: 'SET_TITLE', key: 'm2', title: 'Out' },
+    { type: 'TAP_PAGE', page: 9 }, { type: 'SET_TITLE', key: 'm3', title: 'Desafinado' },
+  );
+  const out: LeftOut = (song) => song.title === 'Out';
+
+  it('a left-out song still bounds its neighbour: the song before it ends on the page before its start', () => {
+    expect(keptSongs(three, out).map((s) => [s.title, s.first, s.last])).toEqual([['Wave', 1, 4], ['Desafinado', 9, 12]]);
+    expect(editorSongs(three)).toHaveLength(3);
+  });
+
+  it('with no test, every song is kept', () => {
+    expect(keptSongs(three)).toEqual(editorSongs(three));
+  });
+
+  it('a left-out song blocks nothing: it takes no note and gives none to a kept song', () => {
+    // Three "Out" on page 5: the first two share page 5 alone, so the second is sameSong when they are kept.
+    const twice = run(
+      three,
+      { type: 'ADD_ON_PAGE', page: 5 }, { type: 'SET_TITLE', key: 'm4', title: 'Out' },
+      { type: 'ADD_ON_PAGE', page: 5 }, { type: 'SET_TITLE', key: 'm5', title: 'Out' },
+    );
+    expect(editorNotes(twice).size).toBe(1);
+    expect(editorNotes(twice, out).size).toBe(0);
+    expect(canSaveEditor(twice, out)).toBe(true);
+  });
+
+  it('a kept song with nothing typed still blocks', () => {
+    const untitled = run(three, { type: 'TAP_PAGE', page: 11 });
+    expect(canSaveEditor(untitled, out)).toBe(false);
+  });
+
+  it('with every song left out, the done button is not offered, whatever page is typed', () => {
+    const all: LeftOut = () => true;
+    expect(canSaveEditor(three, all)).toBe(false);
+    expect(canFinishEditor(three, null, all)).toBe(false);
+    expect(canFinishEditor(three, { key: 'm2', text: '6' }, all)).toBe(false);
+  });
+
+  it('canFinishEditor applies the typed page with the same test', () => {
+    const untitled = run(three, { type: 'TAP_PAGE', page: 11 });
+    expect(canFinishEditor(untitled, null, out)).toBe(false);
+    expect(canFinishEditor(three, { key: 'm2', text: '6' }, out)).toBe(true);
   });
 });

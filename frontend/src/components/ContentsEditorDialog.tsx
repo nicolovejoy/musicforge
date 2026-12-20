@@ -14,8 +14,10 @@ import {
   canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, guessCount, guessSource, initialEditor, isEditorDirty,
   pageDraftAction,
   removedSeedCount, thumbBox,
-  type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type PageDraft, type SongMark,
+  type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type LeftOut, type PageDraft, type SongMark,
 } from '@/utils/contentsEditorLogic';
+import { catalogLeftOut, leftOutLine } from '@/utils/catalogSkipLogic';
+import type { CatalogTitleIndex } from '@/utils/importReviewLogic';
 import { ContentsEditorGuessBar } from './ContentsEditorGuessBar';
 import { Modal } from './Modal';
 
@@ -33,12 +35,21 @@ export interface ContentsEditorDialogProps {
   notice?: ReactNode;
   /** The caller is saving: every control is disabled. */
   busy?: boolean;
+  /** The hosted catalog by title. A newly marked song it already has is shown left out and is not handed to `onDone`
+   *  as a song. Absent: nothing is left out. */
+  catalog?: CatalogTitleIndex;
+  /** The seeds are not saved anywhere yet (the import list's own marks): one the catalog has is left out too. */
+  skipSeeds?: boolean;
   onCancel: () => void;
-  onDone: (songs: EditorSong[], numPages: number) => void;
+  /** `songs`: the songs to save or import. `marked`: every song in page order, the left-out ones flagged. */
+  onDone: (songs: EditorSong[], numPages: number, marked: MarkedSong[]) => void;
   /** Seams for tests. */
   loadDoc?: typeof loadThumbDoc;
   drawThumb?: typeof drawPageThumb;
 }
+
+/** A song as marked: `leftOut` when the catalog already has it, so it is not saved or imported. */
+export type MarkedSong = EditorSong & { leftOut?: true };
 
 interface PageSize { widthPt: number; heightPt: number }
 /** Letter, for a PDF whose first page will not give its size. */
@@ -55,7 +66,11 @@ interface DraftBox { read: () => PageDraft | null; write: (draft: PageDraft | nu
  *  them (before CLEAR_GUESSES, so a guess whose page was just corrected is an ordinary song and stays). */
 const OPENS_ANOTHER: ReadonlySet<ContentsEditorAction['type']> = new Set(['TAP_PAGE', 'OPEN', 'CLOSE', 'ADD_ON_PAGE', 'CLEAR_GUESSES']);
 
-interface Block { mark: SongMark; song: EditorSong; notes: readonly EditorNote[]; open: boolean; guessFrom: SongStartsSource }
+interface Block {
+  mark: SongMark; song: EditorSong; notes: readonly EditorNote[]; open: boolean; guessFrom: SongStartsSource;
+  /** The catalog already has it: shown with its note, not saved. */
+  leftOut: boolean;
+}
 const NO_BLOCKS: readonly Block[] = [];
 
 const BUTTON = 'min-h-11 min-w-11 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
@@ -72,7 +87,7 @@ function release(doc: ThumbDoc): void {
 type Opened = { url: string; status: 'ready'; doc: ThumbDoc; base: PageSize } | { url: string; status: 'failed' };
 
 export function ContentsEditorDialog({
-  pdfUrl, pdfTitle, seeds, doneLabel, notice, busy = false, onCancel, onDone,
+  pdfUrl, pdfTitle, seeds, doneLabel, notice, busy = false, catalog, skipSeeds = false, onCancel, onDone,
   loadDoc = loadThumbDoc, drawThumb = drawPageThumb,
 }: ContentsEditorDialogProps) {
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -100,7 +115,7 @@ export function ContentsEditorDialog({
     return (
       <EditorBody
         doc={current.doc} base={current.base} pdfTitle={pdfTitle} seeds={seeds} doneLabel={doneLabel} notice={notice}
-        busy={busy} onCancel={onCancel} onDone={onDone} drawThumb={drawThumb}
+        busy={busy} catalog={catalog} skipSeeds={skipSeeds} onCancel={onCancel} onDone={onDone} drawThumb={drawThumb}
       />
     );
   }
@@ -143,12 +158,20 @@ interface EditorBodyProps {
   doneLabel: string;
   notice?: ReactNode;
   busy: boolean;
+  catalog?: CatalogTitleIndex;
+  skipSeeds: boolean;
   onCancel: () => void;
-  onDone: (songs: EditorSong[], numPages: number) => void;
+  onDone: ContentsEditorDialogProps['onDone'];
   drawThumb: typeof drawPageThumb;
 }
 
-function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCancel, onDone, drawThumb }: EditorBodyProps) {
+/** Every song with the left-out ones flagged, and the ones to hand on. */
+function sortSongs(songs: readonly EditorSong[], leftOut: LeftOut | undefined): { kept: EditorSong[]; marked: MarkedSong[] } {
+  const marked = songs.map((song): MarkedSong => (leftOut?.(song) ? { ...song, leftOut: true } : song));
+  return { kept: songs.filter((_, i) => !marked[i].leftOut), marked };
+}
+
+function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catalog, skipSeeds, onCancel, onDone, drawThumb }: EditorBodyProps) {
   const headingId = useId();
   const numPages = doc.numPages;
   const [state, dispatch] = useReducer(contentsEditorReducer, undefined, () => initialEditor(numPages, seeds));
@@ -190,26 +213,31 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   const [goTo, setGoTo] = useState('');
 
   // Derived once per state, never per row.
+  const leftOut = useMemo(() => (catalog ? catalogLeftOut(catalog, { unsavedSeeds: skipSeeds }) : undefined), [catalog, skipSeeds]);
   const songs = useMemo(() => editorSongs(state), [state]);
-  const notes = useMemo(() => editorNotes(state), [state]);
+  const sorted = useMemo(() => sortSongs(songs, leftOut), [songs, leftOut]);
+  const notes = useMemo(() => editorNotes(state, leftOut), [state, leftOut]);
   // Nothing to fix on screen: offered, and a typed page that would make a note is applied and shown by `finish`. A note
   // on screen: offered only when the typed page, applied, would clear it (canFinishEditor).
-  const canSave = (state.marks.length > 0 && notes.size === 0) || (typedPage !== null && canFinishEditor(state, typedPage));
+  // Never with every song left out: there is nothing to hand on.
+  const canSave = (sorted.kept.length > 0 && notes.size === 0) || (typedPage !== null && canFinishEditor(state, typedPage, leftOut));
+  const leftOutCount = sorted.marked.length - sorted.kept.length;
   const removed = removedSeedCount(state);
   const blocksByPage = useMemo(() => {
-    const songByKey = new Map(songs.map((s) => [s.key, s]));
+    const songByKey = new Map(sorted.marked.map((s) => [s.key, s]));
     const byPage = new Map<number, Block[]>();
     for (const mark of state.marks) {
       const song = songByKey.get(mark.key);
       if (!song) continue;
       const block: Block = {
         mark, song, notes: notes.get(mark.key) ?? [], open: state.openKey === mark.key, guessFrom: guessSource(state),
+        leftOut: song.leftOut === true,
       };
       const onPage = byPage.get(mark.page);
       if (onPage) onPage.push(block); else byPage.set(mark.page, [block]);
     }
     return byPage;
-  }, [state, songs, notes]);
+  }, [state, sorted, notes]);
 
   const send = useCallback<Send>((action, focus) => {
     pendingFocus.current = focus;
@@ -262,13 +290,16 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
 
   const finish = () => {
     const move = draftMove();
-    if (!move) { onDone(songs, numPages); return; }
+    if (!move) { onDone(sorted.kept, numPages, sorted.marked); return; }
     const flushed = contentsEditorReducer(state, move);
     draftBox.write(null);
     send(move, null);
     // The button is offered only when the move leaves nothing to fix (canFinishEditor); checked again here, so a move
     // that does leave something shows its notes and saves nothing.
-    if (canSaveEditor(flushed)) onDone(editorSongs(flushed), numPages);
+    if (canSaveEditor(flushed, leftOut)) {
+      const after = sortSongs(editorSongs(flushed), leftOut);
+      onDone(after.kept, numPages, after.marked);
+    }
   };
 
   const clearGuesses = () => {
@@ -284,6 +315,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
   };
 
   const count = songs.length === 0 ? text.count.none : songs.length === 1 ? text.count.one : fill(text.count.many, { count: songs.length });
+  const leftOutCountLine = leftOutLine(leftOutCount);
   const removedLine = removed === 0 ? null : removed === 1 ? text.removedWarning.one : fill(text.removedWarning.many, { count: removed });
   const pages = Array.from({ length: numPages }, (_, i) => i + 1);
 
@@ -294,6 +326,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
         <h2 id={headingId} tabIndex={0} className="text-lg font-bold">{fill(text.heading, { pdf: pdfTitle })}</h2>
         <p className="text-sm text-ink-muted">{text.hint}</p>
         <p role="status" className="text-sm font-medium">{count}</p>
+        {leftOutCountLine && <p role="status" className="text-sm text-ink-muted">{leftOutCountLine}</p>}
         <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} from={guessSource(state)} busy={busy} onClear={clearGuesses} />
         <label className="flex items-center gap-2 text-sm text-ink-muted">
           <span className="shrink-0">{text.goToPage}</span>
@@ -315,6 +348,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, onCan
       </div>
       <div className="shrink-0 space-y-2 border-t-2 border-line p-3">
         {state.marks.length === 0 && <p role="status" className="text-sm text-ink-muted">{text.notes.noSongs}</p>}
+        {state.marks.length > 0 && sorted.kept.length === 0 && <p role="status" className="text-sm text-ink-muted">{text.leftOut.all}</p>}
         {removedLine && <p role="status" className="text-sm text-danger">{removedLine}</p>}
         {notice}
         <div className="flex gap-2">
@@ -414,6 +448,7 @@ function SongBlock({ block, numPages, busy, send, draftBox }: {
   const guessLabel = block.guessFrom === 'contents' ? text.guess.labelFromContents : text.guess.label;
   const noteLines = [
     ...(mark.guessed ? [<p key="guess" className="text-sm text-ink-muted">{guessLabel}</p>] : []),
+    ...(block.leftOut ? [<p key="leftOut" className="text-sm font-medium text-ink-strong">{text.leftOut.note}</p>] : []),
     ...block.notes.map((note) => (
       <p key={note} className="text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
     )),
@@ -424,9 +459,10 @@ function SongBlock({ block, numPages, busy, send, draftBox }: {
       <div className="space-y-1">
         <button
           type="button" disabled={busy} onClick={() => send({ type: 'OPEN', key: mark.key }, 'title')}
+          data-left-out={block.leftOut ? '' : undefined}
           className={`${BUTTON} flex w-full items-center justify-between gap-2 text-left`}
         >
-          <span className="min-w-0 truncate">{song.title}</span>
+          <span className={`min-w-0 truncate ${block.leftOut ? 'text-ink-muted line-through' : ''}`}>{song.title}</span>
           <span className="shrink-0 text-sm text-ink-muted">{pagesLine(song)}</span>
         </button>
         {noteLines}
@@ -468,7 +504,7 @@ function OpenSongBlock({ block, noteLines, numPages, busy, send, draftBox }: {
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 
   return (
-    <div className="space-y-2 border-2 border-accent p-2">
+    <div className="space-y-2 border-2 border-accent p-2" data-left-out={block.leftOut ? '' : undefined}>
       <input
         type="text" data-open-input="title" value={mark.title} disabled={busy}
         aria-label={fill(text.titleName, { page: mark.page })} placeholder={text.titlePlaceholder}

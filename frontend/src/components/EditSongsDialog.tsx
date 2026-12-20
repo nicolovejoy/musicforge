@@ -16,6 +16,7 @@ import type { StoredCollection } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
 import { fill, type EditorSeed, type EditorSong } from '@/utils/contentsEditorLogic';
 import { heldRowsOfChart, wholePdfLines, type ChartIdMatch, type WholePdfLine } from '@/utils/contentsLineRewriteLogic';
+import { catalogTitleIndex } from '@/utils/importReviewLogic';
 import { ContentsEditorDialog } from './ContentsEditorDialog';
 import { Modal } from './Modal';
 
@@ -43,11 +44,14 @@ type Choice = { song: string } | 'leave' | null;
 const PANEL = 'bg-panel border-2 border-line rounded-none w-full max-w-md shadow-2xl';
 const BUTTON = 'min-h-11 flex-1 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
 
-export function EditSongsDialog({ chart, pdfUrl, shelf, takenChartIds, onClose, onSaved }: {
+export function EditSongsDialog({ chart, pdfUrl, shelf, hostedRows, takenChartIds, onClose, onSaved }: {
   /** The shelf row of the open chart: one song of a PDF with many songs (`collection_id`), or an uploaded one-chart PDF. */
   chart: SongSummary;
   /** The shelf: read for the rows under this PDF's chart id. A setlist line that opens another of them is left alone by a split. */
   shelf: readonly SongSummary[];
+  /** The hosted catalog's rows, as the import list takes them (not the shelf, where a person's own chart may stand in
+   *  for a catalog song): a newly marked song the catalog already has is left out of the save. */
+  hostedRows: readonly SongSummary[];
   /** A blob: URL of the whole PDF, the viewer's own. */
   pdfUrl: string;
   /** Chart ids the shelf already shows: a new song's id is minted clear of them. */
@@ -84,6 +88,7 @@ export function EditSongsDialog({ chart, pdfUrl, shelf, takenChartIds, onClose, 
     return () => { live = false; };
   }, [collectionId, store]);
 
+  const catalog = useMemo(() => catalogTitleIndex(hostedRows), [hostedRows]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [partial, setPartial] = useState<PartialSave | null>(null);
@@ -229,6 +234,8 @@ export function EditSongsDialog({ chart, pdfUrl, shelf, takenChartIds, onClose, 
           doneLabel={text.save}
           notice={notice}
           busy={busy}
+          // The editor hands `done` the songs to save only: one it left out is never sent to the store or the step.
+          catalog={catalog}
           onCancel={onClose}
           onDone={done}
         />

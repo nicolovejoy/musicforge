@@ -4,7 +4,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ThumbDoc } from '@/services/pdfPageThumb';
 import { BLANK_PAGE, pageOf, run, titledPage, untitledPage } from '@/test/pageTextFakes';
 import type { FirstPageText } from '@/utils/pageTextGuessLogic';
+import type { SongSummary } from '@/types/catalog';
 import { __resetDialogStack } from '@/utils/dialogStack';
+import { catalogTitleIndex } from '@/utils/importReviewLogic';
 
 // Which pages the viewport is "near": the real hook is an IntersectionObserver per row.
 const viewport = vi.hoisted(() => {
@@ -176,6 +178,7 @@ describe('ContentsEditorDialog', () => {
     expect(onDone).toHaveBeenCalledWith(
       [{ key: 'm1', title: 'All of Me', first: 2, last: 6 }, { key: 'm2', title: 'Wave', first: 7, last: 12 }],
       12,
+      expect.anything(),
     );
   });
 
@@ -291,7 +294,7 @@ describe('ContentsEditorDialog', () => {
     fireEvent.change(screen.getByLabelText('Starts on page'), { target: { value: '9' } });
     fireEvent.click(doneButton());
     expect(onDone).toHaveBeenCalledTimes(1);
-    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'Wave', first: 9, last: 12 }], 12);
+    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'Wave', first: 9, last: 12 }], 12, expect.anything());
     expect(row(9).contains(screen.getByLabelText('Starts on page'))).toBe(true);
   });
 
@@ -332,6 +335,7 @@ describe('ContentsEditorDialog', () => {
     expect(onDone).toHaveBeenCalledWith(
       [{ key: 'm2', title: 'wave', first: 11, last: 11 }, { key: 'm1', title: 'Wave', first: 12, last: 12 }],
       12,
+      expect.anything(),
     );
     expect(screen.queryByText('Another song on these pages has this title')).toBeNull();
   });
@@ -353,7 +357,7 @@ describe('ContentsEditorDialog', () => {
     expect(screen.queryByText('Another song on these pages has this title')).toBeNull();
     expect(doneButton().disabled).toBe(false);
     fireEvent.click(doneButton());
-    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'Wave', first: 12, last: 12 }], 12);
+    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'Wave', first: 12, last: 12 }], 12, expect.anything());
   });
 
   it('takes the done button away when the song closes with a typed page that makes a note: the page is applied', async () => {
@@ -386,6 +390,7 @@ describe('ContentsEditorDialog', () => {
     expect(onDone).toHaveBeenCalledWith(
       [{ key: 'm2', title: 'wave', first: 11, last: 11 }, { key: 'm1', title: 'Wave', first: 12, last: 12 }],
       12,
+      expect.anything(),
     );
   });
 
@@ -777,7 +782,7 @@ describe('guesses from the page text', () => {
     fireEvent.change(titleBox(2), { target: { value: 'All of Me' } });
     expect(doneButton().disabled).toBe(false);
     fireEvent.click(doneButton());
-    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'All of Me', first: 2, last: 6 }], 6);
+    expect(onDone).toHaveBeenCalledWith([{ key: 'm1', title: 'All of Me', first: 2, last: 6 }], 6, expect.anything());
   });
 
   it('shows nothing about guesses for a document that cannot give text', async () => {
@@ -843,6 +848,7 @@ describe('guesses from the page text', () => {
         { key: 'm3', title: 'Desafinado', first: 5, last: 6 },
       ],
       6,
+      expect.anything(),
     );
   });
 
@@ -901,5 +907,132 @@ describe('guesses from the page text', () => {
       expect(contentsLines()).toHaveLength(5);
       expect(screen.getByText("5 songs are from the PDF's table of contents. Check the titles and the pages.")).toBeTruthy();
     });
+  });
+});
+
+describe('songs the catalog already has', () => {
+  beforeEach(() => {
+    viewport.near = new Set([1, 2, 3]);
+    viewport.listeners.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    __resetDialogStack();
+  });
+
+  const NOTE = 'Left out: the catalog already has this song.';
+  const ALL = 'The catalog already has every song marked here, so there is nothing to add. Mark a song it does not have.';
+  const catalog = catalogTitleIndex([
+    { title: 'Lush Life', song_id: 'lush-life', format: 'standard' } as SongSummary,
+    { title: 'Act Naturally', song_id: 'act-naturally', format: 'barstock' } as SongSummary,
+  ]);
+  const mark = (page: number, title: string) => {
+    fireEvent.click(startButtons(page)[0]);
+    fireEvent.change(titleBox(page), { target: { value: title } });
+  };
+
+  it('shows a newly marked catalog song left out, with a note on its block, and counts it in one line', async () => {
+    await open({ catalog });
+    mark(2, 'Lush Life - Db Chords');
+    mark(7, 'My Own Tune');
+    // Open, the block carries the note.
+    fireEvent.click(within(row(2)).getByRole('button', { name: /Lush Life/ }));
+    expect(within(row(2)).getByText(NOTE)).toBeTruthy();
+    fireEvent.click(within(row(7)).getByRole('button', { name: /My Own Tune/ }));
+    // Closed, it stays in the list, marked left out, with the note.
+    const closed = within(row(2)).getByRole('button', { name: /Lush Life - Db Chords/ });
+    expect(closed.hasAttribute('data-left-out')).toBe(true);
+    expect(within(row(2)).getByText(NOTE)).toBeTruthy();
+    expect(within(row(7)).queryByText(NOTE)).toBeNull();
+    expect(titleBox(7).closest('[data-left-out]')).toBeNull();
+    expect(screen.getByText('2 songs')).toBeTruthy();
+    expect(screen.getByText('1 song is left out: the catalog already has it.')).toBeTruthy();
+  });
+
+  it('counts many', async () => {
+    await open({ catalog });
+    mark(2, 'Lush Life');
+    mark(4, 'Act Naturally - E Chords');
+    mark(7, 'My Own Tune');
+    expect(screen.getByText('2 songs are left out: the catalog already has them.')).toBeTruthy();
+  });
+
+  it('hands on only the kept songs; the left-out song still bounds the song before it', async () => {
+    const { onDone } = await open({ catalog });
+    mark(2, 'My Own Tune');
+    mark(7, 'Lush Life - Db Chords');
+    mark(10, 'Another of Mine');
+    fireEvent.click(doneButton());
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith(
+      [{ key: 'm1', title: 'My Own Tune', first: 2, last: 6 }, { key: 'm3', title: 'Another of Mine', first: 10, last: 12 }],
+      12,
+      [
+        { key: 'm1', title: 'My Own Tune', first: 2, last: 6 },
+        { key: 'm2', title: 'Lush Life - Db Chords', first: 7, last: 9, leftOut: true },
+        { key: 'm3', title: 'Another of Mine', first: 10, last: 12 },
+      ],
+    );
+  });
+
+  it('with every marked song left out, does not offer the done button and says why', async () => {
+    const { onDone } = await open({ catalog });
+    mark(2, 'Lush Life - Db Chords');
+    mark(7, 'Act Naturally');
+    expect(doneButton().disabled).toBe(true);
+    expect(screen.getByText(ALL)).toBeTruthy();
+    fireEvent.click(doneButton());
+    expect(onDone).not.toHaveBeenCalled();
+    // A song the catalog does not have offers it again.
+    mark(10, 'My Own Tune');
+    expect(doneButton().disabled).toBe(false);
+    expect(screen.queryByText(ALL)).toBeNull();
+  });
+
+  it('a typed page does not offer the done button while every song is left out', async () => {
+    await open({ catalog });
+    mark(2, 'Lush Life');
+    const page = within(row(2)).getByRole('textbox', { name: 'Starts on page' });
+    fireEvent.change(page, { target: { value: '5' } });
+    expect(doneButton().disabled).toBe(true);
+  });
+
+  it('never leaves out a song already saved in the PDF\'s list', async () => {
+    const { onDone } = await open({ catalog, seeds: [{ entryId: 'e1', title: 'Lush Life', first: 2, last: 12 }] });
+    expect(within(row(2)).queryByText(NOTE)).toBeNull();
+    expect(screen.queryByText(/left out/)).toBeNull();
+    mark(7, 'Act Naturally - E Chords');
+    expect(within(row(7)).getByText(NOTE)).toBeTruthy();
+    fireEvent.click(doneButton());
+    expect(onDone.mock.calls[0][0]).toEqual([{ key: 'm1', entryId: 'e1', title: 'Lush Life', first: 2, last: 6 }]);
+  });
+
+  it('with skipSeeds, the seeds are not saved yet and are left out too', async () => {
+    const { onDone } = await open({
+      catalog, skipSeeds: true,
+      seeds: [{ entryId: 'e0', title: 'Lush Life - Db Chords', first: 2, last: 6 }, { entryId: 'e1', title: 'My Own Tune', first: 7, last: 12 }],
+    });
+    expect(within(row(2)).getByText(NOTE)).toBeTruthy();
+    fireEvent.click(doneButton());
+    expect(onDone.mock.calls[0][0]).toEqual([{ key: 'm2', entryId: 'e1', title: 'My Own Tune', first: 7, last: 12 }]);
+    expect(onDone.mock.calls[0][2].map((s: { leftOut?: true }) => s.leftOut === true)).toEqual([true, false]);
+  });
+
+  it('retitled so the catalog no longer has it, a song is kept again', async () => {
+    await open({ catalog });
+    mark(2, 'Lush Life');
+    expect(within(row(2)).getByText(NOTE)).toBeTruthy();
+    fireEvent.change(titleBox(2), { target: { value: 'Lush Life, My Arrangement' } });
+    expect(within(row(2)).queryByText(NOTE)).toBeNull();
+    expect(doneButton().disabled).toBe(false);
+  });
+
+  it('without a catalog, leaves nothing out', async () => {
+    const { onDone } = await open();
+    mark(2, 'Lush Life - Db Chords');
+    expect(screen.queryByText(NOTE)).toBeNull();
+    fireEvent.click(doneButton());
+    expect(onDone.mock.calls[0][0]).toHaveLength(1);
   });
 });

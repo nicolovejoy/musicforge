@@ -300,12 +300,16 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
         pdfTitle={markingRow.draft.title.trim() !== '' ? markingRow.draft.title : markingRow.fileName}
         seeds={markSeeds(markingRow)}
         doneLabel={manySongsCopy.editor.use}
+        // A marked song the catalog already has is left out. The row's songs are saved nowhere yet, so one that comes
+        // back to the editor as a seed is still new: it stays left out.
+        catalog={catalog}
+        skipSeeds
         onCancel={closeMarking}
-        onDone={(songs) => {
+        onDone={(_kept, _numPages, marked) => {
           dispatch({
             type: 'MARK_SONGS',
             id: markingRow.id,
-            songs: songs.map(({ title, first, last }) => ({ title, first, last })),
+            songs: marked.map(({ title, first, last, leftOut }) => ({ title, first, last, ...(leftOut ? { leftOut } : {}) })),
             held: heldRef.current,
           });
           closeMarking();
@@ -642,26 +646,30 @@ function EntryRowView({ entry, pages, notes, handlers }: {
 }) {
   const cols = manySongsCopy.entryColumns;
   const fieldClass = `${FIELD_BASE} ${FIELD_PLAIN}`;
+  // The catalog already has it: left out by the contents editor, with no way back in from here.
+  const inCatalog = entry.inCatalog === true;
   return (
     <li className={ENTRY_GRID}>
       <label className={`block min-w-0 ${entry.included ? '' : 'opacity-60'}`}>
         <span aria-hidden="true" className="block text-xs text-ink-muted mb-1">{cols.title}</span>
         <input aria-label={cols.title} value={entry.title} className={fieldClass}
-          onChange={(e) => handlers.onEntryEdit(entry.key, 'title', e.target.value)} />
+          disabled={inCatalog} onChange={(e) => handlers.onEntryEdit(entry.key, 'title', e.target.value)} />
       </label>
       <label className={`block ${entry.included ? '' : 'opacity-60'}`}>
         <span aria-hidden="true" className="block text-xs text-ink-muted mb-1">{cols.first}</span>
         <input type="number" inputMode="numeric" min={1} max={pages ?? undefined} aria-label={cols.first}
           value={entry.first} className={fieldClass}
-          onChange={(e) => handlers.onEntryEdit(entry.key, 'first', e.target.value)} />
+          disabled={inCatalog} onChange={(e) => handlers.onEntryEdit(entry.key, 'first', e.target.value)} />
       </label>
       <label className={`block ${entry.included ? '' : 'opacity-60'}`}>
         <span aria-hidden="true" className="block text-xs text-ink-muted mb-1">{cols.last}</span>
         <input type="number" inputMode="numeric" min={1} max={pages ?? undefined} aria-label={cols.last}
           value={entry.last} className={fieldClass}
-          onChange={(e) => handlers.onEntryEdit(entry.key, 'last', e.target.value)} />
+          disabled={inCatalog} onChange={(e) => handlers.onEntryEdit(entry.key, 'last', e.target.value)} />
       </label>
-      {entry.included ? (
+      {inCatalog ? (
+        <span aria-hidden="true" />
+      ) : entry.included ? (
         <button type="button" aria-label={manySongsCopy.leaveOutEntry} onClick={() => handlers.onEntrySkip(entry.key)}
           className="min-h-11 min-w-11 flex items-center justify-center text-ink-muted hover:text-ink-strong hover:bg-surface-hover rounded-none">
           <svg aria-hidden="true" viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
@@ -674,6 +682,7 @@ function EntryRowView({ entry, pages, notes, handlers }: {
           {copy.import.includeShort}
         </button>
       )}
+      {inCatalog && <p className="col-span-4 text-ink-muted">{manySongsCopy.editor.leftOut.note}</p>}
       {notes.map((note) => (
         <p key={note.kind} className="col-span-4 text-danger">{entryNoteLine(note, pages)}</p>
       ))}

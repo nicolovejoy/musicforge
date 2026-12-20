@@ -59,7 +59,7 @@ async function openOnOneChart() {
   const row = { title: 'Gig Book', format: 'pdf-upload', song_id: `drv:${chart.id}`, pdf_file_id: chart.id, chart_id: CHART_ID } as SongSummary;
   const onClose = vi.fn();
   const onSaved = vi.fn();
-  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={[row]} takenChartIds={new Set([CHART_ID])} onClose={onClose} onSaved={onSaved} />);
+  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={[row]} hostedRows={[]} takenChartIds={new Set([CHART_ID])} onClose={onClose} onSaved={onSaved} />);
   await waitFor(() => expect(document.querySelector('[data-page]')).not.toBeNull());
   await act(async () => { await Promise.resolve(); });
   return { id: chart.id, onClose, onSaved };

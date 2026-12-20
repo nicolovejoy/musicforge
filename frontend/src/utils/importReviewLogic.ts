@@ -195,6 +195,9 @@ export interface CollectionEntryDraft {
   /** A PAGE_KEY_CHOICES entry, or '' when the bookmark names none. Not editable in the list. */
   pageKey: string;
   included: boolean;
+  /** A marked song the catalog already has (MARK_SONGS): left out, and the list offers no way to include or change
+   *  it. Only the contents editor sets it; it is part of the review alone and is saved nowhere. */
+  inCatalog?: true;
 }
 /** The review row of a PDF whose outline gives songs. `asOne` turns it back into an ordinary single-chart row; its
  *  entries are kept meanwhile. */
@@ -276,7 +279,8 @@ export type ReviewAction =
   | {
       type: 'MARK_SONGS';
       id: string;
-      songs: readonly { title: string; first: number; last: number }[];
+      /** `leftOut`: the catalog already has the song (the editor's MarkedSong); it arrives left out. */
+      songs: readonly { title: string; first: number; last: number; leftOut?: true }[];
       held: readonly TitleClashCandidate[];
     };
 
@@ -634,7 +638,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     case 'ENTRY_INCLUDE': {
       const collection = current.collection;
       const entry = collection?.entries.find((e) => e.key === action.entryKey);
-      if (!collection || !entry) return state;
+      // A song the catalog already has stays as the editor left it: no way back in from the list.
+      if (!collection || !entry || entry.inCatalog) return state;
       let changed: CollectionEntryDraft;
       if (action.type === 'ENTRY_EDIT') {
         if (action.field !== 'title' && action.field !== 'first' && action.field !== 'last') return state;
@@ -679,13 +684,13 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         // the person left out stays out.
         skipped: current.skipped && !current.outForTitle,
         collection: {
-          entries: action.songs.map((song, i) => ({
+          entries: action.songs.map((song, i): CollectionEntryDraft => ({
             key: `e${i}`,
             title: song.title,
             first: String(song.first),
             last: String(song.last),
             pageKey: '',
-            included: true,
+            ...(song.leftOut ? { included: false, inCatalog: true } : { included: true }),
           })),
           asOne: false,
           makeSetlist: current.collection?.makeSetlist ?? false,

@@ -46,7 +46,7 @@ vi.mock('./ContentsEditorDialog', () => ({
         <button
           type="button"
           onClick={() =>
-            props.onDone(
+            ((songs: Parameters<ContentsEditorDialogProps['onDone']>[0], pages: number) => props.onDone(songs, pages, songs))(
               [
                 { key: 'k1', title: 'Wave', first: 2, last: 3 },
                 { key: 'k2', title: 'Corcovado', first: 4, last: 6 },
