@@ -114,12 +114,6 @@ export default defineConfig({
         'engine-book-spike': path.resolve(__dirname, 'engine/book-spike.html'),
         // The melody spike (#1105), the same kind of page; it goes when the spike is answered.
         'engine-melody-spike': path.resolve(__dirname, 'engine/melody-spike.html'),
-        // The status bar probes (public issue 111): four static pages, one per status bar style, each added to an
-        // iPad's Home Screen to see which shows no blurred band. They go when the question is answered.
-        'engine-status-bar-probe-a': path.resolve(__dirname, 'engine/status-bar-probe-a.html'),
-        'engine-status-bar-probe-b': path.resolve(__dirname, 'engine/status-bar-probe-b.html'),
-        'engine-status-bar-probe-c': path.resolve(__dirname, 'engine/status-bar-probe-c.html'),
-        'engine-status-bar-probe-d': path.resolve(__dirname, 'engine/status-bar-probe-d.html'),
       },
     },
   },
