@@ -353,6 +353,17 @@ The rule of this pass: a build plan goes once every file, function or test it na
 - `plans/2026-12-11-chart-import-contents-editor.md` — Chart import: the contents editor, marking the songs of a PDF by hand — merged as #112.
 - `plans/2026-12-13-chart-import-text-guesser.md` — Chart import: the text guesser that pre-fills the contents editor — merged as #115.
 
+## docs/superpowers/plans/ — build plans a code comment or test named (deleted 2026-12-20)
+
+The six plans the 2026-12-18 pass kept only because a code comment or a test named them. Each shipped by that pass's rule (every file, function and test it names is on `main`), and each citing comment now says in its own words what the reader needs, with no path. Where a kept doc, spec or `docs/decisions.md` named one, the sentence now points here. Kept: `plans/2026-12-01-public-repo-move.md`, which code also names and whose work is not built. `git show 65c6681f:docs/superpowers/<path>` recovers any of them.
+
+- `plans/2026-09-19-mvp-stack-review-and-revised-merge-day.md` — The MVP stack review, the revised merge-day order with its write fence, and rulings 1 to 4 on groups, `users` and Groove Sync rules — the setlist ownership cutover ran on a simpler sequence on 2026-09-27 (`docs/decisions.md`), and the rules gaps it lists are closed in `firestore.rules`; the fence it designed was not used that day and is still in the code (`tools/build_fence_rules.py`, `rules-tests/fence.rules.test.ts`).
+- `plans/2026-09-26-page-start-clef-key-lane-a.md` — Page-start clef and key, Lane A (Backend): the two-pass compile — shipped (`page_start_passes.py`, `lilypond/page-start-clef-key.ily`); the spec is kept.
+- `plans/2026-11-11-one-row-per-core.md` — One catalog row per Core file (Backend), and the read-only count of setlist items naming a dropped title — shipped (`CoreTitleCollisions.by_core` in `build_catalog.py`, `tools/count_dropped_title_refs.py`).
+- `plans/2026-11-14-device-library-phase-2-the-device-loop.md` — Device library, Phase 2: the device loop that keeps Eric's Cores on the device, behind the render switch — shipped (`frontend/src/hooks/useDeviceLibrary.ts`, `frontend/src/utils/deviceLibraryPass.ts`); the spec is kept.
+- `plans/2026-11-21-device-library-phase-3.md` — Device library, Phase 3: the render switch defaults on, with a one-time notice — shipped (`OWN_SWITCH_DEFAULT` in `frontend/src/contexts/globalSwitchLogic.ts`, `frontend/src/components/DeviceRenderNotice.tsx`); what was built and ruled is in the spec's "Phase 3, as built".
+- `plans/2026-11-30-chart-import-phase-2.md` — Chart import, Phase 2: many PDFs at once, details prefilled, one title in two pitches — shipped (`frontend/src/utils/importReviewLogic.ts`, `frontend/src/utils/importQueueLogic.ts`); its four open questions were not tasks.
+
 ## tools/ — dead tools (deleted 2026-11-24)
 
 - `tools/groove-sync-repro/` — the #229 and #186 A4 Groove Sync repro rig (a Python fake leader, mock backend and seeder, four Playwright scripts, a README) — nothing ran it, and it could not run as written: it opened port 5173 (dev is pinned to 5180), wrote to session scratch folders that no longer exist, and its fake leader replaced the whole `currentSong` on a page turn, which the web leader does not (#1073); `git show 49dd54c1:tools/groove-sync-repro/<file>`.

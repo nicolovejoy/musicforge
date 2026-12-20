@@ -1,6 +1,12 @@
 /**
- * Tests for the merge-day cutover write fence (B12/D1, steps 4 and 11 of
- * docs/superpowers/plans/2026-09-19-mvp-stack-review-and-revised-merge-day.md).
+ * Tests for the cutover write fence, rules half: a ruleset that makes
+ * setlists read-only and refuses a client's group delete for the length of a
+ * rules cutover. It was built for the setlist ownership cutover, to close
+ * "the B12 hole": under the rules of that time any group member could write a
+ * setlist's `shares`, and the new rules would then read a planted entry as
+ * the owner's grant. The operator deploys the fence before anything else
+ * changes; the new rules replace it. The backend half is the
+ * BANDS_CUTOVER_FENCE gate in app.py.
  *
  * The ruleset under test is NOT a committed file. It is generated here by
  * `tools/build_fence_rules.py` from the committed `firestore.rules`, exactly as

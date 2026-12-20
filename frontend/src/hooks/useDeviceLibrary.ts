@@ -1,4 +1,4 @@
-// The device library loop (Phase 2, docs/superpowers/plans/2026-11-14-device-library-phase-2-the-device-loop.md):
+// The device library loop:
 // while this user's score mirror is up (the render switch is on), make its `rel:`
 // scores equal the catalog owner's hosted rows. A thin shell over runLibraryPass.
 //

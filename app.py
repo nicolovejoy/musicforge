@@ -4121,8 +4121,13 @@ def _band_op(fn, *args):
         return upstream_timeout(timeout)
 
 
-# Merge-day cutover write fence, backend half (B12/D1; steps 4 and 11 of
-# docs/superpowers/plans/2026-09-19-mvp-stack-review-and-revised-merge-day.md).
+# Cutover write fence, backend half. Built for the setlist ownership cutover:
+# while the fence is up nobody can delete a group, so a deploy sequence that
+# changes what group deletion does (it stopped deleting the group's setlists)
+# cannot lose a setlist halfway through. The operator sets BANDS_CUTOVER_FENCE
+# before anything else changes and unsets it after the new rules are deployed;
+# the rules deploy does not lift this half. The cutover of 2026-09-27 ran
+# without the fence (docs/decisions.md, 2026-09-27); the gate is off unless set.
 #
 # The rules half (tools/build_fence_rules.py) cannot fence group deletion: the
 # backend deletes groups with the Admin SDK, and the Admin SDK bypasses rules

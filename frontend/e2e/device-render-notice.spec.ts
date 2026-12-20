@@ -3,9 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Device library, Phase 3: the one-time notice "Charts now draw on your
- * device" (docs/superpowers/plans/2026-11-21-device-library-phase-3.md, Tasks
- * 2 and 3).
+ * The one-time notice "Charts now draw on your device": shown once per
+ * account, while render on device is on for it, and never over an open chart.
  *
  * The seam's profile has already seen it (src/e2e/seam.ts), so the specs that
  * force the render switch never meet it. A spec that wants it overrides the
