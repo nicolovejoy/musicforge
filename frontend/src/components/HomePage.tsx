@@ -22,7 +22,7 @@ import {
   PHONE_RECENT_COUNT,
 } from './homeLogic';
 import { clearsQueryAfterOpen, homeCatalogLayout, readHomeCatalogOpen, revealCatalogOnMount, writeHomeCatalogOpen } from './homeCatalogFoldLogic';
-import { homeFrameClasses } from './homeFrameLogic';
+import { homeFrameClasses, WHATS_NEW_LINE_CLASS } from './homeFrameLogic';
 import { useCatalogReveal } from './useCatalogReveal';
 import { DiceIcon } from './DiceIcon';
 
@@ -500,9 +500,10 @@ export function HomePage({
               disabled={!onShowWhatsNew}
               className="min-w-0 flex-1 text-left transition-colors hover:text-ink disabled:hover:text-ink-muted"
             >
-              {/* `block`: an inline span ignores `truncate`, and the unbroken line then gave the wide launcher
-                  pane a sideways scrollbar. */}
-              <span className="block truncate">{whatsNew.text}</span>
+              {/* Under 1024 px the line wraps, two lines at most. Wide, it is one line cut with an ellipsis:
+                  `block`, because an inline span ignores `truncate`, and the unbroken line then gave the wide
+                  launcher pane a sideways scrollbar. */}
+              <span className={WHATS_NEW_LINE_CLASS}>{whatsNew.text}</span>
             </button>
           </div>
         )}

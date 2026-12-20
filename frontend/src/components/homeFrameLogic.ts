@@ -20,7 +20,10 @@ const WIDE: HomeFrameClasses = {
   frame: 'relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_560px] grid-rows-[auto_minmax(0,1fr)] gap-x-6 pt-8',
   hero: 'col-start-2 row-start-1 pt-1 pb-4',
   launcher: 'col-start-1 row-span-2 row-start-1 scrollbar-thin min-h-0 overflow-y-auto p-1 pb-16',
-  section: 'col-start-2 row-start-2 min-h-0',
+  // `pb-16`: with the page's own 16 px of bottom padding the catalog pane ends 80 px above the window's bottom
+  // edge, 8 px clear of the feedback button fixed in that corner (56 px, 16 px up: FeedbackLauncher.tsx), so no
+  // row or A–Z letter ever passes under it.
+  section: 'col-start-2 row-start-2 min-h-0 pb-16',
 };
 
 const NARROW_FRAME = 'relative mx-auto max-w-[1072px] pt-4 pb-16 md:pt-8';
@@ -36,3 +39,9 @@ export function homeFrameClasses(input: { wide: boolean; typing: boolean }): Hom
     section: input.typing ? 'mt-4' : 'mt-10 md:mt-12',
   };
 }
+
+/** The what's-new line under the bands. Under 1024 px it wraps, two lines at most (a third is cut with an
+ *  ellipsis). At 1024 px and up it is one line cut with an ellipsis: `block`, because an inline span ignores
+ *  `truncate`, and the unbroken line then gave the wide launcher pane a sideways scrollbar. `lg` is the same
+ *  1024 px as the two-pane switch. */
+export const WHATS_NEW_LINE_CLASS = 'max-lg:line-clamp-2 lg:block lg:truncate';

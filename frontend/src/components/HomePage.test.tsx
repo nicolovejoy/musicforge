@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, screen, fireEvent, within, act } from '@testing-library/react';
 import { HomePage } from './HomePage';
+import { WHATS_NEW_LINE_CLASS } from './homeFrameLogic';
 import { HOME_CATALOG_OPEN_STORAGE_KEY, CATALOG_REVEAL_SETTLE_MS } from './homeCatalogFoldLogic';
 import { INSTRUMENTS, type SongSummary } from '@/types/catalog';
 import type { HistoryEntry } from '@/types/history';
@@ -157,11 +158,15 @@ describe('HomePage bands, as buttons', () => {
     expect(grid.className).toContain('grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]');
   });
 
-  it("the what's-new line is a block that truncates, so it cannot widen the launcher pane", () => {
+  it("the what's-new line wraps to two lines under 1024 px and is a block that truncates from there up, so it cannot widen the launcher pane", () => {
     renderHome({ changes: { newSongs: [CATALOG[1]], updatedSongs: [] } });
     const line = screen.getByText(/1 chart added or updated/);
-    expect(line.className).toContain('block');
-    expect(line.className).toContain('truncate');
+    expect(line.className).toBe(WHATS_NEW_LINE_CLASS);
+    expect(line.classList.contains('lg:block')).toBe(true);
+    expect(line.classList.contains('lg:truncate')).toBe(true);
+    expect(line.classList.contains('max-lg:line-clamp-2')).toBe(true);
+    // Unprefixed, either would hold the line to one row on a phone.
+    expect(line.classList.contains('truncate')).toBe(false);
   });
 });
 

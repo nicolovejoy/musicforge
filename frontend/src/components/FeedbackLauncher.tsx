@@ -23,19 +23,25 @@ export function FeedbackLauncher({ offsetClass = 'bottom-4' }: FeedbackLauncherP
 
   return (
     <>
-      {/* print:hidden — finding 4's second, independent guard: the
+      {/* The fixed box is this div, not the Tooltip's wrapper: Tooltip puts `relative` on its wrapper for the
+          tooltip's own placement, and in the stylesheet `relative` comes after `fixed`, so a wrapper given
+          both was laid out in the page's flow and moved 16 px up and left (under the window's bottom edge on
+          wide Home).
+          print:hidden — finding 4's second, independent guard: the
           predicate (feedbackLauncherVisible) already excludes the printable
           setlist route, but this stays correct even if a future print
           surface forgets to check it. */}
-      <Tooltip label={LABEL} wrapperClassName={`fixed ${offsetClass} right-4 z-40 print:hidden`}>
-        <button
-          onClick={() => setShowModal(true)}
-          aria-label={LABEL}
-          className="w-14 h-14 flex items-center justify-center bg-panel hover:bg-surface-active border-2 border-line rounded-full text-ink-strong shadow-lg transition-colors"
-        >
-          <GiLadybug className="text-2xl" />
-        </button>
-      </Tooltip>
+      <div data-feedback-launcher className={`fixed ${offsetClass} right-4 z-40 print:hidden`}>
+        <Tooltip label={LABEL}>
+          <button
+            onClick={() => setShowModal(true)}
+            aria-label={LABEL}
+            className="w-14 h-14 flex items-center justify-center bg-panel hover:bg-surface-active border-2 border-line rounded-full text-ink-strong shadow-lg transition-colors"
+          >
+            <GiLadybug className="text-2xl" />
+          </button>
+        </Tooltip>
+      </div>
       {showModal && <FeedbackModal onClose={() => setShowModal(false)} />}
     </>
   );

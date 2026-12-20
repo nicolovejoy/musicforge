@@ -139,7 +139,10 @@ export function AlphabetSidebar({
         className={`${
           placement === 'section'
             ? 'absolute right-0 top-full mt-2 [@media(max-height:34rem)]:hidden'
-            : 'absolute right-1 top-1/2 -translate-y-1/2'
+            // 'pane': centred on the list's box and never taller than it (`max-h-full`; the letters below
+            // give up height to fit). At a fixed 20 px a letter the 26 came to 528 px, more than the list's box
+            // on a window 768 px tall, so A and Z lay outside it, Z under the window's edge.
+            : 'absolute right-1 top-1/2 flex max-h-full -translate-y-1/2'
         } z-30 select-none`}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -161,7 +164,7 @@ export function AlphabetSidebar({
               // would be 26 tab stops before the first row; a finger or the pointer is how it is used.
               tabIndex={placement === 'section' ? -1 : undefined}
               onClick={() => handleLetterClick(letter)}
-              className={`${placement === 'section' ? 'w-5 min-h-0 flex-1 basis-5' : 'w-5 h-5'} flex items-center justify-center text-[10px] font-semibold transition-colors ${
+              className={`w-5 min-h-0 flex-1 basis-5 flex items-center justify-center text-[10px] font-semibold transition-colors ${
                 activeLetter === letter
                   ? 'text-accent-ink scale-125'
                   : 'text-ink-muted hover:text-ink-strong'
