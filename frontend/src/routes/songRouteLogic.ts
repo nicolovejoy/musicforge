@@ -121,8 +121,10 @@ export function versionParamFor(
   catalog: readonly SongSummary[],
   songID: string | null | undefined,
   preferredOf: (group: SongGroup) => SongSummary,
+  /** The open chart's title: it only picks between two songs of a PDF that share a plain entry id (findRowForOpenSong). */
+  title?: string,
 ): string | null {
-  const row = findRowForOpenSong(catalog, songID);
+  const row = findRowForOpenSong(catalog, songID, title);
   if (!row?.song_id) return null;
   const group = groupOf(catalog, row);
   if (group.versions.length < 2) return null;

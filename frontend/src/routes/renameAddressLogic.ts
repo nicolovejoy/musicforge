@@ -8,6 +8,10 @@
 // redirect store.
 
 import { toSongSlug } from '@/utils/songSlug';
+import { findRowForOpenSong } from '@/utils/chartHolding';
+import type { SongSummary } from '@/types/catalog';
+import type { SongGroup } from '@/utils/songVersionsLogic';
+import { versionParamFor, withVersionParam } from './songRouteLogic';
 
 const SONG_PATH = /^\/song\/([^/]+)\/?$/;
 
@@ -24,9 +28,35 @@ function songSlugOfPath(pathname: string): string | null {
 }
 
 /**
+ * `?v=` for the open chart once it carries its new title: the rule every open follows (versionParamFor), asked of the
+ * shelf as the rename leaves it. The Drive re-list has not landed when the save returns, so the chart's row is given
+ * its new title here. A chart renamed onto a title another chart has joins that song and must be named, or a reload
+ * opens the song's default instead; one renamed away to a title of its own carries no `v` (null).
+ */
+export function versionParamAfterRename(
+  catalog: readonly SongSummary[],
+  open: { songID: string | null | undefined; fromTitle: string | null | undefined },
+  toTitle: string,
+  preferredOf: (group: SongGroup) => SongSummary,
+): string | null {
+  const row = findRowForOpenSong(catalog, open.songID, open.fromTitle ?? undefined);
+  if (!row) return null;
+  const renamed = catalog.map((r) => (r === row ? { ...r, title: toTitle } : r));
+  return versionParamFor(renamed, open.songID, preferredOf, toTitle);
+}
+
+/** `search` ('' or '?…') with `v` set to `value`, or removed for null. Every other parameter stays, byte for byte and in order. */
+function withVersionReplaced(search: string, value: string | null): string {
+  const kept = search.replace(/^\?/, '').split('&').filter((part) => part !== '' && part.split('=')[0] !== 'v');
+  return withVersionParam(kept.length > 0 ? `?${kept.join('&')}` : '', value);
+}
+
+/**
  * Where the address moves when the open chart is renamed: the new title's
  * `/song/:slug` with `search` and `hash` as they were, for the caller to
- * navigate to with `replace`. Null leaves the address alone:
+ * navigate to with `replace`. `version` (versionParamAfterRename) sets or removes
+ * `v` and touches no other parameter; left out, the query string is kept whole.
+ * Null leaves the address alone:
  *
  * - the address is not the old title's (a chart open over a setlist, Home or
  *   SongForge keeps that page's address, and another song's is not ours to move);
@@ -39,12 +69,13 @@ export function addressAfterRename(args: {
   hash?: string;
   fromTitle: string | null | undefined;
   toTitle: string;
+  version?: string | null;
 }): string | null {
-  const { pathname, search, hash = '', fromTitle, toTitle } = args;
+  const { pathname, search, hash = '', fromTitle, toTitle, version } = args;
   if (!fromTitle) return null;
   const fromSlug = toSongSlug(fromTitle);
   const toSlug = toSongSlug(toTitle);
   if (!toSlug || toSlug === fromSlug) return null;
   if (songSlugOfPath(pathname) !== fromSlug) return null;
-  return `/song/${toSlug}${search}${hash}`;
+  return `/song/${toSlug}${version === undefined ? search : withVersionReplaced(search, version)}${hash}`;
 }

@@ -399,6 +399,12 @@ describe('App: the open song of a PDF with many songs is found by its entry id',
 // The address after a rename (renameAddressLogic.ts). App owns the navigation: the song route, the viewer's title and
 // the address meet here. The viewer hook is mocked, so its applyPdfDetails is given the one thing the real one does
 // that matters to the route: the open viewer takes the new title.
+//
+// What these cases cannot show: useSongViewer is mocked, so its applyPdfDetails draws nothing and writes no history, and
+// the order of the two calls in App (the viewer takes the title, then the address moves) would pass here either way.
+// The guard for that order, for "the chart is not opened again" and for "no play-history row" against the real viewer
+// is frontend/e2e/rename-moves-address.spec.ts (the same canvas stays, the play history keeps its row count, no
+// "Song not found"); the hook's own half is in hooks/useSongViewer.uploaded.test.ts.
 describe('App: the address after Edit details renames the open chart', () => {
   const probe = { location: null as Location | null, navigate: null as NavigateFunction | null, type: '' };
   function Probe() {
@@ -429,11 +435,26 @@ describe('App: the address after Edit details renames the open chart', () => {
   });
 
   it("replaces the address with the new title's, query string kept", async () => {
-    render(at('/', '/song/wave?key=f&v=drv%3Af1'));
+    render(at('/', '/song/wave?key=f&tempo=120'));
     await rename('Wave 2');
-    await waitFor(() => expect(address()).toBe('/song/wave-2?key=f&v=drv%3Af1'));
+    await waitFor(() => expect(address()).toBe('/song/wave-2?key=f&tempo=120'));
     expect(probe.type).toBe('REPLACE');
     expect(h.applyPdfDetails).toHaveBeenCalledWith('drv:f1', 'Wave 2', 'f');
+  });
+
+  it('renamed onto a title the catalog has, the address names the renamed chart (v), other parameters kept', async () => {
+    h.catalog = [ROW, { title: 'Lush Life', default_key: 'af', format: 'standard', song_id: 'lush-life-catalog' } as SongSummary];
+    render(at('/', '/song/wave?key=f'));
+    await rename('Lush Life');
+    await waitFor(() => expect(address()).toBe('/song/lush-life?key=f&v=drv%3Af1'));
+    expect(probe.type).toBe('REPLACE');
+  });
+
+  it('renamed away from a song with two versions, the address stops naming a version', async () => {
+    h.catalog = [ROW, { title: 'Wave', default_key: 'f', format: 'standard', song_id: 'wave-catalog' } as SongSummary];
+    render(at('/', '/song/wave?key=f&v=drv%3Af1'));
+    await rename('Wave 2');
+    await waitFor(() => expect(address()).toBe('/song/wave-2?key=f'));
   });
 
   it('adds no history row: Back leaves for the page before the chart, never the old address', async () => {

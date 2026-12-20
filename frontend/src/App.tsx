@@ -120,7 +120,7 @@ import { resolveChordsViewLyrics, withChordsViewLyrics } from './utils/chordsVie
 import { useAnyDialogOpen } from './hooks/useAnyDialogOpen';
 import { SongRoute } from './routes/RouteHandlers';
 import { renderReadyForRoute, versionParamFor, withVersionParam } from './routes/songRouteLogic';
-import { addressAfterRename } from './routes/renameAddressLogic';
+import { addressAfterRename, versionParamAfterRename } from './routes/renameAddressLogic';
 import { SettingsPage } from './components/settings/SettingsPage';
 import { HomeRoute, CatalogAddressRedirect } from './routes/HomeRoute';
 import { HOME_RETURN, catalogListReturn } from './routes/homeAddressLogic';
@@ -758,15 +758,20 @@ function App() {
   }, []);
   // The address after a rename (renameAddressLogic.ts). Read through a ref at the moment the save lands: the dialog's
   // save is in flight across renders, and a Back pressed meanwhile must not be answered from the render that started it.
-  const renameAddressRef = useRef({ location, openSongID, openSongTitle });
+  const renameAddressRef = useRef({ location, openSongID, openSongTitle, catalog, pickVersion });
   useLayoutEffect(() => {
-    renameAddressRef.current = { location, openSongID, openSongTitle };
+    renameAddressRef.current = { location, openSongID, openSongTitle, catalog, pickVersion };
   });
   const applySavedPdfDetails = useCallback((songID: string, title: string, key: string) => {
     const open = renameAddressRef.current;
     // Only the chart on screen moves the address: the same guard applyPdfDetails applies to the viewer.
     const moved = open.openSongID === songID
-      ? addressAfterRename({ ...open.location, fromTitle: open.openSongTitle, toTitle: title })
+      ? addressAfterRename({
+        ...open.location, fromTitle: open.openSongTitle, toTitle: title,
+        // `v` as any open would write it for the chart under its new title (Decision 10): renamed onto a title
+        // another chart has, it must be named, or a reload opens that song's default instead.
+        version: versionParamAfterRename(open.catalog, { songID, fromTitle: open.openSongTitle }, title, open.pickVersion),
+      })
       : null;
     // The viewer takes the new title first, so the song route meets the new address with that title already showing
     // and skips it (resolveSongRouteDecision): no second open, no second row in the play history.

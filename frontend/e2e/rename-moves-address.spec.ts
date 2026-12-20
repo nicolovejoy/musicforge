@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs';
  * found".
  *
  * Ruled: the rename replaces the address (never pushes) with the new title's,
- * query string kept. It does not reopen the chart, add a browser history row
+ * query string kept, but for `v`, which is written as any open writes it for
+ * the chart under its new title. It does not reopen the chart, add a browser history row
  * or add a row to the person's play history.
  *
  * A real reload cannot be driven here: the in-memory Drive seam
@@ -131,16 +132,60 @@ test.describe('the address after a rename', () => {
     expect(notFoundLogs).toEqual([]);
   });
 
-  test('the query string stays through the rename', async ({ page }) => {
+  test('renamed away from a song with two versions, the address stops naming a version and keeps the rest', async ({ page }) => {
     // A PDF titled like a catalog song is one song with two versions, so its address names the version (`?v=`).
     await uploadAndOpen(page, 'Lush Life');
     await expect.poll(() => pathOf(page)).toBe('/song/lush-life');
-    const search = new URL(page.url()).search;
-    expect(search).toMatch(/[?&]v=drv(:|%3A)[^&]+/);
+    const before = new URL(page.url()).searchParams;
+    expect(before.get('v')).toMatch(/^drv:/);
 
     await renameOpenChart(page, 'Lush Life Live');
 
+    // Alone under its new title, it is addressed as any chart opened alone is: no `v`, every other parameter kept.
     await expect.poll(() => pathOf(page)).toBe('/song/lush-life-live');
-    expect(new URL(page.url()).search).toBe(search);
+    const after = new URL(page.url()).searchParams;
+    expect(after.has('v')).toBe(false);
+    before.delete('v');
+    expect(after.toString()).toBe(before.toString());
+  });
+
+  // Renamed onto a title the catalog also has, the chart joins a song with two versions. Its address then names it
+  // (`?v=`, as any open of a Drive chart in such a song does), or a reload would open the song's default instead.
+  test('renamed onto a catalog title, the address names the renamed PDF, and resolving it opens the PDF', async ({ page }) => {
+    // The catalog score is this person's pinned default for the song: only `?v=` can explain the PDF opening.
+    await page.addInitScript(() => {
+      localStorage.setItem('e2e-profile-overrides', JSON.stringify({ preferredVersions: { 'lush life': 'lush-life-catalog' } }));
+    });
+    await page.route('**/api/v2/generate', (route) =>
+      route.fulfill({ json: { url: '/e2e-mock.pdf', cached: false, generation_time_ms: 1 } })
+    );
+    await page.route('**/e2e-mock.pdf', (route) => route.fulfill({ path: MOCK_PDF, contentType: 'application/pdf' }));
+
+    await uploadAndOpen(page, 'Mock Wave');
+    await expect.poll(() => pathOf(page)).toBe('/song/mock-wave');
+    // Alone under its title, the chart's address names no version.
+    const before = new URL(page.url()).searchParams;
+    expect(before.has('v')).toBe(false);
+
+    await renameOpenChart(page, 'Lush Life');
+
+    await expect.poll(() => pathOf(page)).toBe('/song/lush-life');
+    const after = new URL(page.url()).searchParams;
+    expect(after.get('v')).toMatch(/^drv:/);
+    // Every other parameter is as it was.
+    after.delete('v');
+    expect(after.toString()).toBe(before.toString());
+
+    // An uploaded PDF has no key chip; the catalog score has one (drive-upload.spec.ts).
+    const pdfShown = async () => {
+      await expect(page.locator('canvas').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Chart Options' })).toHaveCount(0);
+    };
+    await pdfShown();
+    await page.goBack();
+    await expect.poll(() => pathOf(page)).toMatch(BROWSE_PATH);
+    await page.goForward();
+    await expect.poll(() => pathOf(page)).toBe('/song/lush-life');
+    await pdfShown();
   });
 });
