@@ -30,6 +30,7 @@ import {
   type SharePanelAnchor,
   type ViewerChromeLayout,
   type ViewerToolbarItem,
+  type ViewerToolbarLayer,
 } from '@/utils/viewerToolbarLogic';
 
 /** A ⋯ row that is an icon, a label and an action. The label is the row's
@@ -55,7 +56,7 @@ export interface ViewerToolbarProps {
   visible: boolean;
   /** Any touch in the pill (pointerdown and click); never Close, never the count. */
   onInteract: () => void;
-  layer: 'z-[70]' | 'z-30';
+  layer: ViewerToolbarLayer;
   layout: ViewerChromeLayout;
   /** The song's position in the setlist the chart was opened from. Null
    *  outside a setlist, paging the catalog included. */

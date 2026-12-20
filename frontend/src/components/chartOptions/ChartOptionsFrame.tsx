@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useDialogChrome } from '@/hooks/useDialogChrome';
+import { CHART_OPTIONS_MODAL_LAYER } from '@/utils/viewerToolbarLogic';
 
 interface ChartOptionsFrameProps {
   songTitle: string;
@@ -57,8 +58,9 @@ export function ChartOptionsFrame({ songTitle, isGenerating, error, onClose, doc
         // The padding keeps the panel clear of a phone's status bar, home
         // indicator and landscape notch (the page is viewport-fit=cover), and
         // the panel's height is a share of this box, which follows the browser's
-        // toolbars where `vh` does not.
-        : 'fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'}
+        // toolbars where `vh` does not. The layer is over the viewer's toolbar
+        // (CHART_OPTIONS_MODAL_LAYER says why).
+        : `fixed inset-0 bg-black/80 backdrop-blur-sm ${CHART_OPTIONS_MODAL_LAYER} flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]`}
       onClick={docked ? undefined : () => {
         if (!isGenerating) onClose();
       }}
