@@ -207,9 +207,19 @@ export function editorSongs(state: ContentsEditorState): EditorSong[] {
   });
 }
 
-/** What is wrong with each mark, by mark key; a mark with nothing wrong is absent. */
-export function editorNotes(state: ContentsEditorState): ReadonlyMap<string, readonly EditorNote[]> {
+/** The caller's test of a song the done button leaves out (catalogSkipLogic). A left-out song stays a mark, so it still
+ *  bounds the song before it; it is not handed on as a song to save and nothing about it blocks the save. */
+export type LeftOut = (song: EditorSong) => boolean;
+
+/** The songs the done button hands on: every song, less the ones left out. */
+export function keptSongs(state: ContentsEditorState, leftOut?: LeftOut): EditorSong[] {
   const songs = editorSongs(state);
+  return leftOut ? songs.filter((song) => !leftOut(song)) : songs;
+}
+
+/** What is wrong with each mark, by mark key; a mark with nothing wrong is absent, and so is a song left out. */
+export function editorNotes(state: ContentsEditorState, leftOut?: LeftOut): ReadonlyMap<string, readonly EditorNote[]> {
+  const songs = keptSongs(state, leftOut);
   const notes = new Map<string, readonly EditorNote[]>();
   songs.forEach((song, i) => {
     const found: EditorNote[] = [];
@@ -220,21 +230,21 @@ export function editorNotes(state: ContentsEditorState): ReadonlyMap<string, rea
   return notes;
 }
 
-/** At least one mark, and nothing to fix. */
-export function canSaveEditor(state: ContentsEditorState): boolean {
-  return state.marks.length > 0 && editorNotes(state).size === 0;
+/** At least one song to hand on, and nothing to fix. */
+export function canSaveEditor(state: ContentsEditorState, leftOut?: LeftOut): boolean {
+  return keptSongs(state, leftOut).length > 0 && editorNotes(state, leftOut).size === 0;
 }
 
 /**
  * Whether the done button is offered. With nothing to fix on screen it is, whatever page is typed: if that page would
  * make a note, pressing done applies it, shows the note and saves nothing, so the person sees why. With a note on
  * screen it is offered only when a pending page draft, applied as done applies it, leaves nothing to fix; a draft that
- * moves nothing, or would leave a note, does not offer it.
+ * moves nothing, or would leave a note, does not offer it. Never with every song left out.
  */
-export function canFinishEditor(state: ContentsEditorState, draft: PageDraft | null): boolean {
-  if (canSaveEditor(state)) return true;
+export function canFinishEditor(state: ContentsEditorState, draft: PageDraft | null, leftOut?: LeftOut): boolean {
+  if (canSaveEditor(state, leftOut)) return true;
   const move = pageDraftAction(state, draft);
-  return move !== null && canSaveEditor(contentsEditorReducer(state, move));
+  return move !== null && canSaveEditor(contentsEditorReducer(state, move), leftOut);
 }
 
 /** Whether the songs differ from the seeds in id, title or pages. The guesser's marks, every one still as it left

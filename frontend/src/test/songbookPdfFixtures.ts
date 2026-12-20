@@ -36,7 +36,7 @@ const TOC_SONGS = [
 ] as const;
 
 export const SONGBOOK_FIXTURES: Record<
-  'titledSongbook' | 'multiPageSongbook' | 'tocSongbook',
+  'titledSongbook' | 'multiPageSongbook' | 'tocSongbook' | 'catalogSongbook',
   { fileName: string; bytes: () => Uint8Array; starts: readonly { page: number; title: string }[] }
 > = {
   // A song on every page, each with the book's own page number in the corner and a copyright line at the foot.
@@ -98,5 +98,24 @@ export const SONGBOOK_FIXTURES: Record<
         ],
       }),
     starts: TOC_SONGS.map((song, i) => ({ page: 2 + 2 * i, title: song })),
+  },
+  // Two songs of two pages each, titled as a chord book prints them: the title, a hyphen, the key, "Chords". The first
+  // is a real standard a test's catalog can serve; the second is invented.
+  catalogSongbook: {
+    fileName: 'Chord Book.pdf',
+    bytes: () =>
+      fixturePdf({
+        pages: 4,
+        pageLines: [
+          [title('Lush Life - Db Chords', 150), ...lyrics(500)],
+          [corner('2'), ...lyrics(600)],
+          [title('Paper Lanterns - G Chords', 150), ...lyrics(500)],
+          [corner('2'), ...lyrics(600)],
+        ],
+      }),
+    starts: [
+      { page: 1, title: 'Lush Life - Db Chords' },
+      { page: 3, title: 'Paper Lanterns - G Chords' },
+    ],
   },
 };

@@ -61,6 +61,14 @@
       "one": "1 song will be removed. Setlist lines that open it will show as missing.",
       "many": "{count} songs will be removed. Setlist lines that open them will show as missing."
     },
+    "leftOut": {
+      "note": "Left out: the catalog already has this song.",
+      "count": {
+        "one": "1 song is left out: the catalog already has it.",
+        "many": "{count} songs are left out: the catalog already has them."
+      },
+      "all": "The catalog already has every song marked here, so there is nothing to add. Mark a song it does not have."
+    },
     "discard": "Discard the songs you marked?",
     "use": "Use these songs",
     "save": "Save songs",

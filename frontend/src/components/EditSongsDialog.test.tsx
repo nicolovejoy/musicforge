@@ -50,7 +50,7 @@ vi.mock('./ContentsEditorDialog', async () => {
           <button type="button" onClick={props.onCancel}>Stub cancel</button>
           <button
             type="button"
-            onClick={() => props.onDone(
+            onClick={() => ((songs: Parameters<ContentsEditorDialogProps['onDone']>[0], pages: number) => props.onDone(songs, pages, songs))(
               [
                 { key: 'k1', entryId: 'e1', title: 'All of Me', first: 2, last: 3 },
                 { key: 'k2', entryId: 'e2', title: 'Wave', first: 8, last: 12 },
@@ -62,7 +62,7 @@ vi.mock('./ContentsEditorDialog', async () => {
           </button>
           <button
             type="button"
-            onClick={() => props.onDone(
+            onClick={() => ((songs: Parameters<ContentsEditorDialogProps['onDone']>[0], pages: number) => props.onDone(songs, pages, songs))(
               [{ key: 'k1', title: 'Wave', first: 2, last: 3 }, { key: 'k2', title: 'Corcovado', first: 4, last: 6 }],
               6,
             )}
@@ -71,7 +71,7 @@ vi.mock('./ContentsEditorDialog', async () => {
           </button>
           <button
             type="button"
-            onClick={() => props.onDone(
+            onClick={() => ((songs: Parameters<ContentsEditorDialogProps['onDone']>[0], pages: number) => props.onDone(songs, pages, songs))(
               [
                 { key: 'k1', entryId: 'e1', title: 'Wave', first: 2, last: 3 },
                 { key: 'k2', entryId: 'e2', title: 'Corcovado', first: 4, last: 6 },
@@ -121,7 +121,7 @@ async function heldOneChart(): Promise<{ id: string; row: SongSummary }> {
 function renderDialog(row: SongSummary, takenChartIds: ReadonlySet<string> = new Set(), shelf: readonly SongSummary[] = [row]) {
   const onClose = vi.fn();
   const onSaved = vi.fn();
-  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={shelf} takenChartIds={takenChartIds} onClose={onClose} onSaved={onSaved} />);
+  render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={shelf} hostedRows={[]} takenChartIds={takenChartIds} onClose={onClose} onSaved={onSaved} />);
   return { onClose, onSaved };
 }
 

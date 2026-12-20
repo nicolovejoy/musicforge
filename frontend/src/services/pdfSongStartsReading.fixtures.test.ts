@@ -72,6 +72,11 @@ describe('the song-start guesser on generated PDFs', () => {
     expect(await withSource(fixture.bytes(), (s) => readSongStartGuesses(s, never))).toEqual({ starts: fixture.starts, from: 'pageText' });
   });
 
+  it('reads a chord book\'s titles whole: the title, the key and "Chords"', async () => {
+    const fixture = SONGBOOK_FIXTURES.catalogSongbook;
+    expect(await withSource(fixture.bytes(), (s) => readSongStartGuesses(s, never))).toEqual({ starts: fixture.starts, from: 'pageText' });
+  });
+
   it('takes the songs from a printed table of contents when their titles are body-sized (the text guesser finds none)', async () => {
     const fixture = SONGBOOK_FIXTURES.tocSongbook;
     expect(fixture.starts).toHaveLength(6);

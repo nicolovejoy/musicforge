@@ -2013,6 +2013,7 @@ function App() {
         <EditSongsDialog
           chart={editingSongs}
           shelf={catalog}
+          hostedRows={hostedRows}
           pdfUrl={songViewer.viewer.pdfUrl}
           takenChartIds={shelfChartIds}
           onClose={() => setEditingSongs(null)}
