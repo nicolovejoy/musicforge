@@ -382,6 +382,26 @@ export function contextPages(page: number, numPages: number): number[] {
   return [page - 1, page, page + 1].filter((p) => pageInPdf(p, numPages));
 }
 
+/** The page the strip shows for a song: its start, or the page typed in its box if that is a page of the PDF. Null
+ *  for a song that is gone. */
+export function stripPage(state: ContentsEditorState, key: string, draft: PageDraft | null = null): number | null {
+  const mark = state.marks.find((m) => m.key === key);
+  if (!mark) return null;
+  return (draft?.key === key ? draftPage(draft.text, state.numPages) : null) ?? mark.page;
+}
+
+/**
+ * The strip's scroll position that brings a page into view, moving as little as it can: unchanged when the page is
+ * already wholly in view; else the page's top at the strip's top when it is above, or its bottom at the strip's bottom
+ * when it is below (its top, if it is taller than the strip). All in strip pixels.
+ */
+export function stripScrollTop(scrollTop: number, viewHeight: number, pageTop: number, pageHeight: number): number {
+  const pageBottom = pageTop + pageHeight;
+  if (pageTop >= scrollTop && pageBottom <= scrollTop + viewHeight) return scrollTop;
+  if (pageTop < scrollTop || pageHeight >= viewHeight) return Math.max(0, pageTop);
+  return Math.max(0, pageBottom - viewHeight);
+}
+
 /** A piece of the windowed songs table: a row that is mounted, or the room the rows between take, unmounted. */
 export type RowPiece = { kind: 'row'; index: number } | { kind: 'gap'; from: number; height: number };
 

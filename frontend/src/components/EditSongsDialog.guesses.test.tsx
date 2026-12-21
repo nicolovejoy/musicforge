@@ -33,6 +33,7 @@ const thumb = vi.hoisted(() => ({ doc: null as unknown }));
 vi.mock('@/services/pdfPageThumb', () => ({ loadThumbDoc: vi.fn(async () => thumb.doc), drawPageThumb: vi.fn() }));
 
 import { EditSongsDialog } from './EditSongsDialog';
+import { editorSongRows } from '@/test/contentsEditorRows';
 
 const GUESS_TAG = 'Guess';
 const SONG_PAGES: readonly FirstPageText[] = [
@@ -57,12 +58,7 @@ function renderDialog(row: SongSummary) {
 
 const editor = () => screen.getByRole('dialog', { name: /^Songs in / });
 const pageList = () => waitFor(() => expect(document.querySelector('[data-song-key], input[type="search"]')).not.toBeNull());
-/** Each row of the editor's songs table as title and pages, as the import list writes them. */
-const closedSongs = () => within(editor()).queryAllByRole('listitem').map((li) => {
-  const first = (li.querySelector('[data-field="page"]') as HTMLInputElement).value;
-  const last = li.querySelector('.sr-only')?.parentElement?.lastChild?.textContent;
-  return `${li.getAttribute('aria-label')}${first === last ? `p. ${first}` : `pp. ${first}–${last}`}`;
-});
+const closedSongs = () => editorSongRows(editor());
 
 beforeEach(() => {
   h.store = new InMemoryChartStore();

@@ -99,7 +99,7 @@ const toPage = (title: string) => within(songRow(title)).getByText('To page').pa
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 const doneButton = () => button('Use these songs');
 const undoButton = () => button('Undo');
-const movedLine = () => screen.getAllByRole('status').find((el) => /moved$/.test(el.textContent ?? '') || el.textContent === '' && el.className === 'sr-only');
+const movedLine = () => document.querySelector('[data-moved]') as HTMLElement;
 function addSong(title: string, page: number | string) {
   fireEvent.change(screen.getByRole('textbox', { name: 'Title of the new song' }), { target: { value: title } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Page' }), { target: { value: String(page) } });
@@ -495,8 +495,11 @@ describe('ContentsEditorDialog', () => {
       expect(strip.querySelectorAll('canvas')).toHaveLength(8);
       expect(draws.map((d) => d.page)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
       expect(within(strip.querySelector('[data-page="7"]')!.parentElement!).getByText('Blue Bossa')).toBeTruthy();
-      // A picture is not a control.
-      expect(within(strip).queryAllByRole('button')).toHaveLength(0);
+      // A picture is not a control; the only buttons are "A song starts here" under the pages no song starts on.
+      expect(within(strip).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(
+        Array.from({ length: 400 }, (_, i) => i + 1).filter((p) => ![3, 7, 9].includes(p)).map((p) => `A song starts on page ${p}`),
+      );
+      expect(strip.querySelector('[data-thumb]')?.tagName).toBe('DIV');
     });
 
     it('frees the canvas of a page that scrolls away, and every draw when the dialog closes', async () => {
@@ -527,6 +530,185 @@ describe('ContentsEditorDialog', () => {
       expect(scroller().contains(screen.getByText(hint))).toBe(false);
       expect(screen.getByRole('button', { name: 'Show the pages of Blue Bossa' }).textContent).toBe('Pages');
     });
+  });
+
+  describe('layout from 1024 px and below', () => {
+    // Three guessed songs: Autumn Leaves, Wave, Desafinado.
+    const GUESSED: readonly FirstPageText[] = [
+      titledPage('Autumn Leaves'), untitledPage(), titledPage('Wave'), titledPage('Wave'), titledPage('Desafinado'), untitledPage(),
+    ];
+    const openGuessed = () => open({ numPages: 6, doc: fakeDoc(6, vi.fn(async (n: number) => GUESSED[n - 1])) });
+    it('from 1024 px: the hint, then the count and the guess lines on one line, then Find and Clear side by side', async () => {
+      wideScreen();
+      await openGuessed();
+      await screen.findByText('3 songs');
+      const lines = document.querySelector('[data-status-lines]') as HTMLElement;
+      expect(lines.className).toContain('flex');
+      expect(within(lines).getByText('3 songs')).toBeTruthy();
+      expect(within(lines).getByText('3 songs are guesses from the page text.')).toBeTruthy();
+      const find = document.querySelector('[data-find-row]') as HTMLElement;
+      expect(find.className).toContain('flex');
+      expect(within(find).getByRole('searchbox', { name: 'Find a song' })).toBeTruthy();
+      expect(within(find).getByRole('button', { name: 'Clear the guesses' })).toBeTruthy();
+      // Nothing of the header is in the scrolling table.
+      expect((screen.getByRole('list').parentElement as HTMLElement).contains(screen.getByText(/^Check each title/))).toBe(false);
+    });
+
+    it('from 1024 px the Guess tag is a column of the row; below it, a line under the title', async () => {
+      wideScreen();
+      await openGuessed();
+      await screen.findByText('3 songs');
+      const grid = songRow('Wave').firstElementChild as HTMLElement;
+      expect(within(grid).getByText('Guess')).toBeTruthy();
+      expect(Array.from(grid.children).map((el) => (el as HTMLElement).dataset.field ?? el.tagName)).toEqual(
+        ['title', 'page', 'SPAN', 'guess', 'pages', 'remove'],
+      );
+      cleanup();
+      __resetDialogStack();
+      vi.unstubAllGlobals();
+      await openGuessed();
+      await screen.findByText('3 songs');
+      const narrow = songRow('Wave').firstElementChild as HTMLElement;
+      expect(within(narrow).queryByText('Guess')).toBeNull();
+      expect(within(songRow('Wave')).getByText('Guess')).toBeTruthy();
+    });
+
+    it('below 1024 px Undo has its own line above Cancel and done; from 1024 px the three share one', async () => {
+      await open({ seeds: THREE });
+      const undoRow = document.querySelector('[data-undo-row]') as HTMLElement;
+      expect(within(undoRow).getByRole('button', { name: 'Undo' })).toBeTruthy();
+      expect(within(document.querySelector('[data-done-row]') as HTMLElement).getAllByRole('button').map((b) => b.textContent))
+        .toEqual(['Cancel', 'Use these songs']);
+      cleanup();
+      __resetDialogStack();
+      wideScreen();
+      await open({ seeds: THREE });
+      expect(document.querySelector('[data-undo-row]')).toBeNull();
+      expect(within(document.querySelector('[data-done-row]') as HTMLElement).getAllByRole('button').map((b) => b.textContent))
+        .toEqual(['Cancel', 'Undo', 'Use these songs']);
+    });
+
+    it('the moved line sits on a line other things size, cut to one line, so nothing moves when it fills', async () => {
+      await open({ seeds: THREE });
+      expect(movedLine().getAttribute('role')).toBe('status');
+      expect(movedLine().className).toContain('truncate');
+      expect(movedLine().parentElement?.contains(screen.getByText('3 songs'))).toBe(true);
+      cleanup();
+      __resetDialogStack();
+      wideScreen();
+      await open({ seeds: THREE });
+      expect(movedLine().className).toContain('truncate');
+      expect(movedLine().parentElement).toBe(document.querySelector('[data-find-row]'));
+      enterPage('Blue Bossa', 2);
+      expect(movedLine().textContent).toBe('Blue Bossa moved');
+    });
+  });
+
+  describe('the strip follows the song, from 1024 px', () => {
+    const BIG = Array.from({ length: 100 }, (_, i) => ({ entryId: `e${i}`, title: `Song ${i + 1}`, first: i + 1, last: i + 1 }));
+    /** jsdom lays nothing out: each strip cell is 200 px tall, one under another, and the strip shows 600 px. */
+    function layOutStrip() {
+      const strip = document.querySelector('[data-page-strip]') as HTMLElement;
+      Object.defineProperty(strip, 'clientHeight', { configurable: true, value: 600 });
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.dataset.stripPage ? 200 : 0;
+      });
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const page = Number((this as HTMLElement).dataset?.stripPage);
+        const top = page ? (page - 1) * 200 - strip.scrollTop : 0;
+        return { top, bottom: top + 200, left: 0, right: 100, width: 100, height: 200, x: 0, y: top, toJSON: () => ({}) };
+      });
+      return strip;
+    }
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('brings a song\'s first page into the strip when its page or title box takes the focus, or its Pages is pressed', async () => {
+      wideScreen();
+      await open({ numPages: 100, seeds: BIG });
+      const strip = layOutStrip();
+      focus(pageBox('Song 30'));
+      expect(strip.scrollTop).toBe(29 * 200 + 200 - 600);
+      focus(titleBox(2));
+      expect(strip.scrollTop).toBe(200);
+      fireEvent.click(button('Show the pages of Song 20'));
+      expect(strip.scrollTop).toBe(19 * 200 + 200 - 600);
+      // In view already: the strip stays.
+      focus(titleBox(19));
+      expect(strip.scrollTop).toBe(19 * 200 + 200 - 600);
+    });
+
+    it('a song added from the add row does not open its pages under it; the strip scrolls to it', async () => {
+      wideScreen();
+      await open({ numPages: 100, seeds: BIG.slice(0, 10) });
+      const strip = layOutStrip();
+      addSong('Late One', 60);
+      expect(songRow('Late One').querySelector('[data-page]')).toBeNull();
+      expect(button('Show the pages of Late One').getAttribute('aria-expanded')).toBe('false');
+      expect(strip.scrollTop).toBe(59 * 200 + 200 - 600);
+    });
+
+    it('below 1024 px a song added from the add row opens its pages under it', async () => {
+      await open({ seeds: THREE });
+      addSong('Late One', 11);
+      expect(button('Hide the pages of Late One').getAttribute('aria-expanded')).toBe('true');
+    });
+  });
+
+  describe('A song starts here', () => {
+    it('from 1024 px, under a page of the strip no song starts on: adds an untitled song, one step, with the focus in its title', async () => {
+      wideScreen();
+      await open({ seeds: THREE });
+      const strip = document.querySelector('[data-page-strip]') as HTMLElement;
+      expect(within(strip).queryByRole('button', { name: 'A song starts on page 7' })).toBeNull();
+      const press = within(strip).getByRole('button', { name: 'A song starts on page 5' });
+      expect(press.className).toContain('min-h-11');
+      expect(press.textContent).toBe('A song starts here');
+      fireEvent.click(press);
+      expect(rowTitles()).toEqual(['Autumn Leaves', 'Song title', 'Blue Bossa', 'Corcovado']);
+      expect(document.activeElement).toBe(titleBox(5));
+      expect(screen.getByText('1 song needs a fix before you can save.')).toBeTruthy();
+      expect(within(strip).queryByRole('button', { name: 'A song starts on page 5' })).toBeNull();
+      // Its pages do not open under it: the strip shows them.
+      expect(songRow('Song title').querySelector('[data-page]')).toBeNull();
+      fireEvent.click(undoButton());
+      expect(rowTitles()).toEqual(['Autumn Leaves', 'Blue Bossa', 'Corcovado']);
+    });
+
+    it('clears a filter, which would hide the untitled song', async () => {
+      wideScreen();
+      await open({ seeds: THREE });
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Find a song' }), { target: { value: 'corc' } });
+      fireEvent.click(within(document.querySelector('[data-page-strip]') as HTMLElement).getByRole('button', { name: 'A song starts on page 11' }));
+      expect(rowTitles()).toEqual(['Autumn Leaves', 'Blue Bossa', 'Corcovado', 'Song title']);
+      expect(document.activeElement).toBe(titleBox(11));
+    });
+
+    it('below 1024 px, under a page a row shows that no song starts on', async () => {
+      await open({ seeds: THREE });
+      fireEvent.click(button('Show the pages of Blue Bossa'));
+      const row = songRow('Blue Bossa');
+      expect(within(row).getAllByRole('button', { name: /^A song starts on page/ }).map((b) => b.getAttribute('aria-label')))
+        .toEqual(['A song starts on page 6', 'A song starts on page 8']);
+      fireEvent.click(within(row).getByRole('button', { name: 'A song starts on page 8' }));
+      expect(rowTitles()).toEqual(['Autumn Leaves', 'Blue Bossa', 'Song title', 'Corcovado']);
+      expect(document.activeElement).toBe(titleBox(8));
+      expect(toPage('Blue Bossa')).toBe('7');
+    });
+  });
+
+  it('One page earlier and later are offered from the page typed in the box, before it is committed', async () => {
+    await open({ seeds: THREE });
+    fireEvent.click(button('Show the pages of Blue Bossa'));
+    const earlier = () => within(songRow('Blue Bossa')).getByRole('button', { name: 'One page earlier' }) as HTMLButtonElement;
+    const later = () => within(songRow('Blue Bossa')).getByRole('button', { name: 'One page later' }) as HTMLButtonElement;
+    fireEvent.change(pageBox('Blue Bossa'), { target: { value: '1' } });
+    expect(earlier().disabled).toBe(true);
+    fireEvent.change(pageBox('Blue Bossa'), { target: { value: '12' } });
+    expect(later().disabled).toBe(true);
+    expect(earlier().disabled).toBe(false);
+    fireEvent.change(pageBox('Blue Bossa'), { target: { value: 'x' } });
+    expect(earlier().disabled).toBe(false);
+    expect(later().disabled).toBe(false);
   });
 
   it('applies a page typed and not committed when the done button is pressed', async () => {

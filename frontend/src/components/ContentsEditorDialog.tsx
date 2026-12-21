@@ -12,13 +12,13 @@ import type { SongStartsFound } from '@/services/pdfSongStartsReading';
 import {
   anchoredScrollTop, canFinishEditor, canSaveEditor, canUndo, contentsEditorReducer, editorNotes, editorSongs, fill,
   filterSongs, firstRowInView, firstSongNeedingFix, fixCount, guessCount, guessSource, historyReducer, initialHistory,
-  isEditorDirty, movedSongTitle, pageDraftAction, removedSeedCount,
+  isEditorDirty, movedSongTitle, pageDraftAction, removedSeedCount, stripPage,
   type ContentsEditorAction, type ContentsEditorState, type EditorSeed, type EditorSong, type LeftOut, type PageDraft,
 } from '@/utils/contentsEditorLogic';
 import { catalogLeftOut, leftOutLine } from '@/utils/catalogSkipLogic';
 import type { CatalogTitleIndex } from '@/utils/importReviewLogic';
 import { AddSongRow } from './ContentsEditorAddSongRow';
-import { ContentsEditorGuessBar } from './ContentsEditorGuessBar';
+import { ContentsEditorClearGuesses, ContentsEditorGuessBar, ContentsEditorGuessLine } from './ContentsEditorGuessBar';
 import { PageStrip, type PageSize } from './ContentsEditorPageStrip';
 import { BUTTON, INPUT, type RowField, type SongRowHandlers } from './ContentsEditorSongRow';
 import { SongsTable, type TableRow } from './ContentsEditorSongsTable';
@@ -197,6 +197,11 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
   const [moved, setMoved] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [want, setWant] = useState<FocusWant | null>(null);
+  // The page the strip (from 1024 px) is asked to bring into view.
+  const [stripShow, setStripShow] = useState<{ page: number; n: number } | null>(null);
+  const wideNow = useRef(wide);
+  useLayoutEffect(() => { wideNow.current = wide; }, [wide]);
+  const startPages = useMemo(() => new Set(state.marks.map((m) => m.page)), [state]);
 
   // Derived once per state, never per row.
   const leftOut = useMemo(() => (catalog ? catalogLeftOut(catalog, { unsavedSeeds: skipSeeds }) : undefined), [catalog, skipSeeds]);
@@ -242,6 +247,29 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
     return title !== null;
   }, [writeDraft]);
 
+  /** From 1024 px, scrolls the strip to the song's page. */
+  const follow = useCallback((key: string) => {
+    if (!wideNow.current) return;
+    const page = stripPage(current.current, key, draftRef.current);
+    if (page !== null) setStripShow((was) => ({ page, n: (was?.n ?? 0) + 1 }));
+  }, []);
+
+  /**
+   * Adds a song with `action` (one step). From 1024 px the strip shows its pages, so its own pages do not open under
+   * it: the song whose pages were shown stays so, and the strip scrolls to the new song. Returns its key.
+   */
+  const addWith = useCallback((action: ContentsEditorAction): string | null => {
+    const shownBefore = current.current.openKey;
+    apply([action]);
+    const key = current.current.openKey;
+    if (!key || key === shownBefore) return null;
+    if (wideNow.current) {
+      apply([shownBefore ? { type: 'OPEN', key: shownBefore } : { type: 'CLOSE' }]);
+      follow(key);
+    }
+    return key;
+  }, [apply, follow]);
+
   const on = useMemo<SongRowHandlers>(() => ({
     setTitle: (key, title) => { apply([{ type: 'SET_TITLE', key, title }]); },
     typePage: (key, value) => {
@@ -270,6 +298,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
     },
     togglePages: (key) => {
       apply([current.current.openKey === key ? { type: 'CLOSE' } : { type: 'OPEN', key }]);
+      follow(key);
     },
     remove: (key) => {
       const shown = shownRows.current;
@@ -280,11 +309,19 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
       setWant(next ? { key: next.mark.key, field: 'title' } : { element: document.getElementById(headingId)! });
     },
     focusIn: (key) => setFocusKey(key),
+    follow,
+    startHere: (page) => {
+      const key = addWith({ type: 'ADD_ON_PAGE', page });
+      if (!key) return;
+      // The new song has no title yet: a filter would hide it.
+      setQuery('');
+      setWant({ key, field: 'title', scroll: true });
+    },
     focusOut: (key) => {
       setFocusKey((was) => (was === key ? null : was));
       setWant((was) => (was && 'key' in was && was.key === key && wantDone.current === was ? null : was));
     },
-  }), [apply, writeDraft, headingId]);
+  }), [apply, writeDraft, headingId, follow, addWith]);
 
   // After a change, put the focus where `want` says, once the row is drawn (a wanted row is always mounted).
   // A want stays set (it pins its row) until the row loses the focus; it is acted on once.
@@ -338,7 +375,7 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
     document.getElementById(headingId)?.focus();
   };
 
-  const addSong = (title: string, page: number) => { apply([{ type: 'ADD_SONG', title, page }]); };
+  const addSong = (title: string, page: number) => { addWith({ type: 'ADD_SONG', title, page }); };
 
   const undo = () => {
     setMoved('');
@@ -359,13 +396,20 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
   const removed = removedSeedCount(state);
   const removedLine = removed === 0 ? null : removed === 1 ? text.removedWarning.one : fill(text.removedWarning.many, { count: removed });
 
-  // The hint, the left-out line and the guesses: on a phone they scroll away with the table; the count stays.
-  const passingLines = (
-    <>
-      <p className="text-sm text-ink-muted">{text.hintTable}</p>
-      {leftOutCountLine && <p role="status" className="text-sm text-ink-muted">{leftOutCountLine}</p>}
-      <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} from={guessSource(state)} busy={busy} onClear={clearGuesses} />
-    </>
+  const guessCountNow = guessCount(state);
+  // Mounted from the start, so a screen reader announces each move. It sits in a row whose height other things set
+  // and is cut to one line, so nothing moves when it fills.
+  const movedLine = <p role="status" data-moved className="min-w-0 truncate text-sm text-ink-muted">{moved}</p>;
+  const countLine = <p role="status" className="shrink-0 text-sm font-medium">{count}</p>;
+  const leftOutStatus = leftOutCountLine && <p role="status" className="text-sm text-ink-muted">{leftOutCountLine}</p>;
+  const findBox = (
+    <input
+      type="search" value={query} disabled={busy} aria-label={text.find} placeholder={text.find}
+      onChange={(e) => setQuery(e.target.value)} className={`${INPUT} ${wide ? 'max-w-sm' : ''}`}
+    />
+  );
+  const undoButton = (
+    <button type="button" onClick={undo} disabled={busy || (!canUndo(history) && draft === null)} className={BUTTON}>{text.undo}</button>
   );
   const addRow = <AddSongRow numPages={numPages} busy={busy} onAdd={addSong} />;
 
@@ -374,28 +418,52 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
       <div className="shrink-0 space-y-2 border-b-2 border-line p-3">
         {/* The first thing to take focus when the dialog opens, so a phone's keyboard does not. */}
         <h2 id={headingId} tabIndex={0} className="text-lg font-bold">{fill(text.heading, { pdf: pdfTitle })}</h2>
-        <p role="status" className="text-sm font-medium">{count}</p>
-        {/* Mounted from the start, so a screen reader announces each move. Empty, it takes no room. */}
-        <p role="status" className={moved === '' ? 'sr-only' : 'text-sm text-ink-muted'}>{moved}</p>
-        {wide && passingLines}
-        <input
-          type="search" value={query} disabled={busy} aria-label={text.find} placeholder={text.find}
-          onChange={(e) => setQuery(e.target.value)} className={`${INPUT} lg:max-w-sm`}
-        />
+        {wide ? (
+          <>
+            <p className="text-sm text-ink-muted">{text.hintTable}</p>
+            <div data-status-lines className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              {countLine}
+              {leftOutStatus}
+              <ContentsEditorGuessLine looking={lookingForTitles} count={guessCountNow} from={guessSource(state)} />
+            </div>
+            <div data-find-row className="flex items-center gap-2">
+              {findBox}
+              <ContentsEditorClearGuesses count={guessCountNow} busy={busy} onClear={clearGuesses} className="shrink-0" />
+              {movedLine}
+            </div>
+          </>
+        ) : (
+          <>
+            {/* The count stays; the lines below scroll away with the table. */}
+            <div className="flex min-w-0 items-baseline gap-x-4">{countLine}{movedLine}</div>
+            {findBox}
+          </>
+        )}
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-            {!wide && <div className="space-y-2 p-3">{passingLines}</div>}
+            {!wide && (
+              <div className="space-y-2 p-3">
+                <p className="text-sm text-ink-muted">{text.hintTable}</p>
+                {leftOutStatus}
+                <ContentsEditorGuessBar looking={lookingForTitles} count={guessCountNow} from={guessSource(state)} busy={busy} onClear={clearGuesses} />
+              </div>
+            )}
             <SongsTable
-              rows={rows} notes={notes} guessFrom={guessSource(state)} openKey={state.openKey} draft={draft} pinned={pinned}
+              rows={rows} notes={notes} guessFrom={guessSource(state)} openKey={state.openKey} draft={draft} startPages={startPages} pinned={pinned}
               numPages={numPages} busy={busy} wide={wide} doc={doc} base={base} drawThumb={drawThumb} scrollRef={scrollRef} on={on}
             />
             {!wide && addRow}
           </div>
           {wide && <div className="shrink-0 border-t-2 border-line">{addRow}</div>}
         </div>
-        {wide && <PageStrip doc={doc} base={base} numPages={numPages} songs={sorted.marked} drawThumb={drawThumb} />}
+        {wide && (
+          <PageStrip
+            doc={doc} base={base} numPages={numPages} songs={sorted.marked} drawThumb={drawThumb} busy={busy}
+            onStartHere={on.startHere} show={stripShow}
+          />
+        )}
       </div>
       <div className="shrink-0 space-y-2 border-t-2 border-line p-3">
         {state.marks.length === 0 && <p role="status" className="text-sm text-ink-muted">{text.notes.noSongs}</p>}
@@ -408,12 +476,14 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
         )}
         {removedLine && <p role="status" className="text-sm text-danger">{removedLine}</p>}
         {notice}
-        <div className="flex gap-2 lg:justify-end">
-          <button type="button" onClick={requestCancel} disabled={busy} className={`${BUTTON} flex-1 lg:w-56 lg:flex-none`}>{text.cancel}</button>
-          <button type="button" onClick={undo} disabled={busy || (!canUndo(history) && draft === null)} className={BUTTON}>{text.undo}</button>
+        {/* Below 1024 px three buttons do not fit one line: Undo goes on its own, above. */}
+        {!wide && <div data-undo-row className="flex">{undoButton}</div>}
+        <div data-done-row className={`flex gap-2 ${wide ? 'justify-end' : ''}`}>
+          <button type="button" onClick={requestCancel} disabled={busy} className={`${BUTTON} ${wide ? 'w-56' : 'flex-1'}`}>{text.cancel}</button>
+          {wide && undoButton}
           <button
             type="button" onClick={finish} disabled={busy || !canSave || lookingForTitles}
-            className={`${BUTTON} flex-1 bg-accent-tint font-medium lg:w-56 lg:flex-none`}
+            className={`${BUTTON} bg-accent-tint font-medium ${wide ? 'w-56' : 'flex-1'}`}
           >
             {doneLabel}
           </button>

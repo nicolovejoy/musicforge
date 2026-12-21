@@ -7,7 +7,7 @@ import type { drawPageThumb, ThumbDoc } from '@/services/pdfPageThumb';
 import type { SongStartsSource } from '@/services/pdfSongStartsReading';
 import { windowRows, type EditorNote, type EditorSong, type SongMark } from '@/utils/contentsEditorLogic';
 import type { PageSize } from './ContentsEditorPageStrip';
-import { ROW_COLUMNS, SongRow, type SongRowHandlers } from './ContentsEditorSongRow';
+import { ROW_COLUMNS_NARROW, ROW_COLUMNS_WIDE, SongRow, type SongRowHandlers } from './ContentsEditorSongRow';
 
 /** A row's height before it is measured: one line of 44 px fields, its padding and border. */
 const ROW_ESTIMATE = 61;
@@ -24,6 +24,8 @@ interface SongsTableProps {
   guessFrom: SongStartsSource;
   openKey: string | null;
   draft: { key: string; text: string } | null;
+  /** The pages a song starts on, for "A song starts here" under the pages a row shows. */
+  startPages: ReadonlySet<number>;
   /** Rows mounted wherever they are: the one with the focus, the one about to take it. */
   pinned: readonly string[];
   numPages: number;
@@ -37,7 +39,7 @@ interface SongsTableProps {
 }
 
 export function SongsTable({
-  rows, notes, guessFrom, openKey, draft, pinned, numPages, busy, wide, doc, base, drawThumb, scrollRef, on,
+  rows, notes, guessFrom, openKey, draft, startPages, pinned, numPages, busy, wide, doc, base, drawThumb, scrollRef, on,
 }: SongsTableProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const [view, setView] = useState({ top: 0, height: 0 });
@@ -91,12 +93,13 @@ export function SongsTable({
   return (
     <>
       <div
-        className={`${ROW_COLUMNS} sticky top-0 z-10 border-b-2 border-line bg-panel px-3 py-1 text-xs text-ink-muted`}
+        className={`${wide ? ROW_COLUMNS_WIDE : ROW_COLUMNS_NARROW} sticky top-0 z-10 border-b-2 border-line bg-panel px-3 py-1 text-xs text-ink-muted`}
         aria-hidden="true"
       >
         <span>{copy.entryColumns.title}</span>
         <span className="text-center">{copy.entryColumns.first}</span>
         <span className="text-center">{copy.entryColumns.last}</span>
+        {wide && <span />}
         <span />
         <span />
       </div>
@@ -107,7 +110,8 @@ export function SongsTable({
           return (
             <SongRow
               key={mark.key} mark={mark} song={song} leftOut={leftOut} notes={notes.get(mark.key)} guessFrom={guessFrom}
-              open={openKey === mark.key} draft={draft?.key === mark.key ? draft.text : null} numPages={numPages}
+              open={openKey === mark.key} draft={draft?.key === mark.key ? draft.text : null}
+              startPages={openKey === mark.key ? startPages : undefined} numPages={numPages}
               busy={busy} wide={wide} doc={doc} base={base} drawThumb={drawThumb} scrollRef={scrollRef} observe={observe} on={on}
             />
           );

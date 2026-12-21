@@ -5,15 +5,17 @@ import type { RefObject } from 'react';
 import copy from '@/content/manySongsPdf.json';
 import type { drawPageThumb, ThumbDoc } from '@/services/pdfPageThumb';
 import type { SongStartsSource } from '@/services/pdfSongStartsReading';
-import { contextPages, fill, type EditorNote, type EditorSong, type SongMark } from '@/utils/contentsEditorLogic';
-import { PageThumb, type PageSize } from './ContentsEditorPageStrip';
+import { contextPages, draftPage, fill, type EditorNote, type EditorSong, type SongMark } from '@/utils/contentsEditorLogic';
+import { PageThumb, StartHereButton, type PageSize } from './ContentsEditorPageStrip';
 
 const text = copy.editor;
 
 export const BUTTON = 'min-h-11 min-w-11 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
 export const INPUT = 'min-h-11 w-full px-3 bg-surface border-2 border-line text-ink-strong rounded-none disabled:opacity-50';
-/** Title, From page, To page, Pages, Remove: the column heads use the same grid. */
-export const ROW_COLUMNS = 'grid grid-cols-[minmax(0,1fr)_3.5rem_2rem_2.75rem_2.75rem] items-center gap-2 lg:grid-cols-[minmax(0,1fr)_5rem_4rem_5rem_2.75rem]';
+/** Title, From page, To page, Pages, Remove; from 1024 px the Guess tag has a column before Pages. The column heads
+ *  use the same grid. */
+export const ROW_COLUMNS_NARROW = 'grid grid-cols-[minmax(0,1fr)_3.5rem_2rem_2.75rem_2.75rem] items-center gap-2';
+export const ROW_COLUMNS_WIDE = 'grid grid-cols-[minmax(0,1fr)_5rem_4rem_4rem_5rem_2.75rem] items-center gap-2';
 /** Three of these and two gaps fit a 390 px phone. */
 const ROW_THUMB_WIDTH = 104;
 
@@ -29,6 +31,10 @@ export interface SongRowHandlers {
   togglePages: (key: string) => void;
   remove: (key: string) => void;
   focusIn: (key: string) => void;
+  /** Its title or page box took the focus: the strip shows its page. */
+  follow: (key: string) => void;
+  /** "A song starts here" under a page with no start. */
+  startHere: (page: number) => void;
   focusOut: (key: string) => void;
 }
 
@@ -42,6 +48,8 @@ interface SongRowProps {
   open: boolean;
   /** What is typed in its page box and not committed; null shows its page. */
   draft: string | null;
+  /** The pages a song starts on; given only while its pages are shown. */
+  startPages?: ReadonlySet<number>;
   numPages: number;
   busy: boolean;
   wide: boolean;
@@ -55,12 +63,14 @@ interface SongRowProps {
 }
 
 export const SongRow = memo(function SongRow({
-  mark, song, leftOut, notes, guessFrom, open, draft, numPages, busy, wide, doc, base, drawThumb, scrollRef, observe, on,
+  mark, song, leftOut, notes, guessFrom, open, draft, startPages, numPages, busy, wide, doc, base, drawThumb, scrollRef, observe, on,
 }: SongRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   useEffect(() => (rowRef.current ? observe(rowRef.current) : undefined), [observe]);
   const name = song.title || text.titlePlaceholder;
   const key = mark.key;
+  // The steps start from the page typed in the box, if it is one: so are they offered.
+  const page = (draft === null ? null : draftPage(draft, numPages)) ?? mark.page;
 
   return (
     <li
@@ -69,25 +79,26 @@ export const SongRow = memo(function SongRow({
       onFocus={() => on.focusIn(key)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) on.focusOut(key); }}
     >
-      <div className={ROW_COLUMNS}>
+      <div className={wide ? ROW_COLUMNS_WIDE : ROW_COLUMNS_NARROW}>
         <input
           type="text" data-field="title" value={mark.title} disabled={busy}
           aria-label={fill(text.titleName, { page: mark.page })} placeholder={text.titlePlaceholder}
-          onChange={(e) => on.setTitle(key, e.target.value)}
+          onChange={(e) => on.setTitle(key, e.target.value)} onFocus={() => on.follow(key)}
           className={`${INPUT} ${leftOut ? 'text-ink-muted line-through' : ''}`}
         />
         <input
           type="text" inputMode="numeric" data-field="page" disabled={busy}
           aria-label={fill(text.pageWhere, { title: name })}
           value={draft ?? String(mark.page)}
-          onChange={(e) => on.typePage(key, e.target.value)}
+          onChange={(e) => on.typePage(key, e.target.value)} onFocus={() => on.follow(key)}
           onBlur={(e) => on.commitPage(key, false, e.relatedTarget)}
           onKeyDown={(e) => { if (e.key === 'Enter') on.commitPage(key, true, e.currentTarget); }}
           className={`${INPUT} px-1 text-center`}
         />
         <span className="text-center text-sm text-ink-muted">
-          <span className="sr-only">{copy.entryColumns.last} </span>{song.last}
+          <span className="sr-only">{copy.entryColumns.last} </span><span data-field="last">{song.last}</span>
         </span>
+        {wide && <span data-field="guess" className="text-center text-sm text-ink-muted">{mark.guessed ? text.guessTag : ''}</span>}
         <button
           type="button" data-field="pages" disabled={busy} aria-expanded={open}
           aria-label={fill(open ? text.hidePages : text.showPages, { title: name })}
@@ -104,7 +115,7 @@ export const SongRow = memo(function SongRow({
           <span aria-hidden="true">✕</span>
         </button>
       </div>
-      {mark.guessed && <p className="text-xs text-ink-muted">{text.guessTag}</p>}
+      {mark.guessed && !wide && <p data-field="guess" className="text-xs text-ink-muted">{text.guessTag}</p>}
       {leftOut && <p className="mt-1 text-sm font-medium text-ink-strong">{text.leftOut.note}</p>}
       {notes?.map((note) => (
         <p key={note} className="mt-1 text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
@@ -112,22 +123,25 @@ export const SongRow = memo(function SongRow({
       {open && (
         <div className="mt-2 space-y-2">
           <div className="flex gap-2">
-            {contextPages(mark.page, numPages).map((page) => (
-              <PageThumb
-                key={page} doc={doc} page={page} base={base} width={ROW_THUMB_WIDTH} rootRef={scrollRef}
-                starts={page === mark.page} drawThumb={drawThumb}
-              />
+            {contextPages(mark.page, numPages).map((p) => (
+              <div key={p} className="space-y-1">
+                <PageThumb
+                  doc={doc} page={p} base={base} width={ROW_THUMB_WIDTH} rootRef={scrollRef}
+                  starts={p === mark.page || startPages?.has(p) === true} drawThumb={drawThumb}
+                />
+                {startPages && !startPages.has(p) && <StartHereButton page={p} busy={busy} onPress={on.startHere} />}
+              </div>
             ))}
           </div>
           <div className="flex max-w-md gap-2">
             <button
-              type="button" data-field="earlier" disabled={busy || mark.page <= 1} onClick={() => on.stepPage(key, -1)}
+              type="button" data-field="earlier" disabled={busy || page <= 1} onClick={() => on.stepPage(key, -1)}
               className={`${BUTTON} flex-1`}
             >
               {text.pageEarlier}
             </button>
             <button
-              type="button" data-field="later" disabled={busy || mark.page >= numPages} onClick={() => on.stepPage(key, 1)}
+              type="button" data-field="later" disabled={busy || page >= numPages} onClick={() => on.stepPage(key, 1)}
               className={`${BUTTON} flex-1`}
             >
               {text.pageLater}

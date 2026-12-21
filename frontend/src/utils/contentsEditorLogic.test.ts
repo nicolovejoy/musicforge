@@ -7,6 +7,8 @@ import {
   contextPages,
   thumbHeight,
   windowRows,
+  stripPage,
+  stripScrollTop,
   type RowPiece,
   canFinishEditor,
   canSaveEditor,
@@ -188,6 +190,33 @@ describe('page pictures', () => {
     expect(contextPages(1, 12)).toEqual([1, 2]);
     expect(contextPages(12, 12)).toEqual([11, 12]);
     expect(contextPages(1, 1)).toEqual([1]);
+  });
+});
+
+describe('the page strip follows the song', () => {
+  const songs = initialEditor(12, [
+    { entryId: 'e1', title: 'A', first: 3, last: 6 },
+    { entryId: 'e2', title: 'B', first: 7, last: 12 },
+  ]);
+  it('stripPage is the song\'s start, or a page typed in its own box', () => {
+    expect(stripPage(songs, 'm2')).toBe(7);
+    expect(stripPage(songs, 'm2', { key: 'm2', text: '10' })).toBe(10);
+    expect(stripPage(songs, 'm2', { key: 'm2', text: '13' })).toBe(7);
+    expect(stripPage(songs, 'm2', { key: 'm1', text: '10' })).toBe(7);
+    expect(stripPage(songs, 'nope')).toBeNull();
+  });
+  it('stripScrollTop leaves a page in view alone', () => {
+    expect(stripScrollTop(1000, 600, 1100, 200)).toBe(1000);
+    expect(stripScrollTop(1000, 600, 1000, 600)).toBe(1000);
+  });
+  it('stripScrollTop puts a page above at the top, and a page below at the bottom', () => {
+    expect(stripScrollTop(1000, 600, 400, 200)).toBe(400);
+    expect(stripScrollTop(1000, 600, 950, 200)).toBe(950);
+    expect(stripScrollTop(1000, 600, 9000, 200)).toBe(8600);
+    expect(stripScrollTop(0, 600, 500, 200)).toBe(100);
+  });
+  it('stripScrollTop puts a page taller than the strip at the top', () => {
+    expect(stripScrollTop(0, 300, 900, 400)).toBe(900);
   });
 });
 

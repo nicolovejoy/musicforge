@@ -27,6 +27,8 @@ const many = readJson<{
     newPage: string;
     addSong: string;
     pageEarlier: string;
+    titleName: string;
+    startHereName: string;
     count: { many: string };
   };
 }>('manySongsPdf.json');
@@ -85,32 +87,35 @@ const AFTER_NORTHERN = [START[0], START[1], AFTER_COPPER[2], 'Copper Sky 7-10', 
 // Moonlight Harbor 2 to 5 passes Paper Lanterns (4): its row moves below it.
 const AFTER_MOVE = ['Paper Lanterns 4-4', 'Moonlight Harbor 5-5', AFTER_COPPER[2], 'Copper Sky 7-10', AFTER_NORTHERN[4], START[5]];
 
+/** Imports the book and marks its songs: the editor opens with the six songs from the book's contents page. */
+async function openEditor(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('e2e-drive-seed', JSON.stringify({ charts: [], drafts: [] }));
+  });
+  // The hidden @firebase/auth iframe at https://e2e.local holds `load` for 30 s on WebKit; fail it fast.
+  await page.route('https://e2e.local/**', (route) => route.abort());
+  await page.route('**/api/v2/catalog**', (route) => route.fulfill({ json: { songs: [LUSH_LIFE], total: 1 } }));
+  await page.route('**/api/v2/songs?**', (route) =>
+    route.fulfill({ json: { songs: [LUSH_LIFE], total: 1, limit: 50, offset: 0 } }),
+  );
+  await page.goto('/browse');
+  // Import, pick the PDF, mark its songs: the editor opens with the six songs from the book's contents page.
+  await upload(page).click();
+  await page.getByLabel('PDF file').setInputFiles({
+    name: BOOK.fileName,
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(BOOK.bytes()),
+  });
+  await page.getByRole('button', { name: many.markSongs, exact: true }).click();
+  await expect(editor(page)).toBeVisible();
+  await expect(songRow(page, 'Velvet Morning')).toBeVisible();
+  expect(await table(page)).toEqual(START);
+}
+
 test.describe('Chart import contents editor, the songs table (in-memory seam)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('e2e-drive-seed', JSON.stringify({ charts: [], drafts: [] }));
-    });
-    // The hidden @firebase/auth iframe at https://e2e.local holds `load` for 30 s on WebKit; fail it fast.
-    await page.route('https://e2e.local/**', (route) => route.abort());
-    await page.route('**/api/v2/catalog**', (route) => route.fulfill({ json: { songs: [LUSH_LIFE], total: 1 } }));
-    await page.route('**/api/v2/songs?**', (route) =>
-      route.fulfill({ json: { songs: [LUSH_LIFE], total: 1, limit: 50, offset: 0 } }),
-    );
-    await page.goto('/browse');
-    // Import, pick the PDF, mark its songs: the editor opens with the six songs from the book's contents page.
-    await upload(page).click();
-    await page.getByLabel('PDF file').setInputFiles({
-      name: BOOK.fileName,
-      mimeType: 'application/pdf',
-      buffer: Buffer.from(BOOK.bytes()),
-    });
-    await page.getByRole('button', { name: many.markSongs, exact: true }).click();
-    await expect(editor(page)).toBeVisible();
-    await expect(songRow(page, 'Velvet Morning')).toBeVisible();
-    expect(await table(page)).toEqual(START);
-  });
+  test.beforeEach(async ({ page }) => { await openEditor(page); });
 
   test('a start moved by a page keeps its row, and a page typed in one row goes to that row only', async ({ page }) => {
     // 1. Copper Sky starts on 8; make it 7 and leave the box. It stays third from the bottom of the list.
@@ -192,13 +197,38 @@ test.describe('Chart import contents editor, the songs table (in-memory seam)', 
 
     const controls = editor(page).locator('[data-song-key]').locator('button, input');
     const count = await controls.count();
-    // Six rows of title, page, Pages, Remove, and the open one's two more.
-    expect(count).toBe(6 * 4 + 2);
+    // Six rows of title, page, Pages, Remove; the open one's two steps, and "A song starts here" under its pages 5
+    // and 7, where no song starts.
+    expect(count).toBe(6 * 4 + 2 + 2);
     for (let i = 0; i < count; i += 1) {
       const box = await controls.nth(i).boundingBox();
       const label = await controls.nth(i).evaluate((el) => el.getAttribute('aria-label') ?? el.textContent ?? el.tagName);
       expect(box, label).not.toBeNull();
       expect(box!.height, label).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+test.describe('Chart import contents editor, the page strip from 1024 px (in-memory seam)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test.beforeEach(async ({ page }) => { await openEditor(page); });
+
+  test('the strip shows, A song starts here adds a row with the focus in its title, and a far row brings its page into view', async ({ page }) => {
+    const strip = editor(page).locator('[data-page-strip]');
+    await expect(strip).toBeVisible();
+    const stripPage = (n: number) => strip.locator(`[data-strip-page="${n}"]`);
+
+    // 1. Page 12 (Velvet Morning) is below the strip's fold; focusing that song's page box brings it into view.
+    await expect(stripPage(12)).not.toBeInViewport({ ratio: 1 });
+    await pageBox(page, 'Velvet Morning').focus();
+    await expect(stripPage(12)).toBeInViewport({ ratio: 1 });
+
+    // 2. Page 3 has no song: its "A song starts here" adds an untitled song there, with the focus in its title.
+    await strip.getByRole('button', { name: fill(many.editor.startHereName, { page: 3 }), exact: true }).click();
+    const title = editor(page).getByRole('textbox', { name: fill(many.editor.titleName, { page: 3 }), exact: true });
+    await expect(title).toBeFocused();
+    await expect.poll(() => table(page)).toEqual(['Moonlight Harbor 2-2', ' 3-3', ...START.slice(1)]);
+    await expect(strip.getByRole('button', { name: fill(many.editor.startHereName, { page: 3 }), exact: true })).toHaveCount(0);
   });
 });

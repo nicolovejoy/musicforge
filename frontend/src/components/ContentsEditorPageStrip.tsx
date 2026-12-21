@@ -6,7 +6,7 @@ import type { RefObject } from 'react';
 import copy from '@/content/manySongsPdf.json';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import type { drawPageThumb, ThumbDoc } from '@/services/pdfPageThumb';
-import { fill, thumbHeight, type EditorSong } from '@/utils/contentsEditorLogic';
+import { fill, stripScrollTop, thumbHeight, type EditorSong } from '@/utils/contentsEditorLogic';
 
 const text = copy.editor;
 
@@ -73,6 +73,18 @@ export const PageThumb = memo(function PageThumb({ doc, page, base, width, rootR
   );
 });
 
+/** "A song starts here", under a page no song starts on: adds an untitled song there. The picture itself does nothing. */
+export function StartHereButton({ page, busy, onPress }: { page: number; busy: boolean; onPress: (page: number) => void }) {
+  return (
+    <button
+      type="button" disabled={busy} aria-label={fill(text.startHereName, { page })} onClick={() => onPress(page)}
+      className="min-h-11 w-full border-2 border-line bg-accent-tint px-1 text-sm text-ink-strong disabled:opacity-50"
+    >
+      {text.startHere}
+    </button>
+  );
+}
+
 interface PageStripProps {
   doc: ThumbDoc;
   base: PageSize;
@@ -80,11 +92,23 @@ interface PageStripProps {
   /** Every song, left-out ones flagged, in page order. */
   songs: readonly (EditorSong & { leftOut?: true })[];
   drawThumb: typeof drawPageThumb;
+  busy: boolean;
+  onStartHere: (page: number) => void;
+  /** The page to bring into view; `n` changes each time it is asked, so the same page can be asked again. */
+  show: { page: number; n: number } | null;
 }
 
-/** Every page, with the titles of the songs that start on it. */
-export function PageStrip({ doc, base, numPages, songs, drawThumb }: PageStripProps) {
+/** Every page, with the titles of the songs that start on it, or "A song starts here". */
+export function PageStrip({ doc, base, numPages, songs, drawThumb, busy, onStartHere, show }: PageStripProps) {
   const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = stripRef.current;
+    const cell = show ? strip?.querySelector<HTMLElement>(`[data-strip-page="${show.page}"]`) : null;
+    if (!strip || !cell) return;
+    const top = cell.getBoundingClientRect().top - strip.getBoundingClientRect().top + strip.scrollTop;
+    const next = stripScrollTop(strip.scrollTop, strip.clientHeight, top, cell.offsetHeight);
+    if (next !== strip.scrollTop) strip.scrollTop = next;
+  }, [show]);
   const startsOn = new Map<number, (EditorSong & { leftOut?: true })[]>();
   for (const song of songs) {
     const on = startsOn.get(song.first);
@@ -96,7 +120,7 @@ export function PageStrip({ doc, base, numPages, songs, drawThumb }: PageStripPr
         {Array.from({ length: numPages }, (_, i) => i + 1).map((page) => {
           const here = startsOn.get(page) ?? [];
           return (
-            <div key={page} className="min-w-0">
+            <div key={page} data-strip-page={page} className="min-w-0 space-y-1">
               <PageThumb
                 doc={doc} page={page} base={base} width={STRIP_THUMB_WIDTH} rootRef={stripRef} starts={here.length > 0}
                 drawThumb={drawThumb}
@@ -106,6 +130,7 @@ export function PageStrip({ doc, base, numPages, songs, drawThumb }: PageStripPr
                   {song.title || text.titlePlaceholder}
                 </p>
               ))}
+              {here.length === 0 && <StartHereButton page={page} busy={busy} onPress={onStartHere} />}
             </div>
           );
         })}

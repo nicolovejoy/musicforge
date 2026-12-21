@@ -39,9 +39,10 @@ const thumb = vi.hoisted(() => ({ doc: null as unknown }));
 vi.mock('@/services/pdfPageThumb', () => ({ loadThumbDoc: vi.fn(async () => thumb.doc), drawPageThumb: vi.fn() }));
 
 import { ImportPdfsDialog } from './ImportPdfsDialog';
+import { editorSongRows } from '@/test/contentsEditorRows';
 
 const PLAIN = 'Gig Tunes.pdf';
-const GUESS_LINE = 'A guess from the page. Check the title and the page.';
+const GUESS_TAG = 'Guess';
 const CLEAR = 'Clear the guesses';
 const NO_OUTLINE: ReadResult = {
   pages: 6, hasText: true, sha256: '8'.repeat(64),
@@ -81,12 +82,7 @@ async function openEditor() {
   fireEvent.click(within(row()).getByRole('button', { name: 'Mark the songs in this PDF' }));
   await waitFor(() => expect(document.querySelector('[data-song-key], input[type="search"]')).not.toBeNull());
 }
-/** Each row of the editor's songs table as title and pages, as the import list writes them. */
-const closedSongs = () => within(editor()).queryAllByRole('listitem').map((li) => {
-  const first = (li.querySelector('[data-field="page"]') as HTMLInputElement).value;
-  const last = li.querySelector('.sr-only')?.parentElement?.lastChild?.textContent;
-  return `${li.getAttribute('aria-label')}${first === last ? `p. ${first}` : `pp. ${first}–${last}`}`;
-});
+const closedSongs = () => editorSongRows(editor());
 
 beforeEach(() => {
   reading.results = new Map<string, unknown>([[PLAIN, NO_OUTLINE]]);
@@ -110,7 +106,7 @@ describe('ImportPdfsDialog: the editor pre-filled from the PDF\'s text', () => {
     await openEditor();
     expect(await within(editor()).findByText('3 songs')).toBeTruthy();
     expect(closedSongs()).toEqual(['Autumn Leavespp. 1–2', 'Wavepp. 3–4', 'Desafinadopp. 5–6']);
-    expect(within(editor()).getAllByText('Guess')).toHaveLength(3);
+    expect(within(editor()).getAllByText(GUESS_TAG)).toHaveLength(3);
     expect(within(editor()).getByText('3 songs are guesses from the page text.')).toBeTruthy();
 
     fireEvent.click(within(editor()).getByRole('button', { name: 'Use these songs' }));
@@ -129,7 +125,7 @@ describe('ImportPdfsDialog: the editor pre-filled from the PDF\'s text', () => {
     await openEditor();
     expect(await within(editor()).findByText('3 songs')).toBeTruthy();
     expect(closedSongs()).toEqual(['Autumn Leavespp. 1–2', 'Wavepp. 3–4', 'Desafinadopp. 5–6']);
-    expect(within(editor()).queryByText('Guess')).toBeNull();
+    expect(within(editor()).queryByText(GUESS_TAG)).toBeNull();
     expect(within(editor()).queryByRole('button', { name: CLEAR })).toBeNull();
     expect(within(editor()).queryByText('Looking for song titles…')).toBeNull();
     expect(pageText).toHaveBeenCalledTimes(6);
@@ -143,7 +139,7 @@ describe('ImportPdfsDialog: the editor pre-filled from the PDF\'s text', () => {
     await waitFor(() => expect(within(editor()).queryByText('Looking for song titles…')).toBeNull());
     expect(within(editor()).getByText('No songs marked')).toBeTruthy();
     expect(within(editor()).queryByRole('button', { name: CLEAR })).toBeNull();
-    expect(within(editor()).queryByText(GUESS_LINE)).toBeNull();
+    expect(within(editor()).queryByText(GUESS_TAG)).toBeNull();
   });
 
   it('saves the songs as corrected: one title changed, the pages as guessed', async () => {
@@ -155,7 +151,7 @@ describe('ImportPdfsDialog: the editor pre-filled from the PDF\'s text', () => {
       within(editor()).getByRole('textbox', { name: 'Title of the song that starts on page 3' }),
       { target: { value: 'Wave (Vou Te Contar)' } },
     );
-    expect(within(editor()).getAllByText('Guess')).toHaveLength(2);
+    expect(within(editor()).getAllByText(GUESS_TAG)).toHaveLength(2);
     fireEvent.click(within(editor()).getByRole('button', { name: 'Use these songs' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
