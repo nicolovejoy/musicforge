@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { FEEDBACK, expectFeedbackButtonClear } from './fixtures/feedbackButton';
 
 /**
  * Three things on Home, measured (boxes, scrollWidth against clientWidth), never compared as pictures.
@@ -20,7 +21,6 @@ const song = (title: string, composer = 'Composer') => ({
 const MANY = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].flatMap((letter) => [1, 2, 3, 4, 5, 6].map((n) => song(`${letter}xyz ${n}`)));
 const THREE = [song('Autumn Leaves'), song('Blue Bossa'), song('Corcovado')];
 const WHATS_NEW = '3 charts added or updated — Autumn Leaves, Blue Bossa, Corcovado';
-const FEEDBACK = 'Report issues or suggest improvements';
 
 /** `known`: the titles this device has already seen (useWhatsNew's stored map), so every other song in the
  *  catalog reads as added. `recents`: titles to seed the play history with, newest first. */
@@ -123,70 +123,6 @@ test.describe("the what's-new line", () => {
   });
 });
 
-/** The feedback button's box, what is topmost at its centre and at four points 10 px in from its corners (it
- *  is a circle, so the box's own corners are outside it), every ancestor that clips and does not contain it,
- *  and every control whose visible part (its box cut to its scrolling ancestors' boxes) meets the button's. */
-const feedbackGeometry = (page: Page) => page.evaluate((label) => {
-  const button = document.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!;
-  const b = button.getBoundingClientRect();
-  const points = [
-    [b.left + b.width / 2, b.top + b.height / 2],
-    [b.left + 10, b.top + 10], [b.right - 10, b.top + 10], [b.left + 10, b.bottom - 10], [b.right - 10, b.bottom - 10],
-  ];
-  const clips = (el: Element) => {
-    const s = getComputedStyle(el);
-    return s.overflowX !== 'visible' || s.overflowY !== 'visible';
-  };
-  // A fixed box is clipped by no ancestor's overflow; anything else is clipped by each one that scrolls or hides.
-  let fixed = false;
-  const clippedBy: string[] = [];
-  for (let el: Element | null = button; el && el !== document.documentElement; el = el.parentElement) {
-    if (getComputedStyle(el).position === 'fixed') { fixed = true; break; }
-    const parent = el.parentElement;
-    if (parent && parent !== document.documentElement && clips(parent)) {
-      const p = parent.getBoundingClientRect();
-      if (b.left < p.left || b.top < p.top || b.right > p.right || b.bottom > p.bottom) clippedBy.push(parent.id || parent.tagName);
-    }
-  }
-  const covered: string[] = [];
-  for (const el of document.querySelectorAll('button, a, input, select, textarea, [role="button"], [role="link"]')) {
-    if (button.contains(el)) continue;
-    const r = el.getBoundingClientRect();
-    let left = r.left, top = r.top, right = r.right, bottom = r.bottom;
-    for (let a = el.parentElement; a; a = a.parentElement) {
-      if (!clips(a)) continue;
-      const c = a.getBoundingClientRect();
-      left = Math.max(left, c.left); top = Math.max(top, c.top); right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
-    }
-    if (right <= left || bottom <= top) continue;
-    if (left < b.right && right > b.left && top < b.bottom && bottom > b.top) {
-      covered.push((el.getAttribute('aria-label') ?? el.textContent ?? el.tagName).trim().slice(0, 40));
-    }
-  }
-  return {
-    box: { left: b.left, top: b.top, right: b.right, bottom: b.bottom },
-    window: { width: window.innerWidth, height: window.innerHeight },
-    fixed,
-    clippedBy,
-    topmost: points.map(([x, y]) => button.contains(document.elementFromPoint(x, y))),
-    covered,
-  };
-}, FEEDBACK);
-
-async function expectFeedbackButtonClear(page: Page) {
-  const g = await feedbackGeometry(page);
-  expect(g.box.left, 'left edge inside the window').toBeGreaterThanOrEqual(0);
-  expect(g.box.top, 'top edge inside the window').toBeGreaterThanOrEqual(0);
-  expect(g.box.right, 'right edge inside the window').toBeLessThanOrEqual(g.window.width);
-  expect(g.box.bottom, 'bottom edge inside the window').toBeLessThanOrEqual(g.window.height);
-  expect(g.box.right - g.box.left).toBe(56);
-  expect(g.box.bottom - g.box.top).toBe(56);
-  expect(g.fixed, 'fixed to the window, so no scrolling pane clips it').toBe(true);
-  expect(g.clippedBy).toEqual([]);
-  expect(g.topmost, 'topmost at its centre and near its four corners').toEqual([true, true, true, true, true]);
-  expect(g.covered, 'controls under the button').toEqual([]);
-}
-
 for (const width of [1024, 1280, 1440]) {
   for (const height of [768, 900]) {
     test(`the feedback button at ${width}×${height} is whole, inside the window, and over no control`, async ({ page }) => {
@@ -220,3 +156,29 @@ for (const width of [1024, 1280, 1440]) {
     });
   }
 }
+
+// Narrow Home with the Browse section unfolded and scrolled, so its controls and the A–Z strip are pinned
+// under the nav: the strip's last letter is not under the feedback button.
+test('at 390×667 with the catalog block pinned, no letter of the A–Z strip is under the feedback button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 667 });
+  await installHome(page, MANY);
+  await page.addInitScript(() => localStorage.setItem('musicforge-home-catalog-open', 'open'));
+  await page.goto('/');
+  const rail = page.getByTestId('alphabet-rail');
+  await expect(rail).toBeVisible();
+  await page.evaluate(() => { document.getElementById('root')!.scrollTop = 1500; });
+  // Pinned: the block's top edge is the nav's bottom edge.
+  const nav = (await page.locator('header').boundingBox())!;
+  await expect.poll(async () => Math.abs((await page.getByTestId('catalog-pinned-controls').boundingBox())!.y - (nav.y + nav.height)))
+    .toBeLessThanOrEqual(1);
+  await expect(rail.getByRole('button')).toHaveCount(26);
+  const button = (await page.getByRole('button', { name: FEEDBACK }).boundingBox())!;
+  const letters = await rail.getByRole('button').evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return { letter: el.textContent ?? '', left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  }));
+  const under = letters.filter((l) => l.left < button.x + button.width && l.right > button.x && l.top < button.y + button.height && l.bottom > button.y);
+  test.info().annotations.push({ type: 'measured', description: JSON.stringify({ button, z: letters[25] }) });
+  expect(under.map((l) => l.letter), 'letters under the button').toEqual([]);
+  expect(letters[25].bottom, 'Z is inside the window').toBeLessThanOrEqual(667);
+});

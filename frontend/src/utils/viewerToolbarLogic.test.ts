@@ -446,7 +446,8 @@ describe('Chart Options modal layer', () => {
     for (const layer of VIEWER_TOOLBAR_LAYERS) expect(z(CHART_OPTIONS_MODAL_LAYER)).toBeGreaterThan(z(layer));
   });
 
-  it('is under a tooltip (z-[80]) and the metronome and note panels (z-[85])', () => {
+  // Asserted against 80 alone: the metronome and note panels are on z-[85] and up, above a tooltip.
+  it('is under a tooltip (z-[80])', () => {
     expect(z(CHART_OPTIONS_MODAL_LAYER)).toBeLessThan(80);
   });
 });

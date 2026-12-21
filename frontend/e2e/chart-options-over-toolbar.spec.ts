@@ -112,6 +112,9 @@ for (const viewer of ['PDF', 'BarStock'] as const) {
       await expect(panel).toBeVisible();
       await expect(panel.getByText('Chart Options', { exact: true })).toBeVisible();
       await expect(frame(page)).not.toHaveAttribute('data-docked', 'true');
+      // Open, the name is still the chip's alone: the dialog is named by the song's title, and "Chart
+      // Options" under it is a line of text, not a name.
+      await expect(chip(page)).toHaveCount(1);
 
       const m = await layering(page);
       // The toolbar is still drawn (the chip's tap just used it), so this measures it, not its absence.
@@ -133,7 +136,7 @@ for (const viewer of ['PDF', 'BarStock'] as const) {
         await expect(panel).toBeVisible();
       }
 
-      // The toolbar itself is as it was: its pill keeps its translucent surface over the chart.
+      // Escape closes the modal and hands focus back to the chip.
       await page.keyboard.press('Escape');
       await expect(frame(page)).toHaveCount(0);
       await expect(chip(page)).toBeFocused();
