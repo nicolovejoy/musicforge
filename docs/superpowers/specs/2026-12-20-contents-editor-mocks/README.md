@@ -1,6 +1,8 @@
 # Contents editor: three UX mocks
 
-2026-12-20. Web only. Mocks only: no production component, logic file or test is changed. **Not for merge as a feature; the folder is the deliverable.**
+2026-12-20. Web only. Mocks only: no production component, logic file or test is changed.
+
+**Decided 2026-12-21 (Nico): Mock A, the songs table beside a page strip.** Mocks B and C are kept here as the record of what was not chosen. Mock A is not built yet. Its new copy (section 4) and the open questions (section 5) are not yet confirmed.
 
 The contents editor is the screen where a person marks where each song starts in a PDF with many songs (`frontend/src/components/ContentsEditorDialog.tsx`, logic in `frontend/src/utils/contentsEditorLogic.ts`, copy in `frontend/src/content/manySongsPdf.json`). It is mounted by `ImportPdfsDialog.tsx` ("Use these songs") and `EditSongsDialog.tsx` ("Save songs").
 
@@ -114,7 +116,7 @@ File: `mock-c-summary.html`
 
 **What it fixes, costs and breaks.** Today's page-by-page list stays, with small pictures beside the page label (a nine-page PDF is about a third as long) and a summary of every song and its pages: a column on the left from 1024 px, and on a phone a panel behind "Show the songs" (1, 8, 10). A song row in the summary scrolls to the song; it does not open it. The open song gains "Close this song", page buttons, and a line that says what a move did ("Corcovado now starts on page 6. Blue Bossa is now pp. 3–5."), and the list follows the song when it moves (2, 4, 6). Page pictures no longer act when tapped (5). **Cost against the reducer:** none; every action exists, `CLOSE` included. The summary is a new small component over `editorSongs` and `editorNotes`; `thumbBox` and its test change for the smaller picture. Most unit and e2e locators survive, because the rows and the song blocks keep their names. **In the two parents:** nothing breaks. **Weak points:** it softens the owner's problem without removing its cause. The page box is still only on the open song, tapping another song still swaps which is open, and a moved song still changes rows. On a phone the summary is not always visible: it is one press away, and for a long PDF it covers the pages while open.
 
-## 3. Recommendation: Mock A
+## 3. Recommendation: Mock A (chosen 2026-12-21)
 
 The owner's task was about songs ("change this song's page, then tap that song") and today's screen is organised by pages; that mismatch is the cause of problems 1 to 4. A is the only mock that removes the cause: each song has a fixed row with its own page box, so there is no open song to swap and nothing jumps when a page changes. It also scales best to 246 songs (one filter, one list, about 60 px a row), and the reducer already supports it. C is the cheapest and worth taking only if a rewrite of the component is not wanted now; B costs the most and reads worst in `EditSongsDialog`.
 
