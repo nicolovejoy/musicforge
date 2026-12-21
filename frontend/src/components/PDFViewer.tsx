@@ -405,6 +405,18 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
+  // The slide class lasts 200 ms. One pending timer at a time, cleared on
+  // unmount so it cannot set state after the viewer is gone.
+  const swipeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (swipeTimerRef.current) clearTimeout(swipeTimerRef.current); }, []);
+  const flashSwipe = useCallback((direction: 'left' | 'right') => {
+    if (swipeTimerRef.current) clearTimeout(swipeTimerRef.current);
+    setSwipeDirection(direction);
+    swipeTimerRef.current = setTimeout(() => {
+      swipeTimerRef.current = null;
+      setSwipeDirection(null);
+    }, 200);
+  }, []);
   const [lastPinchDistance, setLastPinchDistance] = useState<number | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -715,14 +727,12 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         case 'swallow':
           break;
         case 'prev-page':
-          setSwipeDirection('right');
+          flashSwipe('right');
           setCurrentPage(result.page);
-          setTimeout(() => setSwipeDirection(null), 200);
           break;
         case 'next-page':
-          setSwipeDirection('left');
+          flashSwipe('left');
           setCurrentPage(result.page);
-          setTimeout(() => setSwipeDirection(null), 200);
           break;
         case 'prev-song':
           setlistNav?.onPrevSong();
@@ -763,7 +773,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       window.removeEventListener('keydown', handleKeyPress);
     };
   }, [focusArrivedBy, currentPage, numPages, isLandscape, pagesPerView, isFullscreen, onClose, setlistNav, toggleFullscreen, metronome, showMetronomeOverlay,
-      showChartOptionsModal, showOverflowMenu, showAddToSetlistModal, showShareMenu, showNotePanel, setShowNotePanel, showFeedbackModal, resetInactivityTimer, isFollowing, covered]);
+      showChartOptionsModal, showOverflowMenu, showAddToSetlistModal, showShareMenu, showNotePanel, setShowNotePanel, showFeedbackModal, resetInactivityTimer, isFollowing, covered, flashSwipe]);
 
   function onDocumentLoadSuccess(doc: PDFDocumentProxy) {
     const { numPages } = doc;
@@ -994,15 +1004,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (!canSwipePages) return;
 
     if (isLeftSwipe && currentPage + pagesPerView <= numPages) {
-      setSwipeDirection('left');
+      flashSwipe('left');
       setCurrentPage((prev) => Math.min(prev + pagesPerView, numPages - pagesPerView + 1));
-      setTimeout(() => setSwipeDirection(null), 200);
     }
 
     if (isRightSwipe && currentPage > 1) {
-      setSwipeDirection('right');
+      flashSwipe('right');
       setCurrentPage((prev) => Math.max(prev - pagesPerView, 1));
-      setTimeout(() => setSwipeDirection(null), 200);
     }
   };
 

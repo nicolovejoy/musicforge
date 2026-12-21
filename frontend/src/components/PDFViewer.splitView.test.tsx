@@ -282,3 +282,35 @@ describe('PDF viewer page-count toast (#883)', () => {
     expect(toast()?.textContent).toBe('Page 1 of 3');
   });
 });
+
+// The 200 ms slide class after a page turn is a timer the viewer owns: a turn
+// then an unmount must leave nothing pending, or the timer fires into a torn
+// down document ("window is not defined" on CI).
+describe('PDF viewer page-turn slide timer', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers(); });
+
+  function timersLeftAfterUnmount(turnPage: boolean) {
+    setViewport(820, 1180);
+    const { unmount } = renderViewer();
+    if (turnPage) pressRight();
+    unmount();
+    const left = vi.getTimerCount();
+    vi.clearAllTimers();
+    return left;
+  }
+
+  it('a page turn then an unmount leaves no timer pending', () => {
+    const baseline = timersLeftAfterUnmount(false);
+    expect(timersLeftAfterUnmount(true)).toBe(baseline);
+  });
+
+  it('turning twice quickly keeps one slide timer, not two', () => {
+    setViewport(820, 1180);
+    renderViewer();
+    pressRight();
+    const afterFirst = vi.getTimerCount();
+    pressRight();
+    expect(vi.getTimerCount()).toBe(afterFirst);
+  });
+});
