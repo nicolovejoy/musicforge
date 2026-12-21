@@ -15,7 +15,7 @@ const details = readJson<{ import: { saving: { done: string }; importCount: stri
 const many = readJson<{
   markSongs: string;
   songsMarked: { many: string };
-  editor: { heading: string; startHereName: string; titleName: string; use: string };
+  editor: { heading: string; newTitle: string; newPage: string; addSong: string; use: string };
 }>('manySongsPdf.json');
 const copy = readJson<{
   menuRow: string;
@@ -48,10 +48,13 @@ const LUSH_LIFE = {
 const upload = (page: Page) => page.locator('header').getByRole('button', { name: nav.upload.label, exact: true });
 const editorDialog = (page: Page) =>
   page.getByRole('dialog', { name: fill(many.editor.heading, { pdf: PDF_TITLE }), exact: true });
-const startOn = (page: Page, number: number) =>
-  page.getByRole('button', { name: fill(many.editor.startHereName, { page: number }), exact: true }).first();
-const titleOf = (page: Page, number: number) =>
-  page.getByRole('textbox', { name: fill(many.editor.titleName, { page: number }), exact: true });
+/** The songs table's add row: a title, a page, "Add a song". */
+const addSong = async (page: Page, title: string, first: number) => {
+  const dialog = editorDialog(page);
+  await dialog.getByRole('textbox', { name: many.editor.newTitle, exact: true }).fill(title);
+  await dialog.getByRole('textbox', { name: many.editor.newPage, exact: true }).fill(String(first));
+  await dialog.getByRole('button', { name: many.editor.addSong, exact: true }).click();
+};
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title, exact: true });
 const importButton = (page: Page, count: number) =>
   page.getByRole('button', { name: fill(details.import.importCount, { count }), exact: true });
@@ -62,10 +65,8 @@ async function pickAndMark(page: Page, bytes: Buffer, titles: [string, string]) 
   await page.getByLabel('PDF file').setInputFiles({ name: GIG_PDF.fileName, mimeType: 'application/pdf', buffer: bytes });
   await page.getByRole('button', { name: many.markSongs, exact: true }).click();
   await expect(editorDialog(page)).toBeVisible();
-  await startOn(page, 2).click();
-  await titleOf(page, 2).fill(titles[0]);
-  await startOn(page, 4).click();
-  await titleOf(page, 4).fill(titles[1]);
+  await addSong(page, titles[0], 2);
+  await addSong(page, titles[1], 4);
   await page.getByRole('button', { name: many.editor.use, exact: true }).click();
   await expect(page.getByText(fill(many.songsMarked.many, { count: 2 }), { exact: true })).toBeVisible();
 }
