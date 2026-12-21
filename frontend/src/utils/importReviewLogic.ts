@@ -1,6 +1,8 @@
-// The import list's logic (chart import Phase 2, Task 6): the guesses for one file combined into one, the catalog
-// match, the review's reducer, the notes that say why a row is left out or blocks the import, and the labels.
-// Order of trust: docs/superpowers/plans/2026-11-30-chart-import-phase-2.md, "What a real collection changed", part A.
+// The import list's logic: the guesses for one file combined into one, the catalog match, the review's reducer, the
+// notes that say why a row is left out or blocks the import, and the labels.
+// The order of trust between a file's name, its properties and its first page (combineGuesses) follows what a
+// player's real collection of 46 PDFs showed on 2026-11-30: nearly every file printed its title at the top of page 1,
+// and the few with a Title or Author property held a file name or the engraver's name there.
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
 import manySongsCopy from '@/content/manySongsPdf.json';
@@ -93,7 +95,7 @@ function derivedPageKey(pageKey: string, source: GuessSource, concertKey: string
   return { value: pageKey, source, concertKey };
 }
 
-/** The guesses of one file, field by field in part A's order of trust. The title is always set. */
+/** The guesses of one file, field by field in the order of trust each block below states. The title is always set. */
 export function combineGuesses(input: {
   fileName: string;
   info: PdfInfo;
@@ -140,8 +142,8 @@ export function combineGuesses(input: {
   else if (page.writtenFor) result.writtenFor = page.writtenFor;
 
   // Key, as on the page: a Concert Key line, shown in the guessed written for (or 'C'); else the file name's (concert
-  // when the name also names a B♭ or E♭ part, Decision 4); else the chords. A key derived from a concert key carries
-  // it, so it follows the written for the row ends up with (mergeGuess, pageKeyForWrittenFor).
+  // when the name also names a B♭ or E♭ part: the tune's key, then the part); else the chords. A key derived from a
+  // concert key carries it, so it follows the written for the row ends up with (mergeGuess, pageKeyForWrittenFor).
   if (page.concertKey) {
     const writtenFor = result.writtenFor?.value ?? 'C';
     const pageKey = pageKeyOfConcertKey(page.concertKey.value, writtenFor);

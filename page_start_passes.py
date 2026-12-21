@@ -1,6 +1,5 @@
 """Pure pass-decision logic for the page-start clef+key two-pass compile.
 
-Lane A (docs/superpowers/plans/2026-09-26-page-start-clef-key-lane-a.md):
 LilyPond can only report where a page's first music system starts (the
 `.pagestarts` sidecar written by `lilypond/page-start-clef-key.ily`'s
 page-post-process hook) after it has already laid out the pages once, and it
@@ -13,8 +12,8 @@ two passes and a give-up (CAPPED) path.
 
 This module holds only the pure decision logic — parsing the sidecar,
 rendering the per-compile settings file, and deciding the next action. No
-subprocess, no LilyPond, no filesystem I/O. Task 3 wires this into app.py's
-compile path.
+subprocess, no LilyPond, no filesystem I/O. app.py's compile path runs the
+passes.
 """
 from typing import NamedTuple, Tuple
 

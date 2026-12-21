@@ -1,6 +1,7 @@
-// The import's upload queue (chart import Phase 2, Task 7): the reviewed files saved to the person's Drive one at a
-// time, in list order. A failure marks its row and the queue goes on; Stop lets the current file finish and marks the
-// rest stopped; a failed row can be tried again. Decisions 11 and 12 of docs/superpowers/plans/2026-11-30-chart-import-phase-2.md.
+// The import's upload queue: the reviewed files saved to the person's Drive one at a time, in list order. One at a
+// time keeps the order, the progress count and the failure handling simple, and a phone's upload link is the limit
+// anyway. A failure marks its row and the queue goes on; Stop lets the current file finish and marks the rest stopped;
+// a failed row can be tried again. Nothing runs in the background: the saving view stays open until the batch ends.
 // useImportQueue drives it.
 import { DriveError, type StoredCollection } from '@/storage/driveTypes';
 import type { ImportItem } from './importReviewLogic';

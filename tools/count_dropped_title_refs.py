@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """
 Count setlist items that point at catalog titles the one-row-per-Core build
-drops (docs/superpowers/plans/2026-11-11-one-row-per-core.md). Read-only: it
-streams the `setlists` and `publishedSongs` collections and writes nothing, in
-any mode.
+drops. The catalog build makes one row per Core file (ruled 2026-11-11): a
+second Standard wrapper name on a Core adds no row and becomes a preset on the
+Core's row, so "Bernie's Tune (Lyrics)", "Spring Is Here (Bill Evans)" and
+"Well You Needn't (Lyrics)" left the catalog. Read-only: it streams the
+`setlists` and `publishedSongs` collections and writes nothing, in any mode.
 
 Per title it prints how many items point at it, by pointer shape:
   chart     the item has a chartId: opens the surviving row

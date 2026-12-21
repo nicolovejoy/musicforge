@@ -6,10 +6,11 @@
 // account is left out of `ownFlags`, so the panel falls back to what it can
 // infer for it, never to "off".
 //
-// Profiles are read one by one, never listed: listing `users` is ruled to
-// close (docs/superpowers/plans/2026-09-19-mvp-stack-review-and-revised-merge-day.md,
-// ruling 3), and a read by id is allowed either way. Firestore keeps each
-// profile doc it reads in the viewer's local cache, whole.
+// Profiles are read one by one, never listed: the rules refuse a list of
+// `users` (it would let any signed-in account enumerate every profile) and
+// allow a read by id. A query with a filter counts as a list, even when every
+// id is known. Firestore keeps each profile doc it reads in the viewer's
+// local cache, whole.
 import { useEffect, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';

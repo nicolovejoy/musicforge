@@ -1,4 +1,4 @@
-// One pass of the device library (Phase 2, docs/superpowers/plans/2026-11-14-device-library-phase-2-the-device-loop.md):
+// One pass of the device library:
 // make the mirror's `rel:` heads equal the hosted rows. The Include set first
 // (nothing below runs without it on the device), then a restamp of the Cores that
 // are current by hash, then the Cores that are new or changed, then the drops. It

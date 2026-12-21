@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 
 /**
- * Device library, Phase 2 (docs/superpowers/plans/2026-11-14-device-library-phase-2-the-device-loop.md):
+ * The device library's fill:
  * on the switch, a signed-in account fills its score mirror with the catalog
  * owner's Cores from the public bucket, by hash, and keeps it current. There is
  * no LilyPond engine here: the spec proves the fill (requests, console line, the

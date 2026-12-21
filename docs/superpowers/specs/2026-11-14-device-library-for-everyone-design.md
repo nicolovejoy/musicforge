@@ -98,7 +98,7 @@ Rules:
 
 1. **Files by hash.** Section 1. Plan: `docs/superpowers/plans/2026-11-14-device-library-phase-1-files-by-hash.md`. Check: every one of Eric's rows on prod has a file in the bucket at its hash.
 2. **The device library, behind today's per-person switch.** Sections 3, 4 and 5. Smoke on the device-path smoke account (no Drive) with its switch turned on: reload https://www.musicforge.org, one fill line in the Console, then "engraved here" on All of Me after a key change. Then measure the bootstrap on the oldest iPad and on the Surface; the whole zip is unpacked in one call and this has never been measured on an old device.
-3. **Everyone.** Sections 6 and 7 together. Built: see "Phase 3, as built". Plan: `docs/superpowers/plans/2026-11-21-device-library-phase-3.md`.
+3. **Everyone.** Sections 6 and 7 together. Built: see "Phase 3, as built". Plan: listed in `docs/archive.md`.
 4. **The app updates itself.** See below.
 
 ## Phase 3, as built

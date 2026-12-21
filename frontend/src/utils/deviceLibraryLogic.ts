@@ -1,4 +1,4 @@
-// The device library's pure half (Phase 2, docs/superpowers/plans/2026-11-14-device-library-phase-2-the-device-loop.md):
+// The device library's pure half:
 // which hosted rows are the library, where its files live in the public bucket,
 // what one pass must fetch, restamp and drop to make the mirror's `rel:` heads
 // equal the catalog, and the check that the bucket's Include zip is the set its
