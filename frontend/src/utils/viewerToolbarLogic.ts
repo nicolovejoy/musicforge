@@ -94,6 +94,19 @@ export const VIEWER_PILL_BORDER = 'border-2 border-[var(--mf-pill-border)]';
  */
 export const VIEWER_MENU_SURFACE = 'bg-white/95 font-medium';
 
+/** The layer a viewer gives its toolbar (ViewerToolbar's `layer`): the PDF viewer's, then the BarStock
+ *  viewer's. Each viewer is its own stacking context, so the two numbers are never compared with each other. */
+export const VIEWER_TOOLBAR_LAYERS = ['z-[70]', 'z-30'] as const;
+export type ViewerToolbarLayer = (typeof VIEWER_TOOLBAR_LAYERS)[number];
+
+/**
+ * The layer of Chart Options as the centred modal (ChartOptionsFrame, drawn inside the viewer). Over both
+ * viewers' toolbars: at z-50 it sat under the PDF viewer's z-[70] toolbar, which drew and took taps across
+ * the modal's title row on a phone. Under a tooltip (z-[80]) and the metronome and note panels (z-[85] up).
+ * The toolbar keeps its own translucent surface over the chart; only the order changes.
+ */
+export const CHART_OPTIONS_MODAL_LAYER = 'z-[75]';
+
 /** What the Groove Sync share panel hangs off: the pill's Share button, or ⋯
  *  when Share has folded into the menu. */
 export type SharePanelAnchor = 'share' | 'menu';

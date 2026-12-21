@@ -8,6 +8,8 @@ import {
   showsSongPosition,
   VIEWER_PILL_GEOMETRY,
   VIEWER_ITEM_PRIORITY,
+  VIEWER_TOOLBAR_LAYERS,
+  CHART_OPTIONS_MODAL_LAYER,
   type ViewerChromeInput,
   type ViewerToolbarItem,
 } from './viewerToolbarLogic';
@@ -434,5 +436,18 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
     it('the metronome overlay wins when both are open', () => {
       expect(closeTapAction({ metronomeOverlay: true, chartOptions: true })).toBe('dismiss-metronome');
     });
+  });
+});
+
+describe('Chart Options modal layer', () => {
+  const z = (cls: string) => Number(/^z-\[?(\d+)\]?$/.exec(cls)![1]);
+
+  it('is over both viewers\' toolbars', () => {
+    for (const layer of VIEWER_TOOLBAR_LAYERS) expect(z(CHART_OPTIONS_MODAL_LAYER)).toBeGreaterThan(z(layer));
+  });
+
+  // Asserted against 80 alone: the metronome and note panels are on z-[85] and up, above a tooltip.
+  it('is under a tooltip (z-[80])', () => {
+    expect(z(CHART_OPTIONS_MODAL_LAYER)).toBeLessThan(80);
   });
 });

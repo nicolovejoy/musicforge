@@ -40,3 +40,16 @@ export function feedbackLauncherVisible(opts: {
 export function feedbackLauncherOffsetClass(pathname: string): string {
   return pathname.startsWith('/songforge') ? 'bottom-20' : 'bottom-4';
 }
+
+// The room <main> keeps under its content, as a bottom-padding class, so a page scrolled to its end has no
+// control under the launcher (56 px tall, at `feedbackLauncherOffsetClass`): the button's top edge is 72 px
+// above the window's bottom edge (136 px on /songforge), and the padding is 8 px more than that. Mid-scroll
+// a row can pass under the button, as under any floating button.
+//   - No launcher on the page (a viewer, the follower view, print, the public pages): the plain 16 px.
+//   - Home reserves its own room at both widths (homeFrameLogic.ts: the narrow frame's `pb-16`, the wide
+//     catalog pane's), and wide Home's <main> is exactly one screen tall: the plain 16 px there too.
+export const MAIN_BOTTOM_PAD_CLASS = 'pb-4';
+export function feedbackLauncherClearanceClass(opts: { visible: boolean; pathname: string }): string {
+  if (!opts.visible || opts.pathname === '/') return MAIN_BOTTOM_PAD_CLASS;
+  return feedbackLauncherOffsetClass(opts.pathname) === 'bottom-20' ? 'pb-36' : 'pb-20';
+}

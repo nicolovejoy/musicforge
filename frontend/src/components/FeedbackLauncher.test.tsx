@@ -47,15 +47,27 @@ describe('FeedbackLauncher (#391)', () => {
 
   it('defaults to the bottom-4 offset and stays print:hidden', () => {
     render(<FeedbackLauncher />);
-    const wrapper = screen.getByRole('button', { name: LABEL }).closest('span');
-    expect(wrapper?.className).toContain('bottom-4');
-    expect(wrapper?.className).toContain('print:hidden');
+    const wrapper = screen.getByRole('button', { name: LABEL }).closest('[data-feedback-launcher]');
+    expect(wrapper?.classList.contains('bottom-4')).toBe(true);
+    expect(wrapper?.classList.contains('print:hidden')).toBe(true);
   });
 
   it('renders at the offsetClass App.tsx passes on /songforge routes (#391 finding 3)', () => {
     render(<FeedbackLauncher offsetClass="bottom-20" />);
-    const wrapper = screen.getByRole('button', { name: LABEL }).closest('span');
-    expect(wrapper?.className).toContain('bottom-20');
-    expect(wrapper?.className).not.toContain('bottom-4');
+    const wrapper = screen.getByRole('button', { name: LABEL }).closest('[data-feedback-launcher]');
+    expect(wrapper?.classList.contains('bottom-20')).toBe(true);
+    expect(wrapper?.classList.contains('bottom-4')).toBe(false);
+  });
+
+  // Tooltip's wrapper is `relative`, and `relative` wins over `fixed` in the stylesheet: the box that is fixed
+  // to the window's corner must be one that is not also `relative`.
+  it('fixes a box of its own to the bottom right corner, not the tooltip wrapper', () => {
+    render(<FeedbackLauncher />);
+    const button = screen.getByRole('button', { name: LABEL });
+    const fixed = button.closest('.fixed');
+    expect(fixed).not.toBeNull();
+    expect(fixed!.classList.contains('right-4')).toBe(true);
+    expect(fixed!.classList.contains('relative')).toBe(false);
+    expect(button.closest('.relative')?.classList.contains('fixed')).toBe(false);
   });
 });

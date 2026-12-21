@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { ChartOptionsFrame } from './ChartOptionsFrame';
 import { dialogDepth, __resetDialogStack } from '@/utils/dialogStack';
+import { CHART_OPTIONS_MODAL_LAYER } from '@/utils/viewerToolbarLogic';
 
 afterEach(() => {
   cleanup();
@@ -21,6 +22,23 @@ describe('ChartOptionsFrame Close button during a re-render', () => {
   it('stays enabled in the docked layout while generating, like a chart tap (#752, #302)', () => {
     render(<ChartOptionsFrame {...base} isGenerating docked><div /></ChartOptionsFrame>);
     expect((screen.getByRole('button', { name: 'Close' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('ChartOptionsFrame layer', () => {
+  it('the modal is on the layer over the viewer toolbar, with an opaque panel', () => {
+    const { container } = render(<ChartOptionsFrame {...base} isGenerating={false}><div /></ChartOptionsFrame>);
+    const frame = container.querySelector('[data-chart-options-frame]')!;
+    expect(frame.classList.contains(CHART_OPTIONS_MODAL_LAYER)).toBe(true);
+    expect(frame.classList.contains('z-50')).toBe(false);
+    expect(screen.getByRole('dialog').classList.contains('bg-panel')).toBe(true);
+  });
+
+  it('docked beside the chart it keeps z-50: it lies beside the toolbar, not over it', () => {
+    const { container } = render(<ChartOptionsFrame {...base} isGenerating={false} docked><div /></ChartOptionsFrame>);
+    const frame = container.querySelector('[data-chart-options-frame]')!;
+    expect(frame.classList.contains('z-50')).toBe(true);
+    expect(frame.classList.contains(CHART_OPTIONS_MODAL_LAYER)).toBe(false);
   });
 });
 

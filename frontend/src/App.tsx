@@ -48,7 +48,7 @@ import { EditSongsDialog } from './components/EditSongsDialog';
 import { SongVersionsDialog } from './components/SongVersionsDialog';
 import { groupOf } from '@/utils/songVersionsLogic';
 import versionsCopy from '@/content/songVersions.json';
-import { feedbackLauncherVisible, feedbackLauncherOffsetClass } from '@/utils/feedbackLauncherLogic';
+import { feedbackLauncherVisible, feedbackLauncherOffsetClass, feedbackLauncherClearanceClass } from '@/utils/feedbackLauncherLogic';
 import { joinBadgeState } from './components/joinBadgeLogic';
 import { GrooveSyncReturnBanner } from './components/GrooveSyncReturnBanner';
 import { WhatsNewModal } from './components/WhatsNewModal';
@@ -1300,6 +1300,14 @@ function App() {
   });
 
   const wideHome = wideScreen && location.pathname === '/';
+  // The feedback launcher shows on navigation pages only; <main> keeps room under its content for it
+  // (feedbackLauncherClearanceClass).
+  const feedbackVisible = feedbackLauncherVisible({
+    viewerKind: songViewer.viewer?.kind ?? null,
+    isFollowing,
+    showFollowerView,
+    pathname: location.pathname,
+  });
 
   // Retired public teaser page (#507 — camp ended 2026-09-04): /camp is gone.
   // vercel.json redirects /camp → /how-it-works at the edge for scrapers and
@@ -1542,7 +1550,7 @@ function App() {
           A banner then costs the panes its own height instead of pushing their tail below the fold. Every other
           route and narrow Home keep the natural-height <main> (the page scrolls). Wide Home also lifts the
           container's width cap to 1440 px, so an iPad in landscape gets its full width (#1019 Phase 5). */}
-      <main className={`relative container mx-auto px-4 pb-4 ${isSongwriterEditing ? MAIN_TOP_PAD_NO_NAV_CLASS : MAIN_TOP_PAD_CLASS} ${wideHome ? 'flex h-[100dvh] max-w-[1440px] flex-col' : ''}`}>
+      <main className={`relative container mx-auto px-4 ${feedbackLauncherClearanceClass({ visible: feedbackVisible, pathname: location.pathname })} ${isSongwriterEditing ? MAIN_TOP_PAD_NO_NAV_CLASS : MAIN_TOP_PAD_CLASS} ${wideHome ? 'flex h-[100dvh] max-w-[1440px] flex-col' : ''}`}>
         {/* #291 — one place that says "the server is down" on every route. */}
         <CatalogOutageBanner
           status={catalogStatus}
@@ -2072,12 +2080,7 @@ function App() {
           Raised on /songforge routes (finding 3) so it doesn't sit on top of
           SongwriterView's metronome floating control, which shares the same
           fixed bottom-4/right-4 box. */}
-      {feedbackLauncherVisible({
-        viewerKind: songViewer.viewer?.kind ?? null,
-        isFollowing,
-        showFollowerView,
-        pathname: location.pathname,
-      }) && <FeedbackLauncher offsetClass={feedbackLauncherOffsetClass(location.pathname)} />}
+      {feedbackVisible && <FeedbackLauncher offsetClass={feedbackLauncherOffsetClass(location.pathname)} />}
     </div>
     </KeptPdfsProvider>
   );

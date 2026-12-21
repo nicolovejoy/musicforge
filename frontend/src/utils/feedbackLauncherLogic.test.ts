@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { feedbackLauncherVisible, feedbackLauncherOffsetClass, type SongViewerKind } from './feedbackLauncherLogic';
+import { feedbackLauncherVisible, feedbackLauncherOffsetClass,
+  feedbackLauncherClearanceClass, type SongViewerKind } from './feedbackLauncherLogic';
 
 const base: { viewerKind: SongViewerKind; isFollowing: boolean; showFollowerView: boolean; pathname: string } = {
   viewerKind: null,
@@ -60,5 +61,36 @@ describe('feedbackLauncherOffsetClass (#391 finding 3)', () => {
 
   it('does not match a route that merely contains "songforge" mid-path', () => {
     expect(feedbackLauncherOffsetClass('/browse/songforge-tag')).toBe('bottom-4');
+  });
+});
+
+describe('feedbackLauncherClearanceClass', () => {
+  /** A Tailwind spacing class's pixels: `pb-20` and `bottom-20` are both 80. */
+  const px = (cls: string) => Number(cls.split('-')[1]) * 4;
+  const BUTTON = 56;
+
+  it('keeps more room under the page than the button takes, on an ordinary page', () => {
+    for (const pathname of ['/settings', '/history', '/setlists', '/setlist/abc', '/browse']) {
+      const pad = feedbackLauncherClearanceClass({ visible: true, pathname });
+      expect(pad).toBe('pb-20');
+      expect(px(pad)).toBeGreaterThan(px(feedbackLauncherOffsetClass(pathname)) + BUTTON);
+    }
+  });
+
+  it('keeps more on /songforge, where the button sits higher', () => {
+    for (const pathname of ['/songforge', '/songforge/anything']) {
+      const pad = feedbackLauncherClearanceClass({ visible: true, pathname });
+      expect(pad).toBe('pb-36');
+      expect(px(pad)).toBeGreaterThan(px(feedbackLauncherOffsetClass(pathname)) + BUTTON);
+    }
+  });
+
+  it('leaves Home its plain padding: Home reserves its own room at both widths', () => {
+    expect(feedbackLauncherClearanceClass({ visible: true, pathname: '/' })).toBe('pb-4');
+  });
+
+  it('leaves the plain padding where there is no button', () => {
+    expect(feedbackLauncherClearanceClass({ visible: false, pathname: '/settings' })).toBe('pb-4');
+    expect(feedbackLauncherClearanceClass({ visible: false, pathname: '/songforge' })).toBe('pb-4');
   });
 });

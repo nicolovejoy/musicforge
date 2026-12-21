@@ -240,7 +240,9 @@ function DraftList({
   }
 
   return (
-    <div className="max-w-2xl mx-auto pb-20">
+    // No bottom padding of its own: <main> keeps the room under the list for the feedback button
+    // (feedbackLauncherClearanceClass).
+    <div className="max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-bold text-ink-hover">Song Forge</h2>
         <button
