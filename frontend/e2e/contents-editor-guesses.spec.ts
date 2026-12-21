@@ -158,10 +158,12 @@ test.describe('Chart import contents editor, pre-filled from the page text (in-m
     for (const { title, page: first } of book.starts) await expectSong(page, title, first, first + 1);
     await expect(contentsLine(page, book.starts.length)).toBeVisible();
     await expect(guessTags(page)).toHaveCount(book.starts.length);
-    // A row's pages say where the guess came from: the table, not the page text.
-    const firstTitle = book.starts[0].title;
-    await songRow(page, firstTitle).getByRole('button', { name: fill(many.editor.showPages, { title: firstTitle }), exact: true }).click();
-    await expect(contentsLabels(page)).toHaveCount(1);
+    // Each row's pages (one row's at a time) say where its guess came from: the table, not the page text.
+    for (const { title } of book.starts) {
+      await songRow(page, title).getByRole('button', { name: fill(many.editor.showPages, { title }), exact: true }).click();
+      await expect(songRow(page, title).getByText(many.editor.guess.labelFromContents, { exact: true })).toBeVisible();
+      await expect(contentsLabels(page)).toHaveCount(1);
+    }
     await expect(guessLabels(page)).toHaveCount(0);
     await expect(guessesLine(page, book.starts.length)).toHaveCount(0);
 

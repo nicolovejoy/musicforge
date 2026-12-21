@@ -22,6 +22,7 @@ const many = readJson<{
     newTitle: string;
     newPage: string;
     addSong: string;
+    pageEarlier: string;
     use: string;
     save: string;
     saved: string;
@@ -96,19 +97,7 @@ test.describe('Chart import contents editor (in-memory seam)', () => {
 
     // 2. The editor opens, empty, and fits the phone.
     await expect(editorDialog(page)).toBeVisible();
-    const newTitle = editorDialog(page).getByRole('textbox', { name: many.editor.newTitle, exact: true });
-    await expect(newTitle).toBeVisible();
-    const widths = await newTitle.evaluate((field) => {
-      let list: HTMLElement | null = field.parentElement;
-      while (list && getComputedStyle(list).overflowY !== 'auto') list = list.parentElement;
-      return {
-        page: document.documentElement.scrollWidth,
-        listScroll: list?.scrollWidth ?? -1,
-        listClient: list?.clientWidth ?? -2,
-      };
-    });
-    expect(widths.page).toBeLessThanOrEqual(390);
-    expect(widths.listScroll).toBeLessThanOrEqual(widths.listClient);
+    await expect(editorDialog(page).getByRole('textbox', { name: many.editor.newTitle, exact: true })).toBeVisible();
 
     // 3. Mark two songs with the add row, then use them. The song just added shows its pages (three pictures, so
     // a canvas is up and the count is bounded: only the pages near a row hold one).
@@ -119,6 +108,23 @@ test.describe('Chart import contents editor (in-memory seam)', () => {
     await addSong(page, 'Corcovado', 4);
     await expectSong(page, 'Wave', 2, 3);
     await expectSong(page, 'Corcovado', 4, 6);
+    // With two song rows, the newest one's pages open, nothing is wider than the phone: the page, and the dialog's
+    // scroller (found from the add row, which sits in it on a phone).
+    await expect(songRow(page, 'Corcovado').getByRole('button', { name: many.editor.pageEarlier, exact: true })).toBeVisible();
+    const widths = await editorDialog(page)
+      .getByRole('textbox', { name: many.editor.newTitle, exact: true })
+      .evaluate((field) => {
+        let list: HTMLElement | null = field.parentElement;
+        while (list && getComputedStyle(list).overflowY !== 'auto') list = list.parentElement;
+        return {
+          page: document.documentElement.scrollWidth,
+          listScroll: list?.scrollWidth ?? -1,
+          listClient: list?.clientWidth ?? -2,
+        };
+      });
+    expect(widths.listClient).toBeGreaterThan(0);
+    expect(widths.page).toBeLessThanOrEqual(390);
+    expect(widths.listScroll).toBeLessThanOrEqual(widths.listClient);
     await page.getByRole('button', { name: many.editor.use, exact: true }).click();
 
     // 4. The import list counts the songs; Import, Done; Browse lists the songs, not the PDF.
