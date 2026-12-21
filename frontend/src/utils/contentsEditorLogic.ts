@@ -26,6 +26,7 @@ export interface ContentsEditorState {
 export type ContentsEditorAction =
   | { type: 'TAP_PAGE'; page: number } // no mark on the page: add one and open it; else open the page's first mark
   | { type: 'ADD_ON_PAGE'; page: number } // a further start on a page that has one
+  | { type: 'ADD_SONG'; title: string; page: number } // a titled start on a page, in one dispatch; as ADD_ON_PAGE on a taken page
   | { type: 'SET_TITLE'; key: string; title: string }
   | { type: 'SET_PAGE'; key: string; page: number } // move a start; keeps the mark's entryId
   | { type: 'REMOVE'; key: string }
@@ -62,8 +63,8 @@ function insertMark(marks: readonly SongMark[], mark: SongMark): SongMark[] {
   return [...marks.slice(0, at), mark, ...marks.slice(at)];
 }
 
-function addMark(state: ContentsEditorState, page: number): ContentsEditorState {
-  const mark: SongMark = { key: `m${state.nextKey}`, page, title: '' };
+function addMark(state: ContentsEditorState, page: number, title = ''): ContentsEditorState {
+  const mark: SongMark = { key: `m${state.nextKey}`, page, title };
   return { ...state, marks: insertMark(state.marks, mark), openKey: mark.key, nextKey: state.nextKey + 1 };
 }
 
@@ -77,6 +78,8 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
     }
     case 'ADD_ON_PAGE':
       return pageInPdf(action.page, state.numPages) ? addMark(state, action.page) : state;
+    case 'ADD_SONG':
+      return pageInPdf(action.page, state.numPages) ? addMark(state, action.page, action.title) : state;
     case 'SET_TITLE': {
       const mark = state.marks.find((m) => m.key === action.key);
       if (!mark || mark.title === action.title) return state;
@@ -122,6 +125,82 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
       return { ...state, marks, openKey: marks.some((m) => m.key === state.openKey) ? state.openKey : null };
     }
   }
+}
+
+/** The editor's state with the steps that led to it, for Undo. */
+export interface EditorHistory {
+  /** Every earlier state worth going back to, oldest first; the first is the opening state. */
+  past: readonly ContentsEditorState[];
+  present: ContentsEditorState;
+  /** The song whose title the last step edited, while a run of title edits goes on; null once anything else is done. */
+  titleRun: string | null;
+}
+
+export type HistoryAction = ContentsEditorAction | { type: 'UNDO' };
+
+export function initialHistory(numPages: number, seeds: readonly EditorSeed[] = []): EditorHistory {
+  return { past: [], present: initialEditor(numPages, seeds), titleRun: null };
+}
+
+export function canUndo(history: EditorHistory): boolean {
+  return history.past.length > 0;
+}
+
+function sameMarks(a: ContentsEditorState, b: ContentsEditorState): boolean {
+  return a.marks.length === b.marks.length && a.marks.every((m, i) => m === b.marks[i]);
+}
+
+/**
+ * The reducer with Undo. A step is a change to the songs; each UNDO goes back one, as far as the opening state. A run
+ * of title edits on one song is one step. Opening or closing a song, or an action that changes nothing, adds no step.
+ * The guesses are part of the opening state: they fill in every earlier state too, so no Undo takes them away.
+ */
+export function historyReducer(history: EditorHistory, action: HistoryAction): EditorHistory {
+  if (action.type === 'UNDO') {
+    const back = history.past[history.past.length - 1];
+    if (!back) return history;
+    const openKey = back.marks.some((m) => m.key === history.present.openKey) ? history.present.openKey : null;
+    return { past: history.past.slice(0, -1), present: { ...back, openKey }, titleRun: null };
+  }
+  const present = contentsEditorReducer(history.present, action);
+  if (action.type === 'FILL_GUESSES') {
+    if (present === history.present) return history;
+    return { past: history.past.map((state) => contentsEditorReducer(state, action)), present, titleRun: history.titleRun };
+  }
+  const titleRun = action.type === 'SET_TITLE' ? action.key : null;
+  if (sameMarks(present, history.present)) {
+    // Nothing changed in the songs. A title edit that changed nothing keeps its run; any other action ends it.
+    if (present === history.present && action.type === 'SET_TITLE') return history;
+    return { ...history, present, titleRun };
+  }
+  if (action.type === 'SET_TITLE' && history.titleRun === action.key) return { ...history, present, titleRun };
+  return { past: [...history.past, history.present], present, titleRun };
+}
+
+/** The songs whose title holds the query, ignoring case and the query's outer spaces; every song for an empty query. */
+export function filterSongs(songs: readonly EditorSong[], query: string): EditorSong[] {
+  const wanted = query.trim().toLowerCase();
+  return songs.filter((song) => song.title.toLowerCase().includes(wanted));
+}
+
+/** How many kept songs have something to fix. Zero also when there are no kept songs, which still cannot be saved. */
+export function fixCount(state: ContentsEditorState, leftOut?: LeftOut): number {
+  return editorNotes(state, leftOut).size;
+}
+
+/** The key of the first kept song, in table order, that has something to fix; null when none does. */
+export function firstSongNeedingFix(state: ContentsEditorState, leftOut?: LeftOut): string | null {
+  const notes = editorNotes(state, leftOut);
+  return keptSongs(state, leftOut).find((song) => notes.has(song.key))?.key ?? null;
+}
+
+/** The song's title if its place in the table differs between the two states; null if not, or it is in neither. */
+export function movedSongTitle(before: ContentsEditorState, after: ContentsEditorState, key: string): string | null {
+  const was = editorSongs(before);
+  const now = editorSongs(after);
+  const from = was.findIndex((song) => song.key === key);
+  const to = now.findIndex((song) => song.key === key);
+  return from < 0 || to < 0 || from === to ? null : now[to].title;
 }
 
 /** The mark without its guess flag. */
