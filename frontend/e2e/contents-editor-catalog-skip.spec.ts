@@ -13,13 +13,13 @@ const readJson = <T>(file: string) => JSON.parse(readFileSync(new URL(`../src/co
 const nav = readJson<{ upload: { label: string } }>('nav.json');
 const details = readJson<{ import: { saving: { done: string }; importCount: string } }>('pdfDetails.json');
 const many = readJson<{
-  versionPages: { many: string };
   markSongs: string;
   includeEntry: string;
   leaveOutEntry: string;
-  entryColumns: { title: string };
+  entryColumns: { title: string; last: string };
   editor: {
-    hint: string;
+    hintTable: string;
+    pageWhere: string;
     use: string;
     leftOut: { note: string; count: { one: string } };
   };
@@ -45,10 +45,17 @@ const LUSH_LIFE = {
 };
 
 const upload = (page: Page) => page.locator('header').getByRole('button', { name: nav.upload.label, exact: true });
-const editor = (page: Page) => page.getByRole('dialog').filter({ hasText: many.editor.hint });
+const editor = (page: Page) => page.getByRole('dialog').filter({ hasText: many.editor.hintTable });
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title, exact: true });
-const closedSong = (page: Page, title: string, first: number, last: number) =>
-  editor(page).getByRole('button', { name: `${title} ${fill(many.versionPages.many, { first, last })}`, exact: true });
+/** A song's row in the editor's table, by its title. */
+const songRow = (page: Page, title: string) => editor(page).getByRole('listitem', { name: title, exact: true });
+/** A song is one row: its title, the page it starts on and the page it ends on. */
+const expectSong = async (page: Page, title: string, first: number, last: number) => {
+  const row = songRow(page, title);
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('textbox', { name: fill(many.editor.pageWhere, { title }), exact: true })).toHaveValue(String(first));
+  await expect(row.getByText(`${many.entryColumns.last} ${last}`, { exact: true })).toBeVisible();
+};
 
 test.describe('Chart import contents editor, a marked song the catalog already has (in-memory seam)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -80,12 +87,12 @@ test.describe('Chart import contents editor, a marked song the catalog already h
 
     // 2. Both songs are in the editor's list. The one the catalog has is left out: its note, and the one count line.
     await expect(editor(page)).toBeVisible();
-    await expect(closedSong(page, IN_CATALOG, 1, 2)).toBeVisible();
-    await expect(closedSong(page, NOT_IN_CATALOG, 3, 4)).toBeVisible();
-    await expect(closedSong(page, IN_CATALOG, 1, 2)).toHaveAttribute('data-left-out', '');
-    await expect(closedSong(page, NOT_IN_CATALOG, 3, 4)).not.toHaveAttribute('data-left-out');
+    await expectSong(page, IN_CATALOG, 1, 2);
+    await expectSong(page, NOT_IN_CATALOG, 3, 4);
+    await expect(songRow(page, IN_CATALOG)).toHaveAttribute('data-left-out', '');
+    await expect(songRow(page, NOT_IN_CATALOG)).not.toHaveAttribute('data-left-out');
     await expect(editor(page).getByText(many.editor.leftOut.note, { exact: true })).toHaveCount(1);
-    await expect(editor(page).locator('[data-page="1"]').getByText(many.editor.leftOut.note, { exact: true })).toBeVisible();
+    await expect(songRow(page, IN_CATALOG).getByText(many.editor.leftOut.note, { exact: true })).toBeVisible();
     await expect(editor(page).getByText(many.editor.leftOut.count.one, { exact: true })).toBeVisible();
     // It fits the phone.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
