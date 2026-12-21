@@ -14,10 +14,14 @@
 // the list on a blob URL made here from the row's file (revoked when it closes) and the songs it hands back become the
 // row's songs (MARK_SONGS), saved as a PDF with many songs. `markSongsOnRead` opens it on the one file as soon as that
 // file is read (the one-file dialog's button), once.
+// A newer file of a held PDF with many songs (same title, other bytes) is left out with a note and the button "Remove
+// the older one": it asks (removeBookConfirmText), App removes the older PDF (`onRemoveBook`), and the row is included.
+// A removed PDF is dropped from `heldBooks` here at once; the shelf catches up when it lists again.
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
 import scoreCopy from '@/content/musicXmlImport.json';
 import manySongsCopy from '@/content/manySongsPdf.json';
+import removeBookCopy from '@/content/removeBook.json';
 import { useStorage } from '@/contexts/StorageContext';
 import { useImportQueue } from '@/hooks/useImportQueue';
 import { useImportReading, useScoreReading } from '@/hooks/useImportReading';
@@ -25,6 +29,8 @@ import { usePublisher } from '@/hooks/usePublisher';
 import { scoreLines } from '@/lib/musicXml/musicXmlImportLogic';
 import type { ReadResult } from '@/services/importGuess';
 import type { ScoreReadResult } from '@/services/scoreImportReading';
+import { notConnectedReason } from '@/services/removeBook';
+import { driveFailureReason } from '@/storage/driveFailureReason';
 import type { StoredCollection, StoredSource } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import { collectionSetlistOffer, makesSetlist } from '@/utils/collectionSetlistLogic';
@@ -59,12 +65,14 @@ import {
   type RowNote,
 } from '@/utils/importReviewLogic';
 import { PAGE_KEY_CHOICES, WRITTEN_FOR_VALUES, writtenForDefault } from '@/utils/pdfDetailsLogic';
+import { removeBookConfirmText, removeBookFailedLine, type HeldBook } from '@/utils/removeBookLogic';
 import { ContentsEditorDialog } from './ContentsEditorDialog';
 import { Modal } from './Modal';
 import { ToggleSwitch } from './ToggleSwitch';
 
 const NOOP = () => {};
 const NO_SOURCES: readonly StoredSource[] = [];
+const NO_BOOKS: readonly HeldBook[] = [];
 
 // One template for the column headers and every row, from md up; the file column is at least 14rem, so a file name
 // wraps at its breaks (fileNameWithBreaks), not inside a word. Below md a row stacks on two columns: the file line
@@ -107,7 +115,7 @@ interface CollectionHandlers {
   onMarkSongs: () => void;
 }
 
-export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, makeSetlist, markSongsOnRead, onClose }: {
+export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, makeSetlist, markSongsOnRead, heldBooks = NO_BOOKS, onRemoveBook, onClose }: {
   files: readonly File[];
   instrument: Instrument | null;
   /** App's merged catalog: the person's Drive rows are the duplicate check's held charts. */
@@ -119,6 +127,11 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   makeSetlist: (collection: StoredCollection) => Promise<void>;
   /** The one-file dialog's "Mark the songs" button sent this file: open the contents editor on it once it is read. */
   markSongsOnRead?: boolean;
+  /** The PDFs with many songs the person holds (App, heldBooksOfShelf): a new one of a held title is left out. */
+  heldBooks?: readonly HeldBook[];
+  /** Removes a held PDF with many songs, songs and all (App); rejects when it could not. Without it the note on a
+   *  newer file has no "Remove the older one" button. */
+  onRemoveBook?: (book: HeldBook) => Promise<void>;
   onClose: () => void;
 }) {
   const { store, mutate } = useStorage();
@@ -136,8 +149,19 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
     heldRef.current = held;
   }, [held]);
 
+  // The held PDFs with many songs, less the ones removed from this list (the shelf lists again a moment later).
+  const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(() => new Set());
+  const books = useMemo(
+    () => (removedBooks.size === 0 ? heldBooks : heldBooks.filter((b) => !removedBooks.has(b.id))),
+    [heldBooks, removedBooks],
+  );
+  const booksRef = useRef(books);
+  useEffect(() => {
+    booksRef.current = books;
+  }, [books]);
+
   const onRead = useCallback(
-    (id: string, r: ReadResult) => dispatch({ type: 'READ', id, ...r, held: heldRef.current }),
+    (id: string, r: ReadResult) => dispatch({ type: 'READ', id, ...r, held: heldRef.current, books: booksRef.current }),
     [],
   );
   const pdfRows = useMemo(() => state.rows.filter((r) => r.kind === 'pdf'), [state.rows]);
@@ -179,7 +203,10 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   );
   useScoreReading(scoreRows, onScoreRead);
 
-  const notes = useMemo(() => rowNotes(state, held, catalog, heldSources ?? NO_SOURCES), [state, held, catalog, heldSources]);
+  const notes = useMemo(
+    () => rowNotes(state, held, catalog, heldSources ?? NO_SOURCES, books),
+    [state, held, catalog, heldSources, books],
+  );
   const summary = reviewSummary(state, notes);
   const markable = useMemo(() => rowsOfferingMarkSongs(state, held), [state, held]);
 
@@ -241,6 +268,27 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   }, [markSongsOnRead, state.rows, markable, openMarking]);
   const markingRow = marking ? state.rows.find((r) => r.id === marking.rowId) : undefined;
 
+  // "Remove the older one" on a row: ask, remove, then the row is in. A failure stays on the row, which stays out.
+  const [removingBook, setRemovingBook] = useState<string | null>(null);
+  const [removeFailure, setRemoveFailure] = useState<{ rowId: string; text: string } | null>(null);
+  const removeOlder = async (rowId: string, book: HeldBook) => {
+    if (!onRemoveBook || removingBook !== null) return;
+    if (!confirm(removeBookConfirmText(book))) return;
+    setRemoveFailure(null);
+    setRemovingBook(book.id);
+    try {
+      await onRemoveBook(book);
+    } catch (err) {
+      console.error('Remove failed:', err);
+      setRemoveFailure({ rowId, text: removeBookFailedLine(notConnectedReason(err) ?? driveFailureReason(err)) });
+      return;
+    } finally {
+      setRemovingBook(null);
+    }
+    setRemovedBooks((prev) => new Set(prev).add(book.id));
+    dispatch({ type: 'INCLUDE', id: rowId });
+  };
+
   const startImport = () => {
     if (!summary.canImport) return;
     queue.start(importItemsOf(state, notes));
@@ -271,13 +319,18 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
             onEntryEdit: (entryKey, field, value) => dispatch({ type: 'ENTRY_EDIT', id, entryKey, field, value }),
             onEntrySkip: (entryKey) => dispatch({ type: 'ENTRY_SKIP', id, entryKey }),
             onEntryInclude: (entryKey) => dispatch({ type: 'ENTRY_INCLUDE', id, entryKey }),
-            onAsOne: (asOne) => dispatch({ type: 'AS_ONE', id, asOne }),
+            onAsOne: (asOne) => dispatch({ type: 'AS_ONE', id, asOne, books }),
             onMakeSetlist: (on) => dispatch({ type: 'MAKE_SETLIST', id, on }),
             onMarkSongs: () => {
               const target = state.rows.find((r) => r.id === id);
               if (target) openMarking(target);
             },
           })}
+          olderBook={{
+            onRemove: onRemoveBook ? (id, book) => { void removeOlder(id, book); } : null,
+            removing: removingBook,
+            failure: removeFailure,
+          }}
           onCancel={onClose}
           onImport={startImport}
         />
@@ -311,6 +364,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
             id: markingRow.id,
             songs: marked.map(({ title, first, last, leftOut }) => ({ title, first, last, ...(leftOut ? { leftOut } : {}) })),
             held: heldRef.current,
+            books,
           });
           closeMarking();
         }}
@@ -320,7 +374,14 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   );
 }
 
-function ReviewView({ headingId, heading, rows, notes, markable, summary, onEdit, onSkip, onInclude, collectionHandlers, onCancel, onImport }: {
+/** What the note "You have an older ..." needs: the remove (null: no button), the PDF being removed, the last failure. */
+interface OlderBookControls {
+  onRemove: ((rowId: string, book: HeldBook) => void) | null;
+  removing: string | null;
+  failure: { rowId: string; text: string } | null;
+}
+
+function ReviewView({ headingId, heading, rows, notes, markable, summary, onEdit, onSkip, onInclude, collectionHandlers, olderBook, onCancel, onImport }: {
   headingId: string;
   heading: string;
   rows: readonly ReviewRow[];
@@ -332,6 +393,7 @@ function ReviewView({ headingId, heading, rows, notes, markable, summary, onEdit
   onSkip: (id: string) => void;
   onInclude: (id: string) => void;
   collectionHandlers: (id: string) => CollectionHandlers;
+  olderBook: OlderBookControls;
   onCancel: () => void;
   onImport: () => void;
 }) {
@@ -401,6 +463,7 @@ function ReviewView({ headingId, heading, rows, notes, markable, summary, onEdit
             onSkip={() => onSkip(row.id)}
             onInclude={() => onInclude(row.id)}
             collection={collectionHandlers(row.id)}
+            olderBook={olderBook}
           />
         ))}
       </div>
@@ -431,7 +494,7 @@ function fieldLook(mark: GuessMark | undefined, notFound: boolean): string {
   return `${FIELD_BASE} ${FIELD_PLAIN}`;
 }
 
-function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId, onEdit, onSkip, onInclude, collection }: {
+function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId, onEdit, onSkip, onInclude, collection, olderBook }: {
   row: ReviewRow;
   /** A score row shows "Concert" in the written for column (the list has PDF rows too). */
   concertCell: boolean;
@@ -443,7 +506,10 @@ function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId
   onSkip: () => void;
   onInclude: () => void;
   collection: CollectionHandlers;
+  olderBook: OlderBookControls;
 }) {
+  // An older PDF of this title is held: the row stays out until that one is removed or this one is retitled.
+  const heldByOlderBook = notes.some((n) => n.kind === 'olderBookHeld');
   const meta =
     row.read === 'pending'
       ? copy.import.reading
@@ -490,8 +556,8 @@ function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId
         {row.invalid === null && (
           <div className="shrink-0 md:col-start-6 md:row-start-1 md:flex md:justify-end">
             {row.skipped ? (
-              <button type="button" aria-label={copy.import.include} onClick={onInclude}
-                className="min-h-11 px-3 bg-surface-raised hover:bg-surface-active text-ink-strong border-2 border-line rounded-none text-sm font-medium">
+              <button type="button" aria-label={copy.import.include} onClick={onInclude} disabled={heldByOlderBook}
+                className="min-h-11 px-3 bg-surface-raised hover:bg-surface-active text-ink-strong border-2 border-line rounded-none text-sm font-medium disabled:opacity-50">
                 {copy.import.includeShort}
               </button>
             ) : (
@@ -566,7 +632,7 @@ function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId
         </>
       )}
 
-      {(lines.length > 0 || notes.length > 0) && (
+      {(lines.length > 0 || notes.length > 0 || olderBook.failure?.rowId === row.id) && (
         <div className="col-span-2 md:col-start-2 md:col-span-5 space-y-1 text-sm">
           {lines.map((line, i) => (
             <p key={`line-${i}`} className="text-ink-muted">{line}</p>
@@ -576,6 +642,17 @@ function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId
               {noteLine(note)}
             </p>
           ))}
+          {notes.map((note) => note.kind === 'olderBookHeld' && olderBook.onRemove && (
+            <div key={`remove-${note.book.id}`} className="pt-1">
+              <button type="button" disabled={olderBook.removing !== null} className={`${BUTTON_SECONDARY} disabled:opacity-50`}
+                onClick={() => olderBook.onRemove?.(row.id, note.book)}>
+                {olderBook.removing === note.book.id ? removeBookCopy.removingOlder : removeBookCopy.removeOlder}
+              </button>
+            </div>
+          ))}
+          {olderBook.failure?.rowId === row.id && (
+            <p role="alert" className="text-danger">{olderBook.failure.text}</p>
+          )}
         </div>
       )}
 

@@ -374,6 +374,13 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
       expect(rows.indexOf('feedback')).toBe(rows.indexOf('editSongs') + 1);
     });
 
+    it('Remove this PDF sits directly after Edit songs and before Send feedback, and is off unless asked for', () => {
+      expect(menuRows(everything)).not.toContain('removeBook');
+      const rows = menuRows({ ...everything, removeBook: true });
+      expect(rows.indexOf('removeBook')).toBe(rows.indexOf('editSongs') + 1);
+      expect(rows.indexOf('feedback')).toBe(rows.indexOf('removeBook') + 1);
+    });
+
     it('with only Edit songs on, its group is that one row, no stray divider', () => {
       expect(menuRows({
         overflow: [], inSetlist: false, fullscreen: false, download: false, editDetails: false, editSongs: true,

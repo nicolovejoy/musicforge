@@ -1166,6 +1166,7 @@ export function BarstockViewer({
           download: null,
           editDetails: null,
           editSongs: null,
+          removeBook: null,
           // #391: no Send feedback while following a Groove Sync leader.
           feedback: isFollowing ? null : () => openSurface('feedback'),
           delete: canDelete ? { label: 'Delete song', onDelete: handleDeleteSong } : null,

@@ -12,10 +12,11 @@ import { SHOWN_AS_LAST_SAVED } from './offlineLastSavedCopy';
 import { swipeCloseBlocked, swipeCloses } from './barstockPagedLogic';
 import { Document, Page, pdfjs } from 'react-pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { PiXBold, PiCaretLeftBold, PiCaretRightBold, PiDownloadSimpleFill, PiBroadcastFill, PiUserFill, PiGridFourBold, PiHeadphonesFill, PiLinkBold, PiPencilSimpleBold, PiStackBold, PiListBulletsBold } from 'react-icons/pi';
+import { PiXBold, PiCaretLeftBold, PiCaretRightBold, PiDownloadSimpleFill, PiBroadcastFill, PiUserFill, PiGridFourBold, PiHeadphonesFill, PiLinkBold, PiPencilSimpleBold, PiStackBold, PiListBulletsBold, PiTrashBold } from 'react-icons/pi';
 import pdfDetailsCopy from '@/content/pdfDetails.json';
 import versionsCopy from '@/content/songVersions.json';
 import manySongsPdfCopy from '@/content/manySongsPdf.json';
+import removeBookCopy from '@/content/removeBook.json';
 import { closeTapAction, showsSongPosition, viewerChromeLayout, VIEWER_CHROME_BACKDROP, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
 import { ViewerToolbar } from './ViewerToolbar';
 import { ViewerSharePanel } from './ViewerSharePanel';
@@ -146,13 +147,18 @@ interface PDFViewerProps {
   /** Chart import's contents editor: present only for an uploaded PDF App lets the person edit; shown too when the PDF
    *  has more than one page or the chart is a song of a PDF with many songs (showsEditSongsRow). Renders a ⋯ row. */
   onEditSongs?: () => void;
+  /** Present only when the open chart is a song of a PDF with many songs App lets the person remove whole
+   *  (removeBookOffer). Renders a ⋯ row directly under Edit songs, on the same test (showsEditSongsRow). */
+  onRemoveBook?: () => void;
+  /** The confirm question for that row (removeBookConfirmText). */
+  removeBookConfirmText?: string;
   /** The open chart's song has two or more versions here (App decides when). Adds "Versions" to ⋯. */
   onShowVersions?: () => void;
   /** #886: the setlist write outcome toast; the print status wins if both exist. */
   notice?: { text: string; tone: 'ink' | 'danger' } | null;
 }
 
-export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onShowVersions, notice }: PDFViewerProps) {
+export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onRemoveBook, removeBookConfirmText, onShowVersions, notice }: PDFViewerProps) {
   const coveredRef = useRef(!!covered);
   coveredRef.current = !!covered;
   // Rendition propagation review, fix 1: the one rendition this viewer shows.
@@ -1348,6 +1354,14 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
           editDetails: onEditDetails ? { label: pdfDetailsCopy.edit.menuRow, icon: PiPencilSimpleBold, onPress: onEditDetails } : null,
           editSongs: onEditSongs && showsEditSongsRow(!!onEditSongs, pageRange, docPages)
             ? { label: manySongsPdfCopy.editSongs, icon: PiListBulletsBold, onPress: onEditSongs }
+            : null,
+          // The whole PDF with its songs, to Drive Trash. The question is App's, as Delete's is.
+          removeBook: onRemoveBook && removeBookConfirmText !== undefined && showsEditSongsRow(true, pageRange, docPages)
+            ? {
+                label: removeBookCopy.menuRow,
+                icon: PiTrashBold,
+                onPress: () => { if (confirm(removeBookConfirmText)) onRemoveBook(); },
+              }
             : null,
           // #391: no Send feedback while following a Groove Sync leader.
           feedback: isFollowing ? null : () => openSurface('feedback'),

@@ -93,6 +93,8 @@ export interface ViewerToolbarProps {
     download: ViewerMenuAction | null;
     editDetails: ViewerMenuAction | null;
     editSongs: ViewerMenuAction | null;
+    /** The PDF viewer's "Remove this PDF and its songs"; the row asks before it calls back. */
+    removeBook: ViewerMenuAction | null;
     feedback: (() => void) | null;
     delete: { label: 'Delete chart' | 'Delete song'; onDelete: () => void } | null;
   };
@@ -248,6 +250,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
     download: tail.download != null,
     editDetails: tail.editDetails != null,
     editSongs: tail.editSongs != null,
+    removeBook: tail.removeBook != null,
     feedback: tail.feedback != null,
     delete: tail.delete != null,
   });
@@ -270,6 +273,8 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         return tail.editDetails && <MenuButton key={row} closeMenu={closeMenu} c={actionControl(tail.editDetails)} />;
       case 'editSongs':
         return tail.editSongs && <MenuButton key={row} closeMenu={closeMenu} c={actionControl(tail.editSongs)} />;
+      case 'removeBook':
+        return tail.removeBook && <MenuButton key={row} closeMenu={closeMenu} c={{ ...actionControl(tail.removeBook), menuTone: 'text-danger' }} />;
       case 'feedback':
         return tail.feedback && <MenuButton key={row} closeMenu={closeMenu} c={{ label: 'Send feedback', text: 'Send feedback', Icon: GiLadybug, onPress: tail.feedback }} />;
       case 'delete':

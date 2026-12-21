@@ -88,6 +88,9 @@ import { useSetlists } from './contexts/SetlistContext';
 import manySongsCopy from '@/content/manySongsPdf.json';
 import { offersEditSongs } from '@/utils/contentsEditorLogic';
 import { setlistItemsOfCollection } from './utils/collectionSetlistLogic';
+import { heldBooksOfShelf, removeBookConfirmText, removeBookFailedLine, removeBookOffer, removedBookNotice, type HeldBook } from './utils/removeBookLogic';
+import { notConnectedReason, removeBook } from './services/removeBook';
+import { driveFailureReason } from './storage/driveFailureReason';
 import type { StoredCollection } from './storage/driveTypes';
 import { useScoreMirror } from './contexts/MirrorContext';
 import { KeptPdfsProvider } from './contexts/KeptPdfsContext';
@@ -297,7 +300,7 @@ function App() {
   const { user, loading: authLoading, signOut, emailVerified, needsEmailConfirmation, confirmationSentThisLoad, resendVerification } = useAuth();
   const { profile, loading: profileLoading, updateProfile, getPreferredKey, setPreferredKey, recordConsent, setDeviceRenderNoticeSeen, setBarstockDefaults } = useUserProfile();
   const storage = useStorage();
-  const { createSetlistFromItems } = useSetlists();
+  const { createSetlistFromItems, setlists } = useSetlists();
   const driveOAuthResult = useDriveOAuthResult();
   const {
     isFollowing, activeSessions, startFollowing, leadingGroupId,
@@ -637,6 +640,37 @@ function App() {
     onError: showViewerError,
     mirror: scoreMirror,
   });
+
+  // The PDFs with many songs the person holds, each with the count of their own setlist lines on its songs: the PDF
+  // viewer's "Remove this PDF and its songs" and the import list's older-PDF rule both read it.
+  const heldBooks = useMemo(() => heldBooksOfShelf(catalog, setlists, user?.uid), [catalog, setlists, user?.uid]);
+  const storageMutate = storage.store ? storage.mutate : null;
+  // Rejects when the PDF was not trashed; the caller shows why.
+  const removeHeldBook = useCallback(
+    (book: HeldBook) => removeBook({ collectionId: book.id, mutate: storageMutate, mirror: scoreMirror }),
+    [storageMutate, scoreMirror],
+  );
+  // The whole PDF the open song belongs to, when it may be removed: never while following (as Delete), never without Drive.
+  const openBook = useMemo(
+    () => (songViewer.viewer?.kind === 'pdf' && songViewer.viewer.metadata.uploaded
+      ? removeBookOffer(actionEntry, heldBooks, { following: isFollowing, connected: !!storage.store })
+      : null),
+    [songViewer.viewer, actionEntry, heldBooks, isFollowing, storage.store],
+  );
+  // Remove, then close, then say so: a failed remove leaves the chart on screen with the error (as useViewerDelete).
+  const closeViewer = songViewer.close;
+  const removeOpenBook = useCallback(async () => {
+    if (!openBook) return;
+    try {
+      await removeHeldBook(openBook);
+    } catch (err) {
+      console.error('Remove failed:', err);
+      showViewerError(removeBookFailedLine(notConnectedReason(err) ?? driveFailureReason(err)));
+      return;
+    }
+    closeViewer();
+    showViewerNotice(removedBookNotice(openBook));
+  }, [openBook, removeHeldBook, closeViewer, showViewerError, showViewerNotice]);
 
   // Search overlay
   const search = useSearchOpening();
@@ -1818,6 +1852,9 @@ function App() {
           onEditSongs={songViewer.viewer.metadata.uploaded && offersEditSongs(actionEntry, { following: isFollowing, connected: !!storage.store })
             ? () => setEditingSongs(actionEntry!)
             : undefined}
+          // The whole PDF with many songs the open song belongs to, to Drive Trash.
+          onRemoveBook={openBook ? removeOpenBook : undefined}
+          removeBookConfirmText={openBook ? removeBookConfirmText(openBook) : undefined}
           // Chart import Phase 3: the song's other versions, swapped in place.
           onShowVersions={offerVersions ? () => setVersionsOpen(true) : undefined}
         />
@@ -2027,6 +2064,8 @@ function App() {
           hostedRows={hostedRows}
           takenChartIds={shelfChartIds}
           makeSetlist={makeCollectionSetlist}
+          heldBooks={heldBooks}
+          onRemoveBook={removeHeldBook}
           markSongsOnRead={importMarkSongs}
           onClose={() => { setImportFiles(null); setImportMarkSongs(false); }}
         />
