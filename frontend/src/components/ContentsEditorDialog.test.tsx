@@ -573,19 +573,49 @@ describe('ContentsEditorDialog', () => {
       expect(within(songRow('Wave')).getByText('Guess')).toBeTruthy();
     });
 
-    it('below 1024 px Undo has its own line above Cancel and done; from 1024 px the three share one', async () => {
+    it('Undo, Cancel and done share one line at every width, never wrapping a label, each at least 44 px', async () => {
       await open({ seeds: THREE });
-      const undoRow = document.querySelector('[data-undo-row]') as HTMLElement;
-      expect(within(undoRow).getByRole('button', { name: 'Undo' })).toBeTruthy();
-      expect(within(document.querySelector('[data-done-row]') as HTMLElement).getAllByRole('button').map((b) => b.textContent))
-        .toEqual(['Cancel', 'Use these songs']);
+      const row = document.querySelector('[data-done-row]') as HTMLElement;
+      const buttons = within(row).getAllByRole('button');
+      expect(buttons.map((b) => b.textContent)).toEqual(['Undo', 'Cancel', 'Use these songs']);
+      // Below 1024 px: Undo and Cancel at their own width, done taking the rest; if the labels cannot fit, the Cancel
+      // and done pair wraps under Undo.
+      expect(row.className).toContain('flex-wrap');
+      for (const b of buttons) expect(b.className).toContain('whitespace-nowrap');
+      for (const b of buttons) expect(b.className).toContain('min-h-11');
+      expect(buttons[2].className).toContain('flex-1');
       cleanup();
       __resetDialogStack();
       wideScreen();
       await open({ seeds: THREE });
-      expect(document.querySelector('[data-undo-row]')).toBeNull();
       expect(within(document.querySelector('[data-done-row]') as HTMLElement).getAllByRole('button').map((b) => b.textContent))
         .toEqual(['Cancel', 'Undo', 'Use these songs']);
+    });
+
+    it('from 1024 px the strip\'s columns are a picture wide, and "A song starts here" is no wider than its picture', async () => {
+      wideScreen();
+      await open({ seeds: THREE });
+      const strip = document.querySelector('[data-page-strip]') as HTMLElement;
+      expect((strip.firstElementChild as HTMLElement).className).toContain('grid-cols-[repeat(auto-fill,120px)]');
+      const cell = strip.querySelector('[data-strip-page="5"]') as HTMLElement;
+      expect(cell.style.width).toBe('120px');
+      expect((cell.querySelector('[data-thumb]') as HTMLElement).style.width).toBe('120px');
+      expect(within(cell).getByRole('button', { name: 'A song starts on page 5' }).className).toContain('whitespace-normal');
+    });
+
+    it('below 1024 px a row\'s pages are each as wide as their picture, button included', async () => {
+      await open({ seeds: THREE });
+      fireEvent.click(button('Show the pages of Blue Bossa'));
+      const press = within(songRow('Blue Bossa')).getByRole('button', { name: 'A song starts on page 8' });
+      expect((press.parentElement as HTMLElement).style.width).toBe('104px');
+    });
+
+    it('at 1024 px the fixed columns are narrower than from 1280 px, to give the title room', async () => {
+      wideScreen();
+      await open({ seeds: THREE });
+      const grid = songRow('Blue Bossa').firstElementChild as HTMLElement;
+      expect(grid.className).toContain('grid-cols-[minmax(0,1fr)_4rem_3.5rem_3.5rem_4.5rem_2.75rem]');
+      expect(grid.className).toContain('xl:grid-cols-[minmax(0,1fr)_5rem_4rem_4rem_5rem_2.75rem]');
     });
 
     it('the moved line sits on a line other things size, cut to one line, so nothing moves when it fills', async () => {
@@ -709,6 +739,72 @@ describe('ContentsEditorDialog', () => {
     fireEvent.change(pageBox('Blue Bossa'), { target: { value: 'x' } });
     expect(earlier().disabled).toBe(false);
     expect(later().disabled).toBe(false);
+  });
+
+  it('adding a song a filter would hide clears the filter', async () => {
+    await open({ seeds: THREE });
+    const find = screen.getByRole('searchbox', { name: 'Find a song' }) as HTMLInputElement;
+    fireEvent.change(find, { target: { value: 'blue' } });
+    addSong('Blue Moon', 11);
+    // It matches: the filter stays.
+    expect(find.value).toBe('blue');
+    expect(rowTitles()).toEqual(['Blue Bossa', 'Blue Moon']);
+    addSong('Wave', 12);
+    expect(find.value).toBe('');
+    expect(rowTitles()).toContain('Wave');
+  });
+
+  it('after the last Undo step the focus goes to the heading, not to the page behind the dialog', async () => {
+    await open({ seeds: THREE });
+    fireEvent.click(button('Remove the song that starts on page 3'));
+    fireEvent.click(button('Remove the song that starts on page 9'));
+    focus(undoButton());
+    fireEvent.click(undoButton());
+    expect(document.activeElement).toBe(undoButton());
+    fireEvent.click(undoButton());
+    expect(undoButton().disabled).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Songs in Fake PDF' }));
+    // A typed page that was the only change goes the same way.
+    fireEvent.change(pageBox('Blue Bossa'), { target: { value: '5' } });
+    focus(undoButton());
+    fireEvent.click(undoButton());
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Songs in Fake PDF' }));
+  });
+
+  it('keeps the needs-a-fix status line mounted from the start, so its first line is announced', async () => {
+    await open({ seeds: THREE });
+    const line = (document.querySelector('[data-fix-row]') as HTMLElement).querySelector('[role="status"]') as HTMLElement;
+    expect(line.textContent).toBe('');
+    expect(line.className).toBe('sr-only');
+    expect(screen.queryByRole('button', { name: 'Show it' })).toBeNull();
+    fireEvent.change(titleBox(7), { target: { value: '' } });
+    expect(line.isConnected).toBe(true);
+    expect(line.textContent).toBe('1 song needs a fix before you can save.');
+    expect(button('Show it')).toBeTruthy();
+  });
+
+  it('keeps the add row\'s typed title and page, and its focus, when the width crosses 1024 px', async () => {
+    const listeners = new Set<() => void>();
+    let wide = false;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() { return wide && query === '(min-width: 1024px)'; },
+      media: query,
+      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+    }));
+    await open({ seeds: THREE });
+    const newTitle = () => screen.getByRole('textbox', { name: 'Title of the new song' }) as HTMLInputElement;
+    const newPage = () => screen.getByRole('textbox', { name: 'Page' }) as HTMLInputElement;
+    focus(newTitle());
+    fireEvent.change(newTitle(), { target: { value: 'Half a Tune' } });
+    fireEvent.change(newPage(), { target: { value: '11' } });
+    const before = newTitle();
+    await act(async () => { wide = true; for (const fn of [...listeners]) fn(); });
+    expect(document.querySelector('[data-page-strip]')).not.toBeNull();
+    expect(newTitle()).not.toBe(before);
+    expect(newTitle().value).toBe('Half a Tune');
+    expect(newPage().value).toBe('11');
+    expect(document.activeElement).toBe(newTitle());
   });
 
   it('applies a page typed and not committed when the done button is pressed', async () => {

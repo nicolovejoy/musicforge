@@ -17,7 +17,7 @@ import {
 } from '@/utils/contentsEditorLogic';
 import { catalogLeftOut, leftOutLine } from '@/utils/catalogSkipLogic';
 import type { CatalogTitleIndex } from '@/utils/importReviewLogic';
-import { AddSongRow } from './ContentsEditorAddSongRow';
+import { AddSongRow, type AddSongFields } from './ContentsEditorAddSongRow';
 import { ContentsEditorClearGuesses, ContentsEditorGuessBar, ContentsEditorGuessLine } from './ContentsEditorGuessBar';
 import { PageStrip, type PageSize } from './ContentsEditorPageStrip';
 import { BUTTON, INPUT, type RowField, type SongRowHandlers } from './ContentsEditorSongRow';
@@ -194,6 +194,8 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
   const [draft, setDraft] = useState<PageDraft | null>(null);
   const writeDraft = useCallback((next: PageDraft | null) => { draftRef.current = next; setDraft(next); }, []);
   const [query, setQuery] = useState('');
+  // The add row's text, held here so it survives the row moving when the width crosses 1024 px.
+  const [addFields, setAddFields] = useState<AddSongFields>({ title: '', page: '', focused: null });
   const [moved, setMoved] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [want, setWant] = useState<FocusWant | null>(null);
@@ -375,13 +377,19 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
     document.getElementById(headingId)?.focus();
   };
 
-  const addSong = (title: string, page: number) => { addWith({ type: 'ADD_SONG', title, page }); };
+  const addSong = (title: string, page: number) => {
+    // A filter the new song does not match would hide it.
+    if (filterSongs([{ key: '', title, first: page, last: page }], query).length === 0) setQuery('');
+    addWith({ type: 'ADD_SONG', title, page });
+  };
 
   const undo = () => {
     setMoved('');
     // A page typed and not committed is the last change: Undo takes only it away.
-    if (draftRef.current) { writeDraft(null); return; }
-    dispatch({ type: 'UNDO' });
+    const lastStep = draftRef.current ? !canUndo(history) : history.past.length === 1;
+    if (draftRef.current) writeDraft(null); else dispatch({ type: 'UNDO' });
+    // With nothing left to undo the button goes off with the focus in it: the focus moves to the heading.
+    if (lastStep) document.getElementById(headingId)?.focus();
   };
 
   const showFix = () => {
@@ -409,9 +417,24 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
     />
   );
   const undoButton = (
-    <button type="button" onClick={undo} disabled={busy || (!canUndo(history) && draft === null)} className={BUTTON}>{text.undo}</button>
+    <button
+      type="button" onClick={undo} disabled={busy || (!canUndo(history) && draft === null)} className={`${BUTTON} shrink-0 whitespace-nowrap`}
+    >
+      {text.undo}
+    </button>
   );
-  const addRow = <AddSongRow numPages={numPages} busy={busy} onAdd={addSong} />;
+  const cancelButton = (width: string) => (
+    <button type="button" onClick={requestCancel} disabled={busy} className={`${BUTTON} shrink-0 whitespace-nowrap ${width}`}>{text.cancel}</button>
+  );
+  const doneButton = (width: string) => (
+    <button
+      type="button" onClick={finish} disabled={busy || !canSave || lookingForTitles}
+      className={`${BUTTON} whitespace-nowrap bg-accent-tint font-medium ${width}`}
+    >
+      {doneLabel}
+    </button>
+  );
+  const addRow = <AddSongRow numPages={numPages} busy={busy} fields={addFields} onFields={setAddFields} onAdd={addSong} />;
 
   return (
     <Frame titleId={headingId} onClose={requestCancel}>
@@ -468,26 +491,33 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
       <div className="shrink-0 space-y-2 border-t-2 border-line p-3">
         {state.marks.length === 0 && <p role="status" className="text-sm text-ink-muted">{text.notes.noSongs}</p>}
         {state.marks.length > 0 && sorted.kept.length === 0 && <p role="status" className="text-sm text-ink-muted">{text.leftOut.all}</p>}
-        {toFix > 0 && (
-          <div className="flex items-center justify-between gap-2">
-            <p role="status" className="text-sm text-danger">{toFix === 1 ? text.needsFix.one : fill(text.needsFix.many, { count: toFix })}</p>
-            <button type="button" disabled={busy} onClick={showFix} className={`${BUTTON} shrink-0`}>{text.needsFix.show}</button>
-          </div>
-        )}
+        {/* The status line is mounted from the start and only its text changes, so its first line is announced.
+            With nothing to fix it and its row take no room. */}
+        <div data-fix-row className={toFix > 0 ? 'flex items-center justify-between gap-2' : 'contents'}>
+          <p role="status" className={toFix > 0 ? 'text-sm text-danger' : 'sr-only'}>
+            {toFix === 0 ? '' : toFix === 1 ? text.needsFix.one : fill(text.needsFix.many, { count: toFix })}
+          </p>
+          {toFix > 0 && <button type="button" disabled={busy} onClick={showFix} className={`${BUTTON} shrink-0`}>{text.needsFix.show}</button>}
+        </div>
         {removedLine && <p role="status" className="text-sm text-danger">{removedLine}</p>}
         {notice}
-        {/* Below 1024 px three buttons do not fit one line: Undo goes on its own, above. */}
-        {!wide && <div data-undo-row className="flex">{undoButton}</div>}
-        <div data-done-row className={`flex gap-2 ${wide ? 'justify-end' : ''}`}>
-          <button type="button" onClick={requestCancel} disabled={busy} className={`${BUTTON} ${wide ? 'w-56' : 'flex-1'}`}>{text.cancel}</button>
-          {wide && undoButton}
-          <button
-            type="button" onClick={finish} disabled={busy || !canSave || lookingForTitles}
-            className={`${BUTTON} bg-accent-tint font-medium ${wide ? 'w-56' : 'flex-1'}`}
-          >
-            {doneLabel}
-          </button>
-        </div>
+        {wide ? (
+          <div data-done-row className="flex justify-end gap-2">
+            {cancelButton('w-56')}
+            {undoButton}
+            {doneButton('w-56')}
+          </div>
+        ) : (
+          // One line: Undo and Cancel at their own width, done taking the rest. Only if the labels cannot fit
+          // does the Cancel and done pair wrap under Undo.
+          <div data-done-row className="flex flex-wrap gap-2">
+            {undoButton}
+            <div className="flex min-w-0 flex-[1_1_auto] gap-2">
+              {cancelButton('')}
+              {doneButton('flex-1')}
+            </div>
+          </div>
+        )}
       </div>
     </Frame>
   );

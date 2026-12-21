@@ -15,7 +15,8 @@ export const INPUT = 'min-h-11 w-full px-3 bg-surface border-2 border-line text-
 /** Title, From page, To page, Pages, Remove; from 1024 px the Guess tag has a column before Pages. The column heads
  *  use the same grid. */
 export const ROW_COLUMNS_NARROW = 'grid grid-cols-[minmax(0,1fr)_3.5rem_2rem_2.75rem_2.75rem] items-center gap-2';
-export const ROW_COLUMNS_WIDE = 'grid grid-cols-[minmax(0,1fr)_5rem_4rem_4rem_5rem_2.75rem] items-center gap-2';
+/** At 1024 px the narrower fixed columns leave the title room for about 24 characters; from 1280 px they widen. */
+export const ROW_COLUMNS_WIDE = 'grid grid-cols-[minmax(0,1fr)_4rem_3.5rem_3.5rem_4.5rem_2.75rem] xl:grid-cols-[minmax(0,1fr)_5rem_4rem_4rem_5rem_2.75rem] items-center gap-2';
 /** Three of these and two gaps fit a 390 px phone. */
 const ROW_THUMB_WIDTH = 104;
 
@@ -124,7 +125,7 @@ export const SongRow = memo(function SongRow({
         <div className="mt-2 space-y-2">
           <div className="flex gap-2">
             {contextPages(mark.page, numPages).map((p) => (
-              <div key={p} className="space-y-1">
+              <div key={p} className="space-y-1" style={{ width: ROW_THUMB_WIDTH }}>
                 <PageThumb
                   doc={doc} page={p} base={base} width={ROW_THUMB_WIDTH} rootRef={scrollRef}
                   starts={p === mark.page || startPages?.has(p) === true} drawThumb={drawThumb}

@@ -78,7 +78,7 @@ export function StartHereButton({ page, busy, onPress }: { page: number; busy: b
   return (
     <button
       type="button" disabled={busy} aria-label={fill(text.startHereName, { page })} onClick={() => onPress(page)}
-      className="min-h-11 w-full border-2 border-line bg-accent-tint px-1 text-sm text-ink-strong disabled:opacity-50"
+      className="min-h-11 w-full whitespace-normal border-2 border-line bg-accent-tint px-1 text-sm text-ink-strong disabled:opacity-50"
     >
       {text.startHere}
     </button>
@@ -115,12 +115,13 @@ export function PageStrip({ doc, base, numPages, songs, drawThumb, busy, onStart
     if (on) on.push(song); else startsOn.set(song.first, [song]);
   }
   return (
-    <div ref={stripRef} data-page-strip className="min-h-0 w-[44%] shrink-0 overflow-y-auto border-l-2 border-line">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2 p-2">
+    <div ref={stripRef} data-page-strip className="min-h-0 w-[42%] shrink-0 overflow-y-auto border-l-2 border-line xl:w-[44%]">
+      {/* Columns as wide as a picture, so a caption or a button under it is no wider and the columns stay equal. */}
+      <div className="grid grid-cols-[repeat(auto-fill,120px)] justify-between gap-2 p-2">
         {Array.from({ length: numPages }, (_, i) => i + 1).map((page) => {
           const here = startsOn.get(page) ?? [];
           return (
-            <div key={page} data-strip-page={page} className="min-w-0 space-y-1">
+            <div key={page} data-strip-page={page} className="min-w-0 space-y-1" style={{ width: STRIP_THUMB_WIDTH }}>
               <PageThumb
                 doc={doc} page={page} base={base} width={STRIP_THUMB_WIDTH} rootRef={stripRef} starts={here.length > 0}
                 drawThumb={drawThumb}
