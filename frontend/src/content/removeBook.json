@@ -1,0 +1,24 @@
+{
+  "menuRow": "Remove this PDF and its songs",
+  "thisPdf": "this PDF",
+  "confirm": {
+    "one": "Remove {pdf} and its 1 song? The PDF moves to Drive Trash.",
+    "many": "Remove {pdf} and its {count} songs? The PDF moves to Drive Trash."
+  },
+  "confirmLines": {
+    "one": "1 setlist line that opens its songs will show as missing.",
+    "many": "{n} setlist lines that open its songs will show as missing."
+  },
+  "removed": {
+    "one": "Removed {pdf} and its 1 song.",
+    "many": "Removed {pdf} and its {count} songs."
+  },
+  "removeFailed": "Couldn't remove the PDF: {reason}",
+  "driveNotConnected": "Drive is not connected.",
+  "olderHeld": {
+    "one": "You have an older {pdf} with 1 song. Remove it to import this one.",
+    "many": "You have an older {pdf} with {count} songs. Remove it to import this one."
+  },
+  "removeOlder": "Remove the older one",
+  "removingOlder": "Removing…"
+}
