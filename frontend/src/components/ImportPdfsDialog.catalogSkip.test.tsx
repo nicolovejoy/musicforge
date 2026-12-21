@@ -40,6 +40,7 @@ const thumb = vi.hoisted(() => ({ doc: null as unknown }));
 vi.mock('@/services/pdfPageThumb', () => ({ loadThumbDoc: vi.fn(async () => thumb.doc), drawPageThumb: vi.fn() }));
 
 import { ImportPdfsDialog } from './ImportPdfsDialog';
+import { editorSongRows } from '@/test/contentsEditorRows';
 
 const PLAIN = 'Gig Tunes.pdf';
 const NOTE = 'Left out: the catalog already has this song.';
@@ -87,9 +88,9 @@ const editor = () => screen.getByRole('dialog', { name: /^Songs in / });
 async function openEditor() {
   await waitFor(() => expect(within(row()).queryByRole('button', { name: 'Mark the songs in this PDF' })).not.toBeNull());
   fireEvent.click(within(row()).getByRole('button', { name: 'Mark the songs in this PDF' }));
-  await waitFor(() => expect(document.querySelector('[data-page]')).not.toBeNull());
+  await waitFor(() => expect(document.querySelector('[data-song-key], input[type="search"]')).not.toBeNull());
 }
-const closedSongs = () => within(editor()).queryAllByRole('button', { name: /pp?\. \d/ }).map((b) => b.textContent);
+const closedSongs = () => editorSongRows(editor());
 
 beforeEach(() => {
   reading.results = new Map<string, unknown>([[PLAIN, NO_OUTLINE]]);

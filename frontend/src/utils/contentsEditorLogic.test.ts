@@ -4,22 +4,36 @@ import {
   type LeftOut,
   anchoredScrollTop,
   firstRowInView,
+  contextPages,
+  thumbHeight,
+  windowRows,
+  stripPage,
+  stripScrollTop,
+  type RowPiece,
   canFinishEditor,
   canSaveEditor,
+  canUndo,
   contentsEditorReducer,
   draftPage,
   editorNotes,
   editorSongs,
   fill,
+  filterSongs,
+  firstSongNeedingFix,
+  fixCount,
   guessCount,
+  historyReducer,
   initialEditor,
+  initialHistory,
   isEditorDirty,
+  movedSongTitle,
   offersEditSongs,
   pageDraftAction,
   removedSeedCount,
-  thumbBox,
   type ContentsEditorAction,
   type ContentsEditorState,
+  type EditorHistory,
+  type HistoryAction,
 } from './contentsEditorLogic';
 
 const run = (state: ContentsEditorState, ...actions: ContentsEditorAction[]): ContentsEditorState =>
@@ -166,11 +180,79 @@ describe('fill', () => {
   });
 });
 
-describe('thumbBox', () => {
-  it('sizes a thumbnail to the list, never wider than 360', () => {
-    expect(thumbBox(390, 612, 792)).toEqual({ width: 358, height: 463 });
-    expect(thumbBox(1024, 612, 792)).toEqual({ width: 360, height: 466 });
-    expect(thumbBox(100, 612, 792).width).toBe(120);
+describe('page pictures', () => {
+  it('thumbHeight keeps the page\'s proportions', () => {
+    expect(thumbHeight(120, 612, 792)).toBe(155);
+    expect(thumbHeight(104, 792, 612)).toBe(80);
+  });
+  it('contextPages is the page before the start, the start and the page after, those in the PDF', () => {
+    expect(contextPages(6, 12)).toEqual([5, 6, 7]);
+    expect(contextPages(1, 12)).toEqual([1, 2]);
+    expect(contextPages(12, 12)).toEqual([11, 12]);
+    expect(contextPages(1, 1)).toEqual([1]);
+  });
+});
+
+describe('the page strip follows the song', () => {
+  const songs = initialEditor(12, [
+    { entryId: 'e1', title: 'A', first: 3, last: 6 },
+    { entryId: 'e2', title: 'B', first: 7, last: 12 },
+  ]);
+  it('stripPage is the song\'s start, or a page typed in its own box', () => {
+    expect(stripPage(songs, 'm2')).toBe(7);
+    expect(stripPage(songs, 'm2', { key: 'm2', text: '10' })).toBe(10);
+    expect(stripPage(songs, 'm2', { key: 'm2', text: '13' })).toBe(7);
+    expect(stripPage(songs, 'm2', { key: 'm1', text: '10' })).toBe(7);
+    expect(stripPage(songs, 'nope')).toBeNull();
+  });
+  it('stripScrollTop leaves a page in view alone', () => {
+    expect(stripScrollTop(1000, 600, 1100, 200)).toBe(1000);
+    expect(stripScrollTop(1000, 600, 1000, 600)).toBe(1000);
+  });
+  it('stripScrollTop puts a page above at the top, and a page below at the bottom', () => {
+    expect(stripScrollTop(1000, 600, 400, 200)).toBe(400);
+    expect(stripScrollTop(1000, 600, 950, 200)).toBe(950);
+    expect(stripScrollTop(1000, 600, 9000, 200)).toBe(8600);
+    expect(stripScrollTop(0, 600, 500, 200)).toBe(100);
+  });
+  it('stripScrollTop puts a page taller than the strip at the top', () => {
+    expect(stripScrollTop(0, 300, 900, 400)).toBe(900);
+  });
+});
+
+describe('windowRows', () => {
+  const rows = (pieces: RowPiece[]) => pieces.filter((p) => p.kind === 'row').map((p) => (p.kind === 'row' ? p.index : -1));
+  const total = (pieces: RowPiece[], heights: number[]) => pieces.reduce((sum, p) => sum + (p.kind === 'gap' ? p.height : heights[p.index]), 0);
+
+  it('before the table is measured, mounts the first rows and one gap for the rest', () => {
+    const heights = Array.from({ length: 246 }, () => 60);
+    const pieces = windowRows(heights, { top: 0, height: 0 }, 300, 40);
+    expect(rows(pieces)).toEqual(Array.from({ length: 40 }, (_, i) => i));
+    expect(pieces[40]).toEqual({ kind: 'gap', from: 40, height: 206 * 60 });
+    expect(total(pieces, heights)).toBe(246 * 60);
+  });
+  it('mounts the rows on screen and within the overscan, with a gap above and below', () => {
+    const heights = Array.from({ length: 246 }, () => 60);
+    const pieces = windowRows(heights, { top: 6000, height: 600 }, 120, 40);
+    // Rows whose bottom is past 5880 and whose top is before 6720: 98 to 111.
+    expect(rows(pieces)).toEqual(Array.from({ length: 14 }, (_, i) => 98 + i));
+    expect(pieces[0]).toEqual({ kind: 'gap', from: 0, height: 98 * 60 });
+    expect(total(pieces, heights)).toBe(246 * 60);
+  });
+  it('uses each row\'s own height', () => {
+    const heights = [60, 300, 60, 60, 60];
+    expect(rows(windowRows(heights, { top: 370, height: 50 }, 0, 40))).toEqual([2]);
+  });
+  it('also mounts a pinned row far from the screen, between two gaps', () => {
+    const heights = Array.from({ length: 246 }, () => 60);
+    const pieces = windowRows(heights, { top: 0, height: 600 }, 0, 40, [200, 999, -1]);
+    expect(rows(pieces)).toEqual([...Array.from({ length: 10 }, (_, i) => i), 200]);
+    expect(pieces.slice(-3)).toEqual([
+      { kind: 'gap', from: 10, height: 190 * 60 }, { kind: 'row', index: 200 }, { kind: 'gap', from: 201, height: 45 * 60 },
+    ]);
+  });
+  it('has nothing for no rows', () => {
+    expect(windowRows([], { top: 0, height: 600 }, 100, 40)).toEqual([]);
   });
 });
 
@@ -449,5 +531,203 @@ describe('songs left out (LeftOut)', () => {
     const untitled = run(three, { type: 'TAP_PAGE', page: 11 });
     expect(canFinishEditor(untitled, null, out)).toBe(false);
     expect(canFinishEditor(three, { key: 'm2', text: '6' }, out)).toBe(true);
+  });
+});
+
+describe('ADD_SONG', () => {
+  it('adds a titled song on a page in one dispatch', () => {
+    const s = run(twoSongs, { type: 'ADD_SONG', title: 'Avalon', page: 4 });
+    expect(editorSongs(s).map((x) => [x.title, x.first, x.last])).toEqual([
+      ['All of Me', 2, 3], ['Avalon', 4, 6], ['Wave', 7, 12],
+    ]);
+    expect(s.marks[1].key).toBe('m3');
+  });
+  it('on a page where a song starts, it adds a further start there, as ADD_ON_PAGE does', () => {
+    const added = run(twoSongs, { type: 'ADD_SONG', title: 'Avalon', page: 2 });
+    const viaAddOnPage = run(twoSongs, { type: 'ADD_ON_PAGE', page: 2 }, { type: 'SET_TITLE', key: 'm3', title: 'Avalon' });
+    expect(editorSongs(added)).toEqual(editorSongs(viaAddOnPage));
+    expect(added.marks.filter((m) => m.page === 2)).toHaveLength(2);
+  });
+  it('on a page outside the PDF, it changes nothing, as ADD_ON_PAGE does', () => {
+    expect(run(twoSongs, { type: 'ADD_SONG', title: 'X', page: 0 })).toBe(twoSongs);
+    expect(run(twoSongs, { type: 'ADD_SONG', title: 'X', page: 13 })).toBe(twoSongs);
+    expect(run(twoSongs, { type: 'ADD_SONG', title: 'X', page: 2.5 })).toBe(twoSongs);
+  });
+});
+
+describe('undo history', () => {
+  const start = initialHistory(12, [
+    { entryId: 'e1', title: 'A', first: 2, last: 5 },
+    { entryId: 'e2', title: 'B', first: 6, last: 12 },
+  ]);
+  const step = (h: EditorHistory, ...actions: HistoryAction[]): EditorHistory => actions.reduce(historyReducer, h);
+  const titles = (h: EditorHistory) => editorSongs(h.present).map((s) => [s.title, s.first, s.last]);
+
+  it('starts with nothing to undo, and the present is the opening state', () => {
+    expect(canUndo(start)).toBe(false);
+    expect(start.present).toEqual(initialEditor(12, [
+      { entryId: 'e1', title: 'A', first: 2, last: 5 },
+      { entryId: 'e2', title: 'B', first: 6, last: 12 },
+    ]));
+  });
+  it('a remove, a page move, an added song and Clear the guesses are one step each', () => {
+    let h = step(start, { type: 'REMOVE', key: 'm1' });
+    expect(canUndo(h)).toBe(true);
+    h = step(h, { type: 'SET_PAGE', key: 'm2', page: 8 });
+    h = step(h, { type: 'ADD_SONG', title: 'C', page: 3 });
+    expect(h.past).toHaveLength(3);
+    h = step(h, { type: 'UNDO' });
+    expect(titles(h)).toEqual([['B', 8, 12]]);
+    h = step(h, { type: 'UNDO' });
+    expect(titles(h)).toEqual([['B', 6, 12]]);
+    h = step(h, { type: 'UNDO' });
+    expect(titles(h)).toEqual([['A', 2, 5], ['B', 6, 12]]);
+    expect(canUndo(h)).toBe(false);
+  });
+  it('never goes past the opening state, and Undo with nothing to undo changes nothing', () => {
+    expect(step(start, { type: 'UNDO' })).toBe(start);
+    const once = step(start, { type: 'REMOVE', key: 'm1' }, { type: 'UNDO' }, { type: 'UNDO' });
+    expect(once.present.marks).toEqual(start.present.marks);
+    expect(canUndo(once)).toBe(false);
+  });
+  it('a run of title edits on one song is one step; another action or another song ends the run', () => {
+    let h = step(start,
+      { type: 'SET_TITLE', key: 'm1', title: 'Al' },
+      { type: 'SET_TITLE', key: 'm1', title: 'All' },
+      { type: 'SET_TITLE', key: 'm1', title: 'All of Me' });
+    expect(h.past).toHaveLength(1);
+    h = step(h, { type: 'SET_TITLE', key: 'm2', title: 'Bl' }, { type: 'SET_TITLE', key: 'm2', title: 'Blue' });
+    expect(h.past).toHaveLength(2);
+    h = step(h, { type: 'SET_PAGE', key: 'm2', page: 7 }, { type: 'SET_TITLE', key: 'm2', title: 'Blue Bossa' });
+    expect(h.past).toHaveLength(4);
+    h = step(h, { type: 'UNDO' });
+    expect(titles(h)).toEqual([['All of Me', 2, 6], ['Blue', 7, 12]]); // A's range follows the move
+    h = step(h, { type: 'UNDO' }, { type: 'UNDO' });
+    expect(titles(h)).toEqual([['All of Me', 2, 5], ['B', 6, 12]]);
+    h = step(h, { type: 'UNDO' });
+    expect(titles(h)).toEqual([['A', 2, 5], ['B', 6, 12]]);
+  });
+  it('an open, a close or a no-op adds no step, and ends a title run', () => {
+    let h = step(start, { type: 'SET_TITLE', key: 'm1', title: 'Al' }, { type: 'SET_TITLE', key: 'm1', title: 'Al' });
+    expect(h.past).toHaveLength(1);
+    h = step(h, { type: 'OPEN', key: 'm2' }, { type: 'CLOSE' }, { type: 'REMOVE', key: 'nope' }, { type: 'SET_PAGE', key: 'm2', page: 6 });
+    expect(h.past).toHaveLength(1);
+    expect(h.titleRun).toBeNull();
+    h = step(h, { type: 'SET_TITLE', key: 'm1', title: 'All' });
+    expect(h.past).toHaveLength(2);
+    expect(h.present.openKey).toBeNull();
+    h = step(start, { type: 'OPEN', key: 'm1' });
+    expect(canUndo(h)).toBe(false);
+    expect(h.present.openKey).toBe('m1');
+  });
+  it('after an undo the open song is one that still exists', () => {
+    let h = step(start, { type: 'ADD_SONG', title: 'C', page: 3 });
+    expect(h.present.openKey).toBe('m3');
+    h = step(h, { type: 'UNDO' });
+    expect(h.present.openKey).toBeNull();
+  });
+  it('an edit after an Undo is a new step, even a title edit on the song of the undone run', () => {
+    let h = step(start, { type: 'SET_TITLE', key: 'm1', title: 'Al' }, { type: 'SET_TITLE', key: 'm1', title: 'All' });
+    h = step(h, { type: 'UNDO' });
+    expect(canUndo(h)).toBe(false);
+    h = step(h, { type: 'SET_TITLE', key: 'm1', title: 'Ax' });
+    expect(h.past).toHaveLength(1);
+    h = step(h, { type: 'UNDO' });
+    expect(titles(h)).toEqual([['A', 2, 5], ['B', 6, 12]]);
+  });
+  it('Clear the guesses is one step and undoing it brings the guesses back', () => {
+    let h = initialHistory(9);
+    h = step(h, { type: 'FILL_GUESSES', guesses: [{ page: 1, title: 'Wave' }, { page: 5, title: 'Lush Life' }] });
+    expect(canUndo(h)).toBe(false); // the guesses are part of the opening state
+    h = step(h, { type: 'CLEAR_GUESSES' });
+    expect(h.present.marks).toHaveLength(0);
+    h = step(h, { type: 'UNDO' });
+    expect(h.present.marks.map((m) => m.title)).toEqual(['Wave', 'Lush Life']);
+    expect(canUndo(h)).toBe(false);
+  });
+  it('guesses that arrive after an edit keep their keys in every earlier state, so a key names the same song after Undo', () => {
+    let h = step(initialHistory(9), { type: 'ADD_SONG', title: 'Mine', page: 3 }, { type: 'SET_TITLE', key: 'm1', title: 'Mine!' });
+    h = step(h, { type: 'FILL_GUESSES', guesses: [{ page: 1, title: 'Wave' }, { page: 3, title: 'Taken' }, { page: 6, title: 'Lush Life' }] });
+    const keyed = (state: ContentsEditorState) => state.marks.map((m) => [m.key, m.title]);
+    expect(keyed(h.present)).toEqual([['m2', 'Wave'], ['m1', 'Mine!'], ['m3', 'Lush Life']]);
+    h = step(h, { type: 'UNDO' });
+    expect(keyed(h.present)).toEqual([['m2', 'Wave'], ['m1', 'Mine'], ['m3', 'Lush Life']]);
+    expect(h.present.guessesFilled).toBe(2);
+    h = step(h, { type: 'ADD_SONG', title: 'Next', page: 8 });
+    expect(h.present.marks.map((m) => m.key)).toEqual(['m2', 'm1', 'm3', 'm4']);
+  });
+  it('guesses that arrive after an edit stay in every earlier state', () => {
+    let h = step(initialHistory(9), { type: 'ADD_SONG', title: 'Mine', page: 3 });
+    h = step(h, { type: 'FILL_GUESSES', guesses: [{ page: 1, title: 'Wave' }] });
+    expect(h.past).toHaveLength(1);
+    h = step(h, { type: 'UNDO' });
+    expect(h.present.marks.map((m) => m.title)).toEqual(['Wave']);
+  });
+});
+
+describe('filterSongs', () => {
+  const songs = editorSongs(twoSongs);
+  it('matches a trimmed query anywhere in the title, ignoring case', () => {
+    expect(filterSongs(songs, '  ALL ').map((s) => s.title)).toEqual(['All of Me']);
+    expect(filterSongs(songs, 'av').map((s) => s.title)).toEqual(['Wave']);
+    expect(filterSongs(songs, 'zzz')).toEqual([]);
+  });
+  it('an empty or blank query returns every song in order', () => {
+    expect(filterSongs(songs, '')).toEqual(songs);
+    expect(filterSongs(songs, '   ')).toEqual(songs);
+  });
+});
+
+describe('fixCount and firstSongNeedingFix', () => {
+  const base = run(twoSongs, { type: 'ADD_ON_PAGE', page: 4 }, { type: 'ADD_ON_PAGE', page: 9 });
+  it('counts kept songs with a note and names the first in table order', () => {
+    expect(fixCount(base)).toBe(2);
+    expect(firstSongNeedingFix(base)).toBe('m3');
+  });
+  it('a song with a blanked title counts, and is the first to fix when it comes first', () => {
+    const blank = run(twoSongs, { type: 'SET_TITLE', key: 'm1', title: '' });
+    expect(fixCount(blank)).toBe(1);
+    expect(firstSongNeedingFix(blank)).toBe('m1');
+  });
+  it('left-out songs never count', () => {
+    const out: LeftOut = (song) => song.key === 'm3';
+    expect(fixCount(base, out)).toBe(1);
+    expect(firstSongNeedingFix(base, out)).toBe('m4');
+    expect(firstSongNeedingFix(run(base, { type: 'REMOVE', key: 'm4' }), out)).toBeNull();
+  });
+  it('agrees with canSaveEditor: nothing to fix and something to save go together', () => {
+    expect(canSaveEditor(twoSongs)).toBe(true);
+    expect(fixCount(twoSongs)).toBe(0);
+    expect(firstSongNeedingFix(twoSongs)).toBeNull();
+    expect(canSaveEditor(base)).toBe(false);
+    expect(fixCount(base)).toBeGreaterThan(0);
+  });
+  it('cannot agree when there is nothing to keep: no songs, or every song left out', () => {
+    const none = initialEditor(12);
+    expect(fixCount(none)).toBe(0);
+    expect(canSaveEditor(none)).toBe(false);
+    const all: LeftOut = () => true;
+    expect(fixCount(twoSongs, all)).toBe(0);
+    expect(canSaveEditor(twoSongs, all)).toBe(false);
+  });
+});
+
+describe('movedSongTitle', () => {
+  it('names the song whose place in the table changed', () => {
+    const before = twoSongs; // m1 on 2, m2 on 7
+    const after = run(before, { type: 'SET_PAGE', key: 'm1', page: 9 });
+    expect(movedSongTitle(before, after, 'm1')).toBe('All of Me');
+    expect(movedSongTitle(before, after, 'm2')).toBe('Wave'); // passed over, so its place changed too
+  });
+  it('is null when the page changed but the place did not, or nothing changed', () => {
+    const after = run(twoSongs, { type: 'SET_PAGE', key: 'm1', page: 4 });
+    expect(movedSongTitle(twoSongs, after, 'm1')).toBeNull();
+    expect(movedSongTitle(twoSongs, twoSongs, 'm2')).toBeNull();
+  });
+  it('is null for a song missing from either state', () => {
+    const removed = run(twoSongs, { type: 'REMOVE', key: 'm1' });
+    expect(movedSongTitle(twoSongs, removed, 'm1')).toBeNull();
+    expect(movedSongTitle(removed, twoSongs, 'm1')).toBeNull();
+    expect(movedSongTitle(twoSongs, twoSongs, 'nope')).toBeNull();
   });
 });

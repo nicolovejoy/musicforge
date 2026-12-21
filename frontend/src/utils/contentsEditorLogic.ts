@@ -26,6 +26,7 @@ export interface ContentsEditorState {
 export type ContentsEditorAction =
   | { type: 'TAP_PAGE'; page: number } // no mark on the page: add one and open it; else open the page's first mark
   | { type: 'ADD_ON_PAGE'; page: number } // a further start on a page that has one
+  | { type: 'ADD_SONG'; title: string; page: number } // a titled start on a page, in one dispatch; as ADD_ON_PAGE on a taken page
   | { type: 'SET_TITLE'; key: string; title: string }
   | { type: 'SET_PAGE'; key: string; page: number } // move a start; keeps the mark's entryId
   | { type: 'REMOVE'; key: string }
@@ -62,8 +63,8 @@ function insertMark(marks: readonly SongMark[], mark: SongMark): SongMark[] {
   return [...marks.slice(0, at), mark, ...marks.slice(at)];
 }
 
-function addMark(state: ContentsEditorState, page: number): ContentsEditorState {
-  const mark: SongMark = { key: `m${state.nextKey}`, page, title: '' };
+function addMark(state: ContentsEditorState, page: number, title = ''): ContentsEditorState {
+  const mark: SongMark = { key: `m${state.nextKey}`, page, title };
   return { ...state, marks: insertMark(state.marks, mark), openKey: mark.key, nextKey: state.nextKey + 1 };
 }
 
@@ -77,6 +78,8 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
     }
     case 'ADD_ON_PAGE':
       return pageInPdf(action.page, state.numPages) ? addMark(state, action.page) : state;
+    case 'ADD_SONG':
+      return pageInPdf(action.page, state.numPages) ? addMark(state, action.page, action.title) : state;
     case 'SET_TITLE': {
       const mark = state.marks.find((m) => m.key === action.key);
       if (!mark || mark.title === action.title) return state;
@@ -122,6 +125,101 @@ export function contentsEditorReducer(state: ContentsEditorState, action: Conten
       return { ...state, marks, openKey: marks.some((m) => m.key === state.openKey) ? state.openKey : null };
     }
   }
+}
+
+/** The editor's state with the steps that led to it, for Undo. */
+export interface EditorHistory {
+  /** Every earlier state worth going back to, oldest first; the first is the opening state. */
+  past: readonly ContentsEditorState[];
+  present: ContentsEditorState;
+  /** The song whose title the last step edited, while a run of title edits goes on; null once anything else is done. */
+  titleRun: string | null;
+}
+
+export type HistoryAction = ContentsEditorAction | { type: 'UNDO' };
+
+export function initialHistory(numPages: number, seeds: readonly EditorSeed[] = []): EditorHistory {
+  return { past: [], present: initialEditor(numPages, seeds), titleRun: null };
+}
+
+export function canUndo(history: EditorHistory): boolean {
+  return history.past.length > 0;
+}
+
+function sameMarks(a: ContentsEditorState, b: ContentsEditorState): boolean {
+  return a.marks.length === b.marks.length && a.marks.every((m, i) => m === b.marks[i]);
+}
+
+/**
+ * The reducer with Undo. A step is a change to the songs; each UNDO goes back one, as far as the opening state. A run
+ * of title edits on one song is one step. Opening or closing a song, or an action that changes nothing, adds no step.
+ * The guesses are part of the opening state: they fill in every earlier state too, so no Undo takes them away.
+ */
+export function historyReducer(history: EditorHistory, action: HistoryAction): EditorHistory {
+  if (action.type === 'UNDO') {
+    const back = history.past[history.past.length - 1];
+    if (!back) return history;
+    const openKey = back.marks.some((m) => m.key === history.present.openKey) ? history.present.openKey : null;
+    return { past: history.past.slice(0, -1), present: { ...back, openKey }, titleRun: null };
+  }
+  const present = contentsEditorReducer(history.present, action);
+  if (action.type === 'FILL_GUESSES') {
+    if (present === history.present) return history;
+    // The same marks, under the same keys, go into every earlier state: a row or an open song named by its key is
+    // the same song after an Undo.
+    const had = new Set(history.present.marks);
+    const added = present.marks.filter((m) => !had.has(m));
+    return { past: history.past.map((state) => withGuesses(state, added, present)), present, titleRun: history.titleRun };
+  }
+  const titleRun = action.type === 'SET_TITLE' ? action.key : null;
+  if (sameMarks(present, history.present)) {
+    // Nothing changed in the songs. A title edit that changed nothing keeps its run; any other action ends it.
+    if (present === history.present && action.type === 'SET_TITLE') return history;
+    return { ...history, present, titleRun };
+  }
+  if (action.type === 'SET_TITLE' && history.titleRun === action.key) return { ...history, present, titleRun };
+  return { past: [...history.past, history.present], present, titleRun };
+}
+
+/** An earlier state with the guessed marks `filled` gained, by FILL_GUESSES's rules: never onto a PDF with songs or
+ *  twice, and never onto a page that has a mark. */
+function withGuesses(state: ContentsEditorState, added: readonly SongMark[], filled: ContentsEditorState): ContentsEditorState {
+  if (state.seeds.length > 0 || state.guessesFilled !== undefined) return state;
+  let marks = state.marks;
+  let count = 0;
+  for (const mark of added) {
+    if (marks.some((m) => m.page === mark.page)) continue;
+    marks = insertMark(marks, mark);
+    count += 1;
+  }
+  if (count === 0) return state;
+  return { ...state, marks, nextKey: Math.max(state.nextKey, filled.nextKey), guessesFilled: count, guessesFrom: filled.guessesFrom };
+}
+
+/** The songs whose title holds the query, ignoring case and the query's outer spaces; every song for an empty query. */
+export function filterSongs<T extends EditorSong>(songs: readonly T[], query: string): T[] {
+  const wanted = query.trim().toLowerCase();
+  return songs.filter((song) => song.title.toLowerCase().includes(wanted));
+}
+
+/** How many kept songs have something to fix. Zero also when there are no kept songs, which still cannot be saved. */
+export function fixCount(state: ContentsEditorState, leftOut?: LeftOut): number {
+  return editorNotes(state, leftOut).size;
+}
+
+/** The key of the first kept song, in table order, that has something to fix; null when none does. */
+export function firstSongNeedingFix(state: ContentsEditorState, leftOut?: LeftOut): string | null {
+  const notes = editorNotes(state, leftOut);
+  return keptSongs(state, leftOut).find((song) => notes.has(song.key))?.key ?? null;
+}
+
+/** The song's title if its place in the table differs between the two states; null if not, or it is in neither. */
+export function movedSongTitle(before: ContentsEditorState, after: ContentsEditorState, key: string): string | null {
+  const was = editorSongs(before);
+  const now = editorSongs(after);
+  const from = was.findIndex((song) => song.key === key);
+  const to = now.findIndex((song) => song.key === key);
+  return from < 0 || to < 0 || from === to ? null : now[to].title;
 }
 
 /** The mark without its guess flag. */
@@ -274,10 +372,74 @@ export function removedSeedCount(state: ContentsEditorState): number {
   return state.seeds.filter((s) => !marked.has(s.entryId)).length;
 }
 
-/** The page thumbnail's box: the list's width less 32, at least 120 and at most 360, in the page's proportions. */
-export function thumbBox(listWidth: number, pageWidthPt: number, pageHeightPt: number): { width: number; height: number } {
-  const width = Math.max(120, Math.min(listWidth - 32, 360));
-  return { width, height: Math.round((width * pageHeightPt) / pageWidthPt) };
+/** A page picture's height at a width, in the page's proportions. */
+export function thumbHeight(width: number, pageWidthPt: number, pageHeightPt: number): number {
+  return Math.round((width * pageHeightPt) / pageWidthPt);
+}
+
+/** The pages shown under a row: the one before the song's start, the start, and the one after, those in the PDF. */
+export function contextPages(page: number, numPages: number): number[] {
+  return [page - 1, page, page + 1].filter((p) => pageInPdf(p, numPages));
+}
+
+/** The page the strip shows for a song: its start, or the page typed in its box if that is a page of the PDF. Null
+ *  for a song that is gone. */
+export function stripPage(state: ContentsEditorState, key: string, draft: PageDraft | null = null): number | null {
+  const mark = state.marks.find((m) => m.key === key);
+  if (!mark) return null;
+  return (draft?.key === key ? draftPage(draft.text, state.numPages) : null) ?? mark.page;
+}
+
+/**
+ * The strip's scroll position that brings a page into view, moving as little as it can: unchanged when the page is
+ * already wholly in view; else the page's top at the strip's top when it is above, or its bottom at the strip's bottom
+ * when it is below (its top, if it is taller than the strip). All in strip pixels.
+ */
+export function stripScrollTop(scrollTop: number, viewHeight: number, pageTop: number, pageHeight: number): number {
+  const pageBottom = pageTop + pageHeight;
+  if (pageTop >= scrollTop && pageBottom <= scrollTop + viewHeight) return scrollTop;
+  if (pageTop < scrollTop || pageHeight >= viewHeight) return Math.max(0, pageTop);
+  return Math.max(0, pageBottom - viewHeight);
+}
+
+/** A piece of the windowed songs table: a row that is mounted, or the room the rows between take, unmounted. */
+export type RowPiece = { kind: 'row'; index: number } | { kind: 'gap'; from: number; height: number };
+
+/**
+ * Which rows of a long table to mount. `heights` is each row's height (measured, or a guess); `view` is the part of the
+ * table on screen, in table pixels. The rows within `overscan` of it are mounted, and every `pinned` row (the one with
+ * the focus, the one being shown); the rest collapse into gaps of their height, so the scroll length stays right.
+ * Before the table has been measured (`view.height` 0) the first `firstRows` are mounted.
+ */
+export function windowRows(
+  heights: readonly number[],
+  view: { top: number; height: number },
+  overscan: number,
+  firstRows: number,
+  pinned: Iterable<number> = [],
+): RowPiece[] {
+  const shown = heights.map(() => false);
+  if (view.height <= 0) {
+    for (let i = 0; i < Math.min(heights.length, firstRows); i += 1) shown[i] = true;
+  } else {
+    const from = view.top - overscan;
+    const to = view.top + view.height + overscan;
+    let top = 0;
+    for (let i = 0; i < heights.length && top < to; i += 1) {
+      const bottom = top + heights[i];
+      if (bottom > from) shown[i] = true;
+      top = bottom;
+    }
+  }
+  for (const i of pinned) if (i >= 0 && i < heights.length) shown[i] = true;
+  const pieces: RowPiece[] = [];
+  heights.forEach((height, index) => {
+    const last = pieces[pieces.length - 1];
+    if (shown[index]) pieces.push({ kind: 'row', index });
+    else if (last?.kind === 'gap') pieces[pieces.length - 1] = { ...last, height: last.height + height };
+    else pieces.push({ kind: 'gap', from: index, height });
+  });
+  return pieces;
 }
 
 /**

@@ -4,7 +4,7 @@ import { IMPORT_FIXTURES } from '../src/test/importPdfFixtures';
 
 /**
  * Chart import's contents editor, the whole path at phone width, on the in-memory seam of drive-upload.spec.ts:
- * a PDF with no bookmarks is marked into songs at import, then one song is added from the PDF viewer's menu.
+ * a PDF with no bookmarks is marked into songs at import, then one song is added from the PDF viewer's menu. Songs are added with the table's add row.
  */
 
 // Read, not imported: Node's ESM loader wants an import attribute for JSON.
@@ -12,14 +12,17 @@ const readJson = <T>(file: string) => JSON.parse(readFileSync(new URL(`../src/co
 const nav = readJson<{ upload: { label: string } }>('nav.json');
 const details = readJson<{ import: { saving: { done: string }; importCount: string } }>('pdfDetails.json');
 const many = readJson<{
-  versionPages: { many: string };
   markSongs: string;
   songsMarked: { many: string };
   editSongs: string;
+  entryColumns: { first: string; last: string };
   editor: {
     heading: string;
-    startHereName: string;
-    titleName: string;
+    pageWhere: string;
+    newTitle: string;
+    newPage: string;
+    addSong: string;
+    pageEarlier: string;
     use: string;
     save: string;
     saved: string;
@@ -47,15 +50,23 @@ const LUSH_LIFE = {
 const upload = (page: Page) => page.locator('header').getByRole('button', { name: nav.upload.label, exact: true });
 const editorDialog = (page: Page) =>
   page.getByRole('dialog', { name: fill(many.editor.heading, { pdf: PDF_TITLE }), exact: true });
-// An unmarked page has two buttons of this name (the row's button and its thumbnail); both start a song there.
-const startOn = (page: Page, number: number) =>
-  page.getByRole('button', { name: fill(many.editor.startHereName, { page: number }), exact: true }).first();
-const titleOf = (page: Page, number: number) =>
-  page.getByRole('textbox', { name: fill(many.editor.titleName, { page: number }), exact: true });
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title, exact: true });
-/** A closed song's one-line button in the editor: "Wave pp. 2–3". */
-const closedSong = (title: string, first: number, last: number) =>
-  `${title} ${fill(many.versionPages.many, { first, last })}`;
+/** A song's row in the editor's table, by its title. */
+const songRow = (page: Page, title: string) => editorDialog(page).getByRole('listitem', { name: title, exact: true });
+/** The add row: a title, a page, "Add a song". */
+const addSong = async (page: Page, title: string, first: number) => {
+  const dialog = editorDialog(page);
+  await dialog.getByRole('textbox', { name: many.editor.newTitle, exact: true }).fill(title);
+  await dialog.getByRole('textbox', { name: many.editor.newPage, exact: true }).fill(String(first));
+  await dialog.getByRole('button', { name: many.editor.addSong, exact: true }).click();
+};
+/** A marked song is one row: its title, the page it starts on and the page it ends on. */
+const expectSong = async (page: Page, title: string, first: number, last: number) => {
+  const row = songRow(page, title);
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('textbox', { name: fill(many.editor.pageWhere, { title }), exact: true })).toHaveValue(String(first));
+  await expect(row.getByText(`${many.entryColumns.last} ${last}`, { exact: true })).toBeVisible();
+};
 
 test.describe('Chart import contents editor (in-memory seam)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -84,29 +95,36 @@ test.describe('Chart import contents editor (in-memory seam)', () => {
     });
     await page.getByRole('button', { name: many.markSongs, exact: true }).click();
 
-    // 2. The editor opens and fits the phone.
+    // 2. The editor opens, empty, and fits the phone.
     await expect(editorDialog(page)).toBeVisible();
-    await expect(startOn(page, 2)).toBeVisible();
-    const widths = await startOn(page, 2).evaluate((button) => {
-      let list: HTMLElement | null = button.parentElement;
-      while (list && getComputedStyle(list).overflowY !== 'auto') list = list.parentElement;
-      return {
-        page: document.documentElement.scrollWidth,
-        listScroll: list?.scrollWidth ?? -1,
-        listClient: list?.clientWidth ?? -2,
-      };
-    });
-    expect(widths.page).toBeLessThanOrEqual(390);
-    expect(widths.listScroll).toBeLessThanOrEqual(widths.listClient);
-    // Count once a thumbnail is up, so the bound cannot pass on none: only the pages near the viewport hold a canvas.
+    await expect(editorDialog(page).getByRole('textbox', { name: many.editor.newTitle, exact: true })).toBeVisible();
+
+    // 3. Mark two songs with the add row, then use them. The song just added shows its pages (three pictures, so
+    // a canvas is up and the count is bounded: only the pages near a row hold one).
+    await addSong(page, 'Wave', 2);
+    await expectSong(page, 'Wave', 2, 6);
     await expect(editorDialog(page).locator('canvas').first()).toBeVisible();
     expect(await editorDialog(page).locator('canvas').count()).toBeLessThanOrEqual(6);
-
-    // 3. Mark two songs, then use them.
-    await startOn(page, 2).click();
-    await titleOf(page, 2).fill('Wave');
-    await startOn(page, 4).click();
-    await titleOf(page, 4).fill('Corcovado');
+    await addSong(page, 'Corcovado', 4);
+    await expectSong(page, 'Wave', 2, 3);
+    await expectSong(page, 'Corcovado', 4, 6);
+    // With two song rows, the newest one's pages open, nothing is wider than the phone: the page, and the dialog's
+    // scroller (found from the add row, which sits in it on a phone).
+    await expect(songRow(page, 'Corcovado').getByRole('button', { name: many.editor.pageEarlier, exact: true })).toBeVisible();
+    const widths = await editorDialog(page)
+      .getByRole('textbox', { name: many.editor.newTitle, exact: true })
+      .evaluate((field) => {
+        let list: HTMLElement | null = field.parentElement;
+        while (list && getComputedStyle(list).overflowY !== 'auto') list = list.parentElement;
+        return {
+          page: document.documentElement.scrollWidth,
+          listScroll: list?.scrollWidth ?? -1,
+          listClient: list?.clientWidth ?? -2,
+        };
+      });
+    expect(widths.listClient).toBeGreaterThan(0);
+    expect(widths.page).toBeLessThanOrEqual(390);
+    expect(widths.listScroll).toBeLessThanOrEqual(widths.listClient);
     await page.getByRole('button', { name: many.editor.use, exact: true }).click();
 
     // 4. The import list counts the songs; Import, Done; Browse lists the songs, not the PDF.
@@ -124,12 +142,11 @@ test.describe('Chart import contents editor (in-memory seam)', () => {
     await page.getByRole('button', { name: 'More options' }).dispatchEvent('click');
     await page.getByRole('button', { name: many.editSongs, exact: true }).dispatchEvent('click');
     await expect(editorDialog(page)).toBeVisible();
-    // A marked song that is not open is one row: its title and its pages. Corcovado runs to the PDF's last page, 6.
-    await expect(editorDialog(page).getByRole('button', { name: closedSong('Wave', 2, 3), exact: true })).toBeVisible();
-    await expect(editorDialog(page).getByRole('button', { name: closedSong('Corcovado', 4, 6), exact: true })).toBeVisible();
-    await expect(editorDialog(page).getByRole('button', { name: /pp\. \d/ })).toHaveCount(2);
-    await startOn(page, 6).click();
-    await titleOf(page, 6).fill('Desafinado');
+    // A marked song is one row: its title and its pages. Corcovado runs to the PDF's last page, 6.
+    await expectSong(page, 'Wave', 2, 3);
+    await expectSong(page, 'Corcovado', 4, 6);
+    await expect(editorDialog(page).locator('[data-song-key]')).toHaveCount(2);
+    await addSong(page, 'Desafinado', 6);
     await page.getByRole('button', { name: many.editor.save, exact: true }).click();
 
     // 6. The viewer closes with the notice, and Browse holds three songs.

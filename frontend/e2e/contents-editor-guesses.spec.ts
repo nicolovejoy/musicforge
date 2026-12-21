@@ -13,12 +13,15 @@ const readJson = <T>(file: string) => JSON.parse(readFileSync(new URL(`../src/co
 const nav = readJson<{ upload: { label: string } }>('nav.json');
 const details = readJson<{ import: { saving: { done: string }; importCount: string } }>('pdfDetails.json');
 const many = readJson<{
-  versionPages: { many: string };
   markSongs: string;
   songsMarked: { many: string };
+  entryColumns: { last: string };
   editor: {
-    hint: string;
+    hintTable: string;
     titleName: string;
+    pageWhere: string;
+    showPages: string;
+    guessTag: string;
     use: string;
     guess: {
       label: string;
@@ -48,16 +51,24 @@ const LUSH_LIFE = {
 };
 
 const upload = (page: Page) => page.locator('header').getByRole('button', { name: nav.upload.label, exact: true });
-// By its hint, not its heading: the heading carries the row's title, which for a text PDF is page 1's guessed title.
-const editor = (page: Page) => page.getByRole('dialog').filter({ hasText: many.editor.hint });
+// By its hint, not its heading: the heading carries the PDF's title, which for a text PDF is not a known name.
+const editor = (page: Page) => page.getByRole('dialog').filter({ hasText: many.editor.hintTable });
 const titleOf = (page: Page, number: number) =>
   page.getByRole('textbox', { name: fill(many.editor.titleName, { page: number }), exact: true });
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title, exact: true });
-/** A closed song's one-line button in the editor: "Wave pp. 3–4". */
-const closedSong = (page: Page, title: string, first: number, last: number) =>
-  editor(page).getByRole('button', { name: `${title} ${fill(many.versionPages.many, { first, last })}`, exact: true });
+/** A song's row in the editor's table, by its title. */
+const songRow = (page: Page, title: string) => editor(page).getByRole('listitem', { name: title, exact: true });
+/** A song is one row: its title, the page it starts on and the page it ends on. */
+const expectSong = async (page: Page, title: string, first: number, last: number) => {
+  const row = songRow(page, title);
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('textbox', { name: fill(many.editor.pageWhere, { title }), exact: true })).toHaveValue(String(first));
+  await expect(row.getByText(`${many.entryColumns.last} ${last}`, { exact: true })).toBeVisible();
+};
 const guessesLine = (page: Page, count: number) =>
   editor(page).getByText(fill(many.editor.guess.found.many, { count }), { exact: true });
+/** The short tag on a guessed row. The full sentence shows only with the row's pages open. */
+const guessTags = (page: Page) => editor(page).getByText(many.editor.guessTag, { exact: true });
 const guessLabels = (page: Page) => editor(page).getByText(many.editor.guess.label, { exact: true });
 const contentsLine = (page: Page, count: number) =>
   editor(page).getByText(fill(many.editor.guess.fromContents.many, { count }), { exact: true });
@@ -92,11 +103,14 @@ test.describe('Chart import contents editor, pre-filled from the page text (in-m
 
     // 2. The editor opens with the three songs read from the pages, each said to be a guess.
     await expect(editor(page)).toBeVisible();
-    await expect(closedSong(page, 'Autumn Leaves', 1, 2)).toBeVisible();
-    await expect(closedSong(page, 'Wave', 3, 4)).toBeVisible();
-    await expect(closedSong(page, 'Desafinado', 5, 6)).toBeVisible();
+    await expectSong(page, 'Autumn Leaves', 1, 2);
+    await expectSong(page, 'Wave', 3, 4);
+    await expectSong(page, 'Desafinado', 5, 6);
     await expect(guessesLine(page, 3)).toBeVisible();
-    await expect(guessLabels(page)).toHaveCount(3);
+    await expect(guessTags(page)).toHaveCount(3);
+    // The full sentence is with a row's pages: open one.
+    await songRow(page, 'Wave').getByRole('button', { name: fill(many.editor.showPages, { title: 'Wave' }), exact: true }).click();
+    await expect(guessLabels(page)).toHaveCount(1);
 
     // 3. It fits the phone, and the one button that clears the guesses is a full touch target on screen.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -107,10 +121,9 @@ test.describe('Chart import contents editor, pre-filled from the page text (in-m
     expect(clear!.x + clear!.width).toBeLessThanOrEqual(390);
 
     // 4. Correct one: it stops being a guess.
-    await closedSong(page, 'Desafinado', 5, 6).click();
     await titleOf(page, 5).fill('Desafinado (Off Key)');
     await expect(guessesLine(page, 2)).toBeVisible();
-    await expect(guessLabels(page)).toHaveCount(2);
+    await expect(guessTags(page)).toHaveCount(2);
 
     // 5. Use them; the import list counts the songs; Import, Done.
     await page.getByRole('button', { name: many.editor.use, exact: true }).click();
@@ -142,12 +155,15 @@ test.describe('Chart import contents editor, pre-filled from the page text (in-m
 
     // 2. The editor opens with all six songs from the table, the status line and every row saying so.
     await expect(editor(page)).toBeVisible();
-    for (const { title, page: first } of book.starts) {
-      await expect(closedSong(page, title, first, first + 1)).toBeVisible();
-    }
+    for (const { title, page: first } of book.starts) await expectSong(page, title, first, first + 1);
     await expect(contentsLine(page, book.starts.length)).toBeVisible();
-    await expect(contentsLabels(page)).toHaveCount(book.starts.length);
-    // Not the page-text copy.
+    await expect(guessTags(page)).toHaveCount(book.starts.length);
+    // Each row's pages (one row's at a time) say where its guess came from: the table, not the page text.
+    for (const { title } of book.starts) {
+      await songRow(page, title).getByRole('button', { name: fill(many.editor.showPages, { title }), exact: true }).click();
+      await expect(songRow(page, title).getByText(many.editor.guess.labelFromContents, { exact: true })).toBeVisible();
+      await expect(contentsLabels(page)).toHaveCount(1);
+    }
     await expect(guessLabels(page)).toHaveCount(0);
     await expect(guessesLine(page, book.starts.length)).toHaveCount(0);
 
