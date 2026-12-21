@@ -5,7 +5,7 @@
 // hidden round trip. pdf.js is replaced (it needs a browser), the store is an InMemoryChartStore, and the setlist
 // rewrite is a spy, since the real one is a Firestore transaction.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { InMemoryChartStore } from '@/storage/chartStore';
 import type { SongSummary } from '@/types/catalog';
 import type { Setlist, SetlistItem } from '@/types/setlist';
@@ -60,22 +60,25 @@ async function openOnOneChart() {
   const onClose = vi.fn();
   const onSaved = vi.fn();
   render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={[row]} hostedRows={[]} takenChartIds={new Set([CHART_ID])} onClose={onClose} onSaved={onSaved} />);
-  await waitFor(() => expect(document.querySelector('[data-page]')).not.toBeNull());
+  await waitFor(() => expect(document.querySelector('[data-song-key], input[type="search"]')).not.toBeNull());
   await act(async () => { await Promise.resolve(); });
   return { id: chart.id, onClose, onSaved };
 }
 
-const pageRow = (n: number) => document.querySelector(`[data-page="${n}"]`) as HTMLElement;
-const startOn = (n: number) => fireEvent.click(pageRow(n).querySelector('[data-thumb]') as HTMLButtonElement);
 const titleBox = (n: number) => screen.getByRole('textbox', { name: `Title of the song that starts on page ${n}` }) as HTMLInputElement;
 const editorHeading = () => screen.queryByRole('heading', { name: 'Songs in Gig Book' });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
+/** Adds a song from the editor's add row. */
+function addSong(title: string, page: number) {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title of the new song' }), { target: { value: title } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Page' }), { target: { value: String(page) } });
+  press('Add a song');
+}
+
 function markTwoSongs() {
-  startOn(2);
-  fireEvent.change(titleBox(2), { target: { value: 'Wave' } });
-  startOn(4);
-  fireEvent.change(titleBox(4), { target: { value: 'Corcovado' } });
+  addSong('Wave', 2);
+  addSong('Corcovado', 4);
 }
 
 beforeEach(() => {
@@ -148,7 +151,7 @@ describe('EditSongsDialog with the real contents editor, a one-chart PDF that se
     expect(editorHeading()).toBeTruthy();
     expect(screen.getByText('2 songs')).toBeTruthy();
     expect(titleBox(4).value).toBe('Corcovado');
-    expect(within(pageRow(2)).getByRole('button', { name: /Wave/ })).toBeTruthy();
+    expect(titleBox(2).value).toBe('Wave');
     expect(split).not.toHaveBeenCalled();
 
     fireEvent.change(titleBox(4), { target: { value: 'Desafinado' } });

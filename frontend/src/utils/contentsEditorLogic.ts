@@ -165,7 +165,11 @@ export function historyReducer(history: EditorHistory, action: HistoryAction): E
   const present = contentsEditorReducer(history.present, action);
   if (action.type === 'FILL_GUESSES') {
     if (present === history.present) return history;
-    return { past: history.past.map((state) => contentsEditorReducer(state, action)), present, titleRun: history.titleRun };
+    // The same marks, under the same keys, go into every earlier state: a row or an open song named by its key is
+    // the same song after an Undo.
+    const had = new Set(history.present.marks);
+    const added = present.marks.filter((m) => !had.has(m));
+    return { past: history.past.map((state) => withGuesses(state, added, present)), present, titleRun: history.titleRun };
   }
   const titleRun = action.type === 'SET_TITLE' ? action.key : null;
   if (sameMarks(present, history.present)) {
@@ -177,8 +181,23 @@ export function historyReducer(history: EditorHistory, action: HistoryAction): E
   return { past: [...history.past, history.present], present, titleRun };
 }
 
+/** An earlier state with the guessed marks `filled` gained, by FILL_GUESSES's rules: never onto a PDF with songs or
+ *  twice, and never onto a page that has a mark. */
+function withGuesses(state: ContentsEditorState, added: readonly SongMark[], filled: ContentsEditorState): ContentsEditorState {
+  if (state.seeds.length > 0 || state.guessesFilled !== undefined) return state;
+  let marks = state.marks;
+  let count = 0;
+  for (const mark of added) {
+    if (marks.some((m) => m.page === mark.page)) continue;
+    marks = insertMark(marks, mark);
+    count += 1;
+  }
+  if (count === 0) return state;
+  return { ...state, marks, nextKey: Math.max(state.nextKey, filled.nextKey), guessesFilled: count, guessesFrom: filled.guessesFrom };
+}
+
 /** The songs whose title holds the query, ignoring case and the query's outer spaces; every song for an empty query. */
-export function filterSongs(songs: readonly EditorSong[], query: string): EditorSong[] {
+export function filterSongs<T extends EditorSong>(songs: readonly T[], query: string): T[] {
   const wanted = query.trim().toLowerCase();
   return songs.filter((song) => song.title.toLowerCase().includes(wanted));
 }
@@ -353,10 +372,54 @@ export function removedSeedCount(state: ContentsEditorState): number {
   return state.seeds.filter((s) => !marked.has(s.entryId)).length;
 }
 
-/** The page thumbnail's box: the list's width less 32, at least 120 and at most 360, in the page's proportions. */
-export function thumbBox(listWidth: number, pageWidthPt: number, pageHeightPt: number): { width: number; height: number } {
-  const width = Math.max(120, Math.min(listWidth - 32, 360));
-  return { width, height: Math.round((width * pageHeightPt) / pageWidthPt) };
+/** A page picture's height at a width, in the page's proportions. */
+export function thumbHeight(width: number, pageWidthPt: number, pageHeightPt: number): number {
+  return Math.round((width * pageHeightPt) / pageWidthPt);
+}
+
+/** The pages shown under a row: the one before the song's start, the start, and the one after, those in the PDF. */
+export function contextPages(page: number, numPages: number): number[] {
+  return [page - 1, page, page + 1].filter((p) => pageInPdf(p, numPages));
+}
+
+/** A piece of the windowed songs table: a row that is mounted, or the room the rows between take, unmounted. */
+export type RowPiece = { kind: 'row'; index: number } | { kind: 'gap'; from: number; height: number };
+
+/**
+ * Which rows of a long table to mount. `heights` is each row's height (measured, or a guess); `view` is the part of the
+ * table on screen, in table pixels. The rows within `overscan` of it are mounted, and every `pinned` row (the one with
+ * the focus, the one being shown); the rest collapse into gaps of their height, so the scroll length stays right.
+ * Before the table has been measured (`view.height` 0) the first `firstRows` are mounted.
+ */
+export function windowRows(
+  heights: readonly number[],
+  view: { top: number; height: number },
+  overscan: number,
+  firstRows: number,
+  pinned: Iterable<number> = [],
+): RowPiece[] {
+  const shown = heights.map(() => false);
+  if (view.height <= 0) {
+    for (let i = 0; i < Math.min(heights.length, firstRows); i += 1) shown[i] = true;
+  } else {
+    const from = view.top - overscan;
+    const to = view.top + view.height + overscan;
+    let top = 0;
+    for (let i = 0; i < heights.length && top < to; i += 1) {
+      const bottom = top + heights[i];
+      if (bottom > from) shown[i] = true;
+      top = bottom;
+    }
+  }
+  for (const i of pinned) if (i >= 0 && i < heights.length) shown[i] = true;
+  const pieces: RowPiece[] = [];
+  heights.forEach((height, index) => {
+    const last = pieces[pieces.length - 1];
+    if (shown[index]) pieces.push({ kind: 'row', index });
+    else if (last?.kind === 'gap') pieces[pieces.length - 1] = { ...last, height: last.height + height };
+    else pieces.push({ kind: 'gap', from: index, height });
+  });
+  return pieces;
 }
 
 /**

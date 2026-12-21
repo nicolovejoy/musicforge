@@ -34,7 +34,7 @@ vi.mock('@/services/pdfPageThumb', () => ({ loadThumbDoc: vi.fn(async () => thum
 
 import { EditSongsDialog } from './EditSongsDialog';
 
-const GUESS_LINE = 'A guess from the page. Check the title and the page.';
+const GUESS_TAG = 'Guess';
 const SONG_PAGES: readonly FirstPageText[] = [
   titledPage('Autumn Leaves'), untitledPage(), titledPage('Wave'), titledPage('Wave'), titledPage('Desafinado'), untitledPage(),
 ];
@@ -56,8 +56,13 @@ function renderDialog(row: SongSummary) {
 }
 
 const editor = () => screen.getByRole('dialog', { name: /^Songs in / });
-const pageList = () => waitFor(() => expect(document.querySelector('[data-page]')).not.toBeNull());
-const closedSongs = () => within(editor()).queryAllByRole('button', { name: /pp?\. \d/ }).map((b) => b.textContent);
+const pageList = () => waitFor(() => expect(document.querySelector('[data-song-key], input[type="search"]')).not.toBeNull());
+/** Each row of the editor's songs table as title and pages, as the import list writes them. */
+const closedSongs = () => within(editor()).queryAllByRole('listitem').map((li) => {
+  const first = (li.querySelector('[data-field="page"]') as HTMLInputElement).value;
+  const last = li.querySelector('.sr-only')?.parentElement?.lastChild?.textContent;
+  return `${li.getAttribute('aria-label')}${first === last ? `p. ${first}` : `pp. ${first}–${last}`}`;
+});
 
 beforeEach(() => {
   h.store = new InMemoryChartStore();
@@ -78,7 +83,7 @@ describe('EditSongsDialog: the editor pre-filled from the PDF\'s text', () => {
     await pageList();
     expect(await within(editor()).findByText('3 songs')).toBeTruthy();
     expect(closedSongs()).toEqual(['Autumn Leavespp. 1–2', 'Wavepp. 3–4', 'Desafinadopp. 5–6']);
-    expect(within(editor()).getAllByText(GUESS_LINE)).toHaveLength(3);
+    expect(within(editor()).getAllByText(GUESS_TAG)).toHaveLength(3);
     expect(within(editor()).getByRole('button', { name: 'Clear the guesses' })).toBeTruthy();
     expect(within(editor()).getByText('Saving turns this PDF into its songs. It will no longer open as one chart.')).toBeTruthy();
     expect((within(editor()).getByRole('button', { name: 'Save songs' }) as HTMLButtonElement).disabled).toBe(false);
@@ -100,7 +105,7 @@ describe('EditSongsDialog: the editor pre-filled from the PDF\'s text', () => {
     await act(async () => { await Promise.resolve(); });
     expect(within(editor()).getByText('2 songs')).toBeTruthy();
     expect(closedSongs()).toEqual(['All of Mepp. 2–3', 'Wavepp. 4–6']);
-    expect(within(editor()).queryByText(GUESS_LINE)).toBeNull();
+    expect(within(editor()).queryByText(GUESS_TAG)).toBeNull();
     expect(within(editor()).queryByRole('button', { name: 'Clear the guesses' })).toBeNull();
     expect(within(editor()).queryByText('Looking for song titles…')).toBeNull();
     expect(pageText).not.toHaveBeenCalled();

@@ -1,24 +1,27 @@
-// Chart import's contents editor: a PDF's pages as a vertical list of thumbnails where a tap says "a song starts
-// here" and opens a title box. A thin shell over contentsEditorLogic: the reducer holds the marks, this draws them.
-// Thumbnails are drawn on the device from the blob URL the caller passes (the caller owns and revokes it); only the
-// rows near the viewport hold a canvas, so a 400-page PDF holds a handful.
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { MouseEvent, ReactNode, RefObject } from 'react';
+// Chart import's contents editor: the songs of a PDF as a table, one row per song with its title and the page it
+// starts on, and the PDF's pages beside it from 1024 px. A thin shell over contentsEditorLogic: the history reducer
+// holds the marks and the steps Undo goes back through, this draws them. Thumbnails are drawn on the device from the
+// blob URL the caller passes (the caller owns and revokes it).
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import copy from '@/content/manySongsPdf.json';
-import { useNearViewport } from '@/hooks/useNearViewport';
 import { useSongStartGuesses } from '@/hooks/useSongStartGuesses';
+import { useWideLayout } from '@/hooks/useWideLayout';
 import { drawPageThumb, loadThumbDoc, type ThumbDoc } from '@/services/pdfPageThumb';
-import type { SongStartsFound, SongStartsSource } from '@/services/pdfSongStartsReading';
+import type { SongStartsFound } from '@/services/pdfSongStartsReading';
 import {
-  anchoredScrollTop, firstRowInView,
-  canFinishEditor, canSaveEditor, contentsEditorReducer, draftPage, editorNotes, editorSongs, fill, guessCount, guessSource, initialEditor, isEditorDirty,
-  pageDraftAction,
-  removedSeedCount, thumbBox,
-  type ContentsEditorAction, type EditorNote, type EditorSeed, type EditorSong, type LeftOut, type PageDraft, type SongMark,
+  anchoredScrollTop, canFinishEditor, canSaveEditor, canUndo, contentsEditorReducer, editorNotes, editorSongs, fill,
+  filterSongs, firstRowInView, firstSongNeedingFix, fixCount, guessCount, guessSource, historyReducer, initialHistory,
+  isEditorDirty, movedSongTitle, pageDraftAction, removedSeedCount,
+  type ContentsEditorAction, type ContentsEditorState, type EditorSeed, type EditorSong, type LeftOut, type PageDraft,
 } from '@/utils/contentsEditorLogic';
 import { catalogLeftOut, leftOutLine } from '@/utils/catalogSkipLogic';
 import type { CatalogTitleIndex } from '@/utils/importReviewLogic';
+import { AddSongRow } from './ContentsEditorAddSongRow';
 import { ContentsEditorGuessBar } from './ContentsEditorGuessBar';
+import { PageStrip, type PageSize } from './ContentsEditorPageStrip';
+import { BUTTON, INPUT, type RowField, type SongRowHandlers } from './ContentsEditorSongRow';
+import { SongsTable, type TableRow } from './ContentsEditorSongsTable';
 import { Modal } from './Modal';
 
 const text = copy.editor;
@@ -51,34 +54,11 @@ export interface ContentsEditorDialogProps {
 /** A song as marked: `leftOut` when the catalog already has it, so it is not saved or imported. */
 export type MarkedSong = EditorSong & { leftOut?: true };
 
-interface PageSize { widthPt: number; heightPt: number }
 /** Letter, for a PDF whose first page will not give its size. */
 const LETTER: PageSize = { widthPt: 612, heightPt: 792 };
-/** Wide enough for a 360 px thumbnail before the list has been measured. */
-const FIRST_LIST_WIDTH = 392;
 
-type Focus = 'title' | 'page' | null;
-type Send = (action: ContentsEditorAction, focus: Focus) => void;
-/** The open block's uncommitted "Starts on page", held by the body so the done button and Cancel can see it. `write`
- *  also redraws the body: whether done is offered depends on the page typed. */
-interface DraftBox { read: () => PageDraft | null; write: (draft: PageDraft | null) => void }
-/** The actions that change which song is open, or may remove the open one: a pending page draft is applied before
- *  them (before CLEAR_GUESSES, so a guess whose page was just corrected is an ordinary song and stays). */
-const OPENS_ANOTHER: ReadonlySet<ContentsEditorAction['type']> = new Set(['TAP_PAGE', 'OPEN', 'CLOSE', 'ADD_ON_PAGE', 'CLEAR_GUESSES']);
-
-interface Block {
-  mark: SongMark; song: EditorSong; notes: readonly EditorNote[]; open: boolean; guessFrom: SongStartsSource;
-  /** The catalog already has it: shown with its note, not saved. */
-  leftOut: boolean;
-}
-const NO_BLOCKS: readonly Block[] = [];
-
-const BUTTON = 'min-h-11 min-w-11 px-3 border-2 border-line text-ink-strong disabled:opacity-50';
-const INPUT = 'min-h-11 w-full px-3 bg-surface border-2 border-line text-ink-strong rounded-none disabled:opacity-50';
-
-function pagesLine(song: EditorSong): string {
-  return fill(song.first === song.last ? copy.versionPages.one : copy.versionPages.many, { first: song.first, last: song.last });
-}
+/** Where to put the focus after a change: a control of a song's row (scrolled to first when `scroll`), or an element. */
+type FocusWant = { key: string; field: RowField; scroll?: boolean } | { element: Element };
 
 function release(doc: ThumbDoc): void {
   void doc.destroy().catch(() => {});
@@ -174,18 +154,25 @@ function sortSongs(songs: readonly EditorSong[], leftOut: LeftOut | undefined): 
 function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catalog, skipSeeds, onCancel, onDone, drawThumb }: EditorBodyProps) {
   const headingId = useId();
   const numPages = doc.numPages;
-  const [state, dispatch] = useReducer(contentsEditorReducer, undefined, () => initialEditor(numPages, seeds));
-  // A PDF with no songs yet is read for song titles. `dispatch`, not `send`: a fill moves no focus and flushes no page draft.
-  // The fill adds songs above what the person is looking at and a taller header: one row's place on screen is taken
-  // before it and put back after it (Safari does not anchor the scroll itself). The open song's row, else the first in view.
-  const listRef = useRef<HTMLDivElement>(null);
+  const wide = useWideLayout();
+  const [history, dispatch] = useReducer(historyReducer, undefined, () => initialHistory(numPages, seeds));
+  const state = history.present;
+  // What the handlers read: the state as last drawn. A handler that sends several actions works on its own copy.
+  const current = useRef(state);
+  useLayoutEffect(() => { current.current = state; }, [state]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // A PDF with no songs yet is read for song titles. The fill adds songs above what the person is looking at and a
+  // taller header: one row's place on screen is taken before it and put back after it (Safari does not anchor the
+  // scroll itself). The row with the focus, else the first in view.
   const scrollAnchor = useRef<{ row: Element; top: number } | null>(null);
   const fillGuesses = useCallback((found: SongStartsFound) => {
-    const list = listRef.current;
-    if (list) {
-      const rows = list.querySelectorAll('[data-page]');
-      const inView = firstRowInView(rows.length, (i) => rows[i].getBoundingClientRect().bottom, list.getBoundingClientRect().top);
-      const row = list.querySelector('[data-open-input]')?.closest('[data-page]') ?? (inView === null ? null : rows[inView]);
+    const scroller = scrollRef.current;
+    if (scroller) {
+      const rows = scroller.querySelectorAll('[data-song-key]');
+      const inView = firstRowInView(rows.length, (i) => rows[i].getBoundingClientRect().bottom, scroller.getBoundingClientRect().top);
+      const focused = document.activeElement?.closest('[data-song-key]');
+      const row = focused && scroller.contains(focused) ? focused : inView === null ? null : rows[inView];
       scrollAnchor.current = row ? { row, top: row.getBoundingClientRect().top } : null;
     }
     dispatch({ type: 'FILL_GUESSES', guesses: found.starts, from: found.from });
@@ -195,105 +182,148 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
   useLayoutEffect(() => {
     const anchor = scrollAnchor.current;
     scrollAnchor.current = null;
-    const list = listRef.current;
-    if (!anchor || !list || !anchor.row.isConnected) return;
-    const next = anchoredScrollTop(list.scrollTop, anchor.top, anchor.row.getBoundingClientRect().top);
-    if (next !== list.scrollTop) list.scrollTop = next;
+    const scroller = scrollRef.current;
+    if (!anchor || !scroller || !anchor.row.isConnected) return;
+    const next = anchoredScrollTop(scroller.scrollTop, anchor.top, anchor.row.getBoundingClientRect().top);
+    if (next !== scroller.scrollTop) scroller.scrollTop = next;
   }, [state.guessesFilled]);
-  const pendingFocus = useRef<Focus>(null);
-  // The page typed and not committed, twice: the ref is what a handler reads at once, the state is what the done
-  // button is drawn from. Only `draftBox.write` sets them.
-  const pageDraft = useRef<PageDraft | null>(null);
-  const [typedPage, setTypedPage] = useState<PageDraft | null>(null);
-  const draftBox = useMemo<DraftBox>(() => ({
-    read: () => pageDraft.current,
-    write: (draft) => { pageDraft.current = draft; setTypedPage(draft); },
-  }), []);
-  const [listWidth, setListWidth] = useState(FIRST_LIST_WIDTH);
-  const [goTo, setGoTo] = useState('');
+
+  // The page typed in one row's box and not committed: the ref is what a handler reads at once, the state is what the
+  // row and the done button are drawn from. Only `writeDraft` sets them.
+  const draftRef = useRef<PageDraft | null>(null);
+  const [draft, setDraft] = useState<PageDraft | null>(null);
+  const writeDraft = useCallback((next: PageDraft | null) => { draftRef.current = next; setDraft(next); }, []);
+  const [query, setQuery] = useState('');
+  const [moved, setMoved] = useState('');
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [want, setWant] = useState<FocusWant | null>(null);
 
   // Derived once per state, never per row.
   const leftOut = useMemo(() => (catalog ? catalogLeftOut(catalog, { unsavedSeeds: skipSeeds }) : undefined), [catalog, skipSeeds]);
   const songs = useMemo(() => editorSongs(state), [state]);
   const sorted = useMemo(() => sortSongs(songs, leftOut), [songs, leftOut]);
   const notes = useMemo(() => editorNotes(state, leftOut), [state, leftOut]);
+  const rows = useMemo<TableRow[]>(() => {
+    const shown = new Set(filterSongs(sorted.marked, query).map((song) => song.key));
+    return state.marks.flatMap((mark, i) => (shown.has(mark.key)
+      ? [{ mark, song: sorted.marked[i], leftOut: sorted.marked[i].leftOut === true }]
+      : []));
+  }, [state, sorted, query]);
+  const shownRows = useRef(rows);
+  useLayoutEffect(() => { shownRows.current = rows; }, [rows]);
   // Nothing to fix on screen: offered, and a typed page that would make a note is applied and shown by `finish`. A note
   // on screen: offered only when the typed page, applied, would clear it (canFinishEditor).
   // Never with every song left out: there is nothing to hand on.
-  const canSave = (sorted.kept.length > 0 && notes.size === 0) || (typedPage !== null && canFinishEditor(state, typedPage, leftOut));
-  const leftOutCount = sorted.marked.length - sorted.kept.length;
-  const removed = removedSeedCount(state);
-  const blocksByPage = useMemo(() => {
-    const songByKey = new Map(sorted.marked.map((s) => [s.key, s]));
-    const byPage = new Map<number, Block[]>();
-    for (const mark of state.marks) {
-      const song = songByKey.get(mark.key);
-      if (!song) continue;
-      const block: Block = {
-        mark, song, notes: notes.get(mark.key) ?? [], open: state.openKey === mark.key, guessFrom: guessSource(state),
-        leftOut: song.leftOut === true,
-      };
-      const onPage = byPage.get(mark.page);
-      if (onPage) onPage.push(block); else byPage.set(mark.page, [block]);
+  const canSave = (sorted.kept.length > 0 && notes.size === 0) || (draft !== null && canFinishEditor(state, draft, leftOut));
+  const toFix = fixCount(state, leftOut);
+
+  /**
+   * Sends `actions` in order, after the page typed in a row's box and not committed (a phone does not leave the box
+   * when a button is tapped), unless that row is `dropDraftOf`. True when the song `movedKey` changed place in the
+   * table, which the status line then says.
+   */
+  const apply = useCallback((actions: readonly ContentsEditorAction[], movedKey?: string, dropDraftOf?: string): boolean => {
+    const before = current.current;
+    let after: ContentsEditorState = before;
+    const pending = draftRef.current;
+    const all = [...actions];
+    if (pending) {
+      writeDraft(null);
+      const flush = pending.key === dropDraftOf ? null : pageDraftAction(before, pending);
+      if (flush) all.unshift(flush);
     }
-    return byPage;
-  }, [state, sorted, notes]);
-
-  const send = useCallback<Send>((action, focus) => {
-    pendingFocus.current = focus;
-    // Another song opened, or the open one closed, while a page was typed and not committed (a phone does not leave
-    // the box when something else is tapped): the page is applied first, as leaving the box would have; a draft that
-    // is not a page of the PDF is dropped. The open block's own commit, Remove and Another clear the draft before this.
-    const pending = draftBox.read();
-    if (pending && OPENS_ANOTHER.has(action.type)) {
-      draftBox.write(null);
-      const page = draftPage(pending.text, numPages);
-      if (page !== null) dispatch({ type: 'SET_PAGE', key: pending.key, page });
+    for (const action of all) {
+      after = contentsEditorReducer(after, action);
+      dispatch(action);
     }
-    dispatch(action);
-  }, [numPages, draftBox]);
+    current.current = after;
+    const title = movedKey === undefined ? null : movedSongTitle(before, after, movedKey);
+    setMoved(title ? fill(copy.editor.moved, { title }) : '');
+    return title !== null;
+  }, [writeDraft]);
 
-  // After a change that opens or moves a mark, put the cursor where the person is typing.
-  useEffect(() => {
-    const want = pendingFocus.current;
-    if (!want) return;
-    pendingFocus.current = null;
-    const input = listRef.current?.querySelector<HTMLInputElement>(`[data-open-input="${want}"]`);
-    if (!input) return;
-    input.focus();
-    if (want === 'page') input.setSelectionRange(input.value.length, input.value.length);
-  }, [state]);
+  const on = useMemo<SongRowHandlers>(() => ({
+    setTitle: (key, title) => { apply([{ type: 'SET_TITLE', key, title }]); },
+    typePage: (key, value) => {
+      const pending = draftRef.current;
+      if (pending && pending.key !== key) apply([]);
+      writeDraft({ key, text: value });
+    },
+    commitPage: (key, enter, to) => {
+      const pending = draftRef.current;
+      if (!pending || pending.key !== key) return;
+      // The row moves only now, when the person is done typing, never on each digit. A draft that is not a page of
+      // this PDF is dropped, and the box shows the song's page again.
+      const movedRow = apply([], key);
+      // A row that changed place keeps the focus where the person put it: in its page box after Enter or a tap on
+      // nothing, else on the control they went to.
+      if (movedRow) setWant(enter || !to ? { key, field: 'page' } : { element: to });
+    },
+    stepPage: (key, delta) => {
+      // From the page typed in its box, if one is: the step applies it.
+      const pending = draftRef.current;
+      const typed = pending?.key === key ? pageDraftAction(current.current, pending) : null;
+      const page = typed?.type === 'SET_PAGE' ? typed.page : current.current.marks.find((m) => m.key === key)?.page;
+      if (page === undefined) return;
+      apply([{ type: 'SET_PAGE', key, page: page + delta }], key, key);
+      setWant({ key, field: delta < 0 ? 'earlier' : 'later' });
+    },
+    togglePages: (key) => {
+      apply([current.current.openKey === key ? { type: 'CLOSE' } : { type: 'OPEN', key }]);
+    },
+    remove: (key) => {
+      const shown = shownRows.current;
+      const at = shown.findIndex((r) => r.mark.key === key);
+      const next = shown[at + 1] ?? shown[at - 1];
+      apply([{ type: 'REMOVE', key }], undefined, key);
+      // The row goes with the focus in it: the focus moves to the row that takes its place.
+      setWant(next ? { key: next.mark.key, field: 'title' } : { element: document.getElementById(headingId)! });
+    },
+    focusIn: (key) => setFocusKey(key),
+    focusOut: (key) => {
+      setFocusKey((was) => (was === key ? null : was));
+      setWant((was) => (was && 'key' in was && was.key === key && wantDone.current === was ? null : was));
+    },
+  }), [apply, writeDraft, headingId]);
 
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const measure = () => { if (list.clientWidth > 0) setListWidth(list.clientWidth); };
-    measure();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', measure);
-      return () => window.removeEventListener('resize', measure);
+  // After a change, put the focus where `want` says, once the row is drawn (a wanted row is always mounted).
+  // A want stays set (it pins its row) until the row loses the focus; it is acted on once.
+  const wantDone = useRef<FocusWant | null>(null);
+  useLayoutEffect(() => {
+    if (!want || wantDone.current === want) return;
+    wantDone.current = want;
+    let target: Element | null = null;
+    if ('element' in want) {
+      target = want.element.isConnected ? want.element : null;
+    } else {
+      const row = scrollRef.current?.querySelector(`[data-song-key="${want.key}"]`);
+      const field = row?.querySelector<HTMLElement>(`[data-field="${want.field}"]`);
+      // A step to the first or last page disables its own button: the page box takes the focus.
+      target = field && !(field as HTMLButtonElement).disabled ? field : row?.querySelector('[data-field="page"]') ?? null;
+      if (target && want.scroll) target.scrollIntoView({ block: 'center' });
     }
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, []);
+    if (target instanceof HTMLElement && document.activeElement !== target) target.focus();
+  }, [want]);
 
-  // A page typed and not yet committed: a phone's number pad has no Return, and tapping a button does not leave the box.
-  const draftMove = () => pageDraftAction(state, draftBox.read());
+  const pinned = useMemo(() => {
+    const keys: string[] = [];
+    if (focusKey) keys.push(focusKey);
+    if (want && 'key' in want) keys.push(want.key);
+    return keys;
+  }, [focusKey, want]);
 
   const requestCancel = () => {
     if (busy) return;
-    const move = draftMove();
+    const move = pageDraftAction(state, draftRef.current);
     if ((move !== null || isEditorDirty(state)) && !confirm(text.discard)) return;
     onCancel();
   };
 
   const finish = () => {
-    const move = draftMove();
+    const move = pageDraftAction(state, draftRef.current);
     if (!move) { onDone(sorted.kept, numPages, sorted.marked); return; }
     const flushed = contentsEditorReducer(state, move);
-    draftBox.write(null);
-    send(move, null);
+    apply([]);
     // The button is offered only when the move leaves nothing to fix (canFinishEditor); checked again here, so a move
     // that does leave something shows its notes and saves nothing.
     if (canSaveEditor(flushed, leftOut)) {
@@ -303,240 +333,92 @@ function EditorBody({ doc, base, pdfTitle, seeds, doneLabel, notice, busy, catal
   };
 
   const clearGuesses = () => {
-    send({ type: 'CLEAR_GUESSES' }, null);
+    apply([{ type: 'CLEAR_GUESSES' }]);
     // The button goes with the last guess: the focus moves to the heading, not to the page behind the dialog.
     document.getElementById(headingId)?.focus();
   };
 
-  const goToPage = () => {
-    const page = /^\d+$/.test(goTo.trim()) ? Number(goTo.trim()) : NaN;
-    if (!Number.isInteger(page) || page < 1 || page > numPages) return;
-    listRef.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'start' });
+  const addSong = (title: string, page: number) => { apply([{ type: 'ADD_SONG', title, page }]); };
+
+  const undo = () => {
+    setMoved('');
+    // A page typed and not committed is the last change: Undo takes only it away.
+    if (draftRef.current) { writeDraft(null); return; }
+    dispatch({ type: 'UNDO' });
+  };
+
+  const showFix = () => {
+    const key = firstSongNeedingFix(state, leftOut);
+    if (!key) return;
+    if (!rows.some((r) => r.mark.key === key)) setQuery('');
+    setWant({ key, field: 'title', scroll: true });
   };
 
   const count = songs.length === 0 ? text.count.none : songs.length === 1 ? text.count.one : fill(text.count.many, { count: songs.length });
-  const leftOutCountLine = leftOutLine(leftOutCount);
+  const leftOutCountLine = leftOutLine(sorted.marked.length - sorted.kept.length);
+  const removed = removedSeedCount(state);
   const removedLine = removed === 0 ? null : removed === 1 ? text.removedWarning.one : fill(text.removedWarning.many, { count: removed });
-  const pages = Array.from({ length: numPages }, (_, i) => i + 1);
+
+  // The hint, the left-out line and the guesses: on a phone they scroll away with the table; the count stays.
+  const passingLines = (
+    <>
+      <p className="text-sm text-ink-muted">{text.hintTable}</p>
+      {leftOutCountLine && <p role="status" className="text-sm text-ink-muted">{leftOutCountLine}</p>}
+      <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} from={guessSource(state)} busy={busy} onClear={clearGuesses} />
+    </>
+  );
+  const addRow = <AddSongRow numPages={numPages} busy={busy} onAdd={addSong} />;
 
   return (
     <Frame titleId={headingId} onClose={requestCancel}>
       <div className="shrink-0 space-y-2 border-b-2 border-line p-3">
         {/* The first thing to take focus when the dialog opens, so a phone's keyboard does not. */}
         <h2 id={headingId} tabIndex={0} className="text-lg font-bold">{fill(text.heading, { pdf: pdfTitle })}</h2>
-        <p className="text-sm text-ink-muted">{text.hint}</p>
         <p role="status" className="text-sm font-medium">{count}</p>
-        {leftOutCountLine && <p role="status" className="text-sm text-ink-muted">{leftOutCountLine}</p>}
-        <ContentsEditorGuessBar looking={lookingForTitles} count={guessCount(state)} from={guessSource(state)} busy={busy} onClear={clearGuesses} />
-        <label className="flex items-center gap-2 text-sm text-ink-muted">
-          <span className="shrink-0">{text.goToPage}</span>
-          <input
-            type="number" min={1} max={numPages} value={goTo} disabled={busy}
-            onChange={(e) => setGoTo(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') goToPage(); }}
-            className={`${INPUT} w-28`}
-          />
-        </label>
+        {/* Mounted from the start, so a screen reader announces each move. Empty, it takes no room. */}
+        <p role="status" className={moved === '' ? 'sr-only' : 'text-sm text-ink-muted'}>{moved}</p>
+        {wide && passingLines}
+        <input
+          type="search" value={query} disabled={busy} aria-label={text.find} placeholder={text.find}
+          onChange={(e) => setQuery(e.target.value)} className={`${INPUT} lg:max-w-sm`}
+        />
       </div>
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        {pages.map((page) => (
-          <PageRow
-            key={page} page={page} numPages={numPages} blocks={blocksByPage.get(page) ?? NO_BLOCKS} doc={doc} base={base}
-            listWidth={listWidth} listRef={listRef} busy={busy} send={send} draftBox={draftBox} drawThumb={drawThumb}
-          />
-        ))}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+            {!wide && <div className="space-y-2 p-3">{passingLines}</div>}
+            <SongsTable
+              rows={rows} notes={notes} guessFrom={guessSource(state)} openKey={state.openKey} draft={draft} pinned={pinned}
+              numPages={numPages} busy={busy} wide={wide} doc={doc} base={base} drawThumb={drawThumb} scrollRef={scrollRef} on={on}
+            />
+            {!wide && addRow}
+          </div>
+          {wide && <div className="shrink-0 border-t-2 border-line">{addRow}</div>}
+        </div>
+        {wide && <PageStrip doc={doc} base={base} numPages={numPages} songs={sorted.marked} drawThumb={drawThumb} />}
       </div>
       <div className="shrink-0 space-y-2 border-t-2 border-line p-3">
         {state.marks.length === 0 && <p role="status" className="text-sm text-ink-muted">{text.notes.noSongs}</p>}
         {state.marks.length > 0 && sorted.kept.length === 0 && <p role="status" className="text-sm text-ink-muted">{text.leftOut.all}</p>}
+        {toFix > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <p role="status" className="text-sm text-danger">{toFix === 1 ? text.needsFix.one : fill(text.needsFix.many, { count: toFix })}</p>
+            <button type="button" disabled={busy} onClick={showFix} className={`${BUTTON} shrink-0`}>{text.needsFix.show}</button>
+          </div>
+        )}
         {removedLine && <p role="status" className="text-sm text-danger">{removedLine}</p>}
         {notice}
-        <div className="flex gap-2">
-          <button type="button" onClick={requestCancel} disabled={busy} className={`${BUTTON} flex-1`}>{text.cancel}</button>
+        <div className="flex gap-2 lg:justify-end">
+          <button type="button" onClick={requestCancel} disabled={busy} className={`${BUTTON} flex-1 lg:w-56 lg:flex-none`}>{text.cancel}</button>
+          <button type="button" onClick={undo} disabled={busy || (!canUndo(history) && draft === null)} className={BUTTON}>{text.undo}</button>
           <button
             type="button" onClick={finish} disabled={busy || !canSave || lookingForTitles}
-            className={`${BUTTON} flex-1 bg-accent-tint font-medium`}
+            className={`${BUTTON} flex-1 bg-accent-tint font-medium lg:w-56 lg:flex-none`}
           >
             {doneLabel}
           </button>
         </div>
       </div>
     </Frame>
-  );
-}
-
-interface PageRowProps {
-  page: number;
-  numPages: number;
-  blocks: readonly Block[];
-  doc: ThumbDoc;
-  base: PageSize;
-  listWidth: number;
-  listRef: RefObject<HTMLDivElement | null>;
-  busy: boolean;
-  send: Send;
-  draftBox: DraftBox;
-  drawThumb: typeof drawPageThumb;
-}
-
-const PageRow = memo(function PageRow({
-  page, numPages, blocks, doc, base, listWidth, listRef, busy, send, draftBox, drawThumb,
-}: PageRowProps) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const near = useNearViewport(rowRef, listRef);
-  const [size, setSize] = useState<PageSize | null>(null);
-  const [failed, setFailed] = useState(false);
-  // Until this page's own size is known, it takes page 1's, so the scroll length is right before anything is drawn.
-  const own = size ?? base;
-  const box = thumbBox(listWidth, own.widthPt, own.heightPt);
-
-  useEffect(() => {
-    if (!near || size) return;
-    let stale = false;
-    doc.pageSize(page).then((s) => { if (!stale) setSize(s); }).catch(() => {});
-    return () => { stale = true; };
-  }, [near, size, doc, page]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!near || failed || !canvas) return;
-    let stale = false;
-    const draw = drawThumb(doc, page, canvas, box.width, Math.min(window.devicePixelRatio || 1, 2));
-    draw.done.catch(() => { if (!stale) setFailed(true); });
-    return () => {
-      stale = true;
-      draw.cancel();
-      // Free the backing store now, not at garbage collection.
-      canvas.width = 0;
-      canvas.height = 0;
-    };
-  }, [near, failed, doc, page, box.width, box.height, drawThumb]);
-
-  const startName = fill(text.startHereName, { page });
-  const tap = () => send({ type: 'TAP_PAGE', page }, 'title');
-
-  return (
-    <div ref={rowRef} data-page={page} className="space-y-2 border-b border-line px-3 py-2">
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        <span className="text-sm font-medium">{fill(text.pageLabel, { page })}</span>
-        {blocks.length === 0 && (
-          <button type="button" disabled={busy} onClick={tap} aria-label={startName} className={`${BUTTON} bg-accent-tint`}>
-            {text.startHere}
-          </button>
-        )}
-      </div>
-      {blocks.map((block) => (
-        <SongBlock key={block.mark.key} block={block} numPages={numPages} busy={busy} send={send} draftBox={draftBox} />
-      ))}
-      {failed && <p className="text-sm text-ink-muted">{text.pageFailed}</p>}
-      <button
-        type="button" data-thumb disabled={busy} onClick={tap} aria-label={startName}
-        style={{ width: box.width, height: box.height }}
-        className={`mx-auto block max-w-full overflow-hidden border-2 bg-surface ${blocks.length > 0 ? 'border-accent' : 'border-line'}`}
-      >
-        {near && !failed && <canvas ref={canvasRef} className="block" />}
-      </button>
-    </div>
-  );
-});
-
-function SongBlock({ block, numPages, busy, send, draftBox }: {
-  block: Block; numPages: number; busy: boolean; send: Send; draftBox: DraftBox;
-}) {
-  const { mark, song, open } = block;
-  const guessLabel = block.guessFrom === 'contents' ? text.guess.labelFromContents : text.guess.label;
-  const noteLines = [
-    ...(mark.guessed ? [<p key="guess" className="text-sm text-ink-muted">{guessLabel}</p>] : []),
-    ...(block.leftOut ? [<p key="leftOut" className="text-sm font-medium text-ink-strong">{text.leftOut.note}</p>] : []),
-    ...block.notes.map((note) => (
-      <p key={note} className="text-sm text-danger">{note === 'noTitle' ? copy.notes.noTitle : text.notes.sameSong}</p>
-    )),
-  ];
-
-  if (!open) {
-    return (
-      <div className="space-y-1">
-        <button
-          type="button" disabled={busy} onClick={() => send({ type: 'OPEN', key: mark.key }, 'title')}
-          data-left-out={block.leftOut ? '' : undefined}
-          className={`${BUTTON} flex w-full items-center justify-between gap-2 text-left`}
-        >
-          <span className={`min-w-0 truncate ${block.leftOut ? 'text-ink-muted line-through' : ''}`}>{song.title}</span>
-          <span className="shrink-0 text-sm text-ink-muted">{pagesLine(song)}</span>
-        </button>
-        {noteLines}
-      </div>
-    );
-  }
-  return <OpenSongBlock block={block} noteLines={noteLines} numPages={numPages} busy={busy} send={send} draftBox={draftBox} />;
-}
-
-/** The open song: its own component, so the page box's typed text goes when the block closes. */
-function OpenSongBlock({ block, noteLines, numPages, busy, send, draftBox }: {
-  block: Block; noteLines: ReactNode; numPages: number; busy: boolean; send: Send; draftBox: DraftBox;
-}) {
-  const { mark, song } = block;
-  // What the person has typed in "Starts on page", until Enter or leaving the box; null shows the mark's own page.
-  // The body's draftBox holds the same text, so the done button, Cancel and the opening of another song see it; it is
-  // the one the commit reads.
-  const [draft, setDraft] = useState<string | null>(null);
-
-  // The mark moves once, when the person is done typing (Enter or leaving the box), never on each digit.
-  // A draft that is not a page of this PDF is dropped, and the box shows the mark's page again.
-  const dropDraft = (): PageDraft | null => {
-    const pending = draftBox.read();
-    if (pending?.key === mark.key) draftBox.write(null);
-    setDraft(null);
-    return pending?.key === mark.key ? pending : null;
-  };
-  const commitPage = (focus: Focus) => {
-    const pending = dropDraft();
-    const page = pending ? draftPage(pending.text, numPages) : null;
-    if (page !== null && page !== mark.page) send({ type: 'SET_PAGE', key: mark.key, page }, focus);
-  };
-  const typePage = (value: string) => {
-    setDraft(value);
-    draftBox.write({ key: mark.key, text: value });
-  };
-  // Pressing these must not take the focus from the page box first: its blur would commit the draft, the block would
-  // move rows, and the click would land on nothing.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
-
-  return (
-    <div className="space-y-2 border-2 border-accent p-2" data-left-out={block.leftOut ? '' : undefined}>
-      <input
-        type="text" data-open-input="title" value={mark.title} disabled={busy}
-        aria-label={fill(text.titleName, { page: mark.page })} placeholder={text.titlePlaceholder}
-        onChange={(e) => send({ type: 'SET_TITLE', key: mark.key, title: e.target.value }, null)}
-        className={INPUT}
-      />
-      <p className="text-sm text-ink-muted">{pagesLine(song)}</p>
-      <label className="flex items-center gap-2 text-sm text-ink-muted">
-        <span className="shrink-0">{text.startsOnPage}</span>
-        <input
-          type="text" inputMode="numeric" data-open-input="page" disabled={busy}
-          value={draft ?? String(mark.page)}
-          onChange={(e) => typePage(e.target.value)} onBlur={() => commitPage(null)}
-          onKeyDown={(e) => { if (e.key === 'Enter') commitPage('page'); }}
-          className={`${INPUT} w-24`}
-        />
-      </label>
-      {noteLines}
-      <button
-        type="button" disabled={busy} onMouseDown={keepFocus}
-        onClick={() => { dropDraft(); send({ type: 'REMOVE', key: mark.key }, null); }}
-        className={`${BUTTON} w-full text-danger`}
-      >
-        {fill(text.removeStart, { page: mark.page })}
-      </button>
-      <button
-        type="button" disabled={busy} onMouseDown={keepFocus}
-        onClick={() => { dropDraft(); send({ type: 'ADD_ON_PAGE', page: mark.page }, 'title'); }}
-        className={`${BUTTON} w-full`}
-      >
-        {text.anotherHere}
-      </button>
-    </div>
   );
 }

@@ -4,6 +4,10 @@ import {
   type LeftOut,
   anchoredScrollTop,
   firstRowInView,
+  contextPages,
+  thumbHeight,
+  windowRows,
+  type RowPiece,
   canFinishEditor,
   canSaveEditor,
   canUndo,
@@ -24,7 +28,6 @@ import {
   offersEditSongs,
   pageDraftAction,
   removedSeedCount,
-  thumbBox,
   type ContentsEditorAction,
   type ContentsEditorState,
   type EditorHistory,
@@ -175,11 +178,52 @@ describe('fill', () => {
   });
 });
 
-describe('thumbBox', () => {
-  it('sizes a thumbnail to the list, never wider than 360', () => {
-    expect(thumbBox(390, 612, 792)).toEqual({ width: 358, height: 463 });
-    expect(thumbBox(1024, 612, 792)).toEqual({ width: 360, height: 466 });
-    expect(thumbBox(100, 612, 792).width).toBe(120);
+describe('page pictures', () => {
+  it('thumbHeight keeps the page\'s proportions', () => {
+    expect(thumbHeight(120, 612, 792)).toBe(155);
+    expect(thumbHeight(104, 792, 612)).toBe(80);
+  });
+  it('contextPages is the page before the start, the start and the page after, those in the PDF', () => {
+    expect(contextPages(6, 12)).toEqual([5, 6, 7]);
+    expect(contextPages(1, 12)).toEqual([1, 2]);
+    expect(contextPages(12, 12)).toEqual([11, 12]);
+    expect(contextPages(1, 1)).toEqual([1]);
+  });
+});
+
+describe('windowRows', () => {
+  const rows = (pieces: RowPiece[]) => pieces.filter((p) => p.kind === 'row').map((p) => (p.kind === 'row' ? p.index : -1));
+  const total = (pieces: RowPiece[], heights: number[]) => pieces.reduce((sum, p) => sum + (p.kind === 'gap' ? p.height : heights[p.index]), 0);
+
+  it('before the table is measured, mounts the first rows and one gap for the rest', () => {
+    const heights = Array.from({ length: 246 }, () => 60);
+    const pieces = windowRows(heights, { top: 0, height: 0 }, 300, 40);
+    expect(rows(pieces)).toEqual(Array.from({ length: 40 }, (_, i) => i));
+    expect(pieces[40]).toEqual({ kind: 'gap', from: 40, height: 206 * 60 });
+    expect(total(pieces, heights)).toBe(246 * 60);
+  });
+  it('mounts the rows on screen and within the overscan, with a gap above and below', () => {
+    const heights = Array.from({ length: 246 }, () => 60);
+    const pieces = windowRows(heights, { top: 6000, height: 600 }, 120, 40);
+    // Rows whose bottom is past 5880 and whose top is before 6720: 98 to 111.
+    expect(rows(pieces)).toEqual(Array.from({ length: 14 }, (_, i) => 98 + i));
+    expect(pieces[0]).toEqual({ kind: 'gap', from: 0, height: 98 * 60 });
+    expect(total(pieces, heights)).toBe(246 * 60);
+  });
+  it('uses each row\'s own height', () => {
+    const heights = [60, 300, 60, 60, 60];
+    expect(rows(windowRows(heights, { top: 370, height: 50 }, 0, 40))).toEqual([2]);
+  });
+  it('also mounts a pinned row far from the screen, between two gaps', () => {
+    const heights = Array.from({ length: 246 }, () => 60);
+    const pieces = windowRows(heights, { top: 0, height: 600 }, 0, 40, [200, 999, -1]);
+    expect(rows(pieces)).toEqual([...Array.from({ length: 10 }, (_, i) => i), 200]);
+    expect(pieces.slice(-3)).toEqual([
+      { kind: 'gap', from: 10, height: 190 * 60 }, { kind: 'row', index: 200 }, { kind: 'gap', from: 201, height: 45 * 60 },
+    ]);
+  });
+  it('has nothing for no rows', () => {
+    expect(windowRows([], { top: 0, height: 600 }, 100, 40)).toEqual([]);
   });
 });
 
@@ -534,11 +578,14 @@ describe('undo history', () => {
     h = step(h, { type: 'UNDO' });
     expect(titles(h)).toEqual([['A', 2, 5], ['B', 6, 12]]);
   });
-  it('an open, a close or a no-op adds no step and does not end a title run', () => {
+  it('an open, a close or a no-op adds no step, and ends a title run', () => {
     let h = step(start, { type: 'SET_TITLE', key: 'm1', title: 'Al' }, { type: 'SET_TITLE', key: 'm1', title: 'Al' });
     expect(h.past).toHaveLength(1);
     h = step(h, { type: 'OPEN', key: 'm2' }, { type: 'CLOSE' }, { type: 'REMOVE', key: 'nope' }, { type: 'SET_PAGE', key: 'm2', page: 6 });
     expect(h.past).toHaveLength(1);
+    expect(h.titleRun).toBeNull();
+    h = step(h, { type: 'SET_TITLE', key: 'm1', title: 'All' });
+    expect(h.past).toHaveLength(2);
     expect(h.present.openKey).toBeNull();
     h = step(start, { type: 'OPEN', key: 'm1' });
     expect(canUndo(h)).toBe(false);
@@ -548,8 +595,16 @@ describe('undo history', () => {
     let h = step(start, { type: 'ADD_SONG', title: 'C', page: 3 });
     expect(h.present.openKey).toBe('m3');
     h = step(h, { type: 'UNDO' });
-    expect(h.present.marks.some((m) => m.key === h.present.openKey) || h.present.openKey === null).toBe(true);
     expect(h.present.openKey).toBeNull();
+  });
+  it('an edit after an Undo is a new step, even a title edit on the song of the undone run', () => {
+    let h = step(start, { type: 'SET_TITLE', key: 'm1', title: 'Al' }, { type: 'SET_TITLE', key: 'm1', title: 'All' });
+    h = step(h, { type: 'UNDO' });
+    expect(canUndo(h)).toBe(false);
+    h = step(h, { type: 'SET_TITLE', key: 'm1', title: 'Ax' });
+    expect(h.past).toHaveLength(1);
+    h = step(h, { type: 'UNDO' });
+    expect(titles(h)).toEqual([['A', 2, 5], ['B', 6, 12]]);
   });
   it('Clear the guesses is one step and undoing it brings the guesses back', () => {
     let h = initialHistory(9);
@@ -560,6 +615,17 @@ describe('undo history', () => {
     h = step(h, { type: 'UNDO' });
     expect(h.present.marks.map((m) => m.title)).toEqual(['Wave', 'Lush Life']);
     expect(canUndo(h)).toBe(false);
+  });
+  it('guesses that arrive after an edit keep their keys in every earlier state, so a key names the same song after Undo', () => {
+    let h = step(initialHistory(9), { type: 'ADD_SONG', title: 'Mine', page: 3 }, { type: 'SET_TITLE', key: 'm1', title: 'Mine!' });
+    h = step(h, { type: 'FILL_GUESSES', guesses: [{ page: 1, title: 'Wave' }, { page: 3, title: 'Taken' }, { page: 6, title: 'Lush Life' }] });
+    const keyed = (state: ContentsEditorState) => state.marks.map((m) => [m.key, m.title]);
+    expect(keyed(h.present)).toEqual([['m2', 'Wave'], ['m1', 'Mine!'], ['m3', 'Lush Life']]);
+    h = step(h, { type: 'UNDO' });
+    expect(keyed(h.present)).toEqual([['m2', 'Wave'], ['m1', 'Mine'], ['m3', 'Lush Life']]);
+    expect(h.present.guessesFilled).toBe(2);
+    h = step(h, { type: 'ADD_SONG', title: 'Next', page: 8 });
+    expect(h.present.marks.map((m) => m.key)).toEqual(['m2', 'm1', 'm3', 'm4']);
   });
   it('guesses that arrive after an edit stay in every earlier state', () => {
     let h = step(initialHistory(9), { type: 'ADD_SONG', title: 'Mine', page: 3 });

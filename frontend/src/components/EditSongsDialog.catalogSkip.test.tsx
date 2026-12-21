@@ -53,7 +53,7 @@ const HOSTED = [
 async function open(row: SongSummary) {
   const onSaved = vi.fn();
   render(<EditSongsDialog chart={row} pdfUrl="blob:whole-pdf" shelf={[row]} hostedRows={HOSTED} takenChartIds={new Set()} onClose={vi.fn()} onSaved={onSaved} />);
-  await waitFor(() => expect(document.querySelector('[data-page]')).not.toBeNull());
+  await waitFor(() => expect(document.querySelector('[data-song-key], input[type="search"]')).not.toBeNull());
   await act(async () => { await Promise.resolve(); });
   return { onSaved };
 }
@@ -69,11 +69,14 @@ async function oneChart(lines = 0) {
   return { title: 'Gig Book', format: 'pdf-upload', song_id: `drv:${chart.id}`, pdf_file_id: chart.id } as SongSummary;
 }
 
-const pageRow = (n: number) => document.querySelector(`[data-page="${n}"]`) as HTMLElement;
 const titleBox = (n: number) => screen.getByRole('textbox', { name: `Title of the song that starts on page ${n}` }) as HTMLInputElement;
+/** The editor's row of the song that starts on page `n`. */
+const pageRow = (n: number) => titleBox(n).closest('li') as HTMLElement;
+/** Adds a song from the editor's add row. */
 const mark = (n: number, title: string) => {
-  fireEvent.click(within(pageRow(n)).getAllByRole('button', { name: `A song starts on page ${n}` })[0]);
-  fireEvent.change(titleBox(n), { target: { value: title } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title of the new song' }), { target: { value: title } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Page' }), { target: { value: String(n) } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add a song' }));
 };
 const saveButton = () => screen.getByRole('button', { name: 'Save songs' }) as HTMLButtonElement;
 

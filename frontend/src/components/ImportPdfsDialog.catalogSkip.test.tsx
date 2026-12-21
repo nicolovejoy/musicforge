@@ -87,9 +87,14 @@ const editor = () => screen.getByRole('dialog', { name: /^Songs in / });
 async function openEditor() {
   await waitFor(() => expect(within(row()).queryByRole('button', { name: 'Mark the songs in this PDF' })).not.toBeNull());
   fireEvent.click(within(row()).getByRole('button', { name: 'Mark the songs in this PDF' }));
-  await waitFor(() => expect(document.querySelector('[data-page]')).not.toBeNull());
+  await waitFor(() => expect(document.querySelector('[data-song-key], input[type="search"]')).not.toBeNull());
 }
-const closedSongs = () => within(editor()).queryAllByRole('button', { name: /pp?\. \d/ }).map((b) => b.textContent);
+/** Each row of the editor's songs table as title and pages, as the import list writes them. */
+const closedSongs = () => within(editor()).queryAllByRole('listitem').map((li) => {
+  const first = (li.querySelector('[data-field="page"]') as HTMLInputElement).value;
+  const last = li.querySelector('.sr-only')?.parentElement?.lastChild?.textContent;
+  return `${li.getAttribute('aria-label')}${first === last ? `p. ${first}` : `pp. ${first}–${last}`}`;
+});
 
 beforeEach(() => {
   reading.results = new Map<string, unknown>([[PLAIN, NO_OUTLINE]]);
