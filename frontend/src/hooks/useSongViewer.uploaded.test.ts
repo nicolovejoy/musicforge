@@ -377,3 +377,42 @@ describe('useSongViewer: an older PDF with no hash gets one on its first open, a
     expect(warn.mock.calls.some((c) => String(c[0]).includes('f1') && !String(c[0]).includes('Blue Bossa'))).toBe(true);
   });
 });
+
+// The address after a rename (routes/renameAddressLogic.ts): App moves the address; the hook's half is that taking the
+// new title is not an open. No play-history row, no navigation of its own, no second read of the PDF.
+describe('useSongViewer: applyPdfDetails renames the open PDF without opening it again', () => {
+  const song = { title: 'Blue Bossa', default_key: 'c', format: 'pdf-upload', pdf_file_id: 'f1', song_id: 'drv:f1' } as unknown as SongSummary;
+
+  it('adds no play-history row, navigates nowhere and reads no bytes', async () => {
+    const getPdfBlob = vi.fn(async () => new Blob(['%PDF']));
+    storage.store = { getPdfBlob, setChartIdentity: vi.fn(async () => {}) };
+    const navigate = vi.fn();
+    const addHistoryEntry = vi.fn();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(MirrorProvider, { mirror: null, children });
+    const hook = renderHook(() => useSongViewer({
+      instrument: { id: 'concert', label: 'Piano', transposition: 'C', clef: 'treble' },
+      catalog: [song],
+      navigate: navigate as never,
+      location: { pathname: '/browse', search: '', hash: '', state: null, key: 'k' } as never,
+      addHistoryEntry,
+      getPreferredKey: () => '',
+      setPreferredKey: vi.fn().mockResolvedValue(undefined),
+      updateSetlistItem: vi.fn().mockResolvedValue(undefined),
+      buildMetadata: vi.fn() as never,
+      onOpenError: vi.fn(),
+    }), { wrapper });
+
+    await act(async () => { await hook.result.current.openBrowseSong(song); });
+    expect(hook.result.current.viewer).toMatchObject({ kind: 'pdf', metadata: { songTitle: 'Blue Bossa' } });
+    expect(addHistoryEntry).toHaveBeenCalledTimes(1);
+    const navigations = navigate.mock.calls.length;
+    const reads = getPdfBlob.mock.calls.length;
+    const pdfUrl = (hook.result.current.viewer as { pdfUrl: string }).pdfUrl;
+
+    await act(async () => { hook.result.current.applyPdfDetails('drv:f1', 'Tide', 'g'); });
+    expect(hook.result.current.viewer).toMatchObject({ kind: 'pdf', pdfUrl, metadata: { songTitle: 'Tide', key: 'g' } });
+    expect(addHistoryEntry).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(navigations);
+    expect(getPdfBlob).toHaveBeenCalledTimes(reads);
+  });
+});

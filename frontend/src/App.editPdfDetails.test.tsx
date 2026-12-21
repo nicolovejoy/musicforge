@@ -7,8 +7,9 @@
 // mocked after App.chordsView.test.tsx.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useLayoutEffect } from 'react';
 import { render, act, waitFor, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate, useNavigationType, type Location, type NavigateFunction } from 'react-router-dom';
 import { TERMS_VERSION } from '@/utils/consentGateLogic';
 import type { SongSummary } from '@/types/catalog';
 
@@ -21,6 +22,8 @@ const h = vi.hoisted(() => ({
   viewer: null as unknown,
   pdfProps: null as Record<string, unknown> | null,
   applyPdfDetails: vi.fn(),
+  openFromRoute: vi.fn(),
+  addHistoryEntry: vi.fn(),
   deleteArgs: null as Record<string, unknown> | null,
 }));
 
@@ -59,7 +62,7 @@ vi.mock('./contexts/GrooveSyncContext', () => ({
   }),
 }));
 vi.mock('./hooks/useHistory', () => ({
-  useHistory: () => ({ history: [], addEntry: vi.fn(), clearHistory: vi.fn() }),
+  useHistory: () => ({ history: [], addEntry: h.addHistoryEntry, clearHistory: vi.fn() }),
 }));
 vi.mock('./hooks/useIncludeFill', () => ({ useReleaseSeed: () => ({}), useIncludeStamp: () => {} }));
 vi.mock('./hooks/useCatalog', () => ({
@@ -96,6 +99,7 @@ vi.mock('./hooks/useSongViewer', async (importOriginal) => ({
     openFromCatalog: vi.fn(), openFromHistory: vi.fn(), openBrowseSong: vi.fn(), close: vi.fn(),
     openPdfUrl: vi.fn(), switchToDerivedChart: vi.fn(), switchToSheet: vi.fn(),
     applyPdfDetails: h.applyPdfDetails,
+    openFromRoute: h.openFromRoute, setLoadingFromRoute: vi.fn(),
   }),
 }));
 // Records what App hands the delete hook: the plan it built and the notice it shows after.
@@ -160,6 +164,8 @@ beforeEach(() => {
   h.viewer = uploadedViewer();
   h.pdfProps = null;
   h.applyPdfDetails.mockReset();
+  h.openFromRoute.mockReset();
+  h.addHistoryEntry.mockReset();
   h.deleteArgs = null;
   vi.spyOn(console, 'error').mockImplementation(() => {});
   localStorage.clear();
@@ -387,5 +393,152 @@ describe('App: the open song of a PDF with many songs is found by its entry id',
     render(ui());
     expect(h.deleteArgs!.plan).toMatchObject({ kind: 'collectionEntry', collectionId: 'abc', entryId: 'e2' });
     expect(pdf().onEditDetails).toBeDefined();
+  });
+});
+
+// The address after a rename (renameAddressLogic.ts). App owns the navigation: the song route, the viewer's title and
+// the address meet here. The viewer hook is mocked, so its applyPdfDetails is given the one thing the real one does
+// that matters to the route: the open viewer takes the new title.
+//
+// What these cases cannot show: useSongViewer is mocked, so its applyPdfDetails draws nothing and writes no history, and
+// the order of the two calls in App (the viewer takes the title, then the address moves) would pass here either way.
+// The guard for that order, for "the chart is not opened again" and for "no play-history row" against the real viewer
+// is frontend/e2e/rename-moves-address.spec.ts (the same canvas stays, the play history keeps its row count, no
+// "Song not found"); the hook's own half is in hooks/useSongViewer.uploaded.test.ts.
+describe('App: the address after Edit details renames the open chart', () => {
+  const probe = { location: null as Location | null, navigate: null as NavigateFunction | null, type: '' };
+  function Probe() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const type = useNavigationType();
+    useLayoutEffect(() => { Object.assign(probe, { location, navigate, type }); });
+    return null;
+  }
+  const address = () => probe.location!.pathname + probe.location!.search;
+  const at = (...entries: string[]) => (
+    <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}><App /><Probe /></MemoryRouter>
+  );
+  const renamedViewer = (title: string) => ({
+    ...uploadedViewer({ songTitle: title }),
+    rendition: { title, concertKey: 'f', octaveOffset: 0 },
+  });
+  const rename = async (title: string) => {
+    act(() => { pdf().onEditDetails!(); });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: title } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit details' })).toBeNull());
+  };
+
+  beforeEach(() => {
+    probe.location = null;
+    h.applyPdfDetails.mockImplementation((_songID: string, title: string) => { h.viewer = renamedViewer(title); });
+  });
+
+  it("replaces the address with the new title's, query string kept", async () => {
+    render(at('/', '/song/wave?key=f&tempo=120'));
+    await rename('Wave 2');
+    await waitFor(() => expect(address()).toBe('/song/wave-2?key=f&tempo=120'));
+    expect(probe.type).toBe('REPLACE');
+    expect(h.applyPdfDetails).toHaveBeenCalledWith('drv:f1', 'Wave 2', 'f');
+  });
+
+  it('renamed onto a title the catalog has, the address names the renamed chart (v), other parameters kept', async () => {
+    h.catalog = [ROW, { title: 'Lush Life', default_key: 'af', format: 'standard', song_id: 'lush-life-catalog' } as SongSummary];
+    render(at('/', '/song/wave?key=f'));
+    await rename('Lush Life');
+    await waitFor(() => expect(address()).toBe('/song/lush-life?key=f&v=drv%3Af1'));
+    expect(probe.type).toBe('REPLACE');
+  });
+
+  it('renamed away from a song with two versions, the address stops naming a version', async () => {
+    h.catalog = [ROW, { title: 'Wave', default_key: 'f', format: 'standard', song_id: 'wave-catalog' } as SongSummary];
+    render(at('/', '/song/wave?key=f&v=drv%3Af1'));
+    await rename('Wave 2');
+    await waitFor(() => expect(address()).toBe('/song/wave-2?key=f'));
+  });
+
+  it('adds no history row: Back leaves for the page before the chart, never the old address', async () => {
+    render(at('/', '/song/wave'));
+    await rename('Wave 2');
+    await waitFor(() => expect(address()).toBe('/song/wave-2'));
+    act(() => { probe.navigate!(-1); });
+    await waitFor(() => expect(address()).toBe('/'));
+  });
+
+  it('does not open the chart again, at the rename or when the shelf re-lists under the new title', async () => {
+    const { rerender } = render(at('/', '/song/wave'));
+    await rename('Wave 2');
+    await waitFor(() => expect(address()).toBe('/song/wave-2'));
+    expect(h.openFromRoute).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('song-not-found')).toBeNull();
+
+    h.catalog = [{ ...ROW, title: 'Wave 2' }];
+    rerender(at('/', '/song/wave'));
+    expect(address()).toBe('/song/wave-2');
+    expect(h.openFromRoute).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('song-not-found')).toBeNull();
+    expect(console.error).not.toHaveBeenCalledWith('Song not found:', expect.anything());
+  });
+
+  it('adds no row to the play history', async () => {
+    render(at('/', '/song/wave'));
+    await rename('Wave 2');
+    await waitFor(() => expect(address()).toBe('/song/wave-2'));
+    expect(h.addHistoryEntry).not.toHaveBeenCalled();
+    // A second open is what would add one (useSongViewer.uploaded.test.ts holds the hook's half).
+    expect(h.openFromRoute).not.toHaveBeenCalled();
+  });
+
+  it('one song of a PDF with many songs moves its address the same way', async () => {
+    h.catalog = [ENTRY_ROW, OTHER_ENTRY];
+    h.store = {
+      updatePdfDetails: vi.fn(async () => ({ id: 'abc', title: 'Wave', format: 'pdf-upload' })),
+      updateCollectionEntry: vi.fn(async () => ({ id: 'abc', title: 'Standards Vol 1', entries: [] })),
+    };
+    h.viewer = entryViewer();
+    h.applyPdfDetails.mockImplementation((_songID: string, title: string) => {
+      h.viewer = { ...renamedViewer(title), metadata: { ...renamedViewer(title).metadata, songID: 'drv:abc#p7-12' } };
+    });
+    render(at('/', '/song/wave'));
+    await rename('Wave 2');
+    await waitFor(() => expect(address()).toBe('/song/wave-2'));
+    expect(probe.type).toBe('REPLACE');
+    expect(h.openFromRoute).not.toHaveBeenCalled();
+  });
+
+  it('leaves the address alone when the chart is open over another page', async () => {
+    render(at('/'));
+    await rename('Wave 2');
+    expect(h.applyPdfDetails).toHaveBeenCalledWith('drv:f1', 'Wave 2', 'f');
+    expect(address()).toBe('/');
+  });
+
+  it('leaves the address alone when the title stays', async () => {
+    render(at('/', '/song/wave?key=f'));
+    await rename('Wave');
+    expect(h.applyPdfDetails).toHaveBeenCalledWith('drv:f1', 'Wave', 'f');
+    expect(address()).toBe('/song/wave?key=f');
+    expect(probe.type).toBe('POP');
+  });
+
+  it('a save that lands after the person left the chart moves nothing', async () => {
+    let land!: (chart: unknown) => void;
+    h.store = { updatePdfDetails: vi.fn(() => new Promise((resolve) => { land = resolve; })) };
+    const { rerender } = render(at('/', '/song/wave'));
+    act(() => { pdf().onEditDetails!(); });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Wave 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.store!.updatePdfDetails).toHaveBeenCalled());
+
+    // Back, while the write is in flight: the viewer is gone and the address is Home's.
+    h.viewer = null;
+    act(() => { probe.navigate!(-1); });
+    await waitFor(() => expect(address()).toBe('/'));
+    rerender(at('/', '/song/wave'));
+
+    await act(async () => { land({ id: 'f1', title: 'Wave 2', format: 'pdf-upload' }); });
+    await waitFor(() => expect(h.applyPdfDetails).toHaveBeenCalled());
+    expect(address()).toBe('/');
+    expect(h.openFromRoute).not.toHaveBeenCalled();
   });
 });

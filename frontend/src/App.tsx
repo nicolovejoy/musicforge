@@ -120,6 +120,7 @@ import { resolveChordsViewLyrics, withChordsViewLyrics } from './utils/chordsVie
 import { useAnyDialogOpen } from './hooks/useAnyDialogOpen';
 import { SongRoute } from './routes/RouteHandlers';
 import { renderReadyForRoute, versionParamFor, withVersionParam } from './routes/songRouteLogic';
+import { addressAfterRename, versionParamAfterRename } from './routes/renameAddressLogic';
 import { SettingsPage } from './components/settings/SettingsPage';
 import { HomeRoute, CatalogAddressRedirect } from './routes/HomeRoute';
 import { HOME_RETURN, catalogListReturn } from './routes/homeAddressLogic';
@@ -755,6 +756,29 @@ function App() {
     if (saved && rowShowsSavedDetails(row, saved)) savedPdfDetailsRef.current.delete(id);
     setEditingDetails(withSavedDetails(row, savedPdfDetailsRef.current.get(id)));
   }, []);
+  // The address after a rename (renameAddressLogic.ts). Read through a ref at the moment the save lands: the dialog's
+  // save is in flight across renders, and a Back pressed meanwhile must not be answered from the render that started it.
+  const renameAddressRef = useRef({ location, openSongID, openSongTitle, catalog, pickVersion });
+  useLayoutEffect(() => {
+    renameAddressRef.current = { location, openSongID, openSongTitle, catalog, pickVersion };
+  });
+  const applySavedPdfDetails = useCallback((songID: string, title: string, key: string) => {
+    const open = renameAddressRef.current;
+    // Only the chart on screen moves the address: the same guard applyPdfDetails applies to the viewer.
+    const moved = open.openSongID === songID
+      ? addressAfterRename({
+        ...open.location, fromTitle: open.openSongTitle, toTitle: title,
+        // `v` as any open would write it for the chart under its new title (Decision 10): renamed onto a title
+        // another chart has, it must be named, or a reload opens that song's default instead.
+        version: versionParamAfterRename(open.catalog, { songID, fromTitle: open.openSongTitle }, title, open.pickVersion),
+      })
+      : null;
+    // The viewer takes the new title first, so the song route meets the new address with that title already showing
+    // and skips it (resolveSongRouteDecision): no second open, no second row in the play history.
+    songViewer.applyPdfDetails(songID, title, key);
+    // Replace, never push: Back must not return to an address that reads "Song not found".
+    if (moved) navigate(moved, { replace: true });
+  }, [songViewer, navigate]);
   const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(null);
   // The person met the signed-out landing ("you'll join the band
   // automatically"), so the modal joins with no confirm.
@@ -2013,7 +2037,7 @@ function App() {
           onClose={() => setEditingDetails(null)}
           onSaved={({ songID, title, key, details }) => {
             savedPdfDetailsRef.current.set(savedDetailsKey(editingDetails), details);
-            songViewer.applyPdfDetails(songID, title, key);
+            applySavedPdfDetails(songID, title, key);
           }}
         />
       )}
