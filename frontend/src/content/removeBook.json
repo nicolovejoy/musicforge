@@ -6,8 +6,14 @@
     "many": "Remove {pdf} and its {count} songs? The PDF moves to Drive Trash."
   },
   "confirmLines": {
-    "one": "1 setlist line that opens its songs will show as missing.",
-    "many": "{n} setlist lines that open its songs will show as missing."
+    "removed": {
+      "one": "1 setlist line that opens its songs will be removed.",
+      "many": "{n} setlist lines that open its songs will be removed."
+    },
+    "kept": {
+      "one": "1 setlist line that opens its songs will show as missing.",
+      "many": "{n} setlist lines that open its songs will show as missing."
+    }
   },
   "removed": {
     "one": "Removed {pdf} and its 1 song.",

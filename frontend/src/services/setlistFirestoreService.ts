@@ -22,6 +22,7 @@ import type { WrittenRowPointer } from '@/types/chartRef';
 import { rowPointer } from '@/utils/chartRowPointer';
 import type { CollectionEntry } from '@/storage/driveTypes';
 import { repointWholePdfLines, rewriteLinesForMoves, type ChartIdMatch, type EntryMove } from '@/utils/contentsLineRewriteLogic';
+import { dropBookLines } from '@/utils/removeBookLogic';
 import { applyReorder } from './setlistReorderLogic';
 import {
   buildShareKeys,
@@ -507,6 +508,19 @@ export async function repointCollectionLines(
   byChart?: ChartIdMatch
 ): Promise<void> {
   await mutateItems(setlistId, repointWholePdfLines(fileId, entry, byChart), { refuseBookBound: false });
+}
+
+/**
+ * Delete the lines of one setlist that open a song of a PDF with many songs, after the PDF was removed whole from its
+ * viewer. `entries` are the PDF's songs as they were before the remove; the lines come from the transaction's own
+ * read. A removed line is membership, so a setlist with a `sourceBook` refuses, as `removeItem` does.
+ */
+export async function removeCollectionLines(
+  setlistId: string,
+  collectionId: string,
+  entries: readonly CollectionEntry[]
+): Promise<void> {
+  await mutateItems(setlistId, dropBookLines(collectionId, entries), { refuseBookBound: true });
 }
 
 /** Thrown when a gig-note write is refused because the setlist follows a book. */

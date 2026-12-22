@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { InMemoryChartStore, type ChartStore } from '@/storage/chartStore';
-import { notConnectedReason, removeBook, RemoveBookNotConnectedError } from './removeBook';
+import { notConnectedReason, removeBook, removeBookLines, RemoveBookNotConnectedError } from './removeBook';
 
 async function storeWithBook() {
   const store = new InMemoryChartStore();
@@ -47,5 +47,30 @@ describe('removeBook', () => {
     expect(err).toBeInstanceOf(RemoveBookNotConnectedError);
     expect(notConnectedReason(err)).toBe('Drive is not connected.');
     expect(notConnectedReason(new Error('other'))).toBeNull();
+  });
+});
+
+describe('removeBookLines', () => {
+  const entries = [{ id: 'e1', title: 'Wave', first: 1, last: 2 }];
+
+  it('asks for the lines of each setlist to be removed, with the PDF and its songs as they were', async () => {
+    const removeLines = vi.fn(async () => {});
+    await expect(removeBookLines({ setlistIds: ['s1', 's2'], collectionId: 'abc', entries, removeLines })).resolves.toEqual([]);
+    expect(removeLines.mock.calls).toEqual([['s1', 'abc', entries], ['s2', 'abc', entries]]);
+  });
+
+  it('a setlist that fails is warned about and named, and the others are still written', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const removeLines = vi.fn(async (id: string) => { if (id === 's1') throw new Error('denied'); });
+    await expect(removeBookLines({ setlistIds: ['s1', 's2'], collectionId: 'abc', entries, removeLines })).resolves.toEqual(['s1']);
+    expect(removeLines).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('writes nothing with no setlist to change', async () => {
+    const removeLines = vi.fn(async () => {});
+    await expect(removeBookLines({ setlistIds: [], collectionId: 'abc', entries, removeLines })).resolves.toEqual([]);
+    expect(removeLines).not.toHaveBeenCalled();
   });
 });

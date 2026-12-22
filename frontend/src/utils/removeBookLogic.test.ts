@@ -3,7 +3,11 @@ import { collectionEntryToSummary } from '@/storage/catalogMergeLogic';
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
 import type { Setlist, SetlistItem } from '@/types/setlist';
+import { DRIVE_TRASH_URL } from '@/components/draftDeleteCopyLogic';
 import {
+  bookLineRemovals,
+  dropBookLines,
+  entriesOfBook,
   findOlderBook,
   heldBooksOfShelf,
   linesOpeningBook,
@@ -60,6 +64,54 @@ describe('linesOpeningBook', () => {
   });
 });
 
+describe('entriesOfBook', () => {
+  it('is the entries of one PDF with many songs as the shelf holds them, and empty for any other id', () => {
+    expect(entriesOfBook(shelf, 'abc')).toEqual(book.entries);
+    expect(entriesOfBook(shelf, 'xyz')).toEqual(other.entries);
+    expect(entriesOfBook(shelf, 'solo')).toEqual([]);
+  });
+});
+
+describe('dropBookLines', () => {
+  it('drops the lines on the PDF\'s songs, keeps every other line as it is, and renumbers', () => {
+    const kept1 = line('all-of-me');
+    const kept2 = { ...line('drv:xyz#p1-2.e1'), notes: 'slow' };
+    const fresh = [line('drv:abc#p2-3.e1'), kept1, line('drv:abc#p4-4'), kept2, line('drv:abc#p5-6.e3')];
+    expect(dropBookLines('abc', book.entries)(fresh)).toEqual([{ ...kept1, position: 0 }, { ...kept2, position: 1 }]);
+  });
+
+  it('is null when no line opens a song of the PDF: a song that already left it and a whole-PDF line stay', () => {
+    expect(dropBookLines('abc', book.entries)([line('drv:abc#p9-9.e9'), line('drv:abc'), line('all-of-me')])).toBeNull();
+  });
+});
+
+describe('bookLineRemovals', () => {
+  it('lists each setlist the person owns that has such a line, with the items that remain', () => {
+    const stays = line('all-of-me');
+    const mine = setlist('me', [line('drv:abc#p2-3.e1'), stays]);
+    const allGone = setlist('me', [line('drv:abc#p4-4.e2')]);
+    const untouched = setlist('me', [line('drv:xyz#p1-2.e1')]);
+    const theirs = setlist('someone-else', [line('drv:abc#p2-3.e1')]);
+    expect(bookLineRemovals([mine, allGone, untouched, theirs], 'me', 'abc', book.entries)).toEqual([
+      { setlistId: mine.id, items: [{ ...stays, position: 0 }] },
+      { setlistId: allGone.id, items: [] },
+    ]);
+  });
+
+  it('is empty when signed out', () => {
+    expect(bookLineRemovals([setlist('me', [line('drv:abc#p2-3.e1')])], null, 'abc', book.entries)).toEqual([]);
+  });
+
+  it('removes exactly the lines linesOpeningBook counts', () => {
+    const setlists = [
+      setlist('me', [line('drv:abc#p2-3.e1'), line('drv:abc#p4-4'), line('drv:abc'), line('all-of-me')]),
+      setlist('someone-else', [line('drv:abc#p2-3.e1')]),
+    ];
+    const gone = setlists[0].items.length - bookLineRemovals(setlists, 'me', 'abc', book.entries)[0].items.length;
+    expect(gone).toBe(linesOpeningBook(setlists, 'me', 'abc', book.entries));
+  });
+});
+
 describe('heldBooksOfShelf', () => {
   it('lists each PDF with many songs once, in shelf order, with its title, hash, song count and line count', () => {
     const setlists = [setlist('me', [line('drv:abc#p2-3.e1'), line('drv:abc#p5-6.e3')])];
@@ -100,28 +152,38 @@ describe('the confirm and the notices', () => {
   const b = (songCount: number, lineCount: number, title = 'Country Book') => ({ title, songCount, lineCount });
 
   it('asks with the song count, and names the setlist lines only when there are some', () => {
-    expect(removeBookConfirmText(b(246, 0))).toBe('Remove Country Book and its 246 songs? The PDF moves to Drive Trash.');
-    expect(removeBookConfirmText(b(246, 12))).toBe(
-      'Remove Country Book and its 246 songs? The PDF moves to Drive Trash. 12 setlist lines that open its songs will show as missing.',
+    expect(removeBookConfirmText(b(246, 0), 'removed')).toBe('Remove Country Book and its 246 songs? The PDF moves to Drive Trash.');
+    expect(removeBookConfirmText(b(246, 0), 'kept')).toBe('Remove Country Book and its 246 songs? The PDF moves to Drive Trash.');
+  });
+
+  it('from the viewer, says the setlist lines will be removed', () => {
+    expect(removeBookConfirmText(b(246, 12), 'removed')).toBe(
+      'Remove Country Book and its 246 songs? The PDF moves to Drive Trash. 12 setlist lines that open its songs will be removed.',
+    );
+    expect(removeBookConfirmText(b(1, 1), 'removed')).toBe(
+      'Remove Country Book and its 1 song? The PDF moves to Drive Trash. 1 setlist line that opens its songs will be removed.',
     );
   });
 
-  it('has singular forms for one song and one setlist line', () => {
-    expect(removeBookConfirmText(b(1, 1))).toBe(
+  it('from the import list, says the setlist lines will show as missing', () => {
+    expect(removeBookConfirmText(b(246, 12), 'kept')).toBe(
+      'Remove Country Book and its 246 songs? The PDF moves to Drive Trash. 12 setlist lines that open its songs will show as missing.',
+    );
+    expect(removeBookConfirmText(b(1, 1), 'kept')).toBe(
       'Remove Country Book and its 1 song? The PDF moves to Drive Trash. 1 setlist line that opens its songs will show as missing.',
     );
   });
 
   it('says "this PDF" for a PDF with no title, and never reads a title as a pattern', () => {
-    expect(removeBookConfirmText(b(2, 0, ' '))).toBe('Remove this PDF and its 2 songs? The PDF moves to Drive Trash.');
-    expect(removeBookConfirmText(b(2, 0, '$& {count} {n}'))).toBe(
+    expect(removeBookConfirmText(b(2, 0, ' '), 'removed')).toBe('Remove this PDF and its 2 songs? The PDF moves to Drive Trash.');
+    expect(removeBookConfirmText(b(2, 0, '$& {count} {n}'), 'removed')).toBe(
       'Remove $& {count} {n} and its 2 songs? The PDF moves to Drive Trash.',
     );
   });
 
-  it('the notice once it is gone', () => {
-    expect(removedBookNotice(b(246, 0))).toEqual({ text: 'Removed Country Book and its 246 songs.' });
-    expect(removedBookNotice(b(1, 0))).toEqual({ text: 'Removed Country Book and its 1 song.' });
+  it('the notice once it is gone, with the link to Drive Trash', () => {
+    expect(removedBookNotice(b(246, 0))).toEqual({ text: 'Removed Country Book and its 246 songs.', href: DRIVE_TRASH_URL });
+    expect(removedBookNotice(b(1, 0))).toEqual({ text: 'Removed Country Book and its 1 song.', href: DRIVE_TRASH_URL });
   });
 
   it('the import list\'s note', () => {
