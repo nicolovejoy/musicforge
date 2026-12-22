@@ -302,7 +302,7 @@ export function viewerChromeLayout({ chartWidth, remPx, keyChip, inSetlist, pres
 
 export type ViewerMenuRow =
   | ViewerToolbarItem
-  | 'prevSong' | 'nextSong' | 'fullscreen' | 'download' | 'editDetails' | 'editSongs' | 'feedback' | 'delete' | 'divider';
+  | 'prevSong' | 'nextSong' | 'fullscreen' | 'download' | 'editDetails' | 'editSongs' | 'removeBook' | 'feedback' | 'delete' | 'divider';
 
 /** The ⋯ menu's rows, top to bottom: song paging (a setlist only), the items
  *  that did not fit the row, the chart's own actions, Delete. One divider
@@ -314,6 +314,8 @@ export function menuRows(input: {
   download: boolean;
   editDetails: boolean;
   editSongs: boolean;
+  /** "Remove this PDF and its songs", directly under Edit songs (the PDF viewer only). */
+  removeBook?: boolean;
   feedback: boolean;
   delete: boolean;
 }): ViewerMenuRow[] {
@@ -325,6 +327,7 @@ export function menuRows(input: {
       ...(input.download ? (['download'] as const) : []),
       ...(input.editDetails ? (['editDetails'] as const) : []),
       ...(input.editSongs ? (['editSongs'] as const) : []),
+      ...(input.removeBook ? (['removeBook'] as const) : []),
       ...(input.feedback ? (['feedback'] as const) : []),
     ],
     input.delete ? ['delete'] : [],

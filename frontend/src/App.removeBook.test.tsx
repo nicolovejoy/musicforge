@@ -1,0 +1,234 @@
+// @vitest-environment happy-dom
+// Remove this PDF and its songs at its mount site. App hands PDFViewer `onRemoveBook` and its question only for an open
+// song of a PDF with many songs on a connected store, not while following; the handler removes the whole PDF through
+// storage.mutate (deleteCollection), closes the viewer and says what went; a failed remove leaves the viewer open with
+// the reason. The device's kept copy is services/removeBook.test.ts's. The viewer is mocked; everything else App leans on is mocked after App.editSongs.test.tsx.
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, act, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { TERMS_VERSION } from '@/utils/consentGateLogic';
+import type { SongSummary } from '@/types/catalog';
+
+const h = vi.hoisted(() => ({
+  profile: null as Record<string, unknown> | null,
+  catalog: [] as unknown[],
+  store: null as { deleteCollection: ReturnType<typeof vi.fn> } | null,
+  setlists: [] as unknown[],
+  mutate: vi.fn(async (fn: (s: unknown) => Promise<unknown>) => fn(h.store)),
+  isFollowing: false,
+  viewer: null as unknown,
+  pdfProps: null as Record<string, unknown> | null,
+  close: vi.fn(),
+}));
+
+vi.mock('@/firebase', () => ({ auth: {}, db: {} }));
+
+vi.mock('./contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { uid: 'u1', displayName: 'Nico', email: 'n@example.com' },
+    loading: false,
+    signOut: vi.fn(),
+  }),
+}));
+
+vi.mock('./contexts/UserProfileContext', () => ({
+  useUserProfile: () => ({
+    profile: h.profile,
+    loading: false,
+    updateProfile: vi.fn(),
+    getPreferredKey: (_ref: unknown, k: string) => k,
+    setPreferredKey: vi.fn(),
+    createProfile: vi.fn(),
+    recordConsent: vi.fn(),
+    setBarstockDefaults: vi.fn(),
+  }),
+}));
+
+vi.mock('./contexts/StorageContext', () => ({
+  useStorage: () => ({ store: h.store, mutate: h.mutate, status: 'connected', reconnectNeeded: false, error: null, connect: vi.fn() }),
+}));
+vi.mock('./hooks/useDriveOAuthResult', () => ({ useDriveOAuthResult: () => ({ error: null, dismiss: vi.fn() }) }));
+vi.mock('./contexts/GrooveSyncContext', () => ({
+  useGrooveSync: () => ({
+    isFollowing: h.isFollowing, activeSessions: [], startFollowing: vi.fn(), leadingGroupId: null,
+    showFollowerView: false, returnToFollowerView: vi.fn(), followingSession: null,
+    songChangeBanner: null, dismissSongChangeBanner: vi.fn(), sessionEndNotice: null,
+  }),
+}));
+vi.mock('./hooks/useHistory', () => ({
+  useHistory: () => ({ history: [], addEntry: vi.fn(), clearHistory: vi.fn() }),
+}));
+vi.mock('./hooks/useIncludeFill', () => ({ useReleaseSeed: () => ({}), useIncludeStamp: () => {} }));
+vi.mock('./hooks/useCatalog', () => ({
+  useCatalog: () => ({
+    catalog: h.catalog, hostedRows: [], availableLetters: [], providers: {}, status: 'live', retry: vi.fn(),
+    retrying: false, driveListError: null, retryDrive: vi.fn(), driveListed: false, mirrorSyncs: {},
+  }),
+}));
+vi.mock('./hooks/useDeviceLibrary', () => ({ useDeviceLibrary: () => ({ lastFetch: null }) }));
+vi.mock('./contexts/RenderSwitchContext', () => ({
+  useRenderSwitch: () => false,
+  useRenderSwitchKnown: () => true,
+  useSwitchesConfirmed: () => true,
+  useDeviceLibrarySwitch: () => false,
+}));
+vi.mock('./contexts/MirrorContext', () => ({ useScoreMirror: () => null }));
+vi.mock('./hooks/useWhatsNew', () => ({
+  useWhatsNew: () => ({ changes: { newSongs: [], updatedSongs: [] }, hasUpdates: false, markAsSeen: vi.fn() }),
+}));
+vi.mock('./hooks/useSongBrowser', () => ({
+  useSongBrowser: () => ({
+    searchQuery: '', setSearchQuery: vi.fn(), publicDomainAvailable: false, publicDomainOnly: false,
+    setPublicDomainOnly: vi.fn(), sortMode: 'title', setSortMode: vi.fn(), allSongs: [], hasMore: false,
+    isError: false, isFetching: false, observerTarget: { current: null },
+  }),
+}));
+vi.mock('./contexts/SongwriterContext', () => ({ useSongwriter: () => ({ drafts: [] }) }));
+vi.mock('./contexts/SetlistContext', () => ({ useSetlists: () => ({ setlists: h.setlists, loading: false }) }));
+vi.mock('./contexts/GroupsContext', () => ({ useGroups: () => ({ groups: [] }) }));
+vi.mock('./hooks/useSongViewer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./hooks/useSongViewer')>()),
+  useSongViewer: () => ({
+    viewer: h.viewer, setlistNotice: null, isLoadingFromRoute: false,
+    openFromCatalog: vi.fn(), openFromHistory: vi.fn(), openBrowseSong: vi.fn(), close: h.close,
+    openPdfUrl: vi.fn(), switchToDerivedChart: vi.fn(), switchToSheet: vi.fn(),
+    applyPdfDetails: vi.fn(),
+  }),
+}));
+vi.mock('./hooks/useViewerDelete', () => ({ useViewerDelete: () => ({}) }));
+vi.mock('./hooks/useGlobalShortcuts', () => ({ useGlobalShortcuts: () => {} }));
+vi.mock('./services/deviceLibraryFetch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./services/deviceLibraryFetch')>()),
+  fetchForm: vi.fn(async () => null),
+}));
+vi.mock('./components/SpinOverlay', () => ({ SpinOverlay: () => null }));
+vi.mock('./hooks/useAnyDialogOpen', () => ({ useAnyDialogOpen: () => false }));
+
+// The two viewers record what App hands them and draw nothing.
+vi.mock('./components/PDFViewer', () => ({
+  PDFViewer: (props: Record<string, unknown>) => { h.pdfProps = props; return null; },
+}));
+vi.mock('./components/BarstockViewer', () => ({ BarstockViewer: () => null }));
+
+// Chrome and pages the cases look for, as stubs.
+vi.mock('./components/TopNav', () => ({ TopNav: () => <nav data-testid="topnav">TopNav</nav> }));
+vi.mock('./components/HomePage', () => ({ HomePage: () => <div data-testid="home-page" /> }));
+vi.mock('./components/AppOpenBeacon', () => ({ AppOpenBeacon: () => null }));
+vi.mock('./components/MacDataAccessNotice', () => ({ MacDataAccessNotice: () => null }));
+vi.mock('./components/CatalogStatusNotice', () => ({
+  CatalogOutageBanner: () => null,
+  CatalogUnavailable: () => null,
+  DriveListFailedBanner: () => null,
+  DriveReconnectBanner: () => null,
+}));
+vi.mock('./components/FeedbackLauncher', () => ({ FeedbackLauncher: () => null }));
+vi.mock('./components/TermsPage', () => ({
+  TermsPage: () => <h1>Terms and privacy</h1>,
+}));
+vi.mock('./components/OnboardingModal', () => ({
+  OnboardingModal: () => <h1>Welcome to MusicForge</h1>,
+}));
+
+vi.mock('./components/EditSongsDialog', () => ({ EditSongsDialog: () => null }));
+
+import App from './App';
+
+const entry = (id: string, title: string, first: number, last: number) => ({
+  title, default_key: 'f', format: 'pdf-upload', song_id: `drv:abc#p${first}-${last}.${id}`, pdf_file_id: 'abc',
+  pdf_pages: { first, last }, collection_id: 'abc', collection_title: 'Standards Vol 1', collection_entry_id: id,
+}) as SongSummary;
+const BOOK_ROWS = [entry('e1', 'Corcovado', 1, 6), entry('e2', 'Wave', 7, 12)];
+const ONE_CHART = {
+  title: 'Solo', default_key: 'f', format: 'pdf-upload', song_id: 'drv:f1', pdf_file_id: 'f1',
+} as SongSummary;
+
+const viewerOn = (metadata: Record<string, unknown> = {}) => ({
+  kind: 'pdf',
+  pdfUrl: 'blob:wave',
+  metadata: {
+    songTitle: 'Wave', songID: 'drv:abc#p7-12.e2', key: 'f', defaultKey: 'f', clef: 'treble', cached: true,
+    generationTimeMs: 0, uploaded: true, collectionId: 'abc', collectionEntryId: 'e2', ...metadata,
+  },
+  rendition: { title: 'Wave', concertKey: 'f', octaveOffset: 0 },
+});
+
+const ui = () => <MemoryRouter initialEntries={['/']}><App /></MemoryRouter>;
+const pdf = () => h.pdfProps as { onRemoveBook?: () => Promise<void>; removeBookConfirmText?: string };
+
+beforeEach(() => {
+  h.profile = { instrument: 'piano', displayName: 'Nico', createdAt: new Date(0), updatedAt: new Date(0), acceptedTermsVersion: TERMS_VERSION };
+  h.catalog = BOOK_ROWS;
+  h.store = { deleteCollection: vi.fn(async () => {}) };
+  h.setlists = [];
+  h.mutate.mockClear();
+  h.isFollowing = false;
+  h.viewer = viewerOn();
+  h.pdfProps = null;
+  h.close.mockReset();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  localStorage.clear();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('App: Remove this PDF and its songs', () => {
+  it('hands the viewer the handler and the question, counting the songs and the person\'s own setlist lines', () => {
+    const item = (id: string, songID: string) => ({ id, songTitle: 'x', songID, position: 0, notes: null });
+    h.setlists = [
+      { id: 's1', name: 'Mine', ownerId: 'u1', items: [item('i1', 'drv:abc#p7-12.e2'), item('i2', 'drv:abc#p1-6.e1'), item('i3', 'all-of-me')] },
+      { id: 's2', name: 'Theirs', ownerId: 'u2', items: [item('i4', 'drv:abc#p7-12.e2')] },
+    ];
+    render(ui());
+    expect(pdf().onRemoveBook).toBeTypeOf('function');
+    expect(pdf().removeBookConfirmText).toBe(
+      'Remove Standards Vol 1 and its 2 songs? The PDF moves to Drive Trash. 2 setlist lines that open its songs will show as missing.',
+    );
+  });
+
+  it('removes the whole PDF through mutate, closes the viewer and says what went', async () => {
+    render(ui());
+    expect(pdf().removeBookConfirmText).toBe('Remove Standards Vol 1 and its 2 songs? The PDF moves to Drive Trash.');
+    await act(async () => { await pdf().onRemoveBook!(); });
+    expect(h.mutate).toHaveBeenCalledTimes(1);
+    expect(h.store!.deleteCollection).toHaveBeenCalledWith('abc');
+    expect(h.close).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Removed Standards Vol 1 and its 2 songs.')).toBeTruthy();
+  });
+
+  it('a failed remove leaves the viewer open and says why', async () => {
+    h.store = { deleteCollection: vi.fn(async () => { throw new Error('boom'); }) };
+    render(ui());
+    await act(async () => { await pdf().onRemoveBook!(); });
+    expect(h.close).not.toHaveBeenCalled();
+    expect(screen.getByText("Couldn't remove the PDF: try again.")).toBeTruthy();
+    expect(screen.queryByText(/^Removed /)).toBeNull();
+  });
+
+  it('is not offered for a one-chart PDF', () => {
+    h.catalog = [ONE_CHART];
+    h.viewer = viewerOn({ songTitle: 'Solo', songID: 'drv:f1', collectionId: undefined, collectionEntryId: undefined });
+    render(ui());
+    expect(pdf().onRemoveBook).toBeUndefined();
+    expect(pdf().removeBookConfirmText).toBeUndefined();
+  });
+
+  it('is not offered with no store', () => {
+    h.store = null;
+    render(ui());
+    expect(pdf().onRemoveBook).toBeUndefined();
+  });
+
+  it('is not offered while following', () => {
+    h.isFollowing = true;
+    render(ui());
+    expect(pdf().onRemoveBook).toBeUndefined();
+  });
+
+  it('is not offered for a viewer without uploaded', () => {
+    h.viewer = viewerOn({ uploaded: undefined });
+    render(ui());
+    expect(pdf().onRemoveBook).toBeUndefined();
+  });
+});
