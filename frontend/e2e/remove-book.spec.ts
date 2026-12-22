@@ -141,7 +141,10 @@ test.describe('Remove a whole PDF with many songs (in-memory seam)', () => {
     await page.getByRole('button', { name: 'More options' }).dispatchEvent('click');
     await page.getByRole('button', { name: copy.menuRow, exact: true }).dispatchEvent('click');
 
-    await expect(page.getByText(fill(copy.removed.many, { pdf: PDF_TITLE, count: 2 }), { exact: true })).toBeVisible();
+    // The notice carries the link to Drive Trash, so its text is not the whole element.
+    const notice = page.getByRole('status').filter({ hasText: fill(copy.removed.many, { pdf: PDF_TITLE, count: 2 }) });
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole('link', { name: 'Open Drive Trash' })).toHaveAttribute('href', 'https://drive.google.com/drive/trash');
     expect(questions).toEqual([fill(copy.confirm.many, { pdf: PDF_TITLE, count: 2 })]);
     await expect(page.locator('canvas')).toHaveCount(0);
     await expect(heading(page, 'Wave')).toHaveCount(0);

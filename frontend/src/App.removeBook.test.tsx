@@ -9,6 +9,8 @@ import { render, act, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TERMS_VERSION } from '@/utils/consentGateLogic';
 import type { SongSummary } from '@/types/catalog';
+import { DRIVE_TRASH_LINK_LABEL, DRIVE_TRASH_URL } from '@/components/draftDeleteCopyLogic';
+import type { HeldBook } from '@/utils/removeBookLogic';
 
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
@@ -20,6 +22,10 @@ const h = vi.hoisted(() => ({
   viewer: null as unknown,
   pdfProps: null as Record<string, unknown> | null,
   close: vi.fn(),
+  removeCollectionLines: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  topNavProps: null as Record<string, unknown> | null,
+  addChartProps: null as Record<string, unknown> | null,
+  importProps: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@/firebase', () => ({ auth: {}, db: {} }));
@@ -112,7 +118,9 @@ vi.mock('./components/PDFViewer', () => ({
 vi.mock('./components/BarstockViewer', () => ({ BarstockViewer: () => null }));
 
 // Chrome and pages the cases look for, as stubs.
-vi.mock('./components/TopNav', () => ({ TopNav: () => <nav data-testid="topnav">TopNav</nav> }));
+vi.mock('./components/TopNav', () => ({
+  TopNav: (props: Record<string, unknown>) => { h.topNavProps = props; return <nav data-testid="topnav">TopNav</nav>; },
+}));
 vi.mock('./components/HomePage', () => ({ HomePage: () => <div data-testid="home-page" /> }));
 vi.mock('./components/AppOpenBeacon', () => ({ AppOpenBeacon: () => null }));
 vi.mock('./components/MacDataAccessNotice', () => ({ MacDataAccessNotice: () => null }));
@@ -131,6 +139,18 @@ vi.mock('./components/OnboardingModal', () => ({
 }));
 
 vi.mock('./components/EditSongsDialog', () => ({ EditSongsDialog: () => null }));
+// The one line write, recorded; the transaction itself is setlistFirestoreService's.
+vi.mock('./services/setlistFirestoreService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./services/setlistFirestoreService')>()),
+  removeCollectionLines: h.removeCollectionLines,
+}));
+// The import list's way in: Add a chart hands App the picked files, and the list is handed `onRemoveBook`.
+vi.mock('./components/AddChartDialog', () => ({
+  AddChartDialog: (props: Record<string, unknown>) => { h.addChartProps = props; return null; },
+}));
+vi.mock('./components/ImportPdfsDialog', () => ({
+  ImportPdfsDialog: (props: Record<string, unknown>) => { h.importProps = props; return null; },
+}));
 
 import App from './App';
 
@@ -153,6 +173,23 @@ const viewerOn = (metadata: Record<string, unknown> = {}) => ({
   rendition: { title: 'Wave', concertKey: 'f', octaveOffset: 0 },
 });
 
+const BOOK_ENTRIES = [{ id: 'e1', title: 'Corcovado', first: 1, last: 6 }, { id: 'e2', title: 'Wave', first: 7, last: 12 }];
+const item = (id: string, songID: string) => ({ id, songTitle: 'x', songID, position: 0, notes: null });
+// Two of the person's setlists with lines on the PDF's songs, one of theirs with none, and another owner's with one.
+const MIXED_SETLISTS = [
+  { id: 's1', name: 'Mine', ownerId: 'u1', items: [item('i1', 'drv:abc#p7-12.e2'), item('i2', 'drv:abc#p1-6.e1'), item('i3', 'all-of-me')] },
+  { id: 's2', name: 'Theirs', ownerId: 'u2', items: [item('i4', 'drv:abc#p7-12.e2')] },
+  { id: 's3', name: 'Mine too', ownerId: 'u1', items: [item('i5', 'drv:abc#p7-12')] },
+  { id: 's4', name: 'Mine, other songs', ownerId: 'u1', items: [item('i6', 'all-of-me')] },
+];
+
+/** Opens the import list as Add a chart does when several PDFs are picked. */
+function openImportList() {
+  act(() => { (h.topNavProps as { onUploadPdf: () => void }).onUploadPdf(); });
+  const picked = [new File(['%PDF'], 'Standards Vol 1.pdf', { type: 'application/pdf' })];
+  act(() => { (h.addChartProps as { onPickedMany: (files: File[]) => void }).onPickedMany(picked); });
+}
+
 const ui = () => <MemoryRouter initialEntries={['/']}><App /></MemoryRouter>;
 const pdf = () => h.pdfProps as { onRemoveBook?: () => Promise<void>; removeBookConfirmText?: string };
 
@@ -166,6 +203,11 @@ beforeEach(() => {
   h.viewer = viewerOn();
   h.pdfProps = null;
   h.close.mockReset();
+  h.removeCollectionLines.mockReset();
+  h.removeCollectionLines.mockImplementation(async () => {});
+  h.topNavProps = null;
+  h.addChartProps = null;
+  h.importProps = null;
   vi.spyOn(console, 'error').mockImplementation(() => {});
   localStorage.clear();
 });
@@ -183,7 +225,7 @@ describe('App: Remove this PDF and its songs', () => {
     render(ui());
     expect(pdf().onRemoveBook).toBeTypeOf('function');
     expect(pdf().removeBookConfirmText).toBe(
-      'Remove Standards Vol 1 and its 2 songs? The PDF moves to Drive Trash. 2 setlist lines that open its songs will show as missing.',
+      'Remove Standards Vol 1 and its 2 songs? The PDF moves to Drive Trash. 2 setlist lines that open its songs will be removed.',
     );
   });
 
@@ -194,7 +236,60 @@ describe('App: Remove this PDF and its songs', () => {
     expect(h.mutate).toHaveBeenCalledTimes(1);
     expect(h.store!.deleteCollection).toHaveBeenCalledWith('abc');
     expect(h.close).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Removed Standards Vol 1 and its 2 songs.')).toBeTruthy();
+    expect(screen.getByText(/Removed Standards Vol 1 and its 2 songs\./)).toBeTruthy();
+    expect(h.removeCollectionLines).not.toHaveBeenCalled();
+  });
+
+  it('the removed notice links to Drive Trash, as a single chart\'s delete does', async () => {
+    render(ui());
+    await act(async () => { await pdf().onRemoveBook!(); });
+    const link = screen.getByRole('link', { name: DRIVE_TRASH_LINK_LABEL });
+    expect(link.getAttribute('href')).toBe(DRIVE_TRASH_URL);
+    expect(link.closest('div')?.textContent).toContain('Removed Standards Vol 1 and its 2 songs.');
+  });
+
+  it('removes the person\'s own setlist lines on its songs after the PDF, and never another owner\'s', async () => {
+    h.setlists = MIXED_SETLISTS;
+    const order: string[] = [];
+    h.store = { deleteCollection: vi.fn(async () => { order.push('pdf'); }) };
+    h.removeCollectionLines.mockImplementation(async (id) => { order.push(`lines:${String(id)}`); });
+    render(ui());
+    await act(async () => { await pdf().onRemoveBook!(); });
+    expect(order).toEqual(['pdf', 'lines:s1', 'lines:s3']);
+    expect(h.removeCollectionLines.mock.calls).toEqual([['s1', 'abc', BOOK_ENTRIES], ['s3', 'abc', BOOK_ENTRIES]]);
+  });
+
+  it('a failed PDF remove touches no setlist line', async () => {
+    h.setlists = MIXED_SETLISTS;
+    h.store = { deleteCollection: vi.fn(async () => { throw new Error('boom'); }) };
+    render(ui());
+    await act(async () => { await pdf().onRemoveBook!(); });
+    expect(h.removeCollectionLines).not.toHaveBeenCalled();
+    expect(h.close).not.toHaveBeenCalled();
+  });
+
+  it('a failed line remove is still a done remove: the viewer closes, the notice shows, and the failure is logged', async () => {
+    h.setlists = MIXED_SETLISTS;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    h.removeCollectionLines.mockImplementation(async () => { throw new Error('denied'); });
+    render(ui());
+    await act(async () => { await pdf().onRemoveBook!(); });
+    expect(h.close).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Removed Standards Vol 1 and its 2 songs\./)).toBeTruthy();
+    expect(screen.queryByText(/^Couldn't/)).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('the import list\'s "Remove the older one" removes the PDF and leaves every setlist line', async () => {
+    h.setlists = MIXED_SETLISTS;
+    h.viewer = null;
+    render(ui());
+    openImportList();
+    const list = h.importProps as { heldBooks: HeldBook[]; onRemoveBook: (book: HeldBook) => Promise<void> };
+    expect(list.heldBooks).toEqual([{ id: 'abc', title: 'Standards Vol 1', songCount: 2, lineCount: 3 }]);
+    await act(async () => { await list.onRemoveBook(list.heldBooks[0]); });
+    expect(h.store!.deleteCollection).toHaveBeenCalledWith('abc');
+    expect(h.removeCollectionLines).not.toHaveBeenCalled();
   });
 
   it('a failed remove leaves the viewer open and says why', async () => {

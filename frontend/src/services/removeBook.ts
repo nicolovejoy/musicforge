@@ -1,8 +1,10 @@
 // Removes a whole PDF with many songs: the store trashes the PDF and its contents file (ChartStore.deleteCollection),
 // through `storage.mutate` so the shelf lists again, and the device's kept copy of the PDF goes with it, as it does
 // when a viewer delete trashes a PDF (useViewerDelete). The one write behind the PDF viewer's "Remove this PDF and its
-// songs" and the import list's "Remove the older one"; the question and the notices are removeBookLogic's.
+// songs" and the import list's "Remove the older one"; the question and the notices are removeBookLogic's. After a
+// remove from the viewer, `removeBookLines` deletes the owner's setlist lines on the PDF's songs.
 import type { ChartStore } from '@/storage/chartStore';
+import type { CollectionEntry } from '@/storage/driveTypes';
 import type { ScoreMirror } from '@/storage/scoreMirror';
 import copy from '@/content/removeBook.json';
 
@@ -32,6 +34,30 @@ export async function removeBook(args: {
   await mutate((s) => s.deleteCollection(collectionId));
   void mirror?.deletePdf(collectionId).catch((e: unknown) =>
     console.warn(`PDF trashed, but dropping its kept copy ${collectionId} failed:`, e));
+}
+
+/**
+ * After the PDF is in Trash: deletes the lines on its songs from each setlist in `setlistIds` (the owner's, from
+ * removeBookLogic's `bookLineRemovals`), one write a setlist. `entries` are the PDF's songs as they were before the
+ * remove. Never rejects: the remove has happened, so a setlist that fails is logged and its lines read as missing.
+ * Resolves with the ids that failed.
+ */
+export async function removeBookLines(args: {
+  setlistIds: readonly string[];
+  collectionId: string;
+  entries: readonly CollectionEntry[];
+  /** setlistFirestoreService's `removeCollectionLines`. */
+  removeLines: (setlistId: string, collectionId: string, entries: readonly CollectionEntry[]) => Promise<void>;
+}): Promise<string[]> {
+  const { setlistIds, collectionId, entries, removeLines } = args;
+  const results = await Promise.allSettled(setlistIds.map((id) => removeLines(id, collectionId, entries)));
+  const failed: string[] = [];
+  results.forEach((r, i) => {
+    if (r.status !== 'rejected') return;
+    failed.push(setlistIds[i]);
+    console.warn(`PDF ${collectionId} trashed, but removing its lines from setlist ${setlistIds[i]} failed:`, r.reason);
+  });
+  return failed;
 }
 
 /** The reason to show for a failed remove: ours when Drive is not connected, else null (the caller asks driveFailureReason). */

@@ -16,6 +16,7 @@
 // file is read (the one-file dialog's button), once.
 // A newer file of a held PDF with many songs (same title, other bytes) is left out with a note and the button "Remove
 // the older one": it asks (removeBookConfirmText), App removes the older PDF (`onRemoveBook`), and the row is included.
+// The owner's setlist lines on the older PDF's songs are kept (ruled 2026-12-21): only the viewer's remove deletes them.
 // A removed PDF is dropped from `heldBooks` here at once; the shelf catches up when it lists again.
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
@@ -273,7 +274,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   const [removeFailure, setRemoveFailure] = useState<{ rowId: string; text: string } | null>(null);
   const removeOlder = async (rowId: string, book: HeldBook) => {
     if (!onRemoveBook || removingBook !== null) return;
-    if (!confirm(removeBookConfirmText(book))) return;
+    if (!confirm(removeBookConfirmText(book, 'kept'))) return;
     setRemoveFailure(null);
     setRemovingBook(book.id);
     try {

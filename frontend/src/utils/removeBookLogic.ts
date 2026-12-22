@@ -1,12 +1,16 @@
 // Removing a whole PDF with many songs (code noun: collection), from the PDF viewer's ⋯ menu and from the import list
 // when a newer file of a held PDF is picked. Pure logic: which PDFs are held and how many setlist lines open their
-// songs, the confirm and the notices, and the import list's test for "an older PDF of this title is held". The one
-// write is the store's `deleteCollection` (services/removeBook.ts).
+// songs, the confirm and the notices, and the import list's test for "an older PDF of this title is held". The PDF's
+// write is the store's `deleteCollection` (services/removeBook.ts). A remove from the viewer also deletes the owner's
+// setlist lines on the PDF's songs (`dropBookLines`, written by `removeCollectionLines`); the import list's "Remove
+// the older one" keeps them (ruled 2026-12-21).
+import { DRIVE_TRASH_URL } from '@/components/draftDeleteCopyLogic';
 import copy from '@/content/removeBook.json';
+import { reindex, type ItemsMutation } from '@/services/setlistItemsLogic';
 import { chartTitleKey } from '@/storage/chartStore';
 import type { CollectionEntry } from '@/storage/driveTypes';
 import { isCollectionEntry, isUploadedPdfSong, type SongSummary } from '@/types/catalog';
-import type { Setlist } from '@/types/setlist';
+import type { Setlist, SetlistItem } from '@/types/setlist';
 import { entryOfLine } from './contentsLineRewriteLogic';
 
 /** A PDF with many songs the person holds, as the remove confirm and the import list's clash rule see it. */
@@ -42,6 +46,48 @@ export function linesOpeningBook(
     for (const item of s.items) if (entryOfLine(item, collectionId, entries) !== null) count += 1;
   }
   return count;
+}
+
+/** The songs of one PDF with many songs as the shelf holds them, in shelf order: what its setlist lines are matched on. */
+export function entriesOfBook(shelf: readonly ShelfRow[], collectionId: string): CollectionEntry[] {
+  const entries: CollectionEntry[] = [];
+  for (const row of shelf) {
+    if (!isCollectionEntry(row) || !row.collection_entry_id || row.collection_id !== collectionId) continue;
+    entries.push({ id: row.collection_entry_id, title: row.title, first: row.pdf_pages!.first, last: row.pdf_pages!.last });
+  }
+  return entries;
+}
+
+/**
+ * The mutation that drops every line that opens a song of the PDF (entryOfLine, the test `linesOpeningBook` counts by)
+ * and renumbers the rest. `entries` are the PDF's songs as they were before it was removed. Applied by `mutateItems`
+ * to the items it reads itself, so a line added or a note typed since the caller's snapshot is never lost. Null when
+ * no line goes.
+ */
+export function dropBookLines(collectionId: string, entries: readonly CollectionEntry[]): ItemsMutation {
+  return (fresh) => {
+    const rest = fresh.filter((item) => entryOfLine(item, collectionId, entries) === null);
+    return rest.length === fresh.length ? null : reindex(rest);
+  };
+}
+
+/** Each setlist `uid` owns with a line on a song of the PDF, with the items that remain once those lines are dropped.
+ *  Another owner's setlist is never listed. */
+export function bookLineRemovals(
+  setlists: readonly Pick<Setlist, 'id' | 'ownerId' | 'items'>[],
+  uid: string | null | undefined,
+  collectionId: string,
+  entries: readonly CollectionEntry[],
+): { setlistId: string; items: SetlistItem[] }[] {
+  if (!uid) return [];
+  const drop = dropBookLines(collectionId, entries);
+  const removals: { setlistId: string; items: SetlistItem[] }[] = [];
+  for (const s of setlists) {
+    if (s.ownerId !== uid) continue;
+    const items = drop(s.items);
+    if (items !== null) removals.push({ setlistId: s.id, items });
+  }
+  return removals;
 }
 
 /** The PDFs with many songs on the shelf, in shelf order, each with its song count and the owner's line count. */
@@ -97,17 +143,21 @@ const pdfName = (book: Pick<HeldBook, 'title'>) => book.title.trim() || copy.thi
 const bySongs = (forms: { one: string; many: string }, book: Pick<HeldBook, 'title' | 'songCount'>) =>
   fill(book.songCount === 1 ? forms.one : forms.many, { pdf: pdfName(book), count: book.songCount });
 
+/** What becomes of the owner's setlist lines on the PDF's songs: `removed` from the PDF viewer's menu, `kept` (they
+ *  show as missing) from the import list's "Remove the older one". */
+export type BookLinesFate = 'removed' | 'kept';
+
 /** The question before a PDF and its songs are removed; the setlist sentence only when a line opens one of them. */
-export function removeBookConfirmText(book: Pick<HeldBook, 'title' | 'songCount' | 'lineCount'>): string {
+export function removeBookConfirmText(book: Pick<HeldBook, 'title' | 'songCount' | 'lineCount'>, lines: BookLinesFate): string {
   const question = bySongs(copy.confirm, book);
   if (book.lineCount <= 0) return question;
-  const lines = fill(book.lineCount === 1 ? copy.confirmLines.one : copy.confirmLines.many, { n: book.lineCount });
-  return `${question} ${lines}`;
+  const forms = copy.confirmLines[lines];
+  return `${question} ${fill(book.lineCount === 1 ? forms.one : forms.many, { n: book.lineCount })}`;
 }
 
-/** What App shows once it is gone. */
-export function removedBookNotice(book: Pick<HeldBook, 'title' | 'songCount'>): { text: string } {
-  return { text: bySongs(copy.removed, book) };
+/** What App shows once it is gone, with the link to Drive Trash a single chart's delete shows. */
+export function removedBookNotice(book: Pick<HeldBook, 'title' | 'songCount'>): { text: string; href: string } {
+  return { text: bySongs(copy.removed, book), href: DRIVE_TRASH_URL };
 }
 
 /** The error line when the remove failed; `reason` is a sentence (driveFailureReason). */

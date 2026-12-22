@@ -88,8 +88,8 @@ import { useSetlists } from './contexts/SetlistContext';
 import manySongsCopy from '@/content/manySongsPdf.json';
 import { offersEditSongs } from '@/utils/contentsEditorLogic';
 import { setlistItemsOfCollection } from './utils/collectionSetlistLogic';
-import { heldBooksOfShelf, removeBookConfirmText, removeBookFailedLine, removeBookOffer, removedBookNotice, type HeldBook } from './utils/removeBookLogic';
-import { notConnectedReason, removeBook } from './services/removeBook';
+import { bookLineRemovals, entriesOfBook, heldBooksOfShelf, removeBookConfirmText, removeBookFailedLine, removeBookOffer, removedBookNotice, type HeldBook } from './utils/removeBookLogic';
+import { notConnectedReason, removeBook, removeBookLines } from './services/removeBook';
 import { driveFailureReason } from './storage/driveFailureReason';
 import type { StoredCollection } from './storage/driveTypes';
 import { useScoreMirror } from './contexts/MirrorContext';
@@ -138,7 +138,7 @@ import {
 } from './utils/pendingJoinLogic';
 import { trackJoinLinkOpened } from './services/telemetry';
 import { useSongwriter } from './contexts/SongwriterContext';
-import { getSetlist, addItem as addSetlistItem, updateItem as updateSetlistItem } from './services/setlistFirestoreService';
+import { getSetlist, addItem as addSetlistItem, removeCollectionLines, updateItem as updateSetlistItem } from './services/setlistFirestoreService';
 import { getGroup } from './services/groupService';
 import { BandQRModal } from './components/BandQRModal';
 import type { Group } from '@/types/group';
@@ -658,9 +658,14 @@ function App() {
     [songViewer.viewer, actionEntry, heldBooks, isFollowing, storage.store],
   );
   // Remove, then close, then say so: a failed remove leaves the chart on screen with the error (as useViewerDelete).
+  // Then the person's own setlist lines on the PDF's songs are deleted (ruled 2026-12-21; the import list's "Remove
+  // the older one" keeps them). Which setlists is read before the remove, from the songs as they were. A line that
+  // could not be deleted is logged and reads as missing: the PDF is in Trash, so the remove is done.
   const closeViewer = songViewer.close;
   const removeOpenBook = useCallback(async () => {
     if (!openBook) return;
+    const entries = entriesOfBook(catalog, openBook.id);
+    const setlistIds = bookLineRemovals(setlists, user?.uid, openBook.id, entries).map((r) => r.setlistId);
     try {
       await removeHeldBook(openBook);
     } catch (err) {
@@ -670,7 +675,8 @@ function App() {
     }
     closeViewer();
     showViewerNotice(removedBookNotice(openBook));
-  }, [openBook, removeHeldBook, closeViewer, showViewerError, showViewerNotice]);
+    await removeBookLines({ setlistIds, collectionId: openBook.id, entries, removeLines: removeCollectionLines });
+  }, [openBook, catalog, setlists, user?.uid, removeHeldBook, closeViewer, showViewerError, showViewerNotice]);
 
   // Search overlay
   const search = useSearchOpening();
@@ -1854,7 +1860,7 @@ function App() {
             : undefined}
           // The whole PDF with many songs the open song belongs to, to Drive Trash.
           onRemoveBook={openBook ? removeOpenBook : undefined}
-          removeBookConfirmText={openBook ? removeBookConfirmText(openBook) : undefined}
+          removeBookConfirmText={openBook ? removeBookConfirmText(openBook, 'removed') : undefined}
           // Chart import Phase 3: the song's other versions, swapped in place.
           onShowVersions={offerVersions ? () => setVersionsOpen(true) : undefined}
         />

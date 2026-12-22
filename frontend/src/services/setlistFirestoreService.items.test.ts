@@ -51,6 +51,7 @@ const {
   mutateItems,
   rewriteCollectionLines,
   repointCollectionLines,
+  removeCollectionLines,
   BookBoundSetlistError,
 } = await import('./setlistFirestoreService');
 
@@ -571,6 +572,36 @@ describe('repointCollectionLines (a split one-chart PDF)', () => {
     const sunday: Row = { id: 'g4', songTitle: 'Gig Book, Sunday', chartId: 'nico/gig-book', position: 0, notes: null };
     const update = transactionOver({ items: [sunday, late] });
     await repointCollectionLines('s1', 'abc', entry, { chartId: 'nico/gig-book', rows: [heldAbc, heldSecond] });
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('removeCollectionLines (a PDF with many songs removed whole from its viewer)', () => {
+  const entries = [
+    { id: 'e1', title: 'All of Me', first: 2, last: 3 },
+    { id: 'e4', title: 'Wave', first: 7, last: 12 },
+  ];
+  const wave: Row = { id: 'w1', songTitle: 'Wave', songID: 'drv:abc#p7-12.e4', pdfPages: '7-12', position: 0, notes: 'vamp' };
+  const other: Row = { id: 'o1', songTitle: 'Blue Monk', songID: 'drv:xyz#p1-2.e1', position: 1, notes: null };
+  // Added after the caller read the setlist: the transaction's own read has it.
+  const late: Row = { id: 'late', songTitle: 'Late Song', position: 2, notes: 'a bandmate just typed this' };
+
+  it('drops the lines on the PDF\'s songs from the fresh array, keeps a line the caller never saw, and writes once', async () => {
+    const update = transactionOver({ items: [wave, other, late] });
+    await removeCollectionLines('s1', 'abc', entries);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(payloadOf(update).items).toEqual([{ ...other, position: 0 }, { ...late, position: 1 }]);
+  });
+
+  it('does not write a setlist with no such line', async () => {
+    const update = transactionOver({ items: [other, late] });
+    await removeCollectionLines('s1', 'abc', entries);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a setlist that has a sourceBook, as removeItem does', async () => {
+    const update = transactionOver({ items: [wave, late], sourceBook: 'Happy Campers Book' });
+    await expect(removeCollectionLines('s1', 'abc', entries)).rejects.toBeInstanceOf(BookBoundSetlistError);
     expect(update).not.toHaveBeenCalled();
   });
 });
