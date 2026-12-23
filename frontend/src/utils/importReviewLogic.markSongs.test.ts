@@ -175,14 +175,15 @@ describe('MARK_SONGS on a row whose bytes clash', () => {
     expect(mark(freed, SONGS, [], 'row-1').rows[1].collection?.marked).toBe(true);
   });
 
-  it('a row that only has the title of an earlier row (sameAsRow), other bytes, is offered and marked', () => {
+  it('a row that only has the title of an earlier row (sameAsRow), other bytes, is offered and marked; its songs do not free the title', () => {
     const state = twoRead('c'.repeat(64));
     expect(state.rows[1].skipped).toBe(true);
     expect(rowNotes(state, [], EMPTY).get('row-1')).toEqual([{ kind: 'sameAsRow', fileName: 'Gig Book.pdf' }]);
     expect(rowsOfferingMarkSongs(state, [])).toEqual(new Set(['row-0', 'row-1']));
     const marked = mark(state, SONGS, [], 'row-1');
     expect(marked.rows[1].collection?.marked).toBe(true);
-    expect(rowNotes(marked, [], EMPTY).get('row-1')).toEqual([]);
+    // A PDF with many songs is held to the title rule too (ruled 2026-12-22): marking does not free the title.
+    expect(rowNotes(marked, [], EMPTY).get('row-1')).toEqual([{ kind: 'sameAsRow', fileName: 'Gig Book.pdf' }]);
   });
 
   describe('a row left out only for its title is included once its songs are marked', () => {
@@ -204,12 +205,14 @@ describe('MARK_SONGS on a row whose bytes clash', () => {
       ]);
     });
 
-    it('the title of an earlier row: the marked songs are in the import beside that row', () => {
+    it('the title of an earlier row: the marked songs are in, but "Same as" holds them back until the title changes (ruled 2026-12-22)', () => {
       const state = twoRead('c'.repeat(64));
       expect(state.rows[1].skipped).toBe(true);
       const marked = mark(state, SONGS, [], 'row-1');
       expect(marked.rows[1].skipped).toBe(false);
-      expect(items(marked).map((i) => i.rowId)).toEqual(['row-0', 'row-1']);
+      expect(items(marked).map((i) => i.rowId)).toEqual(['row-0']);
+      const retitled = reviewReducer(marked, { type: 'EDIT', id: 'row-1', field: 'title', value: 'Second Book' });
+      expect(items(retitled).map((i) => i.rowId)).toEqual(['row-0', 'row-1']);
     });
 
     it('a row the person left out stays out', () => {

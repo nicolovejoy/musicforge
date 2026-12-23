@@ -33,7 +33,8 @@ import {
 } from './importGuessLogic';
 import type { PageGuess } from './pageTextGuessLogic';
 import type { EditorSeed } from './contentsEditorLogic';
-import { findOlderBook, olderBookLine, type HeldBook } from './removeBookLogic';
+import { findLookalikeBook, looksLikeLine } from './duplicateBookLogic';
+import { findOlderBook, olderBookLine, type BookLinesFate, type HeldBook } from './removeBookLogic';
 import { COLLECTION_MIN_ENTRIES, entriesFromOutline, type OutlineNode } from './pdfOutlineLogic';
 import {
   concertKeyOfPageKey,
@@ -235,10 +236,13 @@ export interface ReviewRow {
    *  row left out by hand. MARK_SONGS includes such a row, and leaves it out again when the songs are taken away;
    *  AS_ONE leaves it out as one chart and includes it as its songs. */
   outForTitle: boolean;
-  /** True from the moment a row is left out because an older PDF with many songs of its title is held (other bytes;
-   *  olderBookOf) until the person presses Leave out or Include on it, or it stops being a PDF with many songs.
-   *  Unmarking its songs, or turning it into one chart, puts such a row back in. */
+  /** True from the moment a row is left out because a held PDF with many songs holds it back (bookHoldOf: an older one of
+   *  its title with other bytes, or one it looks like) until the person presses Leave out, Include or Keep both on it.
+   *  A PDF row of any kind is held back (ruled 2026-12-22): turning it into one chart does not free it. */
   outForBook: boolean;
+  /** True once the person pressed "Keep both anyway" on a row that only looks like a held PDF (KEEP_BOTH). It never
+   *  frees an exact title. */
+  keepBoth: boolean;
   invalid: InvalidReason | null;
   /** A score row once read: what importMusicXml made of the file. Null for a PDF, or before the read. */
   score: ImportedScore | null;
@@ -278,6 +282,8 @@ export type ReviewAction =
   | { type: 'EDIT'; id: string; field: DraftField; value: string }
   | { type: 'SKIP'; id: string }
   | { type: 'INCLUDE'; id: string }
+  /** "Keep both anyway" on a row that only looks like a held PDF: the row is in and the question is not asked again. */
+  | { type: 'KEEP_BOTH'; id: string }
   | { type: 'ENTRY_EDIT'; id: string; entryKey: string; field: 'title' | 'first' | 'last'; value: string }
   | { type: 'ENTRY_SKIP' | 'ENTRY_INCLUDE'; id: string; entryKey: string }
   | { type: 'AS_ONE'; id: string; asOne: boolean; books?: readonly HeldBook[] }
@@ -362,6 +368,7 @@ function initialScoreRow(file: File, index: number, maxBytes: number): ReviewRow
     skipped: invalid !== null,
     outForTitle: false,
     outForBook: false,
+    keepBoth: false,
     invalid,
     score: null,
     collection: null,
@@ -402,6 +409,7 @@ export function initialReview(
       skipped: invalid !== null,
       outForTitle: false,
       outForBook: false,
+      keepBoth: false,
       invalid,
       score: null,
       collection: null,
@@ -443,12 +451,54 @@ function isCollectionRow(row: ReviewRow): boolean {
 }
 
 /**
- * The held PDF with many songs a row would be imported beside as a newer one: a row imported as its songs whose title
- * is a held one's, with other bytes (findOlderBook). Such a row is left out until the older PDF is removed or the row
- * is given another title. A row imported as one chart is a chart, under the chart title rule, and never clashes here.
+ * The held PDF with many songs a row would sit beside as a newer one: a PDF row, imported as its songs or as one chart,
+ * whose title is a held one's, with other bytes (findOlderBook; ruled 2026-12-22). Such a row is left out until the
+ * older PDF is removed or the row is given another title. A score row is no PDF and never clashes here, and a row not
+ * read yet has only a file name's guess of a title, so it clashes with nothing until it is read.
  */
 export function olderBookOf(row: ReviewRow, books: readonly HeldBook[]): HeldBook | undefined {
-  return isCollectionRow(row) ? findOlderBook(books, row.draft.title, row.sha256) : undefined;
+  return row.kind === 'pdf' && row.read === 'done' ? findOlderBook(books, row.draft.title, row.sha256) : undefined;
+}
+
+/** The titles of the songs a row would be imported as, for the "looks like" test on songs; none for one chart. */
+function includedSongTitles(row: ReviewRow): string[] | undefined {
+  if (!isCollectionRow(row)) return undefined;
+  return row.collection!.entries.filter((e) => e.included && e.title.trim() !== '').map((e) => e.title);
+}
+
+/** What holds a PDF row back: `olderBookHeld`, a held PDF of its exact title (blocks until it is removed), or
+ *  `looksLikeBook`, a held PDF it only looks like (a copy mark on the title, most of its songs), which "Keep both
+ *  anyway" answers. */
+export type BookHold = { kind: 'olderBookHeld'; book: HeldBook } | { kind: 'looksLikeBook'; book: HeldBook };
+
+export function bookHoldOf(row: ReviewRow, books: readonly HeldBook[]): BookHold | undefined {
+  const older = olderBookOf(row, books);
+  if (older) return { kind: 'olderBookHeld', book: older };
+  if (row.kind !== 'pdf' || row.read !== 'done' || row.keepBoth) return undefined;
+  const songTitles = includedSongTitles(row);
+  const lookalike = findLookalikeBook(books, {
+    title: row.draft.title,
+    sha256: row.sha256,
+    ...(songTitles ? { songTitles } : {}),
+  });
+  return lookalike ? { kind: 'looksLikeBook', book: lookalike } : undefined;
+}
+
+/** What the setlist lines on a removed older PDF's songs become when this row is imported: they follow it by song title
+ *  as its songs, and show as missing if it is imported as one chart (removeBookConfirmText). */
+export function linesFateOfRow(row: ReviewRow): Extract<BookLinesFate, 'kept' | 'keptMissing'> {
+  return isCollectionRow(row) ? 'kept' : 'keptMissing';
+}
+
+/** The earlier included PDF row of this row's title when either is imported as its songs (the same title means the same
+ *  PDF, as a held one's does; two one-chart rows keep the chart rule, which also reads the key). */
+function sameTitleAsEarlierBook(rows: readonly ReviewRow[], index: number): ReviewRow | undefined {
+  const row = rows[index];
+  const key = chartTitleKey(row.draft.title);
+  if (row.kind !== 'pdf' || row.read !== 'done' || key === '') return undefined;
+  return earlierIncludedRows(rows, index, 'pdf').find(
+    (r) => r.read === 'done' && chartTitleKey(r.draft.title) === key && (isCollectionRow(row) || isCollectionRow(r)),
+  );
 }
 
 /** Whether the row offers "Mark the songs in this PDF": a read PDF of two or more pages that has no bookmarked songs.
@@ -607,16 +657,17 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           : null,
       };
       const rows = state.rows.map((r, i) => (i === index ? next : r));
-      // A PDF with many songs is not one chart: only its bytes can clash.
+      // A PDF with many songs is not one chart: only its bytes and a PDF of its title can clash.
       const pdf = rowPdf(next);
       const sameBytes = sameBytesNote(rows, index, action.held) !== null;
       const sameTitle =
-        !isCollection &&
-        (findPdfClash(action.held, pdf) !== undefined ||
-          findPdfClash(earlierIncluded(rows, index), pdf) !== undefined);
+        (!isCollection &&
+          (findPdfClash(action.held, pdf) !== undefined ||
+            findPdfClash(earlierIncluded(rows, index), pdf) !== undefined)) ||
+        sameTitleAsEarlierBook(rows, index) !== undefined;
       // A row the person left out while it was still reading is out by hand, whatever the read finds.
       if (sameBytes || sameTitle) next = { ...next, skipped: true, outForTitle: !sameBytes && !current.skipped };
-      else if (olderBookOf(next, action.books ?? [])) next = { ...next, skipped: true, outForBook: !current.skipped };
+      else if (bookHoldOf(next, action.books ?? [])) next = { ...next, skipped: true, outForBook: !current.skipped };
       break;
     }
     case 'READ_SCORE': {
@@ -655,6 +706,10 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       if (!current.skipped || current.invalid !== null) return state;
       next = { ...current, skipped: false, outForTitle: false, outForBook: false };
       break;
+    case 'KEEP_BOTH':
+      if (current.kind !== 'pdf' || current.invalid !== null) return state;
+      next = { ...current, keepBoth: true, skipped: false, outForTitle: false, outForBook: false };
+      break;
     case 'ENTRY_EDIT':
     case 'ENTRY_SKIP':
     case 'ENTRY_INCLUDE': {
@@ -683,11 +738,9 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       next = { ...current, collection: { ...current.collection, asOne: action.asOne } };
       // A row out for its title is in only as its songs: one chart again it is left out again, as when unmarked.
       if (current.outForTitle) next = { ...next, skipped: action.asOne };
-      // One chart again, a row out for an older PDF is back in (unless its chart title leaves it out, above); as its
-      // songs again, the older PDF leaves it out again.
-      if (action.asOne) {
-        if (current.outForBook) next = { ...next, skipped: current.outForTitle, outForBook: false };
-      } else if (!next.skipped && olderBookOf(next, action.books ?? [])) {
+      // A row held back by a held PDF stays so as one chart (ruled 2026-12-22). A row in, as its songs again, is left out
+      // again if those songs are most of a held PDF's.
+      if (!action.asOne && !next.skipped && bookHoldOf(next, action.books ?? [])) {
         next = { ...next, skipped: true, outForBook: true };
       }
       break;
@@ -700,14 +753,15 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       if (!offersMarkSongs(current) || sameBytesNote(state.rows, index, action.held) !== null) return state;
       if (action.songs.length === 0) {
         if (current.collection === null) return state;
-        // Without its songs the row is one chart again: left out as READ left it, unless the person chose since.
-        // A row an older PDF left out is in again: one chart is no PDF with many songs.
+        // Without its songs the row is one chart again: left out as READ left it, unless the person chose since. A held
+        // PDF of its title still holds a one-chart row back, so it is put out again below.
         next = {
           ...current,
           collection: null,
           skipped: (current.skipped && !current.outForBook) || current.outForTitle,
           outForBook: false,
         };
+        if (!next.skipped && bookHoldOf(next, action.books ?? [])) next = { ...next, skipped: true, outForBook: true };
         break;
       }
       // A PDF with many songs is titled by the file itself, never by page 1 (R13), unless the person typed a title.
@@ -734,9 +788,9 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           marked: true,
         },
       };
-      // An older PDF of the row's title (the file's own, set above) leaves the row out; one the person left out by
-      // hand stays so.
-      if (!next.skipped && olderBookOf(next, action.books ?? [])) next = { ...next, skipped: true, outForBook: true };
+      // A held PDF of the row's title (the file's own, set above), or one these songs are most of, leaves the row out;
+      // one the person left out by hand stays so.
+      if (!next.skipped && bookHoldOf(next, action.books ?? [])) next = { ...next, skipped: true, outForBook: true };
       break;
     }
   }
@@ -765,11 +819,14 @@ export type RowNote =
   /** A PDF with many songs with a blank title: it would name the Drive file and the setlist. */
   | { kind: 'noCollectionTitle' }
   /** A PDF with many songs of this title is held, with other bytes: this file would be a second copy beside it. */
-  | { kind: 'olderBookHeld'; book: HeldBook };
+  | { kind: 'olderBookHeld'; book: HeldBook }
+  /** A held PDF with many songs this file only looks like (a copy mark on its title, most of its songs): the person
+   *  removes the older one or keeps both (KEEP_BOTH, after which the note is no longer made). */
+  | { kind: 'looksLikeBook'; book: HeldBook };
 
 const BLOCKING: ReadonlySet<RowNote['kind']> = new Set([
   'alreadyHeld', 'sameAsRow', 'sameFile', 'noTitle', 'notMusicXml', 'noChords', 'timewise', 'scoreTitleHeld', 'sourceHeld', 'noEntries',
-  'noCollectionTitle', 'olderBookHeld',
+  'noCollectionTitle', 'olderBookHeld', 'looksLikeBook',
 ]);
 
 export function isBlockingNote(note: RowNote): boolean {
@@ -800,7 +857,8 @@ function scoreRowNotes(
 /** Each row's notes, in order: why it is invalid (alone); the same bytes (alone); a held clash; a clash with an earlier
  *  included row; no title; also in the catalog; another held chart of the song (any format). A skipped row keeps its notes.
  *  A score row's same bytes are checked against `heldSources` and earlier score rows (scoreRowNotes for the rest).
- *  A PDF with many songs: an older held one of its title (`books`), then no title, then no song. */
+ *  A PDF row: a held PDF with many songs of its title or one it looks like (`books`) first. A PDF with many songs:
+ *  then the same title as an earlier included file, no title, then no song. */
 export function rowNotes(
   state: ReviewState,
   held: readonly TitleClashCandidate[],
@@ -828,14 +886,18 @@ export function rowNotes(
     }
     if (isCollectionRow(row)) {
       const collectionNotes: RowNote[] = [];
-      const older = olderBookOf(row, books);
-      if (older) collectionNotes.push({ kind: 'olderBookHeld', book: older });
+      const hold = bookHoldOf(row, books);
+      if (hold) collectionNotes.push(hold);
+      const sameTitle = sameTitleAsEarlierBook(state.rows, index);
+      if (sameTitle) collectionNotes.push({ kind: 'sameAsRow', fileName: sameTitle.fileName });
       if (row.draft.title.trim() === '') collectionNotes.push({ kind: 'noCollectionTitle' });
       if (!row.collection!.entries.some((e) => e.included)) collectionNotes.push({ kind: 'noEntries' });
       out.set(row.id, collectionNotes);
       return;
     }
     const notes: RowNote[] = [];
+    const hold = bookHoldOf(row, books);
+    if (hold) notes.push(hold);
     const pdf = rowPdf(row);
     const heldClash = findPdfClash(held, pdf);
     if (heldClash) notes.push({ kind: 'alreadyHeld' });
@@ -843,6 +905,9 @@ export function rowNotes(
     if (rowClash) {
       const earlier = state.rows.find((r) => r.id === rowClash.chart.id);
       notes.push({ kind: 'sameAsRow', fileName: earlier?.fileName ?? '' });
+    } else {
+      const sameTitle = sameTitleAsEarlierBook(state.rows, index);
+      if (sameTitle) notes.push({ kind: 'sameAsRow', fileName: sameTitle.fileName });
     }
     const title = row.draft.title.trim();
     if (title === '') notes.push({ kind: 'noTitle' });
@@ -962,6 +1027,8 @@ export function noteLine(note: RowNote): string {
       return manySongsCopy.notes.noFileTitle;
     case 'olderBookHeld':
       return olderBookLine(note.book);
+    case 'looksLikeBook':
+      return looksLikeLine(note.book);
     case 'notMusicXml':
     case 'noChords':
     case 'timewise':

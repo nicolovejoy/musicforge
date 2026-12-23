@@ -14,8 +14,10 @@
 // the list on a blob URL made here from the row's file (revoked when it closes) and the songs it hands back become the
 // row's songs (MARK_SONGS), saved as a PDF with many songs. `markSongsOnRead` opens it on the one file as soon as that
 // file is read (the one-file dialog's button), once.
-// A newer file of a held PDF with many songs (same title, other bytes) is left out with a note and the button "Remove
-// the older one": it asks (removeBookConfirmText), App removes the older PDF (`onRemoveBook`), and the row is included.
+// A file titled like a held PDF with many songs (same title, other bytes), imported as its songs or as one chart, is left
+// out with a note and the button "Remove the older one": it asks (removeBookConfirmText), App removes the older PDF
+// (`onRemoveBook`), and the row is included. A file that only looks like one (a copy mark on its title, or most of its
+// songs) gets the same button and "Keep both anyway"; turning a row into one chart frees neither (ruled 2026-12-22).
 // The owner's setlist lines on the older PDF's songs are kept (ruled 2026-12-21): only the viewer's remove deletes them.
 // Once that row's new file is saved as its songs in this same list, App points the kept lines at the new PDF's songs
 // of the same title (`onFollowBook`, ruled 2026-12-22). A list closed before that import leaves them missing.
@@ -51,6 +53,7 @@ import {
   importSummaryLine,
   initialReview,
   isBlockingNote,
+  linesFateOfRow,
   markSeeds,
   noteLine,
   pageKeyLabel,
@@ -305,7 +308,9 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   const [removeFailure, setRemoveFailure] = useState<{ rowId: string; text: string } | null>(null);
   const removeOlder = async (rowId: string, book: HeldBook) => {
     if (!onRemoveBook || removingBook !== null) return;
-    if (!confirm(removeBookConfirmText(book, 'kept'))) return;
+    // Its lines follow the new PDF as its songs; a row imported as one chart cannot be followed, so they show as missing.
+    const row = state.rows.find((r) => r.id === rowId);
+    if (!confirm(removeBookConfirmText(book, row ? linesFateOfRow(row) : 'kept'))) return;
     setRemoveFailure(null);
     setRemovingBook(book.id);
     // Read before the remove: the shelf lists again once the PDF is gone.
@@ -363,6 +368,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
           })}
           olderBook={{
             onRemove: onRemoveBook ? (id, book) => { void removeOlder(id, book); } : null,
+            onKeepBoth: (id) => dispatch({ type: 'KEEP_BOTH', id }),
             removing: removingBook,
             failure: removeFailure,
           }}
@@ -409,9 +415,11 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   );
 }
 
-/** What the note "You have an older ..." needs: the remove (null: no button), the PDF being removed, the last failure. */
+/** What the notes "You have an older ..." and "This looks like ..." need: the remove (null: no button), "Keep both
+ *  anyway", the PDF being removed, the last failure. */
 interface OlderBookControls {
   onRemove: ((rowId: string, book: HeldBook) => void) | null;
+  onKeepBoth: (rowId: string) => void;
   removing: string | null;
   failure: { rowId: string; text: string } | null;
 }
@@ -543,8 +551,9 @@ function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId
   collection: CollectionHandlers;
   olderBook: OlderBookControls;
 }) {
-  // An older PDF of this title is held: the row stays out until that one is removed or this one is retitled.
-  const heldByOlderBook = notes.some((n) => n.kind === 'olderBookHeld');
+  // A held PDF holds the row back: it stays out until that one is removed, this one is retitled, or (for a PDF it only
+  // looks like) both are kept.
+  const heldByOlderBook = notes.some((n) => n.kind === 'olderBookHeld' || n.kind === 'looksLikeBook');
   const meta =
     row.read === 'pending'
       ? copy.import.reading
@@ -677,12 +686,20 @@ function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId
               {noteLine(note)}
             </p>
           ))}
-          {notes.map((note) => note.kind === 'olderBookHeld' && olderBook.onRemove && (
-            <div key={`remove-${note.book.id}`} className="pt-1">
-              <button type="button" disabled={olderBook.removing !== null} className={`${BUTTON_SECONDARY} disabled:opacity-50`}
-                onClick={() => olderBook.onRemove?.(row.id, note.book)}>
-                {olderBook.removing === note.book.id ? removeBookCopy.removingOlder : removeBookCopy.removeOlder}
-              </button>
+          {notes.map((note) => (note.kind === 'looksLikeBook' || (note.kind === 'olderBookHeld' && olderBook.onRemove)) && (
+            <div key={`remove-${note.book.id}`} className="pt-1 flex flex-wrap gap-2">
+              {olderBook.onRemove && (
+                <button type="button" disabled={olderBook.removing !== null} className={`${BUTTON_SECONDARY} disabled:opacity-50`}
+                  onClick={() => olderBook.onRemove?.(row.id, note.book)}>
+                  {olderBook.removing === note.book.id ? removeBookCopy.removingOlder : removeBookCopy.removeOlder}
+                </button>
+              )}
+              {note.kind === 'looksLikeBook' && (
+                <button type="button" disabled={olderBook.removing !== null} className={`${BUTTON_SECONDARY} disabled:opacity-50`}
+                  onClick={() => olderBook.onKeepBoth(row.id)}>
+                  {removeBookCopy.keepBoth}
+                </button>
+              )}
             </div>
           ))}
           {olderBook.failure?.rowId === row.id && (

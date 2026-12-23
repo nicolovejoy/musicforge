@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-// A newer file of a held PDF with many songs in the import list: the same title with other bytes is left out with a
-// note, Include is off, and "Remove the older one" asks, removes the held PDF and puts the row in. The reader is mocked
+// A file of a held PDF's title in the import list (a PDF with many songs or one chart: ruled 2026-12-22): the same title
+// with other bytes is left out with a note, Include is off, and "Remove the older one" asks, removes the held PDF and
+// puts the row in. A file that only looks like a held PDF (a copy mark on its title) asks, with "Keep both anyway", and
+// a second file of one title in the batch is "Same as" the first. The reader is mocked
 // per file name, the editor is a stub and the store is an InMemoryChartStore, as in ImportPdfsDialog.markSongs.test.tsx.
 // Once the new file is saved as its songs, `onFollowBook` is handed the removed PDF's id and songs with the saved one.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -91,16 +93,17 @@ let confirmSpy: ReturnType<typeof vi.fn<(text?: string) => boolean>>;
 type Follow = { oldCollectionId: string; oldEntries: readonly CollectionEntry[]; saved: StoredCollection };
 let onFollowBook: ReturnType<typeof vi.fn<(follow: Follow) => void>>;
 
-function renderDialog(extra: { onRemoveBook?: ((book: HeldBook) => Promise<void>) | null; books?: HeldBook[] } = {}) {
+function renderDialog(extra: { onRemoveBook?: ((book: HeldBook) => Promise<void>) | null; books?: HeldBook[]; files?: string[] } = {}) {
   const remove = extra.onRemoveBook === null ? undefined : extra.onRemoveBook ?? onRemoveBook;
   render(
-    <ImportPdfsDialog files={[pdf(NEW_FILE)]} instrument={null} shelf={shelf} hostedRows={[]} takenChartIds={new Set()}
+    <ImportPdfsDialog files={(extra.files ?? [NEW_FILE]).map(pdf)} instrument={null} shelf={shelf} hostedRows={[]} takenChartIds={new Set()}
       makeSetlist={vi.fn<(c: StoredCollection) => Promise<void>>(async () => {})} onClose={vi.fn()}
       heldBooks={extra.books ?? heldBooks} onRemoveBook={remove} onFollowBook={onFollowBook} />,
   );
 }
 
-const row = () => screen.getByRole('group', { name: NEW_FILE });
+const rowOf = (name: string) => screen.getByRole('group', { name });
+const row = () => rowOf(NEW_FILE);
 const removeButton = () => within(row()).queryByRole('button', { name: 'Remove the older one' });
 const includeButton = () => within(row()).queryByRole('button', { name: 'Include this file' }) as HTMLButtonElement | null;
 const leaveOutButton = () => within(row()).queryByRole('button', { name: 'Leave this file out' });
@@ -204,16 +207,44 @@ describe('ImportPdfsDialog: a newer file of a held PDF with many songs', () => {
     expect(importButton(1).disabled).toBe(false);
   });
 
-  it('"Import as one chart" makes it a chart: in, with no note; back as its songs it is left out again', async () => {
+  it('"Import as one chart" does not free it: still left out with the note and the remove (ruled 2026-12-22)', async () => {
     renderDialog();
     await waitFor(() => expect(within(row()).getByText(NOTE)).toBeTruthy());
     const asOne = () => within(row()).getByRole('switch', { name: 'Import as one chart' });
     fireEvent.click(asOne());
-    expect(within(row()).queryByText(NOTE)).toBeNull();
-    expect(leaveOutButton()).not.toBeNull();
+    expect(within(row()).getByText(NOTE)).toBeTruthy();
+    expect(includeButton()!.disabled).toBe(true);
+    expect(leaveOutButton()).toBeNull();
+    expect(removeButton()).not.toBeNull();
+    expect(importButton(0).disabled).toBe(true);
     fireEvent.click(asOne());
     expect(within(row()).getByText(NOTE)).toBeTruthy();
     expect(includeButton()!.disabled).toBe(true);
+  });
+
+  it('a plain one-chart file of the held title is held back too, and its confirm says the lines will show as missing', async () => {
+    reading.results.set(NEW_FILE, { pages: 1, hasText: true, sha256: NEW_SHA, guess: { title: { value: 'Gig Book', source: 'properties' } }, outline: null });
+    renderDialog();
+    await waitFor(() => expect(within(row()).getByText(NOTE)).toBeTruthy());
+    expect(includeButton()!.disabled).toBe(true);
+    fireEvent.click(removeButton()!);
+    expect(confirmSpy).toHaveBeenCalledWith(
+      'Remove Gig Book and its 3 songs? The PDF moves to Drive Trash. 1 setlist line that opens its songs will show as missing.',
+    );
+    await waitFor(() => expect(leaveOutButton()).not.toBeNull());
+    expect(within(row()).queryByText(NOTE)).toBeNull();
+  });
+
+  it('as one chart, "Remove the older one" asks with the lines showing as missing, then the row is in', async () => {
+    renderDialog();
+    await waitFor(() => expect(removeButton()).not.toBeNull());
+    fireEvent.click(within(row()).getByRole('switch', { name: 'Import as one chart' }));
+    fireEvent.click(removeButton()!);
+    expect(confirmSpy).toHaveBeenCalledWith(
+      'Remove Gig Book and its 3 songs? The PDF moves to Drive Trash. 1 setlist line that opens its songs will show as missing.',
+    );
+    await waitFor(() => expect(leaveOutButton()).not.toBeNull());
+    expect(importButton(1).disabled).toBe(false);
   });
 
   it('a PDF with no bookmarks is one chart until its songs are marked; then the older PDF leaves it out', async () => {
@@ -241,6 +272,119 @@ describe('ImportPdfsDialog: a newer file of a held PDF with many songs', () => {
     renderDialog({ onRemoveBook: null });
     await waitFor(() => expect(within(row()).getByText(NOTE)).toBeTruthy());
     expect(removeButton()).toBeNull();
+  });
+});
+
+describe('ImportPdfsDialog: a file that looks like a held PDF with many songs', () => {
+  const NEAR_FILE = 'Gig Book (1).pdf';
+  const LOOKS_LIKE = 'This looks like Gig Book, which you already have with 3 songs. Remove the older one to import this one.';
+  const nearRow = () => rowOf(NEAR_FILE);
+  const keepBothButton = () => within(nearRow()).queryByRole('button', { name: 'Keep both anyway' });
+  const removeNear = () => within(nearRow()).queryByRole('button', { name: 'Remove the older one' });
+  const includeNear = () => within(nearRow()).queryByRole('button', { name: 'Include this file' }) as HTMLButtonElement | null;
+
+  beforeEach(() => {
+    reading.results.set(NEAR_FILE, { ...BOOKMARKED, fileTitle: { value: 'Gig Book (1)', source: 'fileName' } });
+  });
+
+  it('is left out with the sentence, the remove and "Keep both anyway"; Include and Import are off', async () => {
+    renderDialog({ files: [NEAR_FILE] });
+    await waitFor(() => expect(within(nearRow()).getByText(LOOKS_LIKE)).toBeTruthy());
+    expect(removeNear()).not.toBeNull();
+    expect(keepBothButton()).not.toBeNull();
+    expect(includeNear()!.disabled).toBe(true);
+    expect(importButton(0).disabled).toBe(true);
+  });
+
+  it('an exact title never offers "Keep both anyway"', async () => {
+    renderDialog();
+    await waitFor(() => expect(within(row()).getByText(NOTE)).toBeTruthy());
+    expect(within(row()).queryByRole('button', { name: 'Keep both anyway' })).toBeNull();
+  });
+
+  it('"Keep both anyway" includes the row, clears the note, and Import saves it beside the older PDF', async () => {
+    renderDialog({ files: [NEAR_FILE] });
+    await waitFor(() => expect(keepBothButton()).not.toBeNull());
+    fireEvent.click(keepBothButton()!);
+    expect(within(nearRow()).queryByText(LOOKS_LIKE)).toBeNull();
+    expect(keepBothButton()).toBeNull();
+    expect(within(nearRow()).getByRole('button', { name: 'Leave this file out' })).toBeTruthy();
+    expect(onRemoveBook).not.toHaveBeenCalled();
+    fireEvent.click(importButton(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy());
+    const saved = await storage.store.listCollections();
+    expect(saved.map((c) => c.title).sort()).toEqual(['Gig Book', 'Gig Book (1)']);
+  });
+
+  it('"Remove the older one" asks, removes it, includes the row, and the kept lines still follow the import', async () => {
+    renderDialog({ files: [NEAR_FILE] });
+    await waitFor(() => expect(removeNear()).not.toBeNull());
+    fireEvent.click(removeNear()!);
+    expect(confirmSpy).toHaveBeenCalledWith(QUESTION);
+    await waitFor(() => expect(within(nearRow()).getByRole('button', { name: 'Leave this file out' })).toBeTruthy());
+    expect(within(nearRow()).queryByText(LOOKS_LIKE)).toBeNull();
+    fireEvent.click(importButton(1));
+    await screen.findByRole('button', { name: 'Done' });
+    await waitFor(() => expect(onFollowBook).toHaveBeenCalledTimes(1));
+    expect(onFollowBook.mock.calls[0][0].oldCollectionId).toBe(older.id);
+  });
+
+  it('another title clears the hold, and Include works again', async () => {
+    renderDialog({ files: [NEAR_FILE] });
+    await waitFor(() => expect(within(nearRow()).getByText(LOOKS_LIKE)).toBeTruthy());
+    fireEvent.change(within(nearRow()).getAllByRole('textbox', { name: 'Title' })[0], { target: { value: 'Gig Book 2026' } });
+    expect(within(nearRow()).queryByText(LOOKS_LIKE)).toBeNull();
+    expect(keepBothButton()).toBeNull();
+    expect(includeNear()!.disabled).toBe(false);
+    fireEvent.click(includeNear()!);
+    expect(importButton(1).disabled).toBe(false);
+  });
+
+  it('a held PDF of an unlike title is no question', async () => {
+    renderDialog({ files: [NEAR_FILE], books: [{ ...heldBooks[0], title: 'Other Book' }] });
+    await waitFor(() => expect(within(nearRow()).getByText('2 songs found in this PDF')).toBeTruthy());
+    expect(within(nearRow()).queryByText(LOOKS_LIKE)).toBeNull();
+  });
+});
+
+describe('ImportPdfsDialog: two files of one title in the batch', () => {
+  const FIRST = 'Standards.pdf';
+  const SECOND = 'Standards Again.pdf';
+  const SAME_AS = 'Same as Standards.pdf';
+  const standards = (sha: string): ReadResult => ({
+    pages: 6, hasText: true, sha256: sha, guess: {}, outline: OUTLINE, fileTitle: { value: 'Standards', source: 'fileName' },
+  });
+
+  beforeEach(() => {
+    reading.results.set(FIRST, standards('c'.repeat(64)));
+    reading.results.set(SECOND, standards('d'.repeat(64)));
+  });
+
+  it('the second shows "Same as" and is left out; only the first is imported', async () => {
+    renderDialog({ files: [FIRST, SECOND], books: [] });
+    await waitFor(() => expect(within(rowOf(SECOND)).getByText(SAME_AS, { exact: false })).toBeTruthy());
+    expect(within(rowOf(FIRST)).queryByText(SAME_AS, { exact: false })).toBeNull();
+    expect(within(rowOf(SECOND)).getByRole('button', { name: 'Include this file' })).toBeTruthy();
+    fireEvent.click(importButton(1));
+    await screen.findByRole('button', { name: 'Done' });
+    // The held Gig Book is there already; of the two Standards files only the first was saved.
+    expect((await storage.store.listCollections()).map((c) => c.title).sort()).toEqual(['Gig Book', 'Standards']);
+  });
+
+  it('leaving out the first frees the second', async () => {
+    renderDialog({ files: [FIRST, SECOND], books: [] });
+    await waitFor(() => expect(within(rowOf(SECOND)).getByText(SAME_AS, { exact: false })).toBeTruthy());
+    fireEvent.click(within(rowOf(FIRST)).getByRole('button', { name: 'Leave this file out' }));
+    expect(within(rowOf(SECOND)).queryByText(SAME_AS, { exact: false })).toBeNull();
+    fireEvent.click(within(rowOf(SECOND)).getByRole('button', { name: 'Include this file' }));
+    expect(importButton(1).disabled).toBe(false);
+  });
+
+  it('another title for the second clears the note', async () => {
+    renderDialog({ files: [FIRST, SECOND], books: [] });
+    await waitFor(() => expect(within(rowOf(SECOND)).getByText(SAME_AS, { exact: false })).toBeTruthy());
+    fireEvent.change(within(rowOf(SECOND)).getAllByRole('textbox', { name: 'Title' })[0], { target: { value: 'Standards Two' } });
+    expect(within(rowOf(SECOND)).queryByText(SAME_AS, { exact: false })).toBeNull();
   });
 });
 
