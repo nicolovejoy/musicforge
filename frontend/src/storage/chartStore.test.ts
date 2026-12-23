@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  InMemoryChartStore, DuplicateCollectionError, DuplicateEntryError, DuplicateTitleError, findPdfClash, liveSources, type CollectionSaveInput, type TitleClashCandidate,
+  InMemoryChartStore, DuplicateBytesError, DuplicateCollectionError, DuplicateEntryError, DuplicateTitleError, findPdfBySha, findPdfClash, liveSources, type CollectionSaveInput, type TitleClashCandidate,
 } from './chartStore';
 
 describe('InMemoryChartStore', () => {
@@ -579,5 +579,81 @@ describe('InMemoryChartStore, rewriting the songs of a PDF and splitting a one-c
     await expect(s.splitPdfIntoCollection(chart.id, [{ entryId: 'e1', title: 'Wave', first: 1, last: 1 }])).rejects.toThrow('not found');
     expect(await s.listCollections()).toEqual([]);
     expect((await s.listCharts()).map((c) => c.id)).toContain(chart.id);
+  });
+});
+
+describe('InMemoryChartStore, the same bytes are refused (DuplicateBytesError)', () => {
+  const pdf = () => new Blob(['%PDF-bytes'], { type: 'application/pdf' });
+  const manySongs = (over: Partial<CollectionSaveInput> = {}): CollectionSaveInput => ({
+    title: 'Real Book', file: pdf(), sha256: 'h-same', pages: 12, writtenFor: 'Bb',
+    entries: [{ title: 'All of Me', first: 1, last: 2 }, { title: 'Wave', first: 3, last: 4 }], ...over,
+  });
+
+  it('uploadPdf: the same bytes as a held chart are refused, naming it, and nothing is written', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Wave', pdf(), { sha256: 'h-same' });
+    const err = await s.uploadPdf('Solar', pdf(), { sha256: 'h-same' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateBytesError);
+    expect((err as Error).name).toBe('DuplicateBytesError');
+    expect((err as DuplicateBytesError).title).toBe('Wave');
+    expect((await s.listCharts()).map((c) => c.title)).toEqual(['Wave']);
+  });
+
+  it('uploadPdf: the same bytes as a held PDF with many songs are refused and nothing is written', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveCollection(manySongs());
+    const err = await s.uploadPdf('Solar', pdf(), { sha256: 'h-same' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateBytesError);
+    expect((err as DuplicateBytesError).title).toBe('Real Book');
+    expect(await s.listCharts()).toEqual([]);
+  });
+
+  it('saveCollection: the same bytes as a held chart are refused and nothing is written', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Wave', pdf(), { sha256: 'h-same' });
+    const err = await s.saveCollection(manySongs()).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateBytesError);
+    expect((err as DuplicateBytesError).title).toBe('Wave');
+    expect(await s.listCollections()).toEqual([]);
+  });
+
+  it('saveCollection: the same bytes as a held PDF with many songs still throw DuplicateCollectionError', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveCollection(manySongs());
+    await expect(s.saveCollection(manySongs({ title: 'Again' }))).rejects.toBeInstanceOf(DuplicateCollectionError);
+    expect((await s.listCollections()).map((c) => c.title)).toEqual(['Real Book']);
+  });
+
+  it('no hash on either side never refuses', async () => {
+    const s = new InMemoryChartStore();
+    await s.uploadPdf('Wave', pdf());
+    await expect(s.uploadPdf('Solar', pdf())).resolves.toMatchObject({ title: 'Solar' });
+    await expect(s.saveCollection(manySongs({ sha256: undefined }))).resolves.toMatchObject({ title: 'Real Book' });
+    await expect(s.uploadPdf('Blue Bossa', pdf())).resolves.toMatchObject({ title: 'Blue Bossa' });
+  });
+
+  it('uploadPdf with opts.listed checks only that list: not the store\'s own charts or collections', async () => {
+    const s = new InMemoryChartStore();
+    await s.saveCollection(manySongs());
+    await s.uploadPdf('Wave', pdf(), { sha256: 'h-wave' });
+    await expect(s.uploadPdf('Solar', pdf(), { sha256: 'h-same' }, { listed: [] })).resolves.toMatchObject({ title: 'Solar' });
+    const listed = [{ id: 'x', title: 'Held', format: 'pdf-upload' as const, sha256: 'h-wave', createdAt: 't', updatedAt: 't' }];
+    await expect(s.uploadPdf('Other', pdf(), { sha256: 'h-wave' }, { listed })).rejects.toMatchObject({ name: 'DuplicateBytesError', title: 'Held' });
+  });
+});
+
+describe('findPdfBySha', () => {
+  const chart = (title: string, sha256?: string, format: 'pdf-upload' | 'barstock' = 'pdf-upload') => ({ title, format, sha256 });
+  it('finds a held chart or a PDF with many songs by hash', () => {
+    expect(findPdfBySha([chart('Wave', 'h1')], [{ title: 'Real Book', sha256: 'h2' }], 'h1')).toMatchObject({ title: 'Wave' });
+    expect(findPdfBySha([chart('Wave', 'h1')], [{ title: 'Real Book', sha256: 'h2' }], 'h2')).toMatchObject({ title: 'Real Book' });
+  });
+  it('finds nothing without a hash, on either side or at all', () => {
+    expect(findPdfBySha([chart('Wave')], [{ title: 'Real Book' }], undefined)).toBeUndefined();
+    expect(findPdfBySha([chart('Wave')], [{ title: 'Real Book' }], '')).toBeUndefined();
+    expect(findPdfBySha([chart('Wave', 'h1')], [], 'h9')).toBeUndefined();
+  });
+  it('a chart that is not an uploaded PDF never counts', () => {
+    expect(findPdfBySha([chart('Blue', 'h1', 'barstock')], [], 'h1')).toBeUndefined();
   });
 });

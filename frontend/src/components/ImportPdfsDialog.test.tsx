@@ -33,7 +33,8 @@ vi.mock('@/hooks/usePublisher', () => ({
 }));
 
 vi.mock('@/services/pdfFacts', () => ({
-  readPdfFacts: vi.fn(async () => ({ sha256: 'a'.repeat(64), pages: 2 })),
+  // One hash per file name: the same bytes twice are refused by the store.
+  readPdfFacts: vi.fn(async (file: File) => ({ sha256: `${file.name}-bytes`.padEnd(64, 'a'), pages: 2 })),
 }));
 
 import { readAndGuess } from '@/services/importGuess';

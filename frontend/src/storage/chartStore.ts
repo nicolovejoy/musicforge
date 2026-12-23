@@ -128,6 +128,26 @@ export function findCollectionBySha(collections: readonly StoredCollection[], sh
   return sha256 ? collections.find((c) => c.sha256 === sha256) : undefined;
 }
 
+/** A PDF whose bytes (sha256) are already held, as a chart or as a PDF with many songs. Raised by both PDF saves. */
+export class DuplicateBytesError extends Error {
+  /** The held PDF's title. */
+  readonly title: string;
+  constructor(title: string) {
+    super(`You already have this PDF: ${title}`);
+    this.name = 'DuplicateBytesError'; this.title = title;
+  }
+}
+
+/** The held PDF with these bytes, a chart or a PDF with many songs, if any (none without a hash). A chart counts
+ *  only when it is an uploaded PDF. */
+export function findPdfBySha(
+  charts: readonly Pick<StoredChart, 'title' | 'format' | 'sha256'>[], collections: readonly Pick<StoredCollection, 'title' | 'sha256'>[],
+  sha256: string | undefined,
+): { title: string } | undefined {
+  if (!sha256) return undefined;
+  return charts.find((c) => c.format === 'pdf-upload' && c.sha256 === sha256) ?? collections.find((c) => c.sha256 === sha256);
+}
+
 /** A title that would make one song of a PDF with many songs the same song as another on its pages (sameSongOnPages). */
 export class DuplicateEntryError extends Error {
   /** The other song's title. */
@@ -434,6 +454,8 @@ export class InMemoryChartStore implements ChartStore {
   async saveCollection(input: CollectionSaveInput) {
     const held = findCollectionBySha(this.collections, input.sha256);
     if (held) throw new DuplicateCollectionError(held.title);
+    const heldChart = findPdfBySha(this.charts, [], input.sha256);
+    if (heldChart) throw new DuplicateBytesError(heldChart.title);
     const { entries, nextEntry } = newCollectionEntries(input, this.charts, this.collections);
     const collection: StoredCollection = {
       id: this.nextId(), title: input.title,
@@ -523,6 +545,8 @@ export class InMemoryChartStore implements ChartStore {
   }
   async uploadPdf(title: string, file: Blob, input?: PdfUploadInput, opts?: ImportWriteOptions) {
     const charts = opts?.listed ?? this.charts;
+    const heldBytes = findPdfBySha(charts, opts?.listed ? [] : this.collections, input?.sha256);
+    if (heldBytes) throw new DuplicateBytesError(heldBytes.title);
     const clash = findPdfClash(charts, { title, key: input?.key, writtenFor: input?.writtenFor });
     if (clash) throw new DuplicateTitleError(title, clash.sameLabels);
     const chartId = mintUploadChartId(title, input, charts, this.collections);
