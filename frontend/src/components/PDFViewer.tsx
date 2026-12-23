@@ -1176,6 +1176,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (active instanceof HTMLElement && containerRef.current?.contains(active)) active.blur();
   }, [covered]);
 
+  // A surface that covers the viewer (the versions chooser, the Groove Sync
+  // follower view) renders outside this root, so it would sit behind a
+  // fullscreen viewer: leave fullscreen so it can be seen.
+  useEffect(() => {
+    if (covered) void exitFullscreen();
+  }, [covered, exitFullscreen]);
+
   return (
     <div ref={containerRef} inert={covered || undefined} data-ground="studio" className="fixed inset-0 bg-white z-50">
     {/* #660: the chart region. Everything that belongs to the chart — the

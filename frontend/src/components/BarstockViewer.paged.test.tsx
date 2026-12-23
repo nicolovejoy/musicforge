@@ -177,10 +177,11 @@ function fireResize() {
   act(() => { observers.forEach(cb => cb()); });
 }
 
-function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>> = {}) {
-  const queryClient = new QueryClient();
-  const result = render(
-    <QueryClientProvider client={queryClient}>
+// The client renderChart made last, so a rerender keeps the same one.
+let lastQueryClient = new QueryClient();
+function chartElement(props: Partial<React.ComponentProps<typeof BarstockViewer>> = {}) {
+  return (
+    <QueryClientProvider client={lastQueryClient}>
       <BarstockViewer
         chartContent={SHORT_CHART}
         songTitle="All of Me"
@@ -192,8 +193,13 @@ function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>>
         onClose={vi.fn()}
         {...props}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+
+function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>> = {}) {
+  lastQueryClient = new QueryClient();
+  const result = render(chartElement(props));
   fireResize();
   return result;
 }
@@ -1094,6 +1100,23 @@ describe('BarstockViewer: Fullscreen', () => {
     await act(async () => { fireEvent.keyDown(window, { key: 'F' }); });
     expect(exitFullscreen).toHaveBeenCalledTimes(1);
     expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('a surface that covers the viewer (Versions, the follower view) leaves fullscreen so it can be seen', async () => {
+    const { rerender } = renderChart();
+    stubRequest();
+    await act(async () => { fireEvent.keyDown(window, { key: 'f' }); });
+    expect(document.fullscreenElement).toBe(root());
+    expect(exitFullscreen).not.toHaveBeenCalled();
+    await act(async () => { rerender(chartElement({ covered: true })); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('covered while not fullscreen leaves nothing to exit', async () => {
+    const { rerender } = renderChart();
+    await act(async () => { rerender(chartElement({ covered: true })); });
+    expect(exitFullscreen).not.toHaveBeenCalled();
   });
 
   it('where the browser has no element fullscreen (an iPhone), ⋯ has no Fullscreen row', () => {
