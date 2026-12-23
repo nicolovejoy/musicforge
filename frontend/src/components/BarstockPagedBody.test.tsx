@@ -6,6 +6,7 @@ import { formatKey } from '@/types/catalog';
 import { buildPrintChart, type PrintChart } from '@/lib/printChartModel';
 import { BarstockPagedBody, type BarstockPagedBodyProps } from './BarstockPagedBody';
 import { pageForMeasure } from './barstockPagedLogic';
+import { pagedBandPx } from './metronomeControlLogic';
 import { PAGE_INDICATOR_BAND_PX, PAGE_INDICATOR_BOTTOM_PX, PAGE_INDICATOR_PILL, PHONE_PAGE_INSET } from '@/lib/songbookGeometry';
 
 function build(content: string): PrintChart {
@@ -93,6 +94,10 @@ function props(over: Partial<BarstockPagedBodyProps> & { chart: PrintChart }) {
     barlineStyle: 'none',
     textStep: 0,
     page: 0,
+    // The cases below pin page-turn and anchor logic at arbitrary sizes laid
+    // out with the page indicator's band. A window under 1000px keeps that
+    // band; the larger control's taller one has its own case.
+    viewportWidth: 999,
     ...over,
   } as BarstockPagedBodyProps & {
     onPageChange: Mock<(page: number) => void>;
@@ -175,6 +180,24 @@ describe('BarstockPagedBody', () => {
     resizeTo(390, 844);
     const phoneSheet = phone.container.querySelector('.sbv-page') as HTMLElement;
     expect(parseFloat(phoneSheet.style.getPropertyValue('--sb-inset-bottom'))).toBeCloseTo(PHONE_PAGE_INSET.bottom, 5);
+  });
+
+  it('on a big landscape window the page reserves the larger control\'s band instead, by the window\'s width, not the body\'s', () => {
+    setPointerCoarse(false);
+    const { container } = render(<BarstockPagedBody {...props({ chart: build(SHORT), viewportWidth: 1920 })} />);
+    // A docked panel has taken the body's width: the window is still 1920 wide.
+    resizeTo(1500, 1080);
+    const sheet = container.querySelector('.sbv-page') as HTMLElement;
+    const scale = scaleOf(container);
+    expect(pagedBandPx(1920, 1080)).toBe(92);
+    expect(parseFloat(sheet.style.getPropertyValue('--sb-inset-bottom')) * scale).toBeCloseTo(92, 3);
+    cleanup();
+
+    // With no window width the body's own decides, as in a window with no panel.
+    const own = render(<BarstockPagedBody {...props({ chart: build(SHORT), viewportWidth: undefined })} />);
+    resizeTo(1192, 774);
+    const ownSheet = own.container.querySelector('.sbv-page') as HTMLElement;
+    expect(parseFloat(ownSheet.style.getPropertyValue('--sb-inset-bottom')) * scaleOf(own.container)).toBeCloseTo(pagedBandPx(1192, 774), 3);
   });
 
   it('a coarse pointer scales from the device short side; a fine pointer from the viewport', () => {

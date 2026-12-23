@@ -67,15 +67,41 @@ function baseMetronome(overrides: Partial<MetronomeState> = {}): MetronomeState 
   };
 }
 
-function mount(overrides: Partial<MetronomeState> = {}, ground: 'sheet' | 'ground' | 'editor' | 'dock' = 'sheet') {
+function mount(
+  overrides: Partial<MetronomeState> = {},
+  ground: 'sheet' | 'ground' | 'editor' | 'dock' = 'sheet',
+  size?: 'regular' | 'large',
+) {
   const state = baseMetronome(overrides);
   const onExpand = vi.fn();
-  const utils = render(<MetronomeFloatingControl state={state} onExpand={onExpand} ground={ground} />);
+  const utils = render(<MetronomeFloatingControl state={state} onExpand={onExpand} ground={ground} size={size} />);
   return { ...utils, state, onExpand };
 }
 
 const readout = () => screen.getByRole('slider', { name: /^Tempo \d+ BPM/ });
 const control = () => document.querySelector<HTMLElement>('[data-metronome-floating-control]')!;
+
+describe('MetronomeFloatingControl size (big screen)', () => {
+  it('large: 56px buttons, a 56px readout in 26px type', () => {
+    mount({}, 'sheet', 'large');
+    for (const name of [METRONOME_CONTROL_COPY.play, METRONOME_CONTROL_COPY.options, METRONOME_CONTROL_COPY.end]) {
+      const classes = screen.getByRole('button', { name }).className.split(/\s+/);
+      expect(classes, name).toContain('h-14');
+      expect(classes, name).toContain('w-14');
+      expect(classes, name).not.toContain('h-10');
+    }
+    const classes = readout().className.split(/\s+/);
+    expect(classes).toContain('h-14');
+    expect(classes).toContain('text-[26px]');
+    expect(classes).not.toContain('text-[19px]');
+  });
+
+  it('regular is the default: 40px buttons and 19px type', () => {
+    mount();
+    expect(screen.getByRole('button', { name: METRONOME_CONTROL_COPY.play }).className.split(/\s+/)).toContain('h-10');
+    expect(readout().className.split(/\s+/)).toContain('text-[19px]');
+  });
+});
 
 describe('MetronomeFloatingControl (#710)', () => {
   it('renders nothing without a live session', () => {

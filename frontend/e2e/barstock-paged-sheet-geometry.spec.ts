@@ -202,45 +202,52 @@ test.describe('Songbook sheet geometry on the paged viewer (#258, #316, #781)', 
   }
 
   // #710 ruling 1: the metronome's floating control is 40px tall (the key
-  // chip's size) and sits where it sat, 16px from the bottom and right edges
-  // in landscape (#823 keeps that), which in the paged viewer is the band
-  // the page reserves at its foot (PAGE_INDICATOR_BAND_PX, 40px plus 12px
-  // bottom plus 4px clearance): it must clear the footer and every row.
-  // Measured at Nico's 1192×774 window.
-  test('the metronome floating control is 40px tall and clears the footer and every row at 1192×774 (#710)', async ({ page }) => {
-    await openSong(page, EVERY_MORNING_TITLE, { width: 1192, height: 774 }, { profile: { metronomeAutoStart: true } });
-    // Space starts the metronome (auto-start, tempo known): a session, no panel.
-    await page.keyboard.press(' ');
-    const wrapper = page.getByTestId('metronome-floating-control-anchor');
-    const control = wrapper.locator('[data-metronome-floating-control]');
-    await expect(control).toBeVisible();
-    await expect(control.getByRole('slider', { name: /^Tempo 60 BPM/ })).toBeVisible();
+  // chip's size) and sits 16px from the bottom and right edges in landscape
+  // (#823 keeps that), which in the paged viewer is the band the page
+  // reserves at its foot (PAGE_INDICATOR_BAND_PX, 40px plus 12px bottom plus
+  // 4px clearance): it must clear the footer and every row. On a landscape
+  // viewport at least 1000px wide it is larger (56px) and 32px in from the
+  // corner, and the band follows it (`pagedBandPx`, 32 + 56 + 4). Measured at
+  // Nico's 1192×774 window (large) and at 960×700 (regular, landscape).
+  for (const [label, size, control] of [
+    ['regular, 960×700', { width: 960, height: 700 }, { height: 40, inset: 16 }],
+    ['large, 1192×774', { width: 1192, height: 774 }, { height: 56, inset: 32 }],
+  ] as const) {
+    test(`the metronome floating control is ${control.height}px tall, ${control.inset}px in, and clears the footer and every row, ${label} (#710)`, async ({ page }) => {
+      await openSong(page, EVERY_MORNING_TITLE, size, { profile: { metronomeAutoStart: true } });
+      // Space starts the metronome (auto-start, tempo known): a session, no panel.
+      await page.keyboard.press(' ');
+      const wrapper = page.getByTestId('metronome-floating-control-anchor');
+      const controlEl = wrapper.locator('[data-metronome-floating-control]');
+      await expect(controlEl).toBeVisible();
+      await expect(controlEl.getByRole('slider', { name: /^Tempo 60 BPM/ })).toBeVisible();
 
-    const box = (await control.boundingBox())!;
-    test.info().annotations.push({ type: 'control', description: `${Math.round(box.width)}×${Math.round(box.height)} at y=${Math.round(box.y)}` });
-    expect(Math.round(box.height)).toBe(40);
-    // bottom-4 = 16px above the viewport's bottom edge; landscape keeps the
-    // 16px right inset (#823 moves it in only in portrait).
-    expect(Math.round(774 - (box.y + box.height))).toBe(16);
-    expect(Math.round(1192 - (box.x + box.width))).toBe(16);
+      const box = (await controlEl.boundingBox())!;
+      test.info().annotations.push({ type: 'control', description: `${Math.round(box.width)}×${Math.round(box.height)} at y=${Math.round(box.y)}` });
+      expect(Math.round(box.height)).toBe(control.height);
+      // `inset` above the viewport's bottom edge and from its right edge
+      // (#823 moves the right one in further only in portrait).
+      expect(Math.round(size.height - (box.y + box.height))).toBe(control.inset);
+      expect(Math.round(size.width - (box.x + box.width))).toBe(control.inset);
 
-    // Inside the band: the footer and every row end above the control.
-    const footer = (await sheet(page).locator('.sb-foot').boundingBox())!;
-    expect(footer.y + footer.height, 'footer above the control').toBeLessThanOrEqual(box.y + 0.5);
-    const rows = sheet(page).locator('.sb-line[data-measure-start]');
-    const count = await rows.count();
-    expect(count).toBeGreaterThan(0);
-    for (let i = 0; i < count; i++) {
-      const r = (await rows.nth(i).boundingBox())!;
-      expect(r.y + r.height, `row ${i} above the control`).toBeLessThanOrEqual(box.y + 0.5);
-    }
-    // At this size the page fills the body, so the control floats over the
-    // sheet (ruling 2 reads the ground from this: the dark floating ink).
-    const pageBox = (await page.locator('.sbv-page-wrap').boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(pageBox.y);
-    expect(box.y + box.height).toBeLessThanOrEqual(pageBox.y + pageBox.height + 0.5);
-    await expect(control).toHaveClass(/viewer-floating-ink/);
-  });
+      // Inside the band: the footer and every row end above the control.
+      const footer = (await sheet(page).locator('.sb-foot').boundingBox())!;
+      expect(footer.y + footer.height, 'footer above the control').toBeLessThanOrEqual(box.y + 0.5);
+      const rows = sheet(page).locator('.sb-line[data-measure-start]');
+      const count = await rows.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
+        const r = (await rows.nth(i).boundingBox())!;
+        expect(r.y + r.height, `row ${i} above the control`).toBeLessThanOrEqual(box.y + 0.5);
+      }
+      // At this size the page fills the body, so the control floats over the
+      // sheet (ruling 2 reads the ground from this: the dark floating ink).
+      const pageBox = (await page.locator('.sbv-page-wrap').boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(pageBox.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(pageBox.y + pageBox.height + 0.5);
+      await expect(controlEl).toHaveClass(/viewer-floating-ink/);
+    });
+  }
 
   // #710 review: on a current iPad in portrait (here iPad Pro 11, standalone)
   // the letter page is shorter than the body and the control's band is the

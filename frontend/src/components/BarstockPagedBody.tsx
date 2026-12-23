@@ -18,6 +18,7 @@ import { SongbookSheet, useSongbookLayout, type SongbookLayout, type SongbookRow
 import { barlinesShown, type BarlineStyle } from '@/lib/songbookBarlines';
 import { VIEWER_CHROME_BACKDROP_FLAT } from '@/utils/viewerToolbarLogic';
 import { pageIndicatorText } from './pdfViewerLogic';
+import { pagedBandPx } from './metronomeControlLogic';
 import {
   PHONE_PAGE_TYPE_SCALE, clampPage, pageForAnchor, pageForMeasure, pagedChromeInk, pagedPillGround, swipeCloses, swipeDirection, topRowOf, turnPage,
   type PageAnchor,
@@ -58,6 +59,10 @@ export interface BarstockPagedBodyProps {
   /** Default false. The chords view (#1087): square rows, fitted to one page
    *  in type as large as fits (useSongbookLayout), in place of the ladder. */
   squareRows?: boolean;
+  /** The window's width: decides the band the page reserves for the metronome's
+   *  floating control (`pagedBandPx`), which is by the window, not by this body,
+   *  whose width a docked panel takes. Default: the body's own. */
+  viewportWidth?: number;
 }
 
 /** The physical screen, on a touch tablet only (coarse primary pointer). */
@@ -82,7 +87,7 @@ function sameLayout(a: SongbookLayout, b: SongbookLayout): boolean {
 
 function BarstockPagedBodyImpl({
   chart, barlineStyle, textStep, updatedAt, page, onPageChange, onNumPages, onEdgeSwipe, onSwipeClose,
-  markedRow, onRowTap, followMeasure, phone = false, showIndicator = true, onLetterboxChange, squareRows = false,
+  markedRow, onRowTap, followMeasure, phone = false, showIndicator = true, onLetterboxChange, squareRows = false, viewportWidth,
 }: BarstockPagedBodyProps): ReactNode {
   const rootRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number; screen?: { w: number; h: number } } | null>(null);
@@ -114,11 +119,11 @@ function BarstockPagedBodyImpl({
   // ladder step agreed across a rotation is budgeted the same way; the
   // letterbox under a page shorter than its viewport counts toward it (#746).
   const vg = hasSize
-    ? (phone ? phoneViewerGeometry(size.w, size.h, PHONE_PAGE_TYPE_SCALE) : withPageIndicatorBand(viewerGeometry(size.w, size.h, device), size.h))
+    ? (phone ? phoneViewerGeometry(size.w, size.h, PHONE_PAGE_TYPE_SCALE) : withPageIndicatorBand(viewerGeometry(size.w, size.h, device), size.h, pagedBandPx(viewportWidth ?? size.w, size.h)))
     : null;
   const geometry = vg?.geometry ?? LETTER_GEOMETRY;
   const other = hasSize && !phone && size.screen ? otherOrientationViewport(size.w, size.h, size.screen.w, size.screen.h) : null;
-  const fitAlsoFor = other ? withPageIndicatorBand(viewerGeometry(other.w, other.h, device), other.h).geometry : undefined;
+  const fitAlsoFor = other ? withPageIndicatorBand(viewerGeometry(other.w, other.h, device), other.h, pagedBandPx(other.w, other.h)).geometry : undefined;
 
   const { measurers, layout } = useSongbookLayout(chart, {
     geometry, fitAlsoFor, textStep, showBarlines: barlinesShown(barlineStyle), updatedAt,

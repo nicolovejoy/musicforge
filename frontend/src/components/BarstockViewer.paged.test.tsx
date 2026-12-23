@@ -389,10 +389,20 @@ describe('BarstockViewer paged mode: floating control inset (#823)', () => {
     expect(wrapper().style.right).toBe('64px');
   });
 
-  it('landscape iPad (1192 by 774): the control keeps its 16px inset', async () => {
+  it('landscape iPad (1192 by 774): a big screen, so 32px in from the right and bottom, and the larger control', async () => {
     setViewport(1192, 774);
     await startSession();
+    expect(wrapper().style.right).toBe('32px');
+    expect(wrapper().style.bottom).toBe('32px');
+    expect(within(wrapper()).getByRole('button', { name: 'Play' }).className.split(/\s+/)).toContain('h-14');
+  });
+
+  it('a landscape window under 1000px wide (960 by 700): the regular control, 16px in', async () => {
+    setViewport(960, 700);
+    await startSession();
     expect(wrapper().style.right).toBe('16px');
+    expect(wrapper().style.bottom).toBe('16px');
+    expect(within(wrapper()).getByRole('button', { name: 'Play' }).className.split(/\s+/)).toContain('h-10');
   });
 });
 

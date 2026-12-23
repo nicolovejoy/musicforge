@@ -39,7 +39,7 @@ import { ChartOptionsModal } from './ChartOptionsModal';
 import { AddToSetlistModal } from './AddToSetlistModal';
 import { FeedbackModal } from './FeedbackModal';
 import { useMetronome, MetronomeOverlay, MetronomeFloatingControl } from './Metronome';
-import { floatingControlInset } from './metronomeControlLogic';
+import { floatingControlPlacement, floatingControlSize } from './metronomeControlLogic';
 import { BeatPulseOverlay } from './BeatPulseOverlay';
 import { BeatIndicatorDots } from './BeatIndicatorDots';
 import { useMetronomePreviewOnOpen } from '@/hooks/useMetronomePreviewOnOpen';
@@ -308,6 +308,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // and the floating metronome control is placed by it.
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
+  const controlPlacement = floatingControlPlacement(viewportWidth, viewportHeight);
   const rootFontPx = useRootFontPx();
   // #290: the BAND note on this song's setlist item, when the song was opened
   // from a setlist. Subscribed here rather than inside the panel so the toolbar
@@ -1605,17 +1606,20 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
       {/* Metronome Floating Control (bottom-right). Inside the chart region,
           so a docked panel already pushes it left; half an inch further in
-          on a portrait iPad so the options caret is not flush with the edge (#823). */}
+          on a portrait iPad so the options caret is not flush with the edge
+          (#823), and larger and 32px in from the corner on a wide landscape
+          screen (`floatingControlPlacement`). */}
       {metronome.sessionActive && !showMetronomeOverlay && (
         <div
           data-testid="metronome-floating-control-anchor"
-          className="absolute bottom-4 z-40"
-          style={{ right: floatingControlInset(viewportWidth, viewportHeight) }}
+          className="absolute z-40"
+          style={{ right: controlPlacement.right, bottom: controlPlacement.bottom }}
         >
           <MetronomeFloatingControl
             state={metronome}
             onExpand={() => openSurface('metronome')}
             ground="sheet"
+            size={floatingControlSize(viewportWidth, viewportHeight)}
           />
         </div>
       )}

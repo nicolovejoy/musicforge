@@ -250,12 +250,20 @@ export function letterboxBelowPage(vg: ViewerGeometry, viewportH?: number): numb
  * (a letter page in a tall window) already clears part or all of the band
  * with the gap under it, and only the rest comes out of the page. Without it
  * the whole band comes out of the page.
+ *
+ * `bandPx` (default the indicator's own band) is how much of the page's foot
+ * to reserve: the viewer passes a taller one where the metronome's floating
+ * control is larger and sits higher (`pagedBandPx`), so it floats over no row.
  */
-export function withPageIndicatorBand(vg: ViewerGeometry, viewportH?: number): ViewerGeometry {
+export function withPageIndicatorBand(
+  vg: ViewerGeometry,
+  viewportH?: number,
+  bandPx: number = PAGE_INDICATOR_BAND_PX,
+): ViewerGeometry {
   if (!Number.isFinite(vg.screenScale) || vg.screenScale <= 0) return vg;
   const inset = pageInset(vg.geometry);
   const letterbox = letterboxBelowPage(vg, viewportH);
-  const bottom = Math.max(inset.bottom, (PAGE_INDICATOR_BAND_PX - letterbox) / vg.screenScale);
+  const bottom = Math.max(inset.bottom, (bandPx - letterbox) / vg.screenScale);
   return { ...vg, geometry: { ...vg.geometry, inset: { ...inset, bottom } } };
 }
 

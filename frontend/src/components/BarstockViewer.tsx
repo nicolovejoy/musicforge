@@ -20,7 +20,7 @@ import {
   type LeaderPlayheadTrigger,
 } from '@/utils/grooveSyncLeaderPlayhead';
 import { useMetronome, MetronomeOverlay, MetronomeFloatingControl } from './Metronome';
-import { floatingControlInset, pagedControlGround } from './metronomeControlLogic';
+import { floatingControlPlacement, floatingControlSize, pagedControlGround } from './metronomeControlLogic';
 import { useBarstockPrint } from './print/useBarstockPrint';
 import { Toast } from './ui/Toast';
 import { ShareLinkStatusDock } from './ShareLinkStatusDock';
@@ -226,6 +226,7 @@ export function BarstockViewer({
   const { profile, metronomeAutoStart, getBarstockDefaults, setBarstockDefaults, setChordNames, listenService, metronomePreview, barstockWrittenPitch, loading: profileLoading } = useUserProfile();
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
+  const controlPlacement = floatingControlPlacement(viewportWidth, viewportHeight);
   // Pages on every screen (#726, #728): the full-size page where it fits, the
   // phone page layout below PAGED_MIN_SHORT_SIDE (ruled 2026-10-16 from the
   // PR #734 board, variant A: iPad-size type, the toolbar floats and
@@ -1282,6 +1283,7 @@ export function BarstockViewer({
         phone={phoneLayout}
         showIndicator={!phoneLayout}
         onLetterboxChange={setPagedLetterbox}
+        viewportWidth={viewportWidth}
         // #1087: the chords view of a LilyPond chart draws square rows.
         squareRows={!!derived}
       />
@@ -1340,11 +1342,13 @@ export function BarstockViewer({
       {!phoneLayout && metronome.sessionActive && !showMetronomeOverlay && (
         <div
           data-testid="metronome-floating-control-anchor"
-          className="fixed bottom-4 z-50 print:hidden"
+          className="fixed z-50 print:hidden"
           // Beside a docked Chart Options column, not under it (#660;
-          // panelWidth is 0 when not split), and half an inch further in on
-          // a portrait iPad so the options caret is not flush with the edge (#823).
-          style={{ right: panelWidth + floatingControlInset(viewportWidth, viewportHeight) }}
+          // panelWidth is 0 when not split), half an inch further in on a
+          // portrait iPad so the options caret is not flush with the edge
+          // (#823), and larger and 32px in from the corner on a wide
+          // landscape screen (`floatingControlPlacement`).
+          style={{ right: panelWidth + controlPlacement.right, bottom: controlPlacement.bottom }}
         >
           {/* #710: over the sheet's reserved band when the page reaches it
               (landscape, a 768×1024 iPad), over the dark letterbox when a
@@ -1353,7 +1357,8 @@ export function BarstockViewer({
           <MetronomeFloatingControl
             state={metronome}
             onExpand={() => openSurface('metronome')}
-            ground={pagedControlGround(pagedLetterbox)}
+            ground={pagedControlGround(pagedLetterbox, controlPlacement)}
+            size={floatingControlSize(viewportWidth, viewportHeight)}
           />
         </div>
       )}

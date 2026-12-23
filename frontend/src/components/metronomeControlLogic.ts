@@ -1,6 +1,8 @@
 import { clampBpm } from './metronomeReducer';
 import { VIEWER_CHROME_BACKDROP } from '@/utils/viewerToolbarLogic';
 import { pagedViewerFits } from './barstockPagedLogic';
+import { splitViewportFits } from './viewerSplitLogic';
+import { PAGE_INDICATOR_BAND_PX, PAGE_INDICATOR_CLEARANCE_PX } from '@/lib/songbookGeometry';
 
 /**
  * The metronome's floating control (#710): the pill that stays on the chart
@@ -108,6 +110,56 @@ export function floatingControlInset(viewportW: number, viewportH: number): numb
   return portraitTablet ? FLOATING_CONTROL_RIGHT_PX + FLOATING_CONTROL_PORTRAIT_CLEARANCE_PX : FLOATING_CONTROL_RIGHT_PX;
 }
 
+/** The larger control on a big screen: 56px buttons (about 1.4 times 40px),
+ *  32px in from the right and bottom edges. */
+export const FLOATING_CONTROL_LARGE_HEIGHT_PX = 56;
+export const FLOATING_CONTROL_LARGE_INSET_PX = 32;
+
+export type FloatingControlSize = 'regular' | 'large';
+
+/**
+ * The control is larger exactly where panels dock (`splitViewportFits`):
+ * landscape and at least 1000px wide. Everywhere else, the portrait iPad and
+ * the phone layouts included, it is the size it always was.
+ */
+export function floatingControlSize(viewportW: number, viewportH: number): FloatingControlSize {
+  return splitViewportFits(viewportW, viewportH) ? 'large' : 'regular';
+}
+
+/** Where the control sits, in px from the viewport's right and bottom edges,
+ *  and how tall it is: what the paged BarStock page's reserved band and the
+ *  ground the control floats over are read from. */
+export function floatingControlPlacement(
+  viewportW: number,
+  viewportH: number,
+): { right: number; bottom: number; height: number } {
+  if (floatingControlSize(viewportW, viewportH) === 'large') {
+    return {
+      right: FLOATING_CONTROL_LARGE_INSET_PX,
+      bottom: FLOATING_CONTROL_LARGE_INSET_PX,
+      height: FLOATING_CONTROL_LARGE_HEIGHT_PX,
+    };
+  }
+  return {
+    right: floatingControlInset(viewportW, viewportH),
+    bottom: FLOATING_CONTROL_BOTTOM_PX,
+    height: FLOATING_CONTROL_HEIGHT_PX,
+  };
+}
+
+/**
+ * The band the paged BarStock page reserves at its foot, in screen px: the
+ * page indicator's (`PAGE_INDICATOR_BAND_PX`, which is also the regular
+ * control's top, 16 + 40), or on a large viewport the larger control's
+ * (`bottom + height` plus the indicator's clearance), so the control floats
+ * over no row and not over the footer.
+ */
+export function pagedBandPx(viewportW: number, viewportH: number): number {
+  if (floatingControlSize(viewportW, viewportH) !== 'large') return PAGE_INDICATOR_BAND_PX;
+  const { bottom, height } = floatingControlPlacement(viewportW, viewportH);
+  return Math.max(PAGE_INDICATOR_BAND_PX, bottom + height + PAGE_INDICATOR_CLEARANCE_PX);
+}
+
 /**
  * Which ground the paged BarStock viewer's control floats over, from the
  * letterbox under the centred page (`letterboxBelowPage`): once the gap
@@ -115,7 +167,15 @@ export function floatingControlInset(viewportW: number, viewportH: number): numb
  * ground and takes the light ink; otherwise it is over the sheet's reserved
  * band. In landscape the page fills the body (0px); a 768×1024 iPad leaves
  * 15px; an iPad Pro 11 in the installed app leaves 57px, an iPad mini 85px.
+ * The midline is the placement's (`floatingControlPlacement`); without one,
+ * the regular control's.
  */
-export function pagedControlGround(letterboxPx: number): 'sheet' | 'ground' {
-  return letterboxPx >= FLOATING_CONTROL_BOTTOM_PX + FLOATING_CONTROL_HEIGHT_PX / 2 ? 'ground' : 'sheet';
+export function pagedControlGround(
+  letterboxPx: number,
+  placement: { bottom: number; height: number } = {
+    bottom: FLOATING_CONTROL_BOTTOM_PX,
+    height: FLOATING_CONTROL_HEIGHT_PX,
+  },
+): 'sheet' | 'ground' {
+  return letterboxPx >= placement.bottom + placement.height / 2 ? 'ground' : 'sheet';
 }
