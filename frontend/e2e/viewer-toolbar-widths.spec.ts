@@ -101,14 +101,12 @@ for (const format of ['standard', 'barstock'] as const) {
         await expect(row.getByRole('button', { name, exact: true }), name).toBeVisible();
       }
       await expect(row.getByRole('button', { name: /^Close/ })).toBeVisible();
-      // ⋯ always holds Fullscreen (PDF), Listen and Send feedback.
+      // ⋯ always holds Fullscreen (both viewers, where the browser has it), Listen and Send feedback.
       await more.click();
       await expect(more).toHaveAttribute('aria-expanded', 'true');
       await expect(page.getByRole('button', { name: 'Send feedback', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Listen', exact: true })).toBeVisible();
-      if (format === 'standard') {
-        await expect(page.getByRole('button', { name: 'Fullscreen', exact: true })).toBeVisible();
-      }
+      await expect(page.getByRole('button', { name: 'Fullscreen', exact: true })).toBeVisible();
     });
   }
 }
