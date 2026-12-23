@@ -124,7 +124,7 @@ describe('createLazyDraftWriter', () => {
   });
 });
 
-// #741: "Saved" only after a write has landed.
+// #741: "Draft saved" only after a write has landed.
 describe('save status', () => {
   it('an untouched template shows no status at all', () => {
     expect(saveStatusDisplay('none')).toBeNull();
@@ -139,8 +139,8 @@ describe('save status', () => {
   it('a write in flight reads Saving', () => {
     expect(saveStatusDisplay('saving')?.text).toBe('Saving…');
   });
-  it('a landed write reads Saved', () => {
-    expect(saveStatusDisplay('saved')?.text).toBe('Saved');
+  it('a landed write reads Draft saved', () => {
+    expect(saveStatusDisplay('saved')?.text).toBe('Draft saved');
   });
   it('a second edit after a landed write is unsaved again', () => {
     expect(statusAfterEdit(true, false)).toBe('unsaved');

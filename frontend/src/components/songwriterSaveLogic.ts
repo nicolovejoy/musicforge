@@ -1,10 +1,11 @@
 import type { SongwriterDraft } from '@/types/songwriter';
 import type { StoredChart } from '@/storage/driveTypes';
+import copy from '@/content/songforge.json';
 
 export function saveButtonLabel(draft: Pick<SongwriterDraft, 'source' | 'catalogStatus'>, saving: boolean): string {
   const saved = draft.catalogStatus === 'saved';
-  if (draft.source === 'drive') return saving ? 'Saving…' : saved ? 'Update my chart' : 'Save to my charts';
-  return saving ? 'Publishing...' : saved ? 'Update in Catalog' : 'Add to Catalog';
+  const labels = draft.source === 'drive' ? copy.saveButton.drive : copy.saveButton.catalog;
+  return saving ? labels.saving : saved ? labels.update : labels.idle;
 }
 
 export function existingChartIdForDraft(

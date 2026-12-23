@@ -9,6 +9,7 @@
  * place that knows whether a draft has a file yet.
  */
 import type { SongwriterDraft } from '@/types/songwriter';
+import copy from '@/content/songforge.json';
 
 /** The id an in-memory draft carries until its first write. */
 export const UNSAVED_DRAFT_ID = '';
@@ -97,7 +98,7 @@ export const DRAFT_SAVE_COPY = {
   /** Editor save indicator (#741). */
   statusUnsaved: 'Unsaved changes',
   statusSaving: 'Saving…',
-  statusSaved: 'Saved',
+  statusSaved: copy.status.saved,
   cannotPublishUnsaved: 'The draft could not be saved yet, so it cannot be published.',
 } as const;
 

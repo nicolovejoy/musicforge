@@ -1,0 +1,31 @@
+{
+  "saveButton": {
+    "drive": { "idle": "Save to my charts", "update": "Update my chart", "saving": "Saving…" },
+    "catalog": { "idle": "Add to Catalog", "update": "Update in Catalog", "saving": "Publishing..." }
+  },
+  "whereLine": {
+    "drive": {
+      "first": "Goes to the MusicForge folder in your Google Drive. Only you can see it.",
+      "update": "Updates the chart in your Google Drive. Only you can see it."
+    },
+    "catalog": {
+      "first": "Publishes to the MusicForge catalog. Everyone signed in can find it.",
+      "update": "Updates the chart in the MusicForge catalog. Everyone signed in can find it."
+    }
+  },
+  "confirmation": {
+    "drive": {
+      "first": "Saved to your charts. It is in the MusicForge folder in your Google Drive, and only you can see it.",
+      "update": "Updated in your charts."
+    },
+    "catalog": {
+      "first": "Added to the catalog. Everyone signed in to MusicForge can find it.",
+      "firstWithSetlist": "Added to the catalog. Everyone signed in to MusicForge can find it, and it is in your My Compositions setlist.",
+      "update": "Updated in the catalog."
+    },
+    "dismiss": "Dismiss"
+  },
+  "status": { "saved": "Draft saved" },
+  "listBadge": { "drive": "In my charts", "catalog": "In Catalog" },
+  "openButton": { "drive": "Open chart", "catalog": "View in Catalog" }
+}

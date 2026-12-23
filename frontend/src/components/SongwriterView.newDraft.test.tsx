@@ -130,19 +130,19 @@ describe('SongwriterView + New Draft (#481)', () => {
     try {
       render(<BrowserRouter><SongwriterView /></BrowserRouter>);
       fireEvent.click(newDraft());
-      expect(screen.queryByText('Saved')).toBeNull();
+      expect(screen.queryByText('Draft saved')).toBeNull();
       const edited = `${editor().value}| G |\n`;
       type(edited);
       expect(songwriter.createDraft).not.toHaveBeenCalled();
-      expect(screen.queryByText('Saved')).toBeNull();
+      expect(screen.queryByText('Draft saved')).toBeNull();
       expect(screen.getByText('Unsaved changes')).toBeTruthy();
       await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
       expect(songwriter.createDraft).toHaveBeenCalledTimes(1);
       expect(songwriter.createDraft).toHaveBeenCalledWith(edited);
-      expect(screen.getByText('Saved')).toBeTruthy();
+      expect(screen.getByText('Draft saved')).toBeTruthy();
       const again = `${edited}| D |\n`;
       type(again);
-      expect(screen.queryByText('Saved')).toBeNull();
+      expect(screen.queryByText('Draft saved')).toBeNull();
       expect(screen.getByText('Unsaved changes')).toBeTruthy();
       await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
       expect(songwriter.createDraft).toHaveBeenCalledTimes(1);
@@ -165,7 +165,7 @@ describe('SongwriterView + New Draft (#481)', () => {
       expect(screen.getByText('Saving…')).toBeTruthy();
       type(`${edited}| D |\n`);
       await act(async () => { release('new-1'); await Promise.resolve(); });
-      expect(screen.queryByText('Saved')).toBeNull();
+      expect(screen.queryByText('Draft saved')).toBeNull();
       expect(screen.getByText('Unsaved changes')).toBeTruthy();
     } finally {
       vi.useRealTimers();
