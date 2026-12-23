@@ -5,7 +5,7 @@ import { useSongwriter } from '@/contexts/SongwriterContext';
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { useStorage } from '@/contexts/StorageContext';
 import { DuplicateTitleError } from '@/storage/chartStore';
-import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, saveConfirmation, openChartLabel } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
 import copy from '@/content/songforge.json';
 import { parseChart, transposeContent, validateChartChords } from '@/lib/chartParser';
 import { ChartPreview, KeyPicker, TEXT_SCALE_DEFAULT, TEXT_SCALE_MIN, TEXT_SCALE_MAX, SPACING_DEFAULT } from './chartRendering';
@@ -120,9 +120,9 @@ function DraftCard({
                 }}
                 className={`text-xs px-1.5 py-0.5 bg-live-tint text-accent-ink rounded-sm flex-shrink-0 ${onViewSong && draft.title ? 'hover:ring-1 hover:ring-live cursor-pointer' : ''}`}
               >
-                In Catalog
+                {savedBadgeLabel(draft.source)}
               </button>
-              {onUnpublish && draft.catalogTitle && (
+              {onUnpublish && canUnpublishRow(draft) && (
                 <button
                   onClick={(e) => {
                     e.stopPropagation();

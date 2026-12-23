@@ -23,6 +23,17 @@ export function openChartLabel(source: SongwriterDraft['source']): string {
   return source === 'drive' ? copy.openButton.drive : copy.openButton.catalog;
 }
 
+export function savedBadgeLabel(source: SongwriterDraft['source']): string {
+  return source === 'drive' ? copy.listBadge.drive : copy.listBadge.catalog;
+}
+
+// A saved Drive chart is in no catalog, so there is nothing to unpublish: the
+// unpublish route would 404 and the follow-up write would target Firestore
+// with a Drive file id.
+export function canUnpublishRow(draft: Pick<SongwriterDraft, 'source' | 'catalogStatus' | 'catalogTitle'>): boolean {
+  return draft.source !== 'drive' && draft.catalogStatus === 'saved' && Boolean(draft.catalogTitle);
+}
+
 export function existingChartIdForDraft(
   charts: readonly StoredChart[],
   draft: Pick<SongwriterDraft, 'catalogStatus' | 'catalogTitle' | 'catalogChartId'>,

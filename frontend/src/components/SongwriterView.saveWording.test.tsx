@@ -185,3 +185,28 @@ describe('the open button', () => {
     expect(screen.getByRole('button', { name: /View in Catalog/ })).toBeTruthy();
   });
 });
+
+describe('the draft list row', () => {
+  const rowDraft = (over: Partial<SongwriterDraft>) => {
+    songwriter.drafts = [draftOf(over)];
+    render(<BrowserRouter><SongwriterView onViewSong={vi.fn()} /></BrowserRouter>);
+  };
+  it('a saved Drive chart reads In my charts and has no Remove from catalog button', () => {
+    rowDraft({ source: 'drive', catalogStatus: 'saved', catalogTitle: 'New Tune' });
+    expect(screen.getByRole('button', { name: copy.listBadge.drive })).toBeTruthy();
+    expect(screen.queryByText(copy.listBadge.catalog)).toBeNull();
+    expect(screen.queryByTitle('Remove from catalog')).toBeNull();
+  });
+  it('a published MusicForge chart still reads In Catalog and keeps its Remove button', () => {
+    rowDraft({ catalogStatus: 'saved', catalogTitle: 'New Tune' });
+    expect(screen.getByRole('button', { name: copy.listBadge.catalog })).toBeTruthy();
+    expect(screen.getByTitle('Remove from catalog')).toBeTruthy();
+  });
+  it('the In my charts badge still opens the chart', () => {
+    const onViewSong = vi.fn();
+    songwriter.drafts = [draftOf({ source: 'drive', catalogStatus: 'saved', catalogTitle: 'New Tune' })];
+    render(<BrowserRouter><SongwriterView onViewSong={onViewSong} /></BrowserRouter>);
+    fireEvent.click(screen.getByRole('button', { name: copy.listBadge.drive }));
+    expect(onViewSong).toHaveBeenCalledWith('New Tune');
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, saveConfirmation, openChartLabel } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
 import copy from '@/content/songforge.json';
 
 describe('saveWhereLine', () => {
@@ -33,6 +33,26 @@ describe('openChartLabel', () => {
   it('reads Open chart for Drive and View in Catalog otherwise', () => {
     expect(openChartLabel('drive')).toBe('Open chart');
     expect(openChartLabel('firestore')).toBe('View in Catalog');
+  });
+});
+
+describe('savedBadgeLabel', () => {
+  it('reads In my charts for a Drive chart and In Catalog otherwise', () => {
+    expect(savedBadgeLabel('drive')).toBe('In my charts');
+    expect(savedBadgeLabel('firestore')).toBe('In Catalog');
+  });
+});
+
+describe('canUnpublishRow', () => {
+  it('is true for a published MusicForge row with a catalog title', () => {
+    expect(canUnpublishRow({ source: 'firestore', catalogStatus: 'saved', catalogTitle: 'All of Me' })).toBe(true);
+  });
+  it('is false for a saved Drive row: it is in no catalog', () => {
+    expect(canUnpublishRow({ source: 'drive', catalogStatus: 'saved', catalogTitle: 'All of Me' })).toBe(false);
+  });
+  it('is false for an unsaved row or one with no catalog title', () => {
+    expect(canUnpublishRow({ source: 'firestore', catalogStatus: 'draft', catalogTitle: undefined })).toBe(false);
+    expect(canUnpublishRow({ source: 'firestore', catalogStatus: 'saved', catalogTitle: undefined })).toBe(false);
   });
 });
 
