@@ -1,7 +1,7 @@
 // The import list's "Remove the older one" keeps the owner's setlist lines on the removed PDF's songs. When the newer
 // file of that row is then imported as its songs in the same dialog, each kept line follows the new PDF's song of the
 // same title (chartTitleKey; a title the PDF holds several times pairs by page order). A line is a pointer: only what
-// names the song changes (`songID`, `pdfPages`, `songTitle`, `chartId`), never what the person set on it. Pure logic;
+// names the song changes (`songID`, `pdfPages`, `songTitle`, `chartId`, `pdfSha256`), never what the person set on it. Pure logic;
 // the write goes through `mutateItems` (setlistFirestoreService).
 
 import type { ItemsMutation } from '@/services/setlistItemsLogic';
@@ -53,16 +53,18 @@ export function pairEntriesByTitle(
 
 /**
  * The mutation that points every line on a song of the old PDF (entryOfLine: by entry id, or by pages for a line
- * written before entry ids) at the paired song of the new PDF: its song id, pages and title are the new entry's, and its
- * chart id is the new entry's or gone, as `repointWholePdfLines` does. A line with no paired song, on another file or
- * opening a whole PDF stays the same object. Applied by `mutateItems` to the items it reads itself, so a line added or a
- * note typed since the caller's snapshot is never lost. Null when no line changes.
+ * written before entry ids) at the paired song of the new PDF: its song id, pages and title are the new entry's, its
+ * chart id is the new entry's or gone, as `repointWholePdfLines` does, and its file hash is `newSha256` or gone (the old
+ * bytes would let a reader holding them open the new pages). Its `pdfKey` stays. A line with no paired song, on another
+ * file or opening a whole PDF stays the same object. Applied by `mutateItems` to the items it reads itself, so a line
+ * added or a note typed since the caller's snapshot is never lost. Null when no line changes.
  */
 export function followBookLines(
   oldCollectionId: string,
   oldEntries: readonly CollectionEntry[],
   newCollectionId: string,
   newEntries: readonly CollectionEntry[],
+  newSha256?: string | null,
 ): ItemsMutation {
   const pairs = pairEntriesByTitle(oldEntries, newEntries);
   return (fresh) => {
@@ -81,6 +83,8 @@ export function followBookLines(
       };
       if (entry.chartId) followed.chartId = entry.chartId;
       else delete followed.chartId;
+      if (newSha256) followed.pdfSha256 = newSha256;
+      else delete followed.pdfSha256;
       return followed;
     });
     return changed ? next : null;
@@ -95,8 +99,9 @@ export function setlistsToFollow(
   oldEntries: readonly CollectionEntry[],
   newCollectionId: string,
   newEntries: readonly CollectionEntry[],
+  newSha256?: string | null,
 ): string[] {
   if (!uid) return [];
-  const follow = followBookLines(oldCollectionId, oldEntries, newCollectionId, newEntries);
+  const follow = followBookLines(oldCollectionId, oldEntries, newCollectionId, newEntries, newSha256);
   return setlists.filter((s) => s.ownerId === uid && follow(s.items) !== null).map((s) => s.id);
 }

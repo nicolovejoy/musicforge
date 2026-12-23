@@ -15,7 +15,7 @@ const newEntries: CollectionEntry[] = [
 
 const wave: SetlistItem = {
   id: 'i1', songTitle: 'Wave', songID: 'drv:old#p7-12.e3', chartId: 'nico/wave-old', pdfSha256: 'h',
-  pdfPages: '7-12', position: 1, notes: 'vamp',
+  pdfKey: 'eb', pdfPages: '7-12', position: 1, notes: 'vamp',
   rendition: { title: 'Wave', concertKey: 'Eb', octaveOffset: -1 },
 };
 const allOfMe: SetlistItem = {
@@ -94,9 +94,9 @@ describe('followBookLines', () => {
   const follow = followBookLines('old', oldEntries, 'new', newEntries);
 
   it('points a line at the new song of the same title, and changes nothing the person set', () => {
-    const next = follow([allOfMe, wave])!;
+    const next = followBookLines('old', oldEntries, 'new', newEntries, 'h2')([allOfMe, wave])!;
     expect(next[1]).toEqual({
-      ...wave, songID: 'drv:new#p3-8.e1', pdfPages: '3-8', songTitle: 'Wave', chartId: 'nico/wave',
+      ...wave, songID: 'drv:new#p3-8.e1', pdfPages: '3-8', songTitle: 'Wave', chartId: 'nico/wave', pdfSha256: 'h2',
     });
     expect(next[1].rendition).toBe(wave.rendition);
     expect(next[1].notes).toBe('vamp');
@@ -155,6 +155,32 @@ describe('followBookLines', () => {
     expect(follow([])).toBeNull();
     expect(follow([{ id: 'x', songTitle: 'Autumn Leaves', songID: 'drv:old#p4-4.e2', position: 0, notes: null }])).toBeNull();
   });
+
+  describe('the line\'s file hash', () => {
+    const leaves: SetlistItem = {
+      id: 'i2', songTitle: 'Autumn Leaves', songID: 'drv:old#p4-4.e2', pdfSha256: 'h', pdfKey: 'g', position: 2, notes: null,
+    };
+
+    it('a followed line carries the new PDF\'s hash in place of the old one, and its own key', () => {
+      const next = followBookLines('old', oldEntries, 'new', newEntries, 'h2')([wave])!;
+      expect(next[0].pdfSha256).toBe('h2');
+      expect(next[0].pdfKey).toBe('eb');
+    });
+
+    it('with no new hash, a followed line has no hash at all, and keeps its own key', () => {
+      for (const none of [undefined, null]) {
+        const next = followBookLines('old', oldEntries, 'new', newEntries, none)([wave])!;
+        expect('pdfSha256' in next[0]).toBe(false);
+        expect(next[0].pdfKey).toBe('eb');
+      }
+    });
+
+    it('a line that is not followed keeps its old hash and is the same object', () => {
+      const next = followBookLines('old', oldEntries, 'new', newEntries, 'h2')([leaves, wave])!;
+      expect(next[0]).toBe(leaves);
+      expect(next[0].pdfSha256).toBe('h');
+    });
+  });
 });
 
 describe('setlistsToFollow', () => {
@@ -170,6 +196,7 @@ describe('setlistsToFollow', () => {
       setlist('mine-too', 'u1', [leaves, allOfMe]),
     ];
     expect(setlistsToFollow(lists, 'u1', 'old', oldEntries, 'new', newEntries)).toEqual(['mine', 'mine-too']);
+    expect(setlistsToFollow(lists, 'u1', 'old', oldEntries, 'new', newEntries, 'h2')).toEqual(['mine', 'mine-too']);
   });
 
   it('no uid, no setlists', () => {
