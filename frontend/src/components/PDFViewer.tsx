@@ -388,15 +388,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   );
   // #660: in landscape on a wide enough viewport, an open metronome or Chart
   // Options docks on the right and the chart re-lays into the region to its
-  // left — one page (the left page of the pair), turned one at a time.
-  // Otherwise the panel floats as before. Both surfaces dock; one is open at a
-  // time (openViewerSurface). The region's width is what the scale fits to.
+  // left — a pair when that region is wider than the viewport is tall (a
+  // monitor), one page turned at a time otherwise (an iPad). Otherwise the
+  // panel floats as before. Both surfaces dock; one is open at a time
+  // (openViewerSurface). The region's width is what the scale fits to.
   const { split, panelWidth, chartWidth } = splitLayout(
     viewportWidth,
     viewportHeight,
     showMetronomeOverlay ? 'metronome' : showChartOptionsModal ? 'chart-options' : null,
   );
-  const pagesPerView = pdfPagesPerView(isLandscape, split);
+  const pagesPerView = pdfPagesPerView(isLandscape, split, chartWidth, viewportHeight);
   // #883: "Page 1 of N" when a chart (or a re-render of it, a key change say)
   // opens with more pages than are on screen (#1021: every such open).
   const pageCountToast = usePageCountToast({
@@ -443,12 +444,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const { openRef: notePanelOpenRef } = setlistNote;
 
 
-  // The page (one in portrait or while docked, a pair in landscape) fits the
-  // chart region: the whole window, or the part left of a docked panel.
+  // The page (or the pair, when the count is two) fits the chart region: the
+  // whole window, or the part left of a docked panel.
   const calculateOptimalScale = () => {
     const isLandscapeNow = window.innerWidth > window.innerHeight;
     const { split: splitNow, chartWidth: regionWidth } = splitRef.current;
-    return calcScale(splitNow ? regionWidth : window.innerWidth, window.innerHeight, isLandscapeNow && !splitNow);
+    const twoPages = pdfPagesPerView(isLandscapeNow, splitNow, regionWidth, window.innerHeight) === 2;
+    return calcScale(splitNow ? regionWidth : window.innerWidth, window.innerHeight, twoPages);
   };
 
   // Reset PDF viewer state when URL changes (key/octave/song change)
@@ -578,13 +580,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   }, [isLandscape, numPages, pagesPerView]); // eslint-disable-line react-hooks/exhaustive-deps -- currentPage is read at the moment of rotation, not a trigger
 
   // #660: the page is re-fitted to the chart region when a panel docks or
-  // undocks, as it is on rotation. Nothing to fit before the document loads.
-  const prevSplitRef = useRef(split);
+  // undocks, as it is on rotation, and when the docked region changes between
+  // one page and a pair (a resize past the iPad/monitor line). Nothing to fit
+  // before the document loads.
+  const prevSplitRef = useRef({ split, pagesPerView });
   useEffect(() => {
-    if (prevSplitRef.current === split) return;
-    prevSplitRef.current = split;
+    const prev = prevSplitRef.current;
+    if (prev.split === split && prev.pagesPerView === pagesPerView) return;
+    prevSplitRef.current = { split, pagesPerView };
     if (numPages > 0) setScale(calculateOptimalScale());
-  }, [split]); // eslint-disable-line react-hooks/exhaustive-deps -- numPages and the scale helper are read at the moment the split changes
+  }, [split, pagesPerView]); // eslint-disable-line react-hooks/exhaustive-deps -- numPages and the scale helper are read at the moment the split changes
 
   // Keep the screen awake while a chart is up (shared with the barstock
   // viewer and the Groove Sync follower — see useWakeLock).

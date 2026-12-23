@@ -40,11 +40,20 @@ export function splitLayout(viewportW: number, viewportH: number, open: SplitSur
   return { split, panelWidth, chartWidth: Math.max(0, viewportW - panelWidth) };
 }
 
-/** Ruling 3: the PDF viewer shows one page while docked (the left page of the
- *  pair), two in landscape otherwise, one in portrait. */
-export function pdfPagesPerView(isLandscape: boolean, split: boolean): number {
-  if (split) return 1;
-  return isLandscape ? 2 : 1;
+/** How many pages the PDF viewer shows. Not docked: two in landscape, one in
+ *  portrait. Docked (spec `2026-12-23-viewer-big-screen-chrome-design.md`, which
+ *  replaces ruling 3 of the 10-01 spec): two when the chart region left of the
+ *  panel is wider than the viewport is tall, so a 1920x1080 window shows a pair
+ *  beside the panel and an iPad in landscape (1366x1024, 1180x820) keeps one. */
+export function pdfPagesPerView(
+  isLandscape: boolean,
+  split: boolean,
+  chartWidth: number,
+  viewportH: number,
+): number {
+  if (!isLandscape) return 1;
+  if (split) return chartWidth > viewportH ? 2 : 1;
+  return 2;
 }
 
 /** Ruling 4: a Groove Sync leader broadcasts the page count it would have
