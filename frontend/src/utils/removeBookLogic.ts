@@ -24,6 +24,8 @@ export interface HeldBook {
   songCount: number;
   /** Lines in setlists the person owns that open one of its songs. */
   lineCount: number;
+  /** The PDF's distinct song titles as chartTitleKey keys, for the "looks like" test on songs (duplicateBookLogic). */
+  songTitleKeys?: readonly string[];
 }
 
 type ShelfRow = Pick<
@@ -114,6 +116,7 @@ export function heldBooksOfShelf(
     ...(b.sha256 ? { sha256: b.sha256 } : {}),
     songCount: b.entries.length,
     lineCount: linesOpeningBook(setlists, uid, id, b.entries),
+    songTitleKeys: [...new Set(b.entries.map((e) => chartTitleKey(e.title)))],
   }));
 }
 
@@ -133,21 +136,21 @@ export function removeBookOffer(
 }
 
 /** `{pdf}`, `{count}` and `{n}` filled in one pass, so a title is never read as a pattern or as another slot. */
-function fill(template: string, values: { pdf?: string; count?: number; n?: number }): string {
+export function fill(template: string, values: { pdf?: string; count?: number; n?: number }): string {
   return template.replace(/\{(pdf|count|n)\}/g, (whole, slot: 'pdf' | 'count' | 'n') => {
     const value = values[slot];
     return value === undefined ? whole : String(value);
   });
 }
 
-const pdfName = (book: Pick<HeldBook, 'title'>) => book.title.trim() || copy.thisPdf;
-const bySongs = (forms: { one: string; many: string }, book: Pick<HeldBook, 'title' | 'songCount'>) =>
+export const pdfName = (book: Pick<HeldBook, 'title'>) => book.title.trim() || copy.thisPdf;
+export const bySongs = (forms: { one: string; many: string }, book: Pick<HeldBook, 'title' | 'songCount'>) =>
   fill(book.songCount === 1 ? forms.one : forms.many, { pdf: pdfName(book), count: book.songCount });
 
 /** What becomes of the owner's setlist lines on the PDF's songs: `removed` from the PDF viewer's menu, `kept` (they
  *  follow the new PDF by song title if it is imported from the same list, and show as missing if not) from the import
- *  list's "Remove the older one". */
-export type BookLinesFate = 'removed' | 'kept';
+ *  list's "Remove the older one", `keptMissing` when the new file is imported as one chart, which they cannot follow. */
+export type BookLinesFate = 'removed' | 'kept' | 'keptMissing';
 
 /** The question before a PDF and its songs are removed; the setlist sentence only when a line opens one of them. */
 export function removeBookConfirmText(book: Pick<HeldBook, 'title' | 'songCount' | 'lineCount'>, lines: BookLinesFate): string {

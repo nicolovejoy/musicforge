@@ -116,9 +116,23 @@ describe('heldBooksOfShelf', () => {
   it('lists each PDF with many songs once, in shelf order, with its title, hash, song count and line count', () => {
     const setlists = [setlist('me', [line('drv:abc#p2-3.e1'), line('drv:abc#p5-6.e3')])];
     expect(heldBooksOfShelf(shelf, setlists, 'me')).toEqual<HeldBook[]>([
-      { id: 'abc', title: 'Country Book', sha256: SHA, songCount: 3, lineCount: 2 },
-      { id: 'xyz', title: 'Gig Book', songCount: 1, lineCount: 0 },
+      { id: 'abc', title: 'Country Book', sha256: SHA, songCount: 3, lineCount: 2, songTitleKeys: ['jolene', 'crazy', 'wagon wheel'] },
+      { id: 'xyz', title: 'Gig Book', songCount: 1, lineCount: 0, songTitleKeys: ['wave'] },
     ]);
+  });
+
+  it('carries each PDF\'s distinct song title keys (trimmed, lower case), not repeats', () => {
+    const twice: StoredCollection = {
+      ...other,
+      entries: [
+        { id: 'e1', title: ' Wave ', first: 1, last: 1 },
+        { id: 'e2', title: 'WAVE', first: 2, last: 2 },
+        { id: 'e3', title: 'Fever', first: 3, last: 3 },
+      ],
+    };
+    const [held] = heldBooksOfShelf(rowsOf(twice), [], 'me');
+    expect(held!.songCount).toBe(3);
+    expect(held!.songTitleKeys).toEqual(['wave', 'fever']);
   });
 
   it('is empty for a shelf of single charts', () => {
@@ -172,6 +186,16 @@ describe('the confirm and the notices', () => {
     expect(removeBookConfirmText(b(1, 1), 'kept')).toBe(
       'Remove Country Book and its 1 song? The PDF moves to Drive Trash. 1 setlist line that opens its songs will follow the new PDF by song title if you import it now.',
     );
+  });
+
+  it('when the PDF is imported as one chart, says the setlist lines will show as missing', () => {
+    expect(removeBookConfirmText(b(246, 12), 'keptMissing')).toBe(
+      'Remove Country Book and its 246 songs? The PDF moves to Drive Trash. 12 setlist lines that open its songs will show as missing.',
+    );
+    expect(removeBookConfirmText(b(1, 1), 'keptMissing')).toBe(
+      'Remove Country Book and its 1 song? The PDF moves to Drive Trash. 1 setlist line that opens its songs will show as missing.',
+    );
+    expect(removeBookConfirmText(b(246, 0), 'keptMissing')).toBe('Remove Country Book and its 246 songs? The PDF moves to Drive Trash.');
   });
 
   it('says "this PDF" for a PDF with no title, and never reads a title as a pattern', () => {

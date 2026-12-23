@@ -293,7 +293,7 @@ describe('App: Remove this PDF and its songs', () => {
     render(ui());
     openImportList();
     const list = h.importProps as { heldBooks: HeldBook[]; onRemoveBook: (book: HeldBook) => Promise<void> };
-    expect(list.heldBooks).toEqual([{ id: 'abc', title: 'Standards Vol 1', songCount: 2, lineCount: 3 }]);
+    expect(list.heldBooks).toEqual([{ id: 'abc', title: 'Standards Vol 1', songCount: 2, lineCount: 3, songTitleKeys: ['corcovado', 'wave'] }]);
     await act(async () => { await list.onRemoveBook(list.heldBooks[0]); });
     expect(h.store!.deleteCollection).toHaveBeenCalledWith('abc');
     expect(h.removeCollectionLines).not.toHaveBeenCalled();

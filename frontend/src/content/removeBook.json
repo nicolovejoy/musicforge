@@ -13,6 +13,10 @@
     "kept": {
       "one": "1 setlist line that opens its songs will follow the new PDF by song title if you import it now.",
       "many": "{n} setlist lines that open its songs will follow the new PDF by song title if you import it now."
+    },
+    "keptMissing": {
+      "one": "1 setlist line that opens its songs will show as missing.",
+      "many": "{n} setlist lines that open its songs will show as missing."
     }
   },
   "removed": {
@@ -24,6 +28,16 @@
   "olderHeld": {
     "one": "You have an older {pdf} with 1 song. Remove it to import this one.",
     "many": "You have an older {pdf} with {count} songs. Remove it to import this one."
+  },
+  "looksLike": {
+    "one": "This looks like {pdf}, which you already have with 1 song. Remove the older one to import this one.",
+    "many": "This looks like {pdf}, which you already have with {count} songs. Remove the older one to import this one."
+  },
+  "keepBoth": "Keep both anyway",
+  "sameBytes": "You already have this exact file, as {pdf}.",
+  "titleHeld": {
+    "one": "You have a PDF called {pdf} with 1 song. Give this one another title, or remove that PDF first.",
+    "many": "You have a PDF called {pdf} with {count} songs. Give this one another title, or remove that PDF first."
   },
   "removeOlder": "Remove the older one",
   "removingOlder": "Removing…"
