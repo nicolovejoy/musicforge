@@ -41,7 +41,7 @@ import { DeviceRenderNotice } from './components/DeviceRenderNotice';
 import { DEVICE_RENDER_NOTICE_DIALOG_ID, deviceRenderNoticeOwed, deviceRenderNoticeHeldBack } from './components/deviceRenderNoticeLogic';
 import { useOtherDialogOpen } from './hooks/useOtherDialogOpen';
 import { AddChartDialog } from './components/AddChartDialog';
-import { ImportPdfsDialog } from './components/ImportPdfsDialog';
+import { ImportPdfsDialog, type BookFollow } from './components/ImportPdfsDialog';
 import { opensImportList } from './lib/musicXml/musicXmlImportLogic';
 import { EditPdfDetailsDialog } from './components/EditPdfDetailsDialog';
 import { EditSongsDialog } from './components/EditSongsDialog';
@@ -89,7 +89,8 @@ import manySongsCopy from '@/content/manySongsPdf.json';
 import { offersEditSongs } from '@/utils/contentsEditorLogic';
 import { setlistItemsOfCollection } from './utils/collectionSetlistLogic';
 import { bookLineRemovals, entriesOfBook, heldBooksOfShelf, removeBookConfirmText, removeBookFailedLine, removeBookOffer, removedBookNotice, type HeldBook } from './utils/removeBookLogic';
-import { notConnectedReason, removeBook, removeBookLines } from './services/removeBook';
+import { followBookLinesIn, notConnectedReason, removeBook, removeBookLines } from './services/removeBook';
+import { setlistsToFollow } from './utils/bookLinesFollowLogic';
 import { driveFailureReason } from './storage/driveFailureReason';
 import type { StoredCollection } from './storage/driveTypes';
 import { useScoreMirror } from './contexts/MirrorContext';
@@ -138,7 +139,7 @@ import {
 } from './utils/pendingJoinLogic';
 import { trackJoinLinkOpened } from './services/telemetry';
 import { useSongwriter } from './contexts/SongwriterContext';
-import { getSetlist, addItem as addSetlistItem, removeCollectionLines, updateItem as updateSetlistItem } from './services/setlistFirestoreService';
+import { getSetlist, addItem as addSetlistItem, followCollectionLines, removeCollectionLines, updateItem as updateSetlistItem } from './services/setlistFirestoreService';
 import { getGroup } from './services/groupService';
 import { BandQRModal } from './components/BandQRModal';
 import type { Group } from '@/types/group';
@@ -677,6 +678,16 @@ function App() {
     showViewerNotice(removedBookNotice(openBook));
     await removeBookLines({ setlistIds, collectionId: openBook.id, entries, removeLines: removeCollectionLines });
   }, [openBook, catalog, setlists, user?.uid, removeHeldBook, closeViewer, showViewerError, showViewerNotice]);
+  // The import list saved the newer file of a PDF it removed: the person's own setlist lines on the removed PDF's songs
+  // follow the new PDF's songs of the same title (ruled 2026-12-22). Not awaited, and a setlist that fails is only
+  // logged: its lines read as missing, as they did before.
+  const followRemovedBook = useCallback(({ oldCollectionId, oldEntries, saved }: BookFollow) => {
+    const setlistIds = setlistsToFollow(setlists, user?.uid, oldCollectionId, oldEntries, saved.id, saved.entries, saved.sha256);
+    void followBookLinesIn({
+      setlistIds, oldCollectionId, oldEntries, newCollectionId: saved.id, newEntries: saved.entries,
+      newSha256: saved.sha256, followLines: followCollectionLines,
+    });
+  }, [setlists, user?.uid]);
 
   // Search overlay
   const search = useSearchOpening();
@@ -2072,6 +2083,7 @@ function App() {
           makeSetlist={makeCollectionSetlist}
           heldBooks={heldBooks}
           onRemoveBook={removeHeldBook}
+          onFollowBook={followRemovedBook}
           markSongsOnRead={importMarkSongs}
           onClose={() => { setImportFiles(null); setImportMarkSongs(false); }}
         />

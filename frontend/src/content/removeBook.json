@@ -11,8 +11,8 @@
       "many": "{n} setlist lines that open its songs will be removed."
     },
     "kept": {
-      "one": "1 setlist line that opens its songs will show as missing.",
-      "many": "{n} setlist lines that open its songs will show as missing."
+      "one": "1 setlist line that opens its songs will follow the new PDF by song title if you import it now.",
+      "many": "{n} setlist lines that open its songs will follow the new PDF by song title if you import it now."
     }
   },
   "removed": {

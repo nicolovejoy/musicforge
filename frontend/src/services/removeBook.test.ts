@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { InMemoryChartStore, type ChartStore } from '@/storage/chartStore';
-import { notConnectedReason, removeBook, removeBookLines, RemoveBookNotConnectedError } from './removeBook';
+import { followBookLinesIn, notConnectedReason, removeBook, removeBookLines, RemoveBookNotConnectedError } from './removeBook';
 
 async function storeWithBook() {
   const store = new InMemoryChartStore();
@@ -72,5 +72,39 @@ describe('removeBookLines', () => {
     const removeLines = vi.fn(async () => {});
     await expect(removeBookLines({ setlistIds: [], collectionId: 'abc', entries, removeLines })).resolves.toEqual([]);
     expect(removeLines).not.toHaveBeenCalled();
+  });
+});
+
+describe('followBookLinesIn', () => {
+  const oldEntries = [{ id: 'e1', title: 'Wave', first: 1, last: 2 }];
+  const newEntries = [{ id: 'e1', title: 'Wave', first: 3, last: 4 }];
+  const args = { oldCollectionId: 'old', oldEntries, newCollectionId: 'new', newEntries, newSha256: 'b'.repeat(64) };
+  const call = (id: string) => [id, 'old', oldEntries, 'new', newEntries, 'b'.repeat(64)];
+
+  it('asks for the lines of each setlist to follow, with both PDFs, their songs and the new file hash', async () => {
+    const followLines = vi.fn(async () => {});
+    await expect(followBookLinesIn({ setlistIds: ['s1', 's2'], ...args, followLines })).resolves.toEqual([]);
+    expect(followLines.mock.calls).toEqual([call('s1'), call('s2')]);
+  });
+
+  it('passes no hash on when the new PDF has none', async () => {
+    const followLines = vi.fn(async () => {});
+    await followBookLinesIn({ setlistIds: ['s1'], ...args, newSha256: undefined, followLines });
+    expect(followLines.mock.calls).toEqual([['s1', 'old', oldEntries, 'new', newEntries, undefined]]);
+  });
+
+  it('a setlist that fails is warned about and named, and the others are still written', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const followLines = vi.fn(async (id: string) => { if (id === 's1') throw new Error('denied'); });
+    await expect(followBookLinesIn({ setlistIds: ['s1', 's2'], ...args, followLines })).resolves.toEqual(['s1']);
+    expect(followLines).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('writes nothing with no setlist to change', async () => {
+    const followLines = vi.fn(async () => {});
+    await expect(followBookLinesIn({ setlistIds: [], ...args, followLines })).resolves.toEqual([]);
+    expect(followLines).not.toHaveBeenCalled();
   });
 });

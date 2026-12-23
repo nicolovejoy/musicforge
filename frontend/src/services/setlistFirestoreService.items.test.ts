@@ -52,6 +52,7 @@ const {
   rewriteCollectionLines,
   repointCollectionLines,
   removeCollectionLines,
+  followCollectionLines,
   BookBoundSetlistError,
 } = await import('./setlistFirestoreService');
 
@@ -603,5 +604,52 @@ describe('removeCollectionLines (a PDF with many songs removed whole from its vi
     const update = transactionOver({ items: [wave, late], sourceBook: 'Happy Campers Book' });
     await expect(removeCollectionLines('s1', 'abc', entries)).rejects.toBeInstanceOf(BookBoundSetlistError);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('followCollectionLines (kept lines follow the newer file of a removed PDF with many songs)', () => {
+  const oldEntries = [
+    { id: 'e1', title: 'All of Me', first: 2, last: 3 },
+    { id: 'e4', title: 'Wave', first: 7, last: 12 },
+  ];
+  const newEntries = [
+    { id: 'e1', title: 'Wave', first: 9, last: 13 },
+    { id: 'e2', title: 'Triste', first: 14, last: 15 },
+  ];
+  const NEW_SHA = 'b'.repeat(64);
+  const wave: Row = {
+    id: 'w1', songTitle: 'Wave', songID: 'drv:abc#p7-12.e4', pdfPages: '7-12', pdfSha256: 'a'.repeat(64), position: 0,
+    notes: 'vamp', rendition: { title: 'Wave', concertKey: 'd', octaveOffset: 1 },
+  };
+  const gone: Row = { id: 'g1', songTitle: 'All of Me', songID: 'drv:abc#p2-3.e1', pdfPages: '2-3', position: 1, notes: null };
+  // Added after the caller read the setlist: the transaction's own read has it.
+  const late: Row = { id: 'late', songTitle: 'Late Song', position: 2, notes: 'a bandmate just typed this' };
+  const followed = { ...wave, songID: 'drv:new#p9-13.e1', pdfPages: '9-13', pdfSha256: NEW_SHA };
+
+  it('points the line at the new PDF\'s song of the same title in the fresh array, and leaves every other line', async () => {
+    const update = transactionOver({ items: [wave, gone, late] });
+    await followCollectionLines('s1', 'abc', oldEntries, 'new', newEntries, NEW_SHA);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(payloadOf(update).items).toEqual([followed, gone, late]);
+  });
+
+  it('drops the old file hash when the new PDF has none', async () => {
+    const update = transactionOver({ items: [wave] });
+    await followCollectionLines('s1', 'abc', oldEntries, 'new', newEntries);
+    const bare: Row = { ...followed };
+    delete bare.pdfSha256;
+    expect(payloadOf(update).items).toEqual([bare]);
+  });
+
+  it('does not write a setlist with no line that follows', async () => {
+    const update = transactionOver({ items: [gone, late] });
+    await followCollectionLines('s1', 'abc', oldEntries, 'new', newEntries, NEW_SHA);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('repoints a setlist that has a sourceBook too, as rewriteCollectionLines does', async () => {
+    const update = transactionOver({ items: [wave, late], sourceBook: 'Happy Campers Book' });
+    await followCollectionLines('s1', 'abc', oldEntries, 'new', newEntries, NEW_SHA);
+    expect(payloadOf(update).items).toEqual([followed, late]);
   });
 });

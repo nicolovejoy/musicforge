@@ -17,6 +17,8 @@
 // A newer file of a held PDF with many songs (same title, other bytes) is left out with a note and the button "Remove
 // the older one": it asks (removeBookConfirmText), App removes the older PDF (`onRemoveBook`), and the row is included.
 // The owner's setlist lines on the older PDF's songs are kept (ruled 2026-12-21): only the viewer's remove deletes them.
+// Once that row's new file is saved as its songs in this same list, App points the kept lines at the new PDF's songs
+// of the same title (`onFollowBook`, ruled 2026-12-22). A list closed before that import leaves them missing.
 // A removed PDF is dropped from `heldBooks` here at once; the shelf catches up when it lists again.
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import copy from '@/content/pdfDetails.json';
@@ -32,7 +34,7 @@ import type { ReadResult } from '@/services/importGuess';
 import type { ScoreReadResult } from '@/services/scoreImportReading';
 import { notConnectedReason } from '@/services/removeBook';
 import { driveFailureReason } from '@/storage/driveFailureReason';
-import type { StoredCollection, StoredSource } from '@/storage/driveTypes';
+import type { CollectionEntry, StoredCollection, StoredSource } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import { collectionSetlistOffer, makesSetlist } from '@/utils/collectionSetlistLogic';
 import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
@@ -66,7 +68,7 @@ import {
   type RowNote,
 } from '@/utils/importReviewLogic';
 import { PAGE_KEY_CHOICES, WRITTEN_FOR_VALUES, writtenForDefault } from '@/utils/pdfDetailsLogic';
-import { removeBookConfirmText, removeBookFailedLine, type HeldBook } from '@/utils/removeBookLogic';
+import { entriesOfBook, removeBookConfirmText, removeBookFailedLine, type HeldBook } from '@/utils/removeBookLogic';
 import { ContentsEditorDialog } from './ContentsEditorDialog';
 import { Modal } from './Modal';
 import { ToggleSwitch } from './ToggleSwitch';
@@ -74,6 +76,13 @@ import { ToggleSwitch } from './ToggleSwitch';
 const NOOP = () => {};
 const NO_SOURCES: readonly StoredSource[] = [];
 const NO_BOOKS: readonly HeldBook[] = [];
+
+/** A PDF with many songs removed from the list, with its songs as the shelf held them, and the new PDF saved in its place. */
+export interface BookFollow {
+  oldCollectionId: string;
+  oldEntries: readonly CollectionEntry[];
+  saved: StoredCollection;
+}
 
 // One template for the column headers and every row, from md up; the file column is at least 14rem, so a file name
 // wraps at its breaks (fileNameWithBreaks), not inside a word. Below md a row stacks on two columns: the file line
@@ -116,7 +125,7 @@ interface CollectionHandlers {
   onMarkSongs: () => void;
 }
 
-export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, makeSetlist, markSongsOnRead, heldBooks = NO_BOOKS, onRemoveBook, onClose }: {
+export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, makeSetlist, markSongsOnRead, heldBooks = NO_BOOKS, onRemoveBook, onFollowBook, onClose }: {
   files: readonly File[];
   instrument: Instrument | null;
   /** App's merged catalog: the person's Drive rows are the duplicate check's held charts. */
@@ -133,6 +142,9 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   /** Removes a held PDF with many songs, songs and all (App); rejects when it could not. Without it the note on a
    *  newer file has no "Remove the older one" button. */
   onRemoveBook?: (book: HeldBook) => Promise<void>;
+  /** The new file of a row whose older PDF was removed here is saved as its songs: App points the person's kept
+   *  setlist lines at it. Called once a removed PDF; nothing is awaited or shown. */
+  onFollowBook?: (follow: BookFollow) => void;
   onClose: () => void;
 }) {
   const { store, mutate } = useStorage();
@@ -243,6 +255,25 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
     }
   }, [running, queue.state.items, setlistNotMade]);
 
+  // The PDFs removed by "Remove the older one", by row, each with its songs as the shelf held them before the remove.
+  // When the queue ends, a row saved as its songs hands each of them to App with the saved PDF, once; a row saved as
+  // one chart has no saved PDF with many songs, so its lines stay as they are.
+  const removedOlderRef = useRef(new Map<string, Omit<BookFollow, 'saved'>[]>());
+  const onFollowBookRef = useRef(onFollowBook);
+  useEffect(() => {
+    onFollowBookRef.current = onFollowBook;
+  }, [onFollowBook]);
+  useEffect(() => {
+    if (running) return;
+    for (const item of queue.state.items) {
+      const saved = item.savedCollection;
+      const removed = removedOlderRef.current.get(item.rowId);
+      if (item.status !== 'saved' || !saved || !removed) continue;
+      removedOlderRef.current.delete(item.rowId);
+      for (const old of removed) onFollowBookRef.current?.({ ...old, saved });
+    }
+  }, [running, queue.state.items]);
+
   // The row whose songs are being marked, with the blob URL of its file (made on the device, revoked when it closes).
   const [marking, setMarking] = useState<{ rowId: string; url: string } | null>(null);
   const markingUrlRef = useRef<string | null>(null);
@@ -277,6 +308,8 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
     if (!confirm(removeBookConfirmText(book, 'kept'))) return;
     setRemoveFailure(null);
     setRemovingBook(book.id);
+    // Read before the remove: the shelf lists again once the PDF is gone.
+    const oldEntries = entriesOfBook(shelf, book.id);
     try {
       await onRemoveBook(book);
     } catch (err) {
@@ -287,6 +320,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
       setRemovingBook(null);
     }
     setRemovedBooks((prev) => new Set(prev).add(book.id));
+    removedOlderRef.current.set(rowId, [...(removedOlderRef.current.get(rowId) ?? []), { oldCollectionId: book.id, oldEntries }]);
     dispatch({ type: 'INCLUDE', id: rowId });
   };
 

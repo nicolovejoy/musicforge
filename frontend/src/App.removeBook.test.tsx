@@ -11,6 +11,9 @@ import { TERMS_VERSION } from '@/utils/consentGateLogic';
 import type { SongSummary } from '@/types/catalog';
 import { DRIVE_TRASH_LINK_LABEL, DRIVE_TRASH_URL } from '@/components/draftDeleteCopyLogic';
 import type { HeldBook } from '@/utils/removeBookLogic';
+import { followBookLines } from '@/utils/bookLinesFollowLogic';
+import type { StoredCollection } from '@/storage/driveTypes';
+import type { SetlistItem } from '@/types/setlist';
 
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
@@ -23,6 +26,7 @@ const h = vi.hoisted(() => ({
   pdfProps: null as Record<string, unknown> | null,
   close: vi.fn(),
   removeCollectionLines: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  followCollectionLines: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   topNavProps: null as Record<string, unknown> | null,
   addChartProps: null as Record<string, unknown> | null,
   importProps: null as Record<string, unknown> | null,
@@ -143,6 +147,7 @@ vi.mock('./components/EditSongsDialog', () => ({ EditSongsDialog: () => null }))
 vi.mock('./services/setlistFirestoreService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./services/setlistFirestoreService')>()),
   removeCollectionLines: h.removeCollectionLines,
+  followCollectionLines: h.followCollectionLines,
 }));
 // The import list's way in: Add a chart hands App the picked files, and the list is handed `onRemoveBook`.
 vi.mock('./components/AddChartDialog', () => ({
@@ -205,6 +210,8 @@ beforeEach(() => {
   h.close.mockReset();
   h.removeCollectionLines.mockReset();
   h.removeCollectionLines.mockImplementation(async () => {});
+  h.followCollectionLines.mockReset();
+  h.followCollectionLines.mockImplementation(async () => {});
   h.topNavProps = null;
   h.addChartProps = null;
   h.importProps = null;
@@ -325,5 +332,63 @@ describe('App: Remove this PDF and its songs', () => {
     h.viewer = viewerOn({ uploaded: undefined });
     render(ui());
     expect(pdf().onRemoveBook).toBeUndefined();
+  });
+});
+
+describe('App: the kept setlist lines follow the new PDF the import list saved', () => {
+  const NEW_SHA = 'b'.repeat(64);
+  // The newer file: Wave on other pages, Corcovado gone, a song the older one never had.
+  const NEW_ENTRIES = [{ id: 'e1', title: 'Triste', first: 1, last: 4 }, { id: 'e2', title: 'Wave', first: 5, last: 9 }];
+  const saved = (sha256?: string): StoredCollection => ({
+    id: 'new', title: 'Standards Vol 1', ...(sha256 ? { sha256 } : {}), pages: 9, contentsId: 'new-contents',
+    entries: NEW_ENTRIES, nextEntry: 3, updatedAt: '2026-12-22T00:00:00Z', createdAt: '2026-12-22T00:00:00Z',
+  });
+  type Follow = (follow: { oldCollectionId: string; oldEntries: typeof BOOK_ENTRIES; saved: StoredCollection }) => void;
+  const follow = () => (h.importProps as { onFollowBook: Follow }).onFollowBook;
+
+  function openListWith(setlists: unknown[]) {
+    h.setlists = setlists;
+    h.viewer = null;
+    render(ui());
+    openImportList();
+  }
+
+  it('writes the person\'s own setlists that have a line to follow, and never another owner\'s', async () => {
+    openListWith(MIXED_SETLISTS);
+    await act(async () => { follow()({ oldCollectionId: 'abc', oldEntries: BOOK_ENTRIES, saved: saved(NEW_SHA) }); });
+    expect(h.followCollectionLines.mock.calls).toEqual([
+      ['s1', 'abc', BOOK_ENTRIES, 'new', NEW_ENTRIES, NEW_SHA],
+      ['s3', 'abc', BOOK_ENTRIES, 'new', NEW_ENTRIES, NEW_SHA],
+    ]);
+    // What that write does to the person's setlist: the Wave line opens the new PDF's Wave; Corcovado has no song to follow.
+    const [, ...args] = h.followCollectionLines.mock.calls[0] as [string, string, typeof BOOK_ENTRIES, string, typeof NEW_ENTRIES, string];
+    const mine = MIXED_SETLISTS[0].items as SetlistItem[];
+    expect(followBookLines(...args)(mine)).toEqual([
+      { ...mine[0], songID: 'drv:new#p5-9.e2', pdfPages: '5-9', songTitle: 'Wave', pdfSha256: NEW_SHA },
+      mine[1],
+      mine[2],
+    ]);
+    expect(h.removeCollectionLines).not.toHaveBeenCalled();
+  });
+
+  it('passes no hash for a new PDF that has none', async () => {
+    openListWith(MIXED_SETLISTS);
+    await act(async () => { follow()({ oldCollectionId: 'abc', oldEntries: BOOK_ENTRIES, saved: saved() }); });
+    expect(h.followCollectionLines.mock.calls[0]).toEqual(['s1', 'abc', BOOK_ENTRIES, 'new', NEW_ENTRIES, undefined]);
+  });
+
+  it('writes nothing when no line of the person\'s has a song to follow', async () => {
+    openListWith([MIXED_SETLISTS[1], MIXED_SETLISTS[3]]);
+    await act(async () => { follow()({ oldCollectionId: 'abc', oldEntries: BOOK_ENTRIES, saved: saved(NEW_SHA) }); });
+    expect(h.followCollectionLines).not.toHaveBeenCalled();
+  });
+
+  it('a failed write shows nothing and is logged', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    h.followCollectionLines.mockImplementation(async () => { throw new Error('denied'); });
+    openListWith(MIXED_SETLISTS);
+    await act(async () => { follow()({ oldCollectionId: 'abc', oldEntries: BOOK_ENTRIES, saved: saved(NEW_SHA) }); });
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/^Couldn't/)).toBeNull();
   });
 });

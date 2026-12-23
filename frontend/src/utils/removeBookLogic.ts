@@ -3,7 +3,8 @@
 // songs, the confirm and the notices, and the import list's test for "an older PDF of this title is held". The PDF's
 // write is the store's `deleteCollection` (services/removeBook.ts). A remove from the viewer also deletes the owner's
 // setlist lines on the PDF's songs (`dropBookLines`, written by `removeCollectionLines`); the import list's "Remove
-// the older one" keeps them (ruled 2026-12-21).
+// the older one" keeps them (ruled 2026-12-21), and they follow the new PDF by song title when it is imported from
+// that same list (bookLinesFollowLogic, ruled 2026-12-22); otherwise they show as missing.
 import { DRIVE_TRASH_URL } from '@/components/draftDeleteCopyLogic';
 import copy from '@/content/removeBook.json';
 import { reindex, type ItemsMutation } from '@/services/setlistItemsLogic';
@@ -144,7 +145,8 @@ const bySongs = (forms: { one: string; many: string }, book: Pick<HeldBook, 'tit
   fill(book.songCount === 1 ? forms.one : forms.many, { pdf: pdfName(book), count: book.songCount });
 
 /** What becomes of the owner's setlist lines on the PDF's songs: `removed` from the PDF viewer's menu, `kept` (they
- *  show as missing) from the import list's "Remove the older one". */
+ *  follow the new PDF by song title if it is imported from the same list, and show as missing if not) from the import
+ *  list's "Remove the older one". */
 export type BookLinesFate = 'removed' | 'kept';
 
 /** The question before a PDF and its songs are removed; the setlist sentence only when a line opens one of them. */

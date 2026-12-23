@@ -165,12 +165,12 @@ describe('the confirm and the notices', () => {
     );
   });
 
-  it('from the import list, says the setlist lines will show as missing', () => {
+  it('from the import list, says the setlist lines follow the new PDF if it is imported now', () => {
     expect(removeBookConfirmText(b(246, 12), 'kept')).toBe(
-      'Remove Country Book and its 246 songs? The PDF moves to Drive Trash. 12 setlist lines that open its songs will show as missing.',
+      'Remove Country Book and its 246 songs? The PDF moves to Drive Trash. 12 setlist lines that open its songs will follow the new PDF by song title if you import it now.',
     );
     expect(removeBookConfirmText(b(1, 1), 'kept')).toBe(
-      'Remove Country Book and its 1 song? The PDF moves to Drive Trash. 1 setlist line that opens its songs will show as missing.',
+      'Remove Country Book and its 1 song? The PDF moves to Drive Trash. 1 setlist line that opens its songs will follow the new PDF by song title if you import it now.',
     );
   });
 

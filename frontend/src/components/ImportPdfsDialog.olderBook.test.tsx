@@ -2,11 +2,12 @@
 // A newer file of a held PDF with many songs in the import list: the same title with other bytes is left out with a
 // note, Include is off, and "Remove the older one" asks, removes the held PDF and puts the row in. The reader is mocked
 // per file name, the editor is a stub and the store is an InMemoryChartStore, as in ImportPdfsDialog.markSongs.test.tsx.
+// Once the new file is saved as its songs, `onFollowBook` is handed the removed PDF's id and songs with the saved one.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import { InMemoryChartStore } from '@/storage/chartStore';
 import { collectionEntryToSummary } from '@/storage/catalogMergeLogic';
-import type { StoredCollection } from '@/storage/driveTypes';
+import type { CollectionEntry, StoredCollection } from '@/storage/driveTypes';
 import type { ReadResult } from '@/services/importGuess';
 import { removeBook } from '@/services/removeBook';
 import type { SongSummary } from '@/types/catalog';
@@ -76,7 +77,7 @@ const BOOKMARKED: ReadResult = {
 
 const NOTE = 'You have an older Gig Book with 3 songs. Remove it to import this one.';
 const QUESTION =
-  'Remove Gig Book and its 3 songs? The PDF moves to Drive Trash. 1 setlist line that opens its songs will show as missing.';
+  'Remove Gig Book and its 3 songs? The PDF moves to Drive Trash. 1 setlist line that opens its songs will follow the new PDF by song title if you import it now.';
 
 function pdf(name: string): File {
   return new File(['%PDF-1.4'], name, { type: 'application/pdf' });
@@ -87,13 +88,15 @@ let shelf: SongSummary[];
 let heldBooks: HeldBook[];
 let onRemoveBook: ReturnType<typeof vi.fn<(book: HeldBook) => Promise<void>>>;
 let confirmSpy: ReturnType<typeof vi.fn<(text?: string) => boolean>>;
+type Follow = { oldCollectionId: string; oldEntries: readonly CollectionEntry[]; saved: StoredCollection };
+let onFollowBook: ReturnType<typeof vi.fn<(follow: Follow) => void>>;
 
 function renderDialog(extra: { onRemoveBook?: ((book: HeldBook) => Promise<void>) | null; books?: HeldBook[] } = {}) {
   const remove = extra.onRemoveBook === null ? undefined : extra.onRemoveBook ?? onRemoveBook;
   render(
     <ImportPdfsDialog files={[pdf(NEW_FILE)]} instrument={null} shelf={shelf} hostedRows={[]} takenChartIds={new Set()}
       makeSetlist={vi.fn<(c: StoredCollection) => Promise<void>>(async () => {})} onClose={vi.fn()}
-      heldBooks={extra.books ?? heldBooks} onRemoveBook={remove} />,
+      heldBooks={extra.books ?? heldBooks} onRemoveBook={remove} onFollowBook={onFollowBook} />,
   );
 }
 
@@ -122,6 +125,7 @@ beforeEach(async () => {
   }] satisfies Setlist[];
   heldBooks = heldBooksOfShelf(shelf, setlists, 'me');
   onRemoveBook = vi.fn((book: HeldBook) => removeBook({ collectionId: book.id, mutate: storage.mutate }));
+  onFollowBook = vi.fn();
   confirmSpy = vi.fn(() => true);
   vi.stubGlobal('confirm', confirmSpy);
   URL.createObjectURL = vi.fn(() => 'blob:test/0');
@@ -237,5 +241,72 @@ describe('ImportPdfsDialog: a newer file of a held PDF with many songs', () => {
     renderDialog({ onRemoveBook: null });
     await waitFor(() => expect(within(row()).getByText(NOTE)).toBeTruthy());
     expect(removeButton()).toBeNull();
+  });
+});
+
+describe('ImportPdfsDialog: the kept setlist lines follow the new file once it is saved', () => {
+  /** The older PDF's songs as the shelf held them before the remove. */
+  const OLD_ENTRIES = [
+    { id: 'e1', title: 'Jolene', first: 1, last: 2 },
+    { id: 'e2', title: 'Crazy', first: 3, last: 3 },
+    { id: 'e3', title: 'Wagon Wheel', first: 4, last: 5 },
+  ];
+  const doneButton = () => screen.findByRole('button', { name: 'Done' });
+
+  async function removeTheOlder() {
+    renderDialog();
+    await waitFor(() => expect(removeButton()).not.toBeNull());
+    fireEvent.click(removeButton()!);
+    await waitFor(() => expect(leaveOutButton()).not.toBeNull());
+  }
+
+  it('hands over the removed PDF, its songs as they were, and the saved new PDF, once', async () => {
+    expect(older.entries.map(({ id, title, first, last }) => ({ id, title, first, last }))).toEqual(OLD_ENTRIES);
+    await removeTheOlder();
+    expect(onFollowBook).not.toHaveBeenCalled();
+    fireEvent.click(importButton(1));
+    await doneButton();
+    await waitFor(() => expect(onFollowBook).toHaveBeenCalledTimes(1));
+    const [saved] = await storage.store.listCollections();
+    expect(saved.sha256).toBe(NEW_SHA);
+    expect(onFollowBook).toHaveBeenCalledWith({ oldCollectionId: older.id, oldEntries: OLD_ENTRIES, saved });
+  });
+
+  it('is not asked when the row is imported as one chart', async () => {
+    await removeTheOlder();
+    fireEvent.click(within(row()).getByRole('switch', { name: 'Import as one chart' }));
+    fireEvent.click(importButton(1));
+    await doneButton();
+    expect(await storage.store.listCharts()).toHaveLength(1);
+    expect(onFollowBook).not.toHaveBeenCalled();
+  });
+
+  it('is not asked when the import of the row fails; a retry that saves it asks then, once', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await removeTheOlder();
+    const save = vi.spyOn(storage.store, 'saveCollection').mockRejectedValueOnce(new Error('boom'));
+    fireEvent.click(importButton(1));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(onFollowBook).not.toHaveBeenCalled();
+
+    fireEvent.click(retry);
+    await waitFor(() => expect(onFollowBook).toHaveBeenCalledTimes(1));
+    const [saved] = await storage.store.listCollections();
+    expect(onFollowBook).toHaveBeenCalledWith({ oldCollectionId: older.id, oldEntries: OLD_ENTRIES, saved });
+    await doneButton();
+    expect(onFollowBook).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+    warn.mockRestore();
+  });
+
+  it('is not asked for a row that had no older PDF removed', async () => {
+    renderDialog({ books: [] });
+    await waitFor(() => expect(leaveOutButton()).not.toBeNull());
+    fireEvent.click(importButton(1));
+    await doneButton();
+    expect(await storage.store.listCollections()).toHaveLength(2);
+    expect(onFollowBook).not.toHaveBeenCalled();
   });
 });
