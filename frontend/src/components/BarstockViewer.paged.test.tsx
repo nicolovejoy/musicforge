@@ -261,21 +261,33 @@ describe('BarstockViewer paged mode: which viewer renders', () => {
     expect(within(body).queryByTestId('barstock-page-indicator')).toBeNull();
     // The toolbar floats over the page top, as on iPad, at the shared place.
     expectToolbarPlace();
-    // The root keeps the body and the dock inside the safe area (notch,
-    // status bar), and the floating toolbar keeps its controls clear of a
-    // notch on its own; the DOM cannot evaluate env(), so this pins the values.
-    const root = body.closest('[data-testid="barstock-viewer-root"]') as HTMLElement;
-    expect(root.className).toContain('pt-[env(safe-area-inset-top)]');
-    expect(root.className).toContain('pl-[env(safe-area-inset-left)]');
-    expect(root.className).toContain('pr-[env(safe-area-inset-right)]');
+    // The chart region keeps the body and the dock inside the safe area
+    // (notch, status bar); the root, the element that goes fullscreen, carries
+    // no inset. The floating toolbar keeps its controls clear of a notch on its
+    // own; the DOM cannot evaluate env(), so this pins the values.
+    const region = body.closest('[data-testid="barstock-chart-region"]') as HTMLElement;
+    expect(region.className).toContain('pt-[env(safe-area-inset-top)]');
+    expect(region.className).toContain('pl-[env(safe-area-inset-left)]');
+    expect(region.className).toContain('pr-[env(safe-area-inset-right)]');
+    const root = region.closest('[data-testid="barstock-viewer-root"]') as HTMLElement;
+    expect(root.className).not.toContain('safe-area-inset');
+    expect(within(region).getByTestId('barstock-phone-dock')).toBeTruthy();
   });
 
-  it('at 1024 by 768 (iPad): the root keeps the strip under the status bar clear, and the toolbar starts below it (#1142)', () => {
+  it('at 1024 by 768 (iPad): the strip under the status bar is the root\'s own opaque ground, and the toolbar starts below it (#1142)', () => {
     setViewport(1024, 768);
-    const { container } = renderChart();
-    const root = container.querySelector('[data-testid="barstock-viewer-root"]') as HTMLElement;
-    expect(root.className).toContain('pt-[env(safe-area-inset-top)]');
-    expect(root.className).not.toContain('safe-area-inset-left');
+    renderChart();
+    const root = screen.getByTestId('barstock-viewer-root');
+    const region = screen.getByTestId('barstock-chart-region');
+    expect(region.parentElement).toBe(root);
+    // The region pads the strip and paints nothing, so the root's bg-deep is
+    // what shows there; it sets no layer, so it makes no stacking context.
+    expect(root.className.split(/\s+/)).toContain('bg-deep');
+    expect(region.className).toContain('pt-[env(safe-area-inset-top)]');
+    expect(region.className).not.toContain('safe-area-inset-left');
+    expect(region.className.split(/\s+/).some(c => /^bg-/.test(c))).toBe(false);
+    expect(region.className.split(/\s+/).some(c => /^z-/.test(c))).toBe(false);
+    expect(region.contains(screen.getByTestId('barstock-toolbar'))).toBe(true);
     expectToolbarPlace();
   });
 
@@ -909,23 +921,37 @@ describe('BarstockViewer paged mode: page-count toast (#883)', () => {
 
 describe('BarstockViewer paged mode: landscape split (#660)', () => {
   const root = () => document.querySelector<HTMLElement>('[data-testid="barstock-viewer-root"]')!;
+  const region = () => document.querySelector<HTMLElement>('[data-testid="barstock-chart-region"]')!;
   const overlay = () => document.querySelector('[data-metronome-overlay]');
 
-  it('iPad landscape: the metronome docks and the chart root takes a 420px right inset', () => {
+  it('iPad landscape: the metronome docks and the chart region takes a 420px right inset; the root, the fullscreen element, takes none', () => {
     setViewport(1180, 820);
     renderChart();
-    expect(root().style.right).toBe('');
+    expect(region().style.right).toBe('');
     fireEvent.click(screen.getByLabelText('Metronome'));
     expect(overlay()!.getAttribute('data-docked')).toBe('true');
-    expect(root().style.right).toBe('420px');
+    expect(region().style.right).toBe('420px');
+    expect(root().style.right).toBe('');
     // A tap on the chart is not a dismissal (ruling 2).
     fireEvent.pointerDown(screen.getByTestId('barstock-paged-body'));
     expect(overlay()).not.toBeNull();
-    expect(root().style.right).toBe('420px');
+    expect(region().style.right).toBe('420px');
     // Escape closes it and the inset goes.
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(overlay()).toBeNull();
-    expect(root().style.right).toBe('');
+    expect(region().style.right).toBe('');
+  });
+
+  it('the toolbar, the page and the badge are inside the region; docked Chart Options is beside it, inside the root', () => {
+    setViewport(1180, 820);
+    renderChart();
+    fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
+    const frame = document.querySelector<HTMLElement>('[data-chart-options-frame]')!;
+    for (const id of ['barstock-toolbar', 'barstock-paged-body', 'barstock-note-badge']) {
+      expect(region().contains(screen.getByTestId(id)), id).toBe(true);
+    }
+    expect(region().contains(frame)).toBe(false);
+    expect(root().contains(frame)).toBe(true);
   });
 
   it('Chart Options docks and stays open across a key tap (ruling 5)', () => {
@@ -935,7 +961,8 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
     const frame = document.querySelector('[data-chart-options-frame]')!;
     expect(frame.getAttribute('data-docked')).toBe('true');
-    expect(root().style.right).toBe('420px');
+    expect(region().style.right).toBe('420px');
+    expect(root().style.right).toBe('');
     fireEvent.click(within(frame as HTMLElement).getByText('G'));
     expect(onKeyChange).toHaveBeenCalledWith('G');
     expect(document.querySelector('[data-chart-options-frame]')).not.toBeNull();
@@ -943,7 +970,7 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     // The viewer Close dismisses it first (#658).
     fireEvent.click(closeButton());
     expect(document.querySelector('[data-chart-options-frame]')).toBeNull();
-    expect(root().style.right).toBe('');
+    expect(region().style.right).toBe('');
   });
 
   it('portrait is unchanged: the panel floats, no inset, a tap outside closes it', () => {
@@ -951,7 +978,7 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     renderChart();
     fireEvent.click(screen.getByLabelText('Metronome'));
     expect(overlay()!.getAttribute('data-docked')).toBeNull();
-    expect(root().style.right).toBe('');
+    expect(region().style.right).toBe('');
     fireEvent.pointerDown(document.body);
     expect(overlay()).toBeNull();
     fireEvent.click(document.body); // spend swallowNextClick
@@ -963,7 +990,10 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     expect(screen.getByTestId('barstock-paged-body').getAttribute('data-phone-layout')).toBe('true');
     fireEvent.click(screen.getByLabelText('Metronome'));
     expect(overlay()!.getAttribute('data-docked')).toBe('true');
-    expect(root().style.right).toBe('420px');
+    expect(region().style.right).toBe('420px');
+    expect(root().style.right).toBe('');
+    // The phone dock is in the region, so it narrows with the page.
+    expect(region().contains(screen.getByTestId('barstock-phone-dock'))).toBe(true);
   });
 });
 
