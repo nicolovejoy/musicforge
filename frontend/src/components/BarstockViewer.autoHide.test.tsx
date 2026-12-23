@@ -520,6 +520,24 @@ describe('BarstockViewer: one floating surface at a time (#626)', () => {
     expect(screen.queryByRole('heading', { name: 'Add to Setlist' })).toBeNull();
   });
 
+  it('a live session shows the tempo in the toolbar pill, a tap on it opens the panel, and the floating caret keeps its own name', async () => {
+    vi.spyOn(MetronomeEngine.prototype, 'start').mockImplementation(() => {});
+    renderChart();
+    expect(screen.queryByRole('button', { name: 'Metronome options' })).toBeNull();
+    const button = screen.getByLabelText('Metronome');
+    fireEvent.click(button); // settings open
+    await act(async () => { fireEvent.click(button); }); // play: session starts, settings close
+    await act(async () => { fireEvent.click(button); }); // stop: the session stays
+    const floating = screen.getByTestId('metronome-floating-control-anchor');
+    expect(within(floating).getAllByRole('button', { name: 'Metronome options' })).toHaveLength(1);
+    const tempo = within(screen.getByTestId('barstock-toolbar-pill')).getByRole('button', { name: 'Metronome options' });
+    expect(tempo.textContent).toMatch(/^\d+$/);
+    expect(screen.getAllByRole('button', { name: 'Metronome options' })).toHaveLength(2);
+    expect(overlayOpen()).toBe(false);
+    fireEvent.click(tempo);
+    expect(overlayOpen()).toBe(true);
+  });
+
   it('a tap on a chord row that dismisses the metronome does not also act on the chart', async () => {
     vi.spyOn(MetronomeEngine.prototype, 'start').mockImplementation(() => {});
     const { container } = renderChart();

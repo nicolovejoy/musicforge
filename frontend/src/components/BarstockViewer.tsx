@@ -1012,6 +1012,8 @@ export function BarstockViewer({
       versions: !!onShowVersions,
       returnToSession,
     },
+    // The tempo beside the Metronome icon takes one more slot of the row.
+    metronomeTempo: metronome.sessionActive,
   });
   // Shared by the pill button and its ⋯ row, so folding it cannot change what it does.
   const handleMetronomeButton = () => {
@@ -1155,7 +1157,7 @@ export function BarstockViewer({
             />
           ),
         } : null}
-        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone }}
+        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone, bpm: metronome.bpm, onOpenOptions: () => openSurface('metronome') }}
         print={{ onPress: handlePrint, disabled: printPreparing, busy: printPreparing }}
         addToSetlist={{ onOpen: () => openSurface('add-to-setlist'), expanded: showAddToSetlistModal }}
         menu={{

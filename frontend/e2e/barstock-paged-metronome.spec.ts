@@ -160,7 +160,7 @@ test.describe('BarStock paged viewer: metronome', () => {
   // to re-activate the focused Metronome button.
   test('Space after a toolbar tap starts, pauses and resumes the metronome; Escape alone closes the overlay', async ({ page }) => {
     await openSong(page);
-    const toolbarMetronome = page.getByTestId('barstock-toolbar').getByRole('button', { name: 'Metronome' });
+    const toolbarMetronome = page.getByTestId('barstock-toolbar').getByRole('button', { name: 'Metronome', exact: true });
     const playing = page.locator('.sbv-page .sb-dot-playing');
 
     // Tap Metronome: the overlay opens and the button keeps focus. Space is

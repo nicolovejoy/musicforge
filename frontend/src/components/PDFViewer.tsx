@@ -1131,6 +1131,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       shareLink: !!shareLinkUrl,
       returnToSession,
     },
+    // The tempo beside the Metronome icon takes one more slot of the row.
+    metronomeTempo: metronome.sessionActive,
   });
   // #658: Close dismisses an open metronome first (its own pointerdown
   // listener does this for a tap and eats the click; this covers the keyboard,
@@ -1291,7 +1293,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
             />
           ),
         } : null}
-        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone }}
+        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone, bpm: metronome.bpm, onOpenOptions: () => openSurface('metronome') }}
         print={{ onPress: handlePrint, disabled: printPreparing || !pagesActions.print, busy: printPreparing }}
         // Add to Setlist: every chart, an uploaded PDF (#drv) included (#708):
         // its row names the file in the holder's Drive and SetlistViewer opens

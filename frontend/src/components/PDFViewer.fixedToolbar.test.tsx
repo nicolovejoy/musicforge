@@ -326,17 +326,21 @@ describe('toolbar row by width (#340)', () => {
     expect(screen.queryByLabelText('Zoom in')).toBeNull();
   });
 
-  it('phone (390): the key chip, Metronome, Print and ⋯ stay; the rest folds into ⋯ and still works', () => {
+  // The mocked metronome has a live session, so the pill also draws the tempo
+  // beside the icon (one more slot): at 390 that costs Print its place.
+  it('phone (390), a session live: the key chip, Metronome with its tempo and ⋯ stay; the rest folds into ⋯ and still works', () => {
     setWidth(390);
     renderWithChip();
     expect(inlineButton('Chart Options')).toBeTruthy();
     expect(screen.getByLabelText('More options')).toBeTruthy();
     expect(inlineButton('Metronome')).toBeTruthy();
-    expect(inlineButton('Print')).toBeTruthy();
+    expect(inlineButton('Metronome options')?.textContent).toBe('120');
+    expect(inlineButton('Print')).toBeUndefined();
     expect(inlineButton('Add to Setlist')).toBeUndefined();
     expect(inlineButton('Listen')).toBeUndefined();
 
     fireEvent.click(screen.getByLabelText('More options'));
+    expect(menuButton('Print')).toBeTruthy();
     expect(menuButton('Add to Setlist')).toBeTruthy();
     expect(menuButton('Listen')).toBeTruthy();
     expect(screen.queryByLabelText('Zoom in')).toBeNull();

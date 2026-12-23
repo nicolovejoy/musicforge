@@ -339,3 +339,71 @@ describe('ViewerSharePanel', () => {
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ViewerToolbar: the tempo beside the Metronome icon', () => {
+  const live = (over: Partial<ViewerToolbarProps['metronome']> = {}) => ({
+    onPress: vi.fn(), sessionActive: true, iconTone: 'text-ink-strong', bpm: 132, onOpenOptions: vi.fn(), ...over,
+  });
+
+  it('with a session live, the pill shows the tempo; it opens the panel and the icon still plays and pauses', () => {
+    const metronome = live();
+    render(<Harness {...baseProps({ metronome })} />);
+    const tempo = within(pill()).getByRole('button', { name: 'Metronome options' });
+    expect(tempo.textContent).toBe('132');
+    expect(tempo.className).toContain('text-ink-strong');
+    expect(tempo.className).toContain('font-bold');
+    expect(tempo.className).toContain('tabular-nums');
+    // The icon comes first, the number right after it.
+    const names = within(pill()).getAllByRole('button').map(b => b.getAttribute('aria-label'));
+    expect(names.indexOf('Metronome options')).toBe(names.indexOf('Metronome') + 1);
+
+    fireEvent.click(tempo);
+    expect(metronome.onOpenOptions).toHaveBeenCalledTimes(1);
+    expect(metronome.onPress).not.toHaveBeenCalled();
+
+    fireEvent.click(within(pill()).getByRole('button', { name: 'Metronome' }));
+    expect(metronome.onPress).toHaveBeenCalledTimes(1);
+    expect(metronome.onOpenOptions).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no session there is no tempo button anywhere', () => {
+    render(<Harness {...baseProps({ metronome: live({ sessionActive: false }) })} />);
+    openMenu();
+    expect(screen.queryByRole('button', { name: 'Metronome options' })).toBeNull();
+  });
+
+  it('a live session with no tempo or no opener draws no tempo button', () => {
+    const { unmount } = render(<Harness {...baseProps({ metronome: live({ bpm: undefined }) })} />);
+    expect(screen.queryByRole('button', { name: 'Metronome options' })).toBeNull();
+    unmount();
+    render(<Harness {...baseProps({ metronome: live({ onOpenOptions: undefined }) })} />);
+    expect(screen.queryByRole('button', { name: 'Metronome options' })).toBeNull();
+  });
+
+  it('with Metronome folded into ⋯ the pill has no tempo; the menu has Metronome, then Metronome options, which opens the panel', () => {
+    const metronome = live();
+    const panelRef = createRef<HTMLDivElement>();
+    const onMenuClose = vi.fn();
+    render(
+      <Harness
+        {...baseProps({ metronome, layout: layoutOf(['print'], ['metronome']), menu: { ...baseProps().menu, panelRef } })}
+        onMenuClose={onMenuClose}
+      />,
+    );
+    expect(within(pill()).queryByRole('button', { name: 'Metronome options' })).toBeNull();
+    openMenu();
+    const names = within(panelRef.current!).getAllByRole('button').map(b => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Metronome', 'Metronome options']);
+    fireEvent.click(within(panelRef.current!).getByRole('button', { name: 'Metronome options' }));
+    expect(metronome.onOpenOptions).toHaveBeenCalledTimes(1);
+    expect(metronome.onPress).not.toHaveBeenCalled();
+    expect(onMenuClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no session the folded Metronome row stands alone', () => {
+    const panelRef = createRef<HTMLDivElement>();
+    render(<Harness {...baseProps({ metronome: live({ sessionActive: false }), layout: layoutOf(['print'], ['metronome']), menu: { ...baseProps().menu, panelRef } })} />);
+    openMenu();
+    expect(within(panelRef.current!).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Metronome']);
+  });
+});
