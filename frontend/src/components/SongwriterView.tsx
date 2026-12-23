@@ -5,7 +5,8 @@ import { useSongwriter } from '@/contexts/SongwriterContext';
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { useStorage } from '@/contexts/StorageContext';
 import { DuplicateTitleError } from '@/storage/chartStore';
-import { saveButtonLabel, existingChartIdForDraft } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, saveConfirmation, openChartLabel } from './songwriterSaveLogic';
+import copy from '@/content/songforge.json';
 import { parseChart, transposeContent, validateChartChords } from '@/lib/chartParser';
 import { ChartPreview, KeyPicker, TEXT_SCALE_DEFAULT, TEXT_SCALE_MIN, TEXT_SCALE_MAX, SPACING_DEFAULT } from './chartRendering';
 import { api } from '@/services/api';
@@ -410,6 +411,8 @@ function DraftEditor({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(isUnsavedDraft(draft) ? 'none' : 'saved');
   const [catalogSaving, setCatalogSaving] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  // Set only by a save that succeeded; cleared by the next attempt and by any error. Lives in the editor, so closing it clears it.
+  const [saveConfirmationText, setSaveConfirmationText] = useState<string | null>(null);
   // #727: the first write of an unsaved draft can be refused (DraftCreationBlocked).
   const [saveNotice, setSaveNotice] = useState<DraftNotice | null>(null);
   const lastWrittenRef = useRef(draft.content);
@@ -553,8 +556,12 @@ function DraftEditor({
     const chart = parseChart(contentRef.current);
     if (!chart.title || catalogSaving) return;
 
+    // First save or update is what the draft was when the button was pressed.
+    const wasSaved = draft.catalogStatus === 'saved';
+
     setCatalogSaving(true);
     setCatalogError(null);
+    setSaveConfirmationText(null);
     try {
       await flushSave();
       // #727: the flush is the first write of an unsaved draft; if it was
@@ -575,6 +582,7 @@ function DraftEditor({
             const saved = await s.saveBarstockChart(chart.title, contentRef.current, existingId);
             await s.setDraftCatalogStatus(draftIdRef.current, 'saved', saved.id);
           });
+          setSaveConfirmationText(saveConfirmation('drive', wasSaved, false));
         } catch (err) {
           // DuplicateTitleError carries a friendly message ("You already have
           // a chart called X"); everything else from the Drive path is a raw
@@ -596,9 +604,11 @@ function DraftEditor({
       // #1099: an account still asked to confirm its email files the song in
       // an unshared "My Compositions"; the rules refuse it a band's.
       const groupId = resolveActiveGroupId(profile?.lastUsedGroupId, profile?.groups ?? []);
+      const filedInSetlist = Boolean(user?.uid && groupId);
       if (user?.uid && groupId) {
         upsertMyCompositions(chart.title, user.uid, groupId, chart.key || 'C', needsEmailConfirmation !== true).catch(console.error);
       }
+      setSaveConfirmationText(saveConfirmation('firestore', wasSaved, filedInSetlist));
       setCatalogSaving(false);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : 'Save failed');
@@ -849,7 +859,7 @@ function DraftEditor({
               onClick={() => { flushSave().finally(() => onViewSong(chart.title)); }}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-accent hover:text-accent-press border border-forge-500/30 hover:bg-accent-tint rounded-none transition-colors"
             >
-              <PiEyeFill /> View in Catalog
+              <PiEyeFill /> {openChartLabel(draft.source)}
             </button>
           )}
           {previewOnly && hasContent && (
@@ -863,6 +873,17 @@ function DraftEditor({
           )}
         </div>
       </div>
+
+      {previewOnly && hasContent && (
+        <p className="text-xs text-ink-dim -mt-2 mb-4 sm:text-right">{saveWhereLine(draft)}</p>
+      )}
+
+      {saveConfirmationText && (
+        <div role="status" className="mb-4 p-3 bg-live-tint border border-live-line text-ink-strong text-sm flex items-center justify-between gap-3">
+          <span>{saveConfirmationText}</span>
+          <button onClick={() => setSaveConfirmationText(null)} aria-label={copy.confirmation.dismiss} className="text-ink-muted hover:text-ink-strong shrink-0"><PiXBold size={14} /></button>
+        </div>
+      )}
 
       {catalogError && (
         <div className="mb-4 p-3 bg-danger-tint border border-danger-line text-danger text-sm flex items-center justify-between">

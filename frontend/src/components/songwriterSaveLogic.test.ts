@@ -1,6 +1,40 @@
 import { describe, it, expect } from 'vitest';
-import { saveButtonLabel, existingChartIdForDraft } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, saveConfirmation, openChartLabel } from './songwriterSaveLogic';
 import copy from '@/content/songforge.json';
+
+describe('saveWhereLine', () => {
+  it('says where a Drive draft goes, before and after its first save', () => {
+    expect(saveWhereLine({ source: 'drive', catalogStatus: 'draft' })).toBe(copy.whereLine.drive.first);
+    expect(saveWhereLine({ source: 'drive', catalogStatus: 'saved' })).toBe(copy.whereLine.drive.update);
+  });
+  it('says where a MusicForge draft goes, before and after its first save', () => {
+    expect(saveWhereLine({ source: 'firestore', catalogStatus: 'draft' })).toBe(copy.whereLine.catalog.first);
+    expect(saveWhereLine({ source: 'firestore', catalogStatus: 'saved' })).toBe(copy.whereLine.catalog.update);
+  });
+});
+
+describe('saveConfirmation', () => {
+  it('confirms a Drive save and a Drive update; the setlist flag is ignored', () => {
+    expect(saveConfirmation('drive', false, false)).toBe(copy.confirmation.drive.first);
+    expect(saveConfirmation('drive', false, true)).toBe(copy.confirmation.drive.first);
+    expect(saveConfirmation('drive', true, false)).toBe(copy.confirmation.drive.update);
+  });
+  it('confirms a first catalog save, with the My Compositions clause only when filed', () => {
+    expect(saveConfirmation('firestore', false, true)).toBe(copy.confirmation.catalog.firstWithSetlist);
+    expect(saveConfirmation('firestore', false, false)).toBe(copy.confirmation.catalog.first);
+  });
+  it('confirms a catalog update without the clause', () => {
+    expect(saveConfirmation('firestore', true, true)).toBe(copy.confirmation.catalog.update);
+    expect(saveConfirmation('firestore', true, false)).toBe(copy.confirmation.catalog.update);
+  });
+});
+
+describe('openChartLabel', () => {
+  it('reads Open chart for Drive and View in Catalog otherwise', () => {
+    expect(openChartLabel('drive')).toBe('Open chart');
+    expect(openChartLabel('firestore')).toBe('View in Catalog');
+  });
+});
 
 describe('saveButtonLabel', () => {
   it('uses catalog wording for Firestore drafts', () => {

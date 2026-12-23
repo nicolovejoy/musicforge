@@ -8,6 +8,21 @@ export function saveButtonLabel(draft: Pick<SongwriterDraft, 'source' | 'catalog
   return saving ? labels.saving : saved ? labels.update : labels.idle;
 }
 
+export function saveWhereLine(draft: Pick<SongwriterDraft, 'source' | 'catalogStatus'>): string {
+  const lines = draft.source === 'drive' ? copy.whereLine.drive : copy.whereLine.catalog;
+  return draft.catalogStatus === 'saved' ? lines.update : lines.first;
+}
+
+export function saveConfirmation(source: SongwriterDraft['source'], wasSaved: boolean, filedInSetlist: boolean): string {
+  if (source === 'drive') return wasSaved ? copy.confirmation.drive.update : copy.confirmation.drive.first;
+  if (wasSaved) return copy.confirmation.catalog.update;
+  return filedInSetlist ? copy.confirmation.catalog.firstWithSetlist : copy.confirmation.catalog.first;
+}
+
+export function openChartLabel(source: SongwriterDraft['source']): string {
+  return source === 'drive' ? copy.openButton.drive : copy.openButton.catalog;
+}
+
 export function existingChartIdForDraft(
   charts: readonly StoredChart[],
   draft: Pick<SongwriterDraft, 'catalogStatus' | 'catalogTitle' | 'catalogChartId'>,
