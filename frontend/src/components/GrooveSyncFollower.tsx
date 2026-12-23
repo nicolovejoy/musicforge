@@ -21,7 +21,6 @@ import { writtenChartKey } from '@/utils/writtenKey';
 import type { SongSummary } from '@/types/catalog';
 import type { UseSongViewerReturn } from '@/hooks/useSongViewer';
 import { useMetronome, MetronomeOverlay, MetronomeFloatingControl } from './Metronome';
-import { floatingControlSize } from './metronomeControlLogic';
 import { openViewerSurface, type ViewerSurface } from './metronomeDismissLogic';
 import {
   buildFollowerSongKey,
@@ -1143,7 +1142,6 @@ export function GrooveSyncFollower({
               state={metronome}
               onExpand={() => openSurface('metronome')}
               ground="sheet"
-              size={floatingControlSize(viewportWidth, viewportHeight)}
             />
           ) : (
             <button

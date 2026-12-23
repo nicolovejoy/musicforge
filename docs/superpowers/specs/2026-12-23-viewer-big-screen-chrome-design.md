@@ -10,7 +10,7 @@ On a wide monitor the viewer wastes room and hides controls: a docked panel drop
 
 1. **Two pages beside a docked panel when they fit.** The PDF viewer shows two pages while the metronome or Chart Options is docked if the chart region (viewport width less the 420px panel) is wider than the viewport is tall; otherwise one, as now. This replaces ruling 3 of `2026-10-01-landscape-side-panel.md` ("one page while docked"). A 1920x1080 window gets two pages beside the panel; a 1366x1024 iPad keeps one.
 2. **The tempo sits in the toolbar pill while a metronome session is live.** Beside the Metronome icon the pill shows the tempo number. The icon still plays and pauses, as now. A tap on the number opens the metronome panel. With no session the pill is as it is today.
-3. **A larger floating metronome control on a big screen.** In landscape at 1000px and wider (the line where panels dock, `splitViewportFits`), the control is about 1.4 times its size (56px buttons, 26px tempo type) and sits 32px in from the right and bottom edges. Everywhere else it is unchanged, the portrait iPad's 64px right inset included.
+3. **A larger floating metronome control on a big screen.** In landscape at 1000px and wider (the line where panels dock, `splitViewportFits`), the control is about 1.4 times its size (56px buttons, 26px tempo type) and sits 32px in from the right edge and, in BarStock, 32px up. The PDF viewer's sits 16px up, as the regular one does: checked by screenshot over a real engraved page (2026-12-23), 32px up covered the last characters of the page's footer at 1366x1024. Everywhere else it is unchanged, the portrait iPad's 64px right inset included.
 4. **The toolbar stays 4 s** after it appears (was 2.5 s). A touch on it still keeps it 5.5 s in all. It never hides while a mouse pointer rests on it, and it hides the base delay after the pointer leaves.
 5. **The PDF viewer's toolbar does not hide under an open menu.** Its hide guard gains the ⋯ menu and the share menu, as BarStock's has. Write the failing test first; if the PDF viewer turns out to hold the toolbar already, drop this goal and say so.
 
@@ -39,13 +39,12 @@ On a wide monitor the viewer wastes room and hides controls: a docked panel drop
 - BarStock is expected to need no code for goal 1: confirm by screenshot at 1920x1080 with each panel docked, and fix only if it shows a single narrow page.
 - The tempo number in the pill is a second button, accessible name "Metronome options" (the floating caret's existing name is the same action; the e2e specs that match it by name are checked and scoped). When the Metronome item folds into the ⋯ menu, the row plays and pauses as today and a "Metronome options" row follows it while a session is live.
 - Timing constants: `NAV_HIDE_MS` 4000, `NAV_INTERACT_EXTEND_MS` 1500 (so a touch is still 5.5 s). The hover hold is for `pointerType === 'mouse'` only and lives in `useViewerChrome`, next to the keyboard-focus hold.
-- The big-screen size applies to the control in both chart viewers and the Groove Sync follower.
+- The big-screen size applies to the control in both chart viewers. The Groove Sync follower keeps the regular control and the regular foot band: its control sits in its header bar, not the bottom right corner, so the larger one would buy nothing and make the bar taller. The taller band is opt-in (`largeControlBand`) and only the BarStock viewer passes it.
 - `docs/decisions.md` gets one line per ruling; the 10-01 spec's ruling 3 is marked superseded.
 
 ## Claude's calls, to confirm on the smoke
 
 - The ⋯ menu's extra "Metronome options" row.
-- The follower gets the larger control too.
 - 56px and 26px as "about 1.4 times".
 
 ## Left to the builder

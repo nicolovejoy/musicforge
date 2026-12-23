@@ -180,6 +180,16 @@ describe('floatingControlSize and floatingControlPlacement: larger and further i
     expect(floatingControlPlacement(820, 1180)).toEqual({ right: 64, bottom: 16, height: 40 });
     expect(floatingControlPlacement(390, 844)).toEqual({ right: 16, bottom: 16, height: 40 });
   });
+
+  it('the PDF viewer\'s large control sits lower (16px up) so it stays below an engraved page\'s footer; BarStock keeps 32', () => {
+    expect(floatingControlPlacement(1920, 1080, 'pdf')).toEqual({ right: 32, bottom: 16, height: 56 });
+    expect(floatingControlPlacement(1366, 1024, 'pdf')).toEqual({ right: 32, bottom: 16, height: 56 });
+    expect(floatingControlPlacement(1920, 1080, 'barstock')).toEqual({ right: 32, bottom: 32, height: 56 });
+    expect(floatingControlPlacement(1920, 1080)).toEqual({ right: 32, bottom: 32, height: 56 });
+    // Regular sizes are the same for both hosts.
+    expect(floatingControlPlacement(820, 1180, 'pdf')).toEqual({ right: 64, bottom: 16, height: 40 });
+    expect(floatingControlPlacement(390, 844, 'pdf')).toEqual({ right: 16, bottom: 16, height: 40 });
+  });
 });
 
 describe('pagedControlGround reads the ground at the placement\'s midline', () => {

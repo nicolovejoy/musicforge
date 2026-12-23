@@ -243,6 +243,39 @@ describe('BarstockViewer toolbar auto-hide (#469)', () => {
     expect(toolbarOpacity()).toContain('opacity-100');
   });
 
+  // With the menu open past the hide delay the timer skipped its hide and
+  // nothing re-armed it; closing the menu must start the clock again.
+  it('the share menu closing by Escape after a long hold lets the toolbar hide again', () => {
+    renderChart();
+    act(() => { fireEvent.click(screen.getByLabelText('Share with band')); });
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(toolbarOpacity()).toContain('opacity-100');
+
+    act(() => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(screen.queryByText('Share with Band')).toBeNull();
+    expect(toolbarOpacity()).toContain('opacity-100');
+
+    act(() => { vi.advanceTimersByTime(NAV_HIDE_MS); });
+    expect(toolbarOpacity()).toContain('opacity-0');
+  });
+
+  it('the ⋯ menu closing by Escape after a long hold lets the toolbar hide again', () => {
+    // A phone width: the row folds its rare actions into ⋯.
+    setViewport(390, 844);
+    renderChart();
+    act(() => { fireEvent.click(screen.getByLabelText('More options')); });
+    expect(screen.getByLabelText('Send feedback')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(toolbarOpacity()).toContain('opacity-100');
+
+    act(() => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(screen.queryByLabelText('Send feedback')).toBeNull();
+    expect(toolbarOpacity()).toContain('opacity-100');
+
+    act(() => { vi.advanceTimersByTime(NAV_HIDE_MS); });
+    expect(toolbarOpacity()).toContain('opacity-0');
+  });
+
   it('keeps the toolbar visible while the Add to Setlist modal is open', () => {
     renderChart();
     act(() => {

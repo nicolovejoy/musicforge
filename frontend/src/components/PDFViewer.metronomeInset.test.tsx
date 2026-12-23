@@ -176,12 +176,12 @@ describe('PDFViewer metronome floating control inset (#823)', () => {
     expect(screen.getByRole('button', { name: 'Play' }).className.split(/\s+/)).toContain('h-10');
   });
 
-  it('landscape iPad (1192 by 774): a big screen, so 32px in from the right and bottom, and the larger control', () => {
+  it('landscape iPad (1192 by 774): a big screen, so 32px in from the right, 16px up (below an engraved footer), and the larger control', () => {
     setViewport(1192, 774);
     metronomeValue.current = baseMetronome({ sessionActive: true });
     renderViewer();
     expect(anchor().style.right).toBe('32px');
-    expect(anchor().style.bottom).toBe('32px');
+    expect(anchor().style.bottom).toBe('16px');
     expect(screen.getByRole('button', { name: 'Play' }).className.split(/\s+/)).toContain('h-14');
   });
 

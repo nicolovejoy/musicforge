@@ -812,10 +812,22 @@ export function BarstockViewer({
   rowsArmableRef.current = rowsArmable;
   const isCovered = useCallback(() => coveredRef.current, []);
   const rowsAreActions = useCallback(() => rowsArmableRef.current, []);
-  const { visible: showToolbar, extend: extendToolbarLinger, restart: restartToolbarHideTimer } = useViewerChrome(
+  const { visible: showToolbar, show: showToolbarNow, extend: extendToolbarLinger, restart: restartToolbarHideTimer } = useViewerChrome(
     NAV_HIDE_MS,
     { extendMs: NAV_INTERACT_EXTEND_MS, canHide: canHideToolbar, covered: isCovered, rowsAreActions }
   );
+  // With a menu open the timer's hide is skipped and nothing re-arms it, so a
+  // menu that closes after the delay left the toolbar up until the next tap.
+  // A menu going from open to closed starts the clock again. The toolbar is
+  // visible then (it held for the menu), so this never reveals a hidden one;
+  // it does not fire on mount.
+  const anyMenuOpen = showOverflowMenu || showShareMenu;
+  const prevAnyMenuOpenRef = useRef(anyMenuOpen);
+  useEffect(() => {
+    const closed = prevAnyMenuOpenRef.current && !anyMenuOpen;
+    prevAnyMenuOpenRef.current = anyMenuOpen;
+    if (closed) showToolbarNow();
+  }, [anyMenuOpen, showToolbarNow]);
 
   // #752: while Chart Options is docked, a tap on the chart closes it and is
   // spent on that. Capture phase on the window, so the tap never reaches the
@@ -1283,7 +1295,9 @@ export function BarstockViewer({
         phone={phoneLayout}
         showIndicator={!phoneLayout}
         onLetterboxChange={setPagedLetterbox}
+        largeControlBand
         viewportWidth={viewportWidth}
+        viewportHeight={viewportHeight}
         // #1087: the chords view of a LilyPond chart draws square rows.
         squareRows={!!derived}
       />

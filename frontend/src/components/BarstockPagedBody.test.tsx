@@ -94,10 +94,6 @@ function props(over: Partial<BarstockPagedBodyProps> & { chart: PrintChart }) {
     barlineStyle: 'none',
     textStep: 0,
     page: 0,
-    // The cases below pin page-turn and anchor logic at arbitrary sizes laid
-    // out with the page indicator's band. A window under 1000px keeps that
-    // band; the larger control's taller one has its own case.
-    viewportWidth: 999,
     ...over,
   } as BarstockPagedBodyProps & {
     onPageChange: Mock<(page: number) => void>;
@@ -182,9 +178,17 @@ describe('BarstockPagedBody', () => {
     expect(parseFloat(phoneSheet.style.getPropertyValue('--sb-inset-bottom'))).toBeCloseTo(PHONE_PAGE_INSET.bottom, 5);
   });
 
-  it('on a big landscape window the page reserves the larger control\'s band instead, by the window\'s width, not the body\'s', () => {
+  it('without largeControlBand the page keeps the indicator\'s band, whatever the window size', () => {
     setPointerCoarse(false);
-    const { container } = render(<BarstockPagedBody {...props({ chart: build(SHORT), viewportWidth: 1920 })} />);
+    const { container } = render(<BarstockPagedBody {...props({ chart: build(SHORT), viewportWidth: 1920, viewportHeight: 1080 })} />);
+    resizeTo(1500, 1080);
+    const sheet = container.querySelector('.sbv-page') as HTMLElement;
+    expect(parseFloat(sheet.style.getPropertyValue('--sb-inset-bottom')) * scaleOf(container)).toBeCloseTo(PAGE_INDICATOR_BAND_PX, 3);
+  });
+
+  it('with largeControlBand on a big landscape window the page reserves the larger control\'s band, by the window\'s size, not the body\'s', () => {
+    setPointerCoarse(false);
+    const { container } = render(<BarstockPagedBody {...props({ chart: build(SHORT), largeControlBand: true, viewportWidth: 1920, viewportHeight: 1080 })} />);
     // A docked panel has taken the body's width: the window is still 1920 wide.
     resizeTo(1500, 1080);
     const sheet = container.querySelector('.sbv-page') as HTMLElement;
@@ -193,8 +197,8 @@ describe('BarstockPagedBody', () => {
     expect(parseFloat(sheet.style.getPropertyValue('--sb-inset-bottom')) * scale).toBeCloseTo(92, 3);
     cleanup();
 
-    // With no window width the body's own decides, as in a window with no panel.
-    const own = render(<BarstockPagedBody {...props({ chart: build(SHORT), viewportWidth: undefined })} />);
+    // With no window size the body's own decides, as in a window with no panel.
+    const own = render(<BarstockPagedBody {...props({ chart: build(SHORT), largeControlBand: true, viewportWidth: undefined, viewportHeight: undefined })} />);
     resizeTo(1192, 774);
     const ownSheet = own.container.querySelector('.sbv-page') as HTMLElement;
     expect(parseFloat(ownSheet.style.getPropertyValue('--sb-inset-bottom')) * scaleOf(own.container)).toBeCloseTo(pagedBandPx(1192, 774), 3);

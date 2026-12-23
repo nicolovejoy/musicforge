@@ -121,8 +121,10 @@ export function useViewerChrome(delayMs: number, options: UseViewerChromeOptions
       if (!mouseOverToolbarRef.current || e.pointerType !== 'mouse') return;
       if (isInViewerToolbar(e.relatedTarget)) return;
       mouseOverToolbarRef.current = null;
-      // The base delay runs from when the pointer leaves.
-      showRef.current();
+      // The base delay runs from when the pointer leaves, but only on a toolbar
+      // that is still up: one that faded under the pointer (a stale hold) stays
+      // hidden. A mouse never reveals it.
+      if (visibleRef.current) showRef.current();
     };
 
     window.addEventListener('click', handleClick);

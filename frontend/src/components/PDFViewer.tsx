@@ -308,7 +308,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // and the floating metronome control is placed by it.
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
-  const controlPlacement = floatingControlPlacement(viewportWidth, viewportHeight);
+  const controlPlacement = floatingControlPlacement(viewportWidth, viewportHeight, 'pdf');
   const rootFontPx = useRootFontPx();
   // #290: the BAND note on this song's setlist item, when the song was opened
   // from a setlist. Subscribed here rather than inside the panel so the toolbar
@@ -627,6 +627,19 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     NAV_HIDE_MS,
     { extendMs: NAV_INTERACT_EXTEND_MS, canHide: canHideNav, covered: isCovered }
   );
+
+  // With a menu open the timer's hide is skipped and nothing re-arms it, so a
+  // menu that closes after the delay left the toolbar up until the next tap.
+  // A menu going from open to closed starts the clock again. The toolbar is
+  // visible then (it held for the menu), so this never reveals a hidden one;
+  // it does not fire on mount.
+  const anyMenuOpen = showOverflowMenu || showShareMenu;
+  const prevAnyMenuOpenRef = useRef(anyMenuOpen);
+  useEffect(() => {
+    const closed = prevAnyMenuOpenRef.current && !anyMenuOpen;
+    prevAnyMenuOpenRef.current = anyMenuOpen;
+    if (closed) resetInactivityTimer();
+  }, [anyMenuOpen, resetInactivityTimer]);
 
   // #752: while Chart Options is docked, a tap on the chart closes it and is
   // spent on that. Capture phase on the window, so the tap never reaches the

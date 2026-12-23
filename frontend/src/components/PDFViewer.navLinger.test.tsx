@@ -469,4 +469,34 @@ describe('PDFViewer toolbar — an open menu holds it', () => {
     expect(isVisible(toolbar)).toBe(true);
     expect(getByLabelText('Share with band').getAttribute('aria-expanded')).toBe('true');
   });
+
+  // With the menu open past the hide delay the timer skipped its hide and
+  // nothing re-armed it; closing the menu must start the clock again.
+  it('the ⋯ menu closing by Escape after a long hold lets the toolbar hide again', () => {
+    const { toolbar, getByLabelText } = mount();
+    fireEvent.click(getByLabelText('More options'));
+    tick(10_000);
+    expect(isVisible(toolbar)).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(getByLabelText('More options').getAttribute('aria-expanded')).toBe('false');
+    expect(isVisible(toolbar)).toBe(true);
+
+    tick(NAV_HIDE_MS);
+    expect(isVisible(toolbar)).toBe(false);
+  });
+
+  it('the share menu closing by Escape after a long hold lets the toolbar hide again', () => {
+    groupsMock.groups = [{ id: 'g1', name: 'Testing time' }];
+    const { toolbar, getByLabelText } = mount();
+    fireEvent.click(getByLabelText('Share with band'));
+    tick(10_000);
+    expect(isVisible(toolbar)).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(getByLabelText('Share with band').getAttribute('aria-expanded')).toBe('false');
+
+    tick(NAV_HIDE_MS);
+    expect(isVisible(toolbar)).toBe(false);
+  });
 });

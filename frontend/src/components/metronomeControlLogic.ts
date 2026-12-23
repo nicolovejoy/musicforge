@@ -126,17 +126,28 @@ export function floatingControlSize(viewportW: number, viewportH: number): Float
   return splitViewportFits(viewportW, viewportH) ? 'large' : 'regular';
 }
 
+/** The viewer a control floats in. BarStock's paged page reserves a band sized
+ *  to the control's placement (`pagedBandPx`); the PDF page is fixed pixels. */
+export type FloatingControlHost = 'pdf' | 'barstock';
+
+/** The PDF viewer's large control sits at the regular bottom edge, not 32px up:
+ *  an engraved page's footer line ends a little under the 32px mark on a
+ *  1366x1024 window and the larger control covered its last characters. */
+const FLOATING_CONTROL_PDF_LARGE_BOTTOM_PX = 16;
+
 /** Where the control sits, in px from the viewport's right and bottom edges,
  *  and how tall it is: what the paged BarStock page's reserved band and the
- *  ground the control floats over are read from. */
+ *  ground the control floats over are read from. `host` defaults to BarStock,
+ *  whose band is sized for the 32px bottom. */
 export function floatingControlPlacement(
   viewportW: number,
   viewportH: number,
+  host: FloatingControlHost = 'barstock',
 ): { right: number; bottom: number; height: number } {
   if (floatingControlSize(viewportW, viewportH) === 'large') {
     return {
       right: FLOATING_CONTROL_LARGE_INSET_PX,
-      bottom: FLOATING_CONTROL_LARGE_INSET_PX,
+      bottom: host === 'pdf' ? FLOATING_CONTROL_PDF_LARGE_BOTTOM_PX : FLOATING_CONTROL_LARGE_INSET_PX,
       height: FLOATING_CONTROL_LARGE_HEIGHT_PX,
     };
   }

@@ -3,6 +3,7 @@
 // #853: the chart viewers' chrome shows on a click on the chart, never on
 // mouse movement. useViewerChrome is the one copy of that wiring both viewers
 // (PDFViewer, BarstockViewer) call. Fake timers drive the auto-hide clock.
+import { useState } from 'react';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { useViewerChrome, type UseViewerChromeOptions } from './useViewerChrome';
@@ -259,6 +260,53 @@ describe('useViewerChrome (#853)', () => {
       tick(DELAY);
       mouseOver(screen.getByTestId('chart'));
       expect(visible()).toBe(false);
+      mouseOver(toolbar());
+      mouseOut(toolbar(), screen.getByText('Outside'));
+      expect(visible()).toBe(false);
+    });
+
+    it('leaving a toolbar that faded under the pointer does not bring it back', () => {
+      let covered = false;
+      render(<Viewer options={{ covered: () => covered }} />);
+      mouseOver(toolbar());
+      covered = true;
+      tick(DELAY);
+      expect(visible()).toBe(false);
+      covered = false;
+      mouseOut(toolbar(), screen.getByText('Outside'));
+      expect(visible()).toBe(false);
+    });
+
+    it('a viewer that becomes covered with no pointer event does not hold its toolbar up', () => {
+      let covered = false;
+      render(<Viewer options={{ covered: () => covered }} />);
+      mouseOver(toolbar());
+      covered = true;
+      tick(DELAY);
+      expect(visible()).toBe(false);
+    });
+
+    it('a toolbar removed from the document under the pointer does not hold the next timer', () => {
+      function Removable() {
+        const [shown, setShown] = useState(true);
+        const { visible: v } = useViewerChrome(DELAY, { extendMs: EXTEND });
+        return (
+          <div>
+            {shown && <div data-testid="toolbar" data-viewer-toolbar data-visible={String(v)}><button>First</button></div>}
+            <div data-testid="chart" data-viewer-chart />
+            <button onClick={() => setShown(false)}>Remove toolbar</button>
+            <span data-testid="state" data-visible={String(v)} />
+          </div>
+        );
+      }
+      render(<Removable />);
+      mouseOver(toolbar());
+      click(screen.getByText('Remove toolbar'));
+      click(screen.getByTestId('chart'));
+      click(screen.getByTestId('chart'));
+      expect(screen.getByTestId('state').getAttribute('data-visible')).toBe('true');
+      tick(DELAY);
+      expect(screen.getByTestId('state').getAttribute('data-visible')).toBe('false');
     });
 
     it('a press on the chart releases a stale hold (the toolbar faded under the pointer)', () => {

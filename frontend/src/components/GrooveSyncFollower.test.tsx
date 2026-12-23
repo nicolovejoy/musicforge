@@ -18,6 +18,7 @@ import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
 import canthelp from '@/lib/__fixtures__/coreForms/canthelp.json';
 import { InMemoryScoreMirror, type ScoreMirror } from '@/storage/scoreMirror';
 import manySongsPdf from '@/content/manySongsPdf.json';
+import { PAGE_INDICATOR_BAND_PX } from '@/lib/songbookGeometry';
 
 // --- Mocks ---
 
@@ -100,13 +101,23 @@ vi.mock('react-pdf', () => ({
   pdfjs: { GlobalWorkerOptions: {} },
 }));
 
-const followerMetronome = vi.hoisted(() => ({ syncFromRendition: vi.fn() }));
-vi.mock('./Metronome', () => ({
-  useMetronome: () => ({ sessionActive: false, syncFromRendition: followerMetronome.syncFromRendition }),
-  // A marker, not null: the #626 tests check whether the overlay is open.
-  MetronomeOverlay: () => <div data-metronome-overlay />,
-  MetronomeFloatingControl: () => null,
-}));
+const followerMetronome = vi.hoisted(() => ({ syncFromRendition: vi.fn(), sessionActive: false }));
+vi.mock('./Metronome', async (importActual) => {
+  const actual = await importActual<typeof import('./Metronome')>();
+  return {
+    useMetronome: () => ({
+      sessionActive: followerMetronome.sessionActive,
+      syncFromRendition: followerMetronome.syncFromRendition,
+      isPlaying: false, bpm: 120, beatsPerMeasure: 4, beatLevels: [], currentBeat: 0,
+      toggle: vi.fn(), setBpm: vi.fn(), adjustBpm: vi.fn(), endSession: vi.fn(),
+    }),
+    // A marker, not null: the #626 tests check whether the overlay is open.
+    MetronomeOverlay: () => <div data-metronome-overlay />,
+    // The real control when a test turns a session on, so its classes are the real ones.
+    MetronomeFloatingControl: (props: React.ComponentProps<typeof actual.MetronomeFloatingControl>) =>
+      followerMetronome.sessionActive ? <actual.MetronomeFloatingControl {...props} /> : null,
+  };
+});
 
 const mockedGeneratePDF = vi.mocked(api.generatePDF);
 
@@ -969,6 +980,68 @@ describe('GrooveSyncFollower song-change banner', () => {
     // And it does eventually expire, from the SECOND trigger.
     act(() => { vi.advanceTimersByTime(SONG_CHANGE_BANNER_MS); });
     expect(songInfoBox(container)?.className).toContain('opacity-0');
+  });
+});
+
+describe('GrooveSyncFollower on a big screen keeps the regular floating control and foot band', () => {
+  let viewport = { w: 0, h: 0 };
+  let observers: Array<() => void> = [];
+  const savedInner = { w: window.innerWidth, h: window.innerHeight };
+
+  class FakeResizeObserver {
+    private cb: () => void;
+    constructor(cb: () => void) { this.cb = cb; }
+    observe() { observers.push(this.cb); }
+    disconnect() { observers = observers.filter(o => o !== this.cb); }
+    unobserve() {}
+  }
+
+  beforeEach(() => {
+    viewport = { w: 1920, h: 1080 };
+    observers = [];
+    followerMetronome.sessionActive = true;
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    Object.defineProperty(window, 'innerWidth', { value: 1920, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 1080, configurable: true });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      let width = 0;
+      let height = 0;
+      if (this.getAttribute('data-testid') === 'barstock-paged-body') {
+        width = viewport.w;
+        height = viewport.h;
+      } else if (this.hasAttribute('data-block')) {
+        height = 200;
+      } else if (this.style.visibility === 'hidden' && (this.querySelector('.sb-head') || this.querySelector('.sb-foot'))) {
+        height = 40;
+      }
+      return { x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, width, height, toJSON: () => ({}) } as DOMRect;
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    followerMetronome.sessionActive = false;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    Object.defineProperty(window, 'innerWidth', { value: savedInner.w, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: savedInner.h, configurable: true });
+  });
+
+  it('at 1920x1080 its control is the regular 40px one and its paged body reserves the regular band', async () => {
+    setSession(makeBarstockSession());
+    const { container } = render(<GrooveSyncFollower catalog={[barstockCatalogSong]} />);
+    await waitFor(() => expect(container.textContent).toContain('Some lyrics'));
+    act(() => { observers.forEach(cb => cb()); });
+
+    const play = screen.getByRole('button', { name: /^(Play|Pause)/ });
+    expect(play.className).toContain('h-10');
+    expect(play.className).not.toContain('h-14');
+
+    const sheet = container.querySelector('.sbv-page') as HTMLElement;
+    const scale = Number(sheet.style.getPropertyValue('--sbv-scale'));
+    expect(scale).toBeGreaterThan(0);
+    expect(parseFloat(sheet.style.getPropertyValue('--sb-inset-bottom')) * scale).toBeCloseTo(PAGE_INDICATOR_BAND_PX, 3);
   });
 });
 
