@@ -13,6 +13,7 @@ import { NAV_HIDE_MS } from './pdfViewerLogic';
 import { markChartRendered, markChartClosed } from '@/services/chartOpenWatch';
 import { reportHandledError } from '@/services/errorCapture';
 import { styleProp } from '@/test/styleProp';
+import { setFullscreenEnabled, withFullscreenEnabled } from '@/test/fullscreenEnabled';
 import type { Setlist } from '@/types/setlist';
 import type { SetlistNavigation } from '@/types/app';
 
@@ -994,6 +995,140 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     expect(root().style.right).toBe('');
     // The phone dock is in the region, so it narrows with the page.
     expect(region().contains(screen.getByTestId('barstock-phone-dock'))).toBe(true);
+  });
+});
+
+// PR 4 of the toolbar pill plan: Fullscreen in BarStock, as in the PDF viewer.
+// The root goes fullscreen; the docked inset stays on the chart region.
+describe('BarstockViewer: Fullscreen', () => {
+  withFullscreenEnabled();
+  const root = () => screen.getByTestId('barstock-viewer-root');
+  const region = () => screen.getByTestId('barstock-chart-region');
+  let element: Element | null = null;
+  let exitFullscreen = vi.fn(async () => {});
+  let own: { element?: PropertyDescriptor; exit?: PropertyDescriptor } = {};
+  const restoreOwn = (key: 'fullscreenElement' | 'exitFullscreen', desc: PropertyDescriptor | undefined) => {
+    if (desc) Object.defineProperty(document, key, desc);
+    else Reflect.deleteProperty(document, key);
+  };
+
+  beforeEach(() => {
+    element = null;
+    own = {
+      element: Object.getOwnPropertyDescriptor(document, 'fullscreenElement'),
+      exit: Object.getOwnPropertyDescriptor(document, 'exitFullscreen'),
+    };
+    exitFullscreen = vi.fn(async () => {
+      element = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => element });
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreen });
+  });
+
+  afterEach(() => {
+    restoreOwn('fullscreenElement', own.element);
+    restoreOwn('exitFullscreen', own.exit);
+  });
+
+  /** The root's requestFullscreen, as a browser's: it becomes the fullscreen element and the change fires. */
+  const stubRequest = () => {
+    const el = root();
+    const request = vi.fn(async () => {
+      element = el;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    Object.defineProperty(el, 'requestFullscreen', { configurable: true, value: request });
+    return request;
+  };
+  const openMenu = () => {
+    fireEvent.click(screen.getByLabelText('More options'));
+    return screen.getByLabelText('More options').closest('[data-overflow-menu]')!.lastElementChild as HTMLElement;
+  };
+  const enterFromMenu = async () => {
+    const request = stubRequest();
+    const menu = openMenu();
+    await act(async () => { fireEvent.click(within(menu).getByRole('button', { name: 'Fullscreen' })); });
+    return request;
+  };
+
+  it('⋯ has Fullscreen and no Download, and Fullscreen puts the viewer root into fullscreen', async () => {
+    renderChart();
+    const request = stubRequest();
+    const menu = openMenu();
+    expect(within(menu).queryByRole('button', { name: /^(Download|Share)$/ })).toBeNull();
+    await act(async () => { fireEvent.click(within(menu).getByRole('button', { name: 'Fullscreen' })); });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBe(root());
+  });
+
+  it('in fullscreen the row reads Exit Fullscreen, and it leaves fullscreen', async () => {
+    renderChart();
+    await enterFromMenu();
+    const menu = openMenu();
+    expect(within(menu).queryByRole('button', { name: 'Fullscreen' })).toBeNull();
+    await act(async () => { fireEvent.click(within(menu).getByRole('button', { name: 'Exit Fullscreen' })); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('f enters fullscreen; Escape leaves it first and a second Escape closes the chart', async () => {
+    const onClose = vi.fn();
+    renderChart({ onClose });
+    const request = stubRequest();
+    await act(async () => { fireEvent.keyDown(window, { key: 'f' }); });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBe(root());
+    await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.fullscreenElement).toBeNull();
+    await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second f leaves fullscreen', async () => {
+    renderChart();
+    stubRequest();
+    await act(async () => { fireEvent.keyDown(window, { key: 'f' }); });
+    await act(async () => { fireEvent.keyDown(window, { key: 'F' }); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('where the browser has no element fullscreen (an iPhone), ⋯ has no Fullscreen row', () => {
+    const restore = setFullscreenEnabled(false);
+    try {
+      renderChart();
+      const menu = openMenu();
+      expect(within(menu).getByRole('button', { name: 'Send feedback' })).toBeTruthy();
+      expect(within(menu).queryByRole('button', { name: 'Fullscreen' })).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('docked in fullscreen: Chart Options sits on the right inside the fullscreen root, and the region, not the root, takes the inset', async () => {
+    setViewport(1180, 820);
+    renderChart();
+    await enterFromMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
+    const frame = document.querySelector<HTMLElement>('[data-chart-options-frame]')!;
+    expect(frame.getAttribute('data-docked')).toBe('true');
+    expect(root().contains(frame)).toBe(true);
+    expect(region().style.right).toBe('420px');
+    expect(root().style.right).toBe('');
+  });
+
+  it('in fullscreen the metronome portals into the fullscreen root and docks', async () => {
+    setViewport(1180, 820);
+    renderChart();
+    await enterFromMenu();
+    fireEvent.click(screen.getByLabelText('Metronome'));
+    const overlay = document.querySelector('[data-metronome-overlay]')!;
+    expect(overlay.getAttribute('data-docked')).toBe('true');
+    expect(overlay.parentElement).toBe(root());
+    expect(region().style.right).toBe('420px');
   });
 });
 

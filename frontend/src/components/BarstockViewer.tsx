@@ -62,6 +62,7 @@ import { chartTapAction, splitLayout } from './viewerSplitLogic';
 import type { SetlistNavigation } from '@/types/app';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useViewerChrome } from '@/hooks/useViewerChrome';
+import { useViewerFullscreen } from '@/hooks/useViewerFullscreen';
 import { usePageCountToast } from '@/hooks/usePageCountToast';
 import { PageCountToast } from './PageCountToast';
 import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useViewportWidth';
@@ -211,6 +212,12 @@ export function BarstockViewer({
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showChartOptionsModal, setShowChartOptionsModal] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Element fullscreen, shared with the PDF viewer: the root goes fullscreen,
+  // and the docked inset lives on the inner chart region (barstock-chart-region),
+  // since the browser pins a fullscreen element to the screen edges. The state
+  // re-renders the viewer on fullscreenchange, so the portaled surfaces
+  // (floatingSurfaceHost) follow it into and out of fullscreen.
+  const { isFullscreen, toggle: toggleFullscreen, exit: exitFullscreen } = useViewerFullscreen(containerRef);
   // #718: whether this chart may be deleted is App's call (viewerDeletePlan): it
   // hands `onDelete` only when the plan is non-null. A Drive chart has no
   // ownership check (the file is the holder's own), so ownerId gates nothing
@@ -846,7 +853,8 @@ export function BarstockViewer({
   // Keyboard shortcuts. Decisions live in pdfViewerLogic.keyboardAction (the
   // same ladder the PDF viewer uses); this shell only executes them.
   // Left/Right turn pages and fall through to the neighbouring setlist song
-  // at the edges.
+  // at the edges. `f` toggles fullscreen, and Escape leaves fullscreen before
+  // it closes the chart.
   //
   // #739: the listener is registered once and calls the latest handler through
   // a ref. The auto-hide effect used to listen for keydown too (gone since
@@ -874,7 +882,7 @@ export function BarstockViewer({
       currentPage: page + 1,
       numPages,
       isLandscape: false, // one page per view in both orientations
-      isFullscreen: false,
+      isFullscreen,
       showMetronomeOverlay,
       metronomeSessionActive: metronome.sessionActive,
       // A following user's viewer can sit under the follower view and still
@@ -892,8 +900,7 @@ export function BarstockViewer({
       spaceClosesSurface: showOverflowMenu || chartOptionsOpen,
       commandModifier: hasCommandModifier(e),
     });
-    // Fullscreen is not offered here; leave `f` to the browser.
-    if (result.action === 'none' || result.action === 'toggle-fullscreen' || result.action === 'exit-fullscreen') return;
+    if (result.action === 'none') return;
     e.preventDefault();
     switch (result.action) {
       case 'prev-page':
@@ -913,6 +920,12 @@ export function BarstockViewer({
         break;
       case 'close-overlay':
         setShowMetronomeOverlay(false);
+        break;
+      case 'exit-fullscreen':
+        void exitFullscreen();
+        break;
+      case 'toggle-fullscreen':
+        void toggleFullscreen();
         break;
       case 'close-modal':
         closeModals();
@@ -1171,7 +1184,9 @@ export function BarstockViewer({
           versions: onShowVersions ? { label: versionsCopy.menuRow, icon: PiStackBold, onPress: onShowVersions } : undefined,
         }}
         tail={{
-          fullscreen: null,
+          // Shown only where the browser offers element fullscreen
+          // (ViewerToolbar reads document.fullscreenEnabled; an iPhone has none).
+          fullscreen: { active: isFullscreen, onToggle: toggleFullscreen },
           download: null,
           editDetails: null,
           editSongs: null,
