@@ -17,6 +17,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  groupsMock.groups = [];
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -59,8 +60,9 @@ vi.mock('@/contexts/SetlistContext', () => ({
   useSetlist: () => ({ setlist: null, loading: false }),
 }));
 
+const groupsMock = vi.hoisted(() => ({ groups: [] as Array<{ id: string; name: string }> }));
 vi.mock('@/contexts/GroupsContext', () => ({
-  useGroups: () => ({ groups: [] }),
+  useGroups: () => ({ groups: groupsMock.groups }),
 }));
 
 vi.mock('@/services/api', () => ({
@@ -441,5 +443,30 @@ describe('PDFViewer toolbar — tap on the chart hides it (#676)', () => {
     // the floating control open the metronome without a toolbar tap.
     openMetronomeFromMenu(getByLabelText);
     expect(isVisible(toolbar)).toBe(true);
+  });
+});
+
+// 2026-12-23: the toolbar stays up under an open menu, as BarStock's does.
+describe('PDFViewer toolbar — an open menu holds it', () => {
+  it('the ⋯ menu stays open with its toolbar well past the hide delay', () => {
+    const { toolbar, getByLabelText } = mount();
+    fireEvent.click(getByLabelText('More options'));
+    expect(getByLabelText('More options').getAttribute('aria-expanded')).toBe('true');
+
+    tick(10_000);
+    expect(isVisible(toolbar)).toBe(true);
+    expect(getByLabelText('More options').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('the share menu stays open with its toolbar well past the hide delay', () => {
+    groupsMock.groups = [{ id: 'g1', name: 'Testing time' }];
+    const { toolbar, getByLabelText, getByText } = mount();
+    fireEvent.click(getByLabelText('Share with band'));
+    expect(getByLabelText('Share with band').getAttribute('aria-expanded')).toBe('true');
+    expect(getByText(/Testing time/)).toBeTruthy();
+
+    tick(10_000);
+    expect(isVisible(toolbar)).toBe(true);
+    expect(getByLabelText('Share with band').getAttribute('aria-expanded')).toBe('true');
   });
 });

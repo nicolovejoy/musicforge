@@ -611,8 +611,14 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // never reveal it, and Tab onto a toolbar control shows and keeps it. Page
   // turns stay silent: a swipe fires no click, and the keyboard switch below
   // does not call resetInactivityTimer() for prev-page/next-page.
+  // 2026-12-23: nor while the ⋯ menu or the share menu is open (BarStock's
+  // canHideToolbar has the same two).
+  const overflowMenuOpenRef = useRef(false);
+  overflowMenuOpenRef.current = showOverflowMenu;
+  const shareMenuOpenRef = useRef(false);
+  shareMenuOpenRef.current = showShareMenu;
   const canHideNav = useCallback(
-    () => !notePanelOpenRef.current,
+    () => !notePanelOpenRef.current && !overflowMenuOpenRef.current && !shareMenuOpenRef.current,
     [notePanelOpenRef]
   );
   const isCovered = useCallback(() => coveredRef.current, []);

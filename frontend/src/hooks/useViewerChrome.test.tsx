@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { useViewerChrome, type UseViewerChromeOptions } from './useViewerChrome';
 
-const DELAY = 2500;
+const DELAY = 4000;
 const EXTEND = 2000;
 
 afterEach(() => {
@@ -197,6 +197,108 @@ describe('useViewerChrome (#853)', () => {
       tick(DELAY);
       tabTo(screen.getByText('First'));
       expect(visible()).toBe(false);
+    });
+  });
+
+  describe('a mouse resting on the toolbar', () => {
+    const toolbar = () => screen.getByTestId('toolbar');
+    const mouseOver = (el: Element) => act(() => { fireEvent.pointerOver(el, { pointerType: 'mouse' }); });
+    const mouseOut = (el: Element, to: Element | null) => act(() => {
+      fireEvent.pointerOut(el, { pointerType: 'mouse', relatedTarget: to });
+    });
+
+    it('keeps it up for as long as the pointer rests, then fades the delay after it leaves', () => {
+      render(<Viewer />);
+      mouseOver(toolbar());
+      tick(10_000);
+      expect(visible()).toBe(true);
+
+      mouseOut(toolbar(), screen.getByText('Outside'));
+      tick(DELAY - 1);
+      expect(visible()).toBe(true);
+      tick(1);
+      expect(visible()).toBe(false);
+    });
+
+    it('moving between controls inside the toolbar keeps the hold', () => {
+      render(<Viewer />);
+      mouseOver(screen.getByText('First'));
+      mouseOut(screen.getByText('First'), screen.getByText('Second'));
+      mouseOver(screen.getByText('Second'));
+      tick(10_000);
+      expect(visible()).toBe(true);
+    });
+
+    it('leaving the window (no related target) releases the hold', () => {
+      render(<Viewer />);
+      mouseOver(toolbar());
+      mouseOut(toolbar(), null);
+      tick(DELAY);
+      expect(visible()).toBe(false);
+    });
+
+    it('a touch contact does not hold it (the compatibility mouse events are not pointer events)', () => {
+      render(<Viewer />);
+      act(() => { fireEvent.pointerOver(toolbar(), { pointerType: 'touch' }); });
+      tick(DELAY + EXTEND + 1);
+      expect(visible()).toBe(false);
+    });
+
+    it('mouseover and mousemove alone (a touch tap fires them) do not hold it', () => {
+      render(<Viewer />);
+      act(() => {
+        fireEvent.mouseOver(toolbar());
+        fireEvent.mouseMove(toolbar());
+      });
+      tick(DELAY);
+      expect(visible()).toBe(false);
+    });
+
+    it('a mouse over the chart reveals nothing on a hidden toolbar and a mouse over a hidden toolbar does not either', () => {
+      render(<Viewer />);
+      tick(DELAY);
+      mouseOver(screen.getByTestId('chart'));
+      expect(visible()).toBe(false);
+    });
+
+    it('a press on the chart releases a stale hold (the toolbar faded under the pointer)', () => {
+      render(<Viewer />);
+      mouseOver(toolbar());
+      act(() => { fireEvent.pointerDown(screen.getByTestId('chart'), { pointerType: 'mouse' }); });
+      click(screen.getByTestId('chart'));
+      click(screen.getByTestId('chart'));
+      expect(visible()).toBe(true);
+      tick(DELAY);
+      expect(visible()).toBe(false);
+    });
+
+    it('while covered, the hold does not block the fade', () => {
+      let covered = false;
+      render(<Viewer options={{ covered: () => covered }} />);
+      mouseOver(toolbar());
+      tick(DELAY);
+      expect(visible()).toBe(true);
+      covered = true;
+      mouseOut(toolbar(), null);
+      mouseOver(toolbar());
+      click(screen.getByTestId('chart'));
+      tick(DELAY);
+      expect(visible()).toBe(false);
+    });
+
+    it('canHide still guards the timer after the pointer leaves', () => {
+      render(<Viewer options={{ canHide: () => false }} />);
+      mouseOver(toolbar());
+      mouseOut(toolbar(), null);
+      tick(DELAY * 3);
+      expect(visible()).toBe(true);
+    });
+
+    it('unmounting with the pointer inside leaves no timer behind', () => {
+      const { unmount } = render(<Viewer />);
+      mouseOver(toolbar());
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 });

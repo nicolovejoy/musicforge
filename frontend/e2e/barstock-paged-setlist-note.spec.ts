@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
+import { NAV_HIDE_MS } from '../src/components/pdfViewerLogic';
 import { fileURLToPath } from 'node:url';
 import { ALL_OF_ME_CHANGES, ALL_OF_ME_CHANGES_TITLE, EVERY_MORNING_SONG, EVERY_MORNING_TITLE } from './fixtures/barstockSongs';
 import { AA_NORMAL, composite, contrastRatio, parseColor } from '../src/utils/contrast';
@@ -170,7 +171,7 @@ test('phone (390×844): the panel is a bottom sheet inside the viewport, and the
   expect(box.width).toBeGreaterThan(300);
   // No page interaction for longer than the auto-hide delay: the toolbar is
   // still there (the guard the PDF viewer has; typing fires no page events).
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(NAV_HIDE_MS + 100);
   await expect(page.locator('[data-viewer-toolbar]')).toHaveClass(/opacity-100/);
   await expect(panel(page)).toBeVisible();
 });
@@ -178,13 +179,13 @@ test('phone (390×844): the panel is a bottom sheet inside the viewport, and the
 // The note never opens by itself: the mark is there on arrival and is still
 // the mark after the toolbar has come and gone (it used to open, then shrink
 // to an icon after 3 s).
-test('phone (390×844): the note is closed on arrival and still closed 4 s later', async ({ page }) => {
+test('phone (390×844): the note is closed on arrival and still closed after the toolbar has faded', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openBarstockRow(page, SHARED);
   const badge = page.getByTestId('song-note-badge');
   await expect(badge).toHaveAttribute('data-badge-stage', 'mark');
   await expect(page.getByText(NOTE_FROM_OWNER)).toHaveCount(0);
-  await page.waitForTimeout(4000);
+  await page.waitForTimeout(NAV_HIDE_MS + 1000);
   await expect(badge).toHaveAttribute('data-badge-stage', 'mark');
   await expect(page.getByText(NOTE_FROM_OWNER)).toHaveCount(0);
 });
@@ -221,7 +222,7 @@ test('phone (390×844): the open card sits below the pill, clear of the toolbar'
   expect(Math.abs(m.card.top - (m.pill.bottom + 8)), why).toBeLessThanOrEqual(1);
 
   // The toolbar hides on its own; the card is still open.
-  await expect(toolbar).toHaveClass(/opacity-0/, { timeout: 5000 });
+  await expect(toolbar).toHaveClass(/opacity-0/, { timeout: NAV_HIDE_MS + 2000 });
   await expect(badge).toHaveAttribute('data-badge-stage', 'open');
 });
 
