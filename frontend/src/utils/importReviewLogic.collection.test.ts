@@ -162,13 +162,13 @@ describe('a PDF with many songs in the import list', () => {
     expect(rowNotes(state, held, EMPTY).get('row-0')?.some(isBlockingNote)).toBe(false);
   });
 
-  it('is not a title clash for a later PDF row of the same title', () => {
+  it('is a title clash for a later PDF row of the same title: it shows "Same as" and is left out (ruled 2026-12-22)', () => {
     const files = [pdf('Standards Vol 1.pdf'), pdf('Standards Vol 1.pdf')];
     let state = initialReview(files, 'C');
     state = read(state);
     state = reviewReducer(state, { type: 'READ', id: 'row-1', pages: 1, hasText: true, guess: {}, sha256: 'c'.repeat(64), held: [], outline: null });
-    expect(state.rows[1].skipped).toBe(false);
-    expect(rowNotes(state, [], EMPTY).get('row-1')).toEqual([]);
+    expect(state.rows[1].skipped).toBe(true);
+    expect(rowNotes(state, [], EMPTY).get('row-1')).toEqual([{ kind: 'sameAsRow', fileName: 'Standards Vol 1.pdf' }]);
   });
 });
 

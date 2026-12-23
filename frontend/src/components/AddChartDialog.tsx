@@ -12,6 +12,10 @@
 // outline (holdsManySongs), the file goes to the import list too. Add waits for
 // that read, up to OUTLINE_WAIT_MS; an upload started after the wait and then
 // failed hands a file found to hold many songs over (addChartLogic).
+// One copy of a PDF (ruled 2026-12-22): the read's hash and title go through `uploadHold` against the PDFs held. The
+// same bytes are refused in the alert line; a title or near match on the file's own title hands the file to the import
+// list, which holds the remove flow. Add rechecks the title as typed (a held title is refused, a near match is not
+// checked) and the bytes it reads itself; the store's DuplicateBytesError reads as the same sentence.
 // A PDF of two or more pages with no songs in its outline offers "Mark the songs in this PDF": it hands the file to the
 // import list with `markSongs`, which opens the contents editor on it once it is read.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -28,9 +32,12 @@ import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import { guessFromFileName } from '@/utils/importGuessLogic';
 import { holdsManySongs } from '@/utils/pdfOutlineLogic';
+import { uploadHold } from '@/utils/duplicateBookLogic';
+import type { HeldBook } from '@/utils/removeBookLogic';
 import {
   catalogTitleIndex,
   fileSizeLabel,
+  heldChartsOfShelf,
   mergeGuess,
   pageKeyForWrittenFor,
   pagesLabel,
@@ -40,7 +47,13 @@ import {
 import { detailsFromDraft, writtenForDefault, type PdfDetailsDraft } from '@/utils/pdfDetailsLogic';
 import { Modal } from './Modal';
 import { PdfDetailsFields } from './PdfDetailsFields';
-import { OUTLINE_WAIT_MS, canAddFile, handOffNow, validatePdfFile, type FileReadState } from './addChartLogic';
+import {
+  OUTLINE_WAIT_MS, addHoldLine, canAddFile, handOffNow, ownTitle, readAction, readHoldLine, uploadFailureLine, validatePdfFile,
+  type FileReadState,
+} from './addChartLogic';
+
+const NO_BOOKS: readonly HeldBook[] = [];
+const NO_SHELF: readonly SongSummary[] = [];
 
 const DRAFT_FIELDS: readonly DraftField[] = ['title', 'composer', 'writtenFor', 'pageKey'];
 
@@ -69,16 +82,22 @@ function checkInitialFile(initialFile: File | undefined): { file: File | null; e
   return v.ok ? { file: initialFile, error: null } : { file: null, error: v.reason };
 }
 
-export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, hostedRows, initialFile, onPickedMany }: {
+export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, hostedRows, shelf = NO_SHELF, heldBooks = NO_BOOKS, initialFile, onPickedMany }: {
   onClose: () => void;
   onAdded: () => void;
   instrument: Instrument | null;
   takenChartIds: ReadonlySet<string>;
   /** The catalog's rows: a read title that matches one takes its composer. */
   hostedRows: readonly SongSummary[];
+  /** The person's shelf (App's catalog): its PDFs held as charts, for the same-bytes test. */
+  shelf?: readonly SongSummary[];
+  /** The PDFs with many songs the person holds (App, heldBooksOfShelf): the same bytes are refused, and a title or near
+   *  match hands the file to the import list. */
+  heldBooks?: readonly HeldBook[];
   /** A file dropped on the page: the dialog starts with it, as if picked. */
   initialFile?: File;
-  /** Two or more files picked, any MusicXML file, or one PDF whose outline holds many songs: App closes this dialog
+  /** Two or more files picked, any MusicXML file, one PDF whose outline holds many songs, or one that is titled like a
+   *  held PDF: App closes this dialog
    *  and opens the import list with them. `markSongs`: the person asked to mark the songs of the one PDF by hand, so
    *  the list opens the contents editor on it. */
   onPickedMany: (files: File[], opts?: { markSongs?: boolean }) => void;
@@ -100,6 +119,8 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
   const [error, setError] = useState<string | null>(() => checkInitialFile(initialFile).error);
   const [busy, setBusy] = useState(false);
   const draft = marked.draft;
+  // The file the read refused (the same bytes as a held PDF): Add stays off for it.
+  const [refusedFile, setRefusedFile] = useState<File | null>(null);
 
   // The catalog index of the moment the file is read: a catalog reload does not read the file again.
   const catalog = useMemo(() => catalogTitleIndex(hostedRows), [hostedRows]);
@@ -107,6 +128,13 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
   useEffect(() => {
     catalogRef.current = catalog;
   }, [catalog]);
+
+  // The held PDFs at the moment the file is read, like the catalog index: a shelf reload does not read the file again.
+  const held = useMemo(() => heldChartsOfShelf(shelf), [shelf]);
+  const heldRef = useRef({ held, heldBooks });
+  useEffect(() => {
+    heldRef.current = { held, heldBooks };
+  }, [held, heldBooks]);
 
   // The read's hand-off to the import list goes through refs, so a new callback or an upload in flight never re-reads.
   const onPickedManyRef = useRef(onPickedMany);
@@ -130,13 +158,19 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
         if (!current) return;
         setSettledFile(file);
         const manySongs = holdsManySongs(result.outline, result.pages);
-        if (handOffNow({ manySongs, busy: busyRef.current })) {
+        const hold = uploadHold(
+          { title: ownTitle(result.guess.title?.value, file.name), sha256: result.sha256 },
+          heldRef.current.held, heldRef.current.heldBooks,
+        );
+        const action = readAction({ hold, manySongs, busy: busyRef.current });
+        if (action === 'handOff') {
           onPickedManyRef.current([file]);
           return;
         }
         if (manySongs) manySongsFileRef.current = file;
         setMarked((m) => ({ ...m, ...mergeGuess(m, result.guess) }));
         setRead({ file, pages: result.pages, manySongs });
+        if (action === 'refuse') { setRefusedFile(file); setError(readHoldLine(hold)); }
       },
       // An unreadable file keeps what its name gave; nothing is reported (no file names leave the device).
       () => { if (current) setSettledFile(file); },
@@ -177,11 +211,13 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
     ? [pagesLabel(read.pages), fileSizeLabel(file.size)].filter((part) => part !== '').join(', ')
     : null;
 
-  // Songs can be marked by hand in a PDF of two or more pages whose outline gave none.
-  const canMark = !!file && read?.file === file && !read.manySongs && read.pages !== null && read.pages >= 2;
+  // Songs can be marked by hand in a PDF of two or more pages whose outline gave none, unless the file was refused for its
+  // bytes: the import list would refuse it again.
+  const canMark =
+    !!file && read?.file === file && !read.manySongs && read.pages !== null && read.pages >= 2 && refusedFile !== file;
 
   const readState: FileReadState = !file || settledFile === file ? 'settled' : waitedFile === file ? 'waited' : 'pending';
-  const canAdd = canAddFile({ hasFile: !!file, title: draft.title, busy, read: readState });
+  const canAdd = canAddFile({ hasFile: !!file, title: draft.title, busy, read: readState, refused: !!file && refusedFile === file });
 
   const add = async () => {
     if (!file) return;
@@ -191,6 +227,8 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
     try {
       const details = detailsFromDraft(draft);
       const { sha256, pages } = await readPdfFacts(file);
+      const refusal = addHoldLine(uploadHold({ title: details.title, sha256 }, held, heldBooks));
+      if (refusal) { setError(refusal); return; }
       const input = {
         ...(details.composer ? { composer: details.composer } : {}),
         ...(details.key ? { key: details.key } : {}),
@@ -204,12 +242,7 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
       onAdded(); onClose();
     } catch (e) {
       failed = true;
-      // A title clash is always the same labels (findPdfClash), so a DuplicateTitleError always names them.
-      const err = e as { name?: string; title?: string; message?: string };
-      const named = err.title ?? draft.title.trim();
-      setError(err.name !== 'DuplicateTitleError'
-        ? 'Upload failed. Check your connection and try again.'
-        : copy.import.duplicateSameLabels.replace('{title}', named));
+      setError(uploadFailureLine(e, draft.title));
     } finally {
       busyRef.current = false; setBusy(false);
       if (failed && handOffNow({ manySongs: manySongsFileRef.current === file, busy: false })) onPickedManyRef.current([file]);

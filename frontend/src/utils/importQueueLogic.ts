@@ -107,10 +107,10 @@ export function queueProgress(state: QueueState): { saved: number; failed: numbe
 
 /** What a rejected listing or upload means for the person (copy.import.saving.failure). A title clash is always
  *  'duplicate': an upload raises one only against a held PDF with the same labels. So is a PDF with many songs whose
- *  bytes are already held as one. */
+ *  bytes are already held as one, and so is any PDF whose bytes are already held. */
 export function importFailureOf(err: unknown): ImportFailure {
   if (!(err instanceof Error)) return 'other';
-  if (err.name === 'DuplicateTitleError' || err.name === 'DuplicateCollectionError') return 'duplicate';
+  if (err.name === 'DuplicateTitleError' || err.name === 'DuplicateCollectionError' || err.name === 'DuplicateBytesError') return 'duplicate';
   if (err instanceof DriveError || err.name === 'DriveError') {
     switch ((err as DriveError).kind) {
       case 'network':

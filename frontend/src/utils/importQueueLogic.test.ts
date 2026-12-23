@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import copy from '@/content/pdfDetails.json';
-import { DuplicateCollectionError, DuplicateTitleError } from '@/storage/chartStore';
+import { DuplicateBytesError, DuplicateCollectionError, DuplicateTitleError } from '@/storage/chartStore';
 import { DriveError, type StoredCollection } from '@/storage/driveTypes';
 import type { ImportItem } from './importReviewLogic';
 import {
@@ -171,5 +171,12 @@ describe('importFailureOf', () => {
     expect(importFailureOf(new DuplicateCollectionError('Standards Vol 1'))).toBe('duplicate');
     const byName = Object.assign(new Error('dup'), { name: 'DuplicateCollectionError' });
     expect(importFailureOf(byName)).toBe('duplicate');
+  });
+
+  it('the same bytes already held is duplicate, however the error reached us, and the queue says so', () => {
+    expect(importFailureOf(new DuplicateBytesError('Standards Vol 1'))).toBe('duplicate');
+    const byName = Object.assign(new Error('dup'), { name: 'DuplicateBytesError' });
+    expect(importFailureOf(byName)).toBe('duplicate');
+    expect(copy.import.saving.failure[importFailureOf(byName)]).toBe('Already in your charts.');
   });
 });

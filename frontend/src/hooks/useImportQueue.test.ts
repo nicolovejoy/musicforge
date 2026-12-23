@@ -158,6 +158,7 @@ describe('useImportQueue', () => {
     const h = harness(items, {
       listCharts: () => store.listCharts(),
       upload: (t, f, i, o) => store.uploadPdf(t, f, i, o),
+      readFacts: async (file) => ({ sha256: `${(file as File).name}-bytes`, pages: 2 }), // the same bytes twice are refused
     });
     act(() => h.hook.result.current.start(items));
     await waitFor(() => expect(h.hook.result.current.running).toBe(false));

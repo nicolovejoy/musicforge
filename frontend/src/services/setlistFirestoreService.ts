@@ -23,6 +23,7 @@ import { rowPointer } from '@/utils/chartRowPointer';
 import type { CollectionEntry } from '@/storage/driveTypes';
 import { repointWholePdfLines, rewriteLinesForMoves, type ChartIdMatch, type EntryMove } from '@/utils/contentsLineRewriteLogic';
 import { dropBookLines } from '@/utils/removeBookLogic';
+import { followBookLines } from '@/utils/bookLinesFollowLogic';
 import { applyReorder } from './setlistReorderLogic';
 import {
   buildShareKeys,
@@ -521,6 +522,28 @@ export async function removeCollectionLines(
   entries: readonly CollectionEntry[]
 ): Promise<void> {
   await mutateItems(setlistId, dropBookLines(collectionId, entries), { refuseBookBound: true });
+}
+
+/**
+ * Point the lines of one setlist that open a song of a removed PDF with many songs at the song of the same title in
+ * its newer file (the import list's "Remove the older one", then Import). `oldEntries` are the removed PDF's songs as
+ * they were before the remove; `newSha256` is the new file's hash, which a followed line takes (or drops when there
+ * is none). Same terms as `rewriteCollectionLines`: a setlist with a `sourceBook` is repointed, and the lines come
+ * from the transaction's own read.
+ */
+export async function followCollectionLines(
+  setlistId: string,
+  oldCollectionId: string,
+  oldEntries: readonly CollectionEntry[],
+  newCollectionId: string,
+  newEntries: readonly CollectionEntry[],
+  newSha256?: string | null
+): Promise<void> {
+  await mutateItems(
+    setlistId,
+    followBookLines(oldCollectionId, oldEntries, newCollectionId, newEntries, newSha256),
+    { refuseBookBound: false },
+  );
 }
 
 /** Thrown when a gig-note write is refused because the setlist follows a book. */

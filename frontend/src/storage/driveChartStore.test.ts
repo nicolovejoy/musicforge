@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createDriveChartStore } from './driveChartStore';
-import { DuplicateCollectionError, DuplicateEntryError, DuplicateTitleError, type CollectionSaveInput } from './chartStore';
+import { DuplicateBytesError, DuplicateCollectionError, DuplicateEntryError, DuplicateTitleError, type CollectionSaveInput } from './chartStore';
 import { collectionAppProperties, contentsAppProperties, contentsFileName, pdfUploadAppProperties, splitAppProperties } from './driveFileLogic';
 import { parseContents, serializeContents } from './collectionLogic';
 import { TOMBSTONE_TTL_MS } from './driveTombstoneLogic';
@@ -531,10 +531,11 @@ describe('createDriveChartStore', () => {
       const store = makeStore(client);
       const input = { composer: 'Jobim', key: 'd', writtenFor: 'C' as const, sha256: 'h1', pages: 2 };
       await store.uploadPdf('A', pdfBlob(), { ...input, publisherSlug: 'Bad Slug!' });
-      await store.uploadPdf('B', pdfBlob(), input);
+      const inputB = { ...input, sha256: 'h2' }; // other bytes: the same bytes twice are refused
+      await store.uploadPdf('B', pdfBlob(), inputB);
       const props = vi.mocked(client.createFile).mock.calls.map(([m]) => m.appProperties);
       expect(props[0]).toEqual(pdfUploadAppProperties('A', input));
-      expect(props[1]).toEqual(pdfUploadAppProperties('B', input));
+      expect(props[1]).toEqual(pdfUploadAppProperties('B', inputB));
       expect(props[0]).not.toHaveProperty('mfChartId');
       expect(props[0]).toMatchObject({ mfComposer: 'Jobim', mfDefaultKey: 'd', mfWrittenFor: 'C', mfPages: '2', mfSha256: 'h1' });
     });
@@ -803,6 +804,76 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
     vi.mocked(client.createFile).mockClear();
     await expect(store.saveCollection(twoSongs({ title: 'Again' }))).rejects.toBeInstanceOf(DuplicateCollectionError);
     expect(client.createFile).not.toHaveBeenCalled();
+  });
+
+  describe('the same bytes are refused (DuplicateBytesError)', () => {
+    const pdfFile = (id: string, title: string, sha: string) => ({
+      id, name: `${title}.pdf`, parents: ['folder-1'], modifiedTime: 't', createdTime: 't',
+      appProperties: { mfKind: 'chart', mfFormat: 'pdf-upload', mfTitle: title, mfSha256: sha },
+    });
+    const withChart = (title: string, sha: string) => {
+      client.files.push({ id: 'folder-1', name: 'MusicForge', appProperties: { mfRoot: '1' }, createdTime: 't' }, pdfFile('held', title, sha));
+    };
+
+    it('uploadPdf: the same bytes as a held chart are refused, naming it, and nothing is written', async () => {
+      withChart('Wave', 'h-same');
+      const store = makeStore(client);
+      const err = await store.uploadPdf('Solar', pdf(), { sha256: 'h-same' }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(DuplicateBytesError);
+      expect((err as DuplicateBytesError).title).toBe('Wave');
+      expect(client.createFile).not.toHaveBeenCalled();
+    });
+
+    it('uploadPdf: the same bytes as a held PDF with many songs are refused and nothing is written', async () => {
+      const store = makeStore(client);
+      await store.saveCollection(twoSongs({ sha256: 'h-same' }));
+      vi.mocked(client.createFile).mockClear();
+      const err = await store.uploadPdf('Solar', pdf(), { sha256: 'h-same' }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(DuplicateBytesError);
+      expect((err as DuplicateBytesError).title).toBe('Real Book');
+      expect(client.createFile).not.toHaveBeenCalled();
+    });
+
+    it('saveCollection: the same bytes as a held chart are refused and nothing is written', async () => {
+      withChart('Wave', 'h-same');
+      const store = makeStore(client);
+      const err = await store.saveCollection(twoSongs({ sha256: 'h-same' })).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(DuplicateBytesError);
+      expect((err as DuplicateBytesError).title).toBe('Wave');
+      expect(client.createFile).not.toHaveBeenCalled();
+    });
+
+    it('saveCollection: the same bytes as a held PDF with many songs still throw DuplicateCollectionError', async () => {
+      const store = makeStore(client);
+      await store.saveCollection(twoSongs());
+      vi.mocked(client.createFile).mockClear();
+      await expect(store.saveCollection(twoSongs({ title: 'Again' }))).rejects.toBeInstanceOf(DuplicateCollectionError);
+      expect(client.createFile).not.toHaveBeenCalled();
+    });
+
+    it('no hash never refuses, and an upload with no hash lists no collections', async () => {
+      withChart('Wave', 'h-same');
+      const store = makeStore(client);
+      const collectionLists = () => vi.mocked(client.list).mock.calls.filter(([q]) => q.includes("value='collection'")).length;
+      const before = collectionLists();
+      await expect(store.uploadPdf('Solar', pdf(), {})).resolves.toMatchObject({ title: 'Solar' });
+      expect(collectionLists()).toBe(before);
+      await expect(store.saveCollection(twoSongs({ sha256: undefined }))).resolves.toMatchObject({ title: 'Real Book' });
+    });
+
+    it('uploadPdf with `listed` checks only that list and makes no list request', async () => {
+      const store = makeStore(client);
+      await store.saveCollection(twoSongs({ sha256: 'h-same' }));
+      const lists = vi.mocked(client.list).mock.calls.length;
+      vi.mocked(client.createFile).mockClear();
+      // The held PDF with many songs is not in the queue's list: the save goes through, with no listing of its own.
+      await expect(store.uploadPdf('Solar', pdf(), { sha256: 'h-same' }, { listed: [] })).resolves.toMatchObject({ title: 'Solar' });
+      expect(vi.mocked(client.list).mock.calls.length).toBe(lists);
+      const held = [{ id: 'x', title: 'Held', format: 'pdf-upload' as const, sha256: 'h-held', createdAt: 't', updatedAt: 't' }];
+      await expect(store.uploadPdf('Other', pdf(), { sha256: 'h-held' }, { listed: held })).rejects.toMatchObject({ name: 'DuplicateBytesError', title: 'Held' });
+      expect(vi.mocked(client.list).mock.calls.length).toBe(lists);
+      expect(client.createFile).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('a contents file that cannot be saved trashes the PDF and fails the save', async () => {
