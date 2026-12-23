@@ -2069,6 +2069,8 @@ function App() {
           instrument={instrument}
           takenChartIds={shelfChartIds}
           hostedRows={hostedRows}
+          shelf={catalog}
+          heldBooks={heldBooks}
           initialFile={addChartFile ?? undefined}
           onPickedMany={(files, opts) => { closeAddChart(); setImportMarkSongs(!!opts?.markSongs); setImportFiles(files); }}
         />

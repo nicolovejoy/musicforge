@@ -5,7 +5,7 @@
 // the reason. The device's kept copy is services/removeBook.test.ts's. The viewer is mocked; everything else App leans on is mocked after App.editSongs.test.tsx.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, act, screen } from '@testing-library/react';
+import { render, act, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TERMS_VERSION } from '@/utils/consentGateLogic';
 import type { SongSummary } from '@/types/catalog';
@@ -29,6 +29,8 @@ const h = vi.hoisted(() => ({
   followCollectionLines: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   topNavProps: null as Record<string, unknown> | null,
   addChartProps: null as Record<string, unknown> | null,
+  realAddChart: false,
+  readAndGuess: vi.fn(),
   importProps: null as Record<string, unknown> | null,
 }));
 
@@ -150,9 +152,18 @@ vi.mock('./services/setlistFirestoreService', async (importOriginal) => ({
   followCollectionLines: h.followCollectionLines,
 }));
 // The import list's way in: Add a chart hands App the picked files, and the list is handed `onRemoveBook`.
-vi.mock('./components/AddChartDialog', () => ({
-  AddChartDialog: (props: Record<string, unknown>) => { h.addChartProps = props; return null; },
-}));
+// A case may switch on the real dialog (`h.realAddChart`) to run a dropped file through it.
+vi.mock('./components/AddChartDialog', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./components/AddChartDialog')>();
+  return {
+    AddChartDialog: (props: React.ComponentProps<typeof real.AddChartDialog>) => {
+      h.addChartProps = props as unknown as Record<string, unknown>;
+      return h.realAddChart ? <real.AddChartDialog {...props} /> : null;
+    },
+  };
+});
+vi.mock('./hooks/usePublisher', () => ({ usePublisher: () => ({ publisher: null, loading: false, error: null }) }));
+vi.mock('./services/importGuess', () => ({ readAndGuess: (...args: unknown[]) => h.readAndGuess(...args) }));
 vi.mock('./components/ImportPdfsDialog', () => ({
   ImportPdfsDialog: (props: Record<string, unknown>) => { h.importProps = props; return null; },
 }));
@@ -215,6 +226,8 @@ beforeEach(() => {
   h.topNavProps = null;
   h.addChartProps = null;
   h.importProps = null;
+  h.realAddChart = false;
+  h.readAndGuess.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   localStorage.clear();
 });
@@ -297,6 +310,38 @@ describe('App: Remove this PDF and its songs', () => {
     await act(async () => { await list.onRemoveBook(list.heldBooks[0]); });
     expect(h.store!.deleteCollection).toHaveBeenCalledWith('abc');
     expect(h.removeCollectionLines).not.toHaveBeenCalled();
+  });
+
+  it('hands the Upload dialog the shelf and the held PDFs, the ones the import list gets', () => {
+    h.setlists = MIXED_SETLISTS;
+    h.viewer = null;
+    render(ui());
+    act(() => { (h.topNavProps as { onUploadPdf: () => void }).onUploadPdf(); });
+    const props = h.addChartProps as { shelf: unknown; heldBooks: HeldBook[] };
+    expect(props.shelf).toBe(h.catalog);
+    expect(props.heldBooks).toEqual([{ id: 'abc', title: 'Standards Vol 1', songCount: 2, lineCount: 3, songTitleKeys: ['corcovado', 'wave'] }]);
+    act(() => { (h.addChartProps as { onPickedMany: (files: File[]) => void }).onPickedMany([new File(['%PDF'], 'x.pdf', { type: 'application/pdf' })]); });
+    expect((h.importProps as { heldBooks: HeldBook[] }).heldBooks).toEqual(props.heldBooks);
+  });
+
+  it('a file titled like a held PDF, picked in Upload, lands in the import list with the way to remove the older one', async () => {
+    h.viewer = null;
+    h.realAddChart = true;
+    h.readAndGuess.mockResolvedValue({ pages: 2, hasText: true, sha256: 'e'.repeat(64), guess: { title: { value: 'Standards Vol 1', source: 'properties' } } });
+    render(ui());
+    const dropped = new File(['%PDF'], 'Standards Vol 1 (new).pdf', { type: 'application/pdf' });
+    act(() => { (h.topNavProps as { onUploadPdf: () => void }).onUploadPdf(); });
+    // The dialog is open with no file; the person picks one (a drop is AddChartDialog.test's initialFile).
+    const input = screen.getByLabelText('PDF file');
+    Object.defineProperty(input, 'files', { value: [dropped], configurable: true });
+    await act(async () => { fireEvent.change(input); });
+    await waitFor(() => expect(h.importProps).not.toBeNull());
+    const list = h.importProps as { files: File[]; heldBooks: HeldBook[]; onRemoveBook: (book: HeldBook) => Promise<void> };
+    expect(list.files).toEqual([dropped]);
+    expect(screen.queryByLabelText('PDF file')).toBeNull();
+    expect(list.heldBooks.map((b) => b.title)).toEqual(['Standards Vol 1']);
+    expect(list.onRemoveBook).toBeTypeOf('function');
+    expect(h.store!.deleteCollection).not.toHaveBeenCalled();
   });
 
   it('a failed remove leaves the viewer open and says why', async () => {

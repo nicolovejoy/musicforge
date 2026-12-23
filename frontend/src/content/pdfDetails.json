@@ -88,6 +88,7 @@
       "stopping": "Stopping after this file…",
       "done": "Done"
     },
+    "uploadFailed": "Upload failed. Check your connection and try again.",
     "duplicateSameLabels": "You already have {title} with this key and written for. Change one of them.",
     "dropNeedsDrive": "Connect Google Drive first: tap Import in the menu bar."
   }

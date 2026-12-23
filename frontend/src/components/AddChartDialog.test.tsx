@@ -22,8 +22,10 @@ const reading = vi.hoisted(() => ({ readAndGuess: vi.fn() }));
 vi.mock('@/services/importGuess', () => reading);
 
 import { AddChartDialog } from './AddChartDialog';
-import { DuplicateTitleError } from '@/storage/chartStore';
+import { DuplicateBytesError, DuplicateTitleError } from '@/storage/chartStore';
 import type { ReadResult } from '@/services/importGuess';
+import type { SongSummary } from '@/types/catalog';
+import type { HeldBook } from '@/utils/removeBookLogic';
 
 const TRUMPET = getInstrumentById('trumpet') ?? null;
 const T: ReadonlySet<string> = new Set(['nico/other-song']);
@@ -597,6 +599,194 @@ describe('AddChartDialog', () => {
       expect(markButton()).toBeNull();
       await act(async () => { land(NO_OUTLINE); });
       expect(markButton()).not.toBeNull();
+    });
+  });
+
+  describe('a file that is already held, or looks like a PDF with many songs that is (one copy of a PDF)', () => {
+    const SHA_BOOK = 'b'.repeat(64);
+    const SHA_SOLO = 'c'.repeat(64);
+    const SHA_NEW = 'd'.repeat(64);
+    const BOOK: HeldBook = {
+      id: 'abc', title: 'Country Book', sha256: SHA_BOOK, songCount: 246, lineCount: 0,
+      songTitleKeys: ['song 1', 'song 2', 'song 3', 'song 4', 'song 5', 'song 6'],
+    };
+    const SHELF = [{
+      title: 'Solo', default_key: 'f', format: 'pdf-upload', song_id: 'drv:solo', pdf_file_id: 'solo', chart_sha256: SHA_SOLO,
+    } as SongSummary];
+    const readOf = (title: string | undefined, sha256: string | null): ReadResult => ({
+      pages: 2, hasText: true, sha256, guess: title ? { title: { value: title, source: 'pageTop' } } : {},
+    });
+    const file = (name = 'Some File.pdf') => new File(['%PDF'], name, { type: 'application/pdf' });
+    const withHeld = (extra: Partial<React.ComponentProps<typeof AddChartDialog>> = {}) =>
+      renderDialog({ shelf: SHELF, heldBooks: [BOOK], ...extra });
+    const alertText = () => screen.getByRole('alert').textContent;
+    const BYTES_BOOK = 'You already have this exact file, as Country Book.';
+
+    it('refuses the same bytes as a held PDF with many songs: the sentence in the alert line, Add off, nothing handed over', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Other Title', SHA_BOOK));
+      const onPickedMany = vi.fn();
+      withHeld({ onPickedMany });
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await waitFor(() => expect(alertText()).toBe(BYTES_BOOK));
+      expect(addButton().disabled).toBe(true);
+      expect(onPickedMany).not.toHaveBeenCalled();
+      expect(storage.store.uploadPdf).not.toHaveBeenCalled();
+    });
+
+    it('refuses the same bytes as a held one-chart PDF, named by its title', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Other Title', SHA_SOLO));
+      withHeld();
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await waitFor(() => expect(alertText()).toBe('You already have this exact file, as Solo.'));
+      expect(addButton().disabled).toBe(true);
+    });
+
+    it('refuses the same bytes even when the file itself holds many songs, by its own sentence', async () => {
+      reading.readAndGuess.mockResolvedValue({
+        ...readOf('Other Title', SHA_BOOK), pages: 12,
+        outline: [{ title: 'A', page: 1, children: [] }, { title: 'B', page: 4, children: [] }],
+      });
+      const onPickedMany = vi.fn();
+      withHeld({ onPickedMany });
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await waitFor(() => expect(alertText()).toBe(BYTES_BOOK));
+      expect(onPickedMany).not.toHaveBeenCalled();
+    });
+
+    it('hands a file titled like a held PDF to the import list, where Remove the older one lives', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf(' country book ', SHA_NEW));
+      const onPickedMany = vi.fn();
+      withHeld({ onPickedMany });
+      const f = file();
+      pickFile(screen.getByLabelText('PDF file'), f);
+      await waitFor(() => expect(onPickedMany).toHaveBeenCalledWith([f]));
+      expect(onPickedMany).toHaveBeenCalledTimes(1);
+      expect(storage.store.uploadPdf).not.toHaveBeenCalled();
+    });
+
+    it('hands a near match over too: a copy mark on the title', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Country Book (1)', SHA_NEW));
+      const onPickedMany = vi.fn();
+      withHeld({ onPickedMany });
+      const f = file();
+      pickFile(screen.getByLabelText('PDF file'), f);
+      await waitFor(() => expect(onPickedMany).toHaveBeenCalledWith([f]));
+    });
+
+    it('a file with no hash is still held by its title, and uploads when nothing matches', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Country Book', null));
+      const onPickedMany = vi.fn();
+      withHeld({ onPickedMany });
+      const f = file();
+      pickFile(screen.getByLabelText('PDF file'), f);
+      await waitFor(() => expect(onPickedMany).toHaveBeenCalledWith([f]));
+      cleanup();
+
+      reading.readAndGuess.mockResolvedValue(readOf('Blue Bossa', null));
+      facts.readPdfFacts.mockResolvedValue({ sha256: null, pages: null });
+      const onPickedOther = vi.fn();
+      withHeld({ onPickedMany: onPickedOther });
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await clickAdd();
+      await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
+      expect(storage.store.uploadPdf.mock.calls[0][2]).not.toHaveProperty('sha256');
+      expect(onPickedOther).not.toHaveBeenCalled();
+    });
+
+    it('a different PDF that holds none of it uploads as before', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Blue Bossa', SHA_NEW));
+      const onPickedMany = vi.fn();
+      withHeld({ onPickedMany });
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await clickAdd();
+      await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
+      expect(onPickedMany).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('uses the file name\'s title when the read gives none', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf(undefined, SHA_NEW));
+      const onPickedMany = vi.fn();
+      withHeld({ onPickedMany });
+      const f = file('Country Book.pdf');
+      pickFile(screen.getByLabelText('PDF file'), f);
+      await waitFor(() => expect(onPickedMany).toHaveBeenCalledWith([f]));
+    });
+
+    it('a dropped file is held the same way: same bytes refused, same title handed over', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Other Title', SHA_BOOK));
+      const onPickedMany = vi.fn();
+      withHeld({ onPickedMany, initialFile: file() });
+      await waitFor(() => expect(alertText()).toBe(BYTES_BOOK));
+      expect(addButton().disabled).toBe(true);
+      expect(onPickedMany).not.toHaveBeenCalled();
+      cleanup();
+
+      reading.readAndGuess.mockResolvedValue(readOf('Country Book', SHA_NEW));
+      const dropped = file();
+      const onPickedDrop = vi.fn();
+      withHeld({ onPickedMany: onPickedDrop, initialFile: dropped });
+      await waitFor(() => expect(onPickedDrop).toHaveBeenCalledWith([dropped]));
+    });
+
+    it('a refusal goes away when another file is picked', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Other Title', SHA_BOOK));
+      withHeld();
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await waitFor(() => expect(alertText()).toBe(BYTES_BOOK));
+      reading.readAndGuess.mockResolvedValue(readOf('Blue Bossa', SHA_NEW));
+      pickFile(screen.getByLabelText('PDF file'), file('Blue Bossa.pdf'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      await waitFor(() => expect(addButton().disabled).toBe(false));
+    });
+
+    it('Add rechecks a title typed to a held one: the held-title sentence, no upload', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Blue Bossa', SHA_NEW));
+      withHeld();
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await waitFor(() => expect(addButton().disabled).toBe(false));
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'COUNTRY BOOK' } });
+      fireEvent.click(addButton());
+      await waitFor(() => expect(alertText()).toBe(
+        'You have a PDF called Country Book with 246 songs. Give this one another title, or remove that PDF first.',
+      ));
+      expect(storage.store.uploadPdf).not.toHaveBeenCalled();
+      expect(addButton().disabled).toBe(false);
+    });
+
+    it('Add does not check a typed near match', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Blue Bossa', SHA_NEW));
+      withHeld();
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await waitFor(() => expect(addButton().disabled).toBe(false));
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Country Book (2)' } });
+      fireEvent.click(addButton());
+      await waitFor(() => expect(storage.store.uploadPdf).toHaveBeenCalled());
+    });
+
+    it('Add rechecks the bytes it reads itself, when the first read gave no hash', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Blue Bossa', null));
+      facts.readPdfFacts.mockResolvedValue({ sha256: SHA_BOOK, pages: 2 });
+      withHeld();
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await clickAdd();
+      await waitFor(() => expect(alertText()).toBe(BYTES_BOOK));
+      expect(storage.store.uploadPdf).not.toHaveBeenCalled();
+    });
+
+    it('a DuplicateBytesError from the store shows the same-bytes sentence, as it came or after crossing mutate', async () => {
+      storage.store.uploadPdf.mockRejectedValueOnce(new DuplicateBytesError('Solo'));
+      renderDialog();
+      pickBlueBossa();
+      await clickAdd();
+      await waitFor(() => expect(alertText()).toBe('You already have this exact file, as Solo.'));
+      cleanup();
+
+      storage.store.uploadPdf.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'DuplicateBytesError', title: 'Country Book' }));
+      renderDialog();
+      pickBlueBossa();
+      await clickAdd();
+      await waitFor(() => expect(alertText()).toBe(BYTES_BOOK));
     });
   });
 });
