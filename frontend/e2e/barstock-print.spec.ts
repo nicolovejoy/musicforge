@@ -7,6 +7,7 @@ import { printedSheets } from './printSheets';
 import { MIN_INK_SHARE, pngInkShares } from './pngInk';
 import { printSheetImageSize } from '../src/components/print/barstockPrintLogic';
 import { SONGBOOK_SECTION_BREAK_TOLERANCE } from '../src/lib/songbookFit';
+import { showViewerToolbar } from './viewerChrome.js';
 
 /**
  * BarStock Print (#258 sheet, #753 one tap, #786 the sheet you read, #856
@@ -628,5 +629,27 @@ test.describe('Browser-started print (Cmd+P, the browser menu)', () => {
     await expect(page.locator('iframe.print-frame')).toHaveCount(1);
     await page.emulateMedia({ media: 'screen' });
     await expect(page.getByTestId('barstock-toolbar')).toBeAttached();
+  });
+});
+
+test.describe('Print from fullscreen (BarStock Fullscreen)', () => {
+  test('Print in fullscreen prints the page images and no toolbar, and the viewer stays fullscreen', async ({ page }) => {
+    await openSong(page, PRINT_SONG, { size: LANDSCAPE });
+    await showViewerToolbar(page);
+    await page.getByRole('button', { name: 'More options', exact: true }).click();
+    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+    const fullscreenId = () => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid') ?? null);
+    await expect.poll(fullscreenId).toBe('barstock-viewer-root');
+
+    await page.getByLabel('Print', { exact: true }).dispatchEvent('click');
+    await expect.poll(() => printCalls(page), { timeout: 20_000 }).toBe(1);
+    await expect(printDoc(page).locator(`${SURFACE} .print-surface-page img`).first()).toBeAttached();
+    const { inkShare } = pngInkShares(Buffer.from(await firstImagePng(page), 'base64'));
+    expect(inkShare, 'the first printed image has ink on it').toBeGreaterThan(MIN_INK_SHARE);
+    // The printed document is the frame's: no app, no toolbar.
+    await expect(printDoc(page).locator('#root')).toHaveCount(0);
+    await expect(printDoc(page).locator('[data-viewer-toolbar]')).toHaveCount(0);
+    await expect(printDoc(page).getByTestId('barstock-toolbar')).toHaveCount(0);
+    expect(await fullscreenId()).toBe('barstock-viewer-root');
   });
 });

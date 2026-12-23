@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { showViewerToolbar } from './viewerChrome.js';
 
 /**
  * #660 — landscape split view, both viewers. In landscape on a viewport at
@@ -218,6 +219,50 @@ test.describe('BarStock paged viewer, iPad landscape (1180×820): panels dock be
     await expect(toolbar).toHaveClass(/opacity-100/);
     await page.mouse.click(200, IPAD_LANDSCAPE.height / 2);
     await expect(toolbar).toHaveClass(/opacity-0/);
+  });
+
+  test('Fullscreen from ⋯: Chart Options still docks on the right, Escape leaves fullscreen, a second Escape closes the chart', async ({ page }) => {
+    await openBarstock(page, IPAD_LANDSCAPE);
+    const fullscreenId = () => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid') ?? null);
+    // A real click: requestFullscreen needs the user's gesture.
+    await showViewerToolbar(page);
+    await page.getByRole('button', { name: 'More options', exact: true }).click();
+    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+    await expect.poll(fullscreenId).toBe('barstock-viewer-root');
+    // Measured in fullscreen, in case the window took the screen's size.
+    const size = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+
+    await tapToolbar(page, 'Chart Options');
+    const frame = chartOptionsFrame(page);
+    await expect(frame).toHaveAttribute('data-docked', 'true');
+    await expectDockedColumn(page, frame.locator(':scope > div'), size);
+    // The chart region gives up the panel's width; the pill's Close is left of the panel.
+    const chartRegion = (await page.getByTestId('barstock-chart-region').boundingBox())!;
+    expect(Math.round(chartRegion.width)).toBe(size.width - PANEL_WIDTH);
+    const close = (await page.locator('[data-viewer-close]').boundingBox())!;
+    expect(Math.round(close.x + close.width)).toBeLessThanOrEqual(size.width - PANEL_WIDTH);
+    await expect.poll(async () => {
+      const sheet = (await page.locator('.sbv-page-wrap').boundingBox())!;
+      return Math.round(sheet.x + sheet.width) <= size.width - PANEL_WIDTH;
+    }).toBe(true);
+
+    // Chart Options' own X closes it; the viewer stays fullscreen.
+    await frame.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(frame).toHaveCount(0);
+    expect(await fullscreenId()).toBe('barstock-viewer-root');
+    // ⋯ now reads Exit Fullscreen.
+    const more = page.getByRole('button', { name: 'More options', exact: true });
+    await tapToolbar(page, 'More options');
+    await expect(page.getByRole('button', { name: 'Exit Fullscreen', exact: true })).toBeVisible();
+    await tapToolbar(page, 'More options');
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+
+    // Escape leaves fullscreen and leaves the chart open; the next one closes it.
+    await page.keyboard.press('Escape');
+    await expect.poll(fullscreenId).toBeNull();
+    await expect(page.getByTestId('barstock-viewer-root')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('barstock-viewer-root')).toHaveCount(0);
   });
 });
 

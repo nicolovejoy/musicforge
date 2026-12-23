@@ -359,7 +359,16 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
       ]);
     });
 
-    it('BarStock\'s shape: no fullscreen, download, edit details or edit songs', () => {
+    it('BarStock\'s shape: Fullscreen, no download, edit details or edit songs', () => {
+      expect(menuRows({ ...everything, download: false, editDetails: false, editSongs: false })).toEqual([
+        'prevSong', 'nextSong', 'divider',
+        'listen', 'versions', 'divider',
+        'fullscreen', 'feedback', 'divider',
+        'delete',
+      ]);
+    });
+
+    it('a browser with no element fullscreen: no Fullscreen row', () => {
       expect(menuRows({ ...everything, fullscreen: false, download: false, editDetails: false, editSongs: false })).toEqual([
         'prevSong', 'nextSong', 'divider',
         'listen', 'versions', 'divider',

@@ -69,6 +69,7 @@ import { useGigNote } from '@/hooks/useGigNote';
 import { useSetlistNotePanel } from '@/hooks/useSetlistNotePanel';
 import { gigNoteTargetKey } from '@/services/gigNotesLogic';
 import { useWakeLock } from '@/hooks/useWakeLock';
+import { useViewerFullscreen } from '@/hooks/useViewerFullscreen';
 import { Toast } from './ui/Toast';
 import { ShareLinkStatusDock } from './ShareLinkStatusDock';
 import { useShareSongLink } from '@/hooks/useShareSongLink';
@@ -409,7 +410,6 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   splitRef.current = { split, chartWidth };
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
   // The slide class lasts 200 ms. One pending timer at a time, cleared on
   // unmount so it cannot set state after the viewer is gone.
@@ -426,6 +426,9 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const [lastPinchDistance, setLastPinchDistance] = useState<number | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  // Element fullscreen, shared with BarstockViewer: this root goes fullscreen;
+  // the docked inset lives on the inner chart region (pdf-chart-region) below.
+  const { isFullscreen, toggle: toggleFullscreen, exit: exitFullscreen } = useViewerFullscreen(containerRef);
   // #760: the ⋯ menu from the keyboard — arrows and Tab move through it, and
   // focus returns to ⋯ when it closes from inside (Escape stays with the router).
   const overflowTriggerRef = useRef<HTMLButtonElement>(null);
@@ -583,18 +586,6 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (numPages > 0) setScale(calculateOptimalScale());
   }, [split]); // eslint-disable-line react-hooks/exhaustive-deps -- numPages and the scale helper are read at the moment the split changes
 
-  // Fullscreen change listener
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-    };
-  }, []);
-
   // Keep the screen awake while a chart is up (shared with the barstock
   // viewer and the Groove Sync follower — see useWakeLock).
   useWakeLock();
@@ -656,33 +647,6 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     prevPanelOpenRef.current = panelOpen;
     if (opened) restartInactivityTimer();
   }, [panelOpen, restartInactivityTimer]);
-
-  const toggleFullscreen = useCallback(async () => {
-    try {
-      if (!isFullscreen) {
-        await containerRef.current?.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch (err) {
-      console.error('Fullscreen error:', err);
-    }
-  }, [isFullscreen]);
-
-  // Hoisted above the keyboard-shortcuts effect below, which references it —
-  // declaring it after that effect is technically safe (the effect only runs
-  // post-mount, by which time this closure is assigned) but eslint's
-  // react-hooks/immutability rule flags the temporal-dead-zone-shaped access
-  // regardless, so it's ordered here to read cleanly too.
-  const exitFullscreen = async () => {
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      }
-    } catch (err) {
-      console.error('Exit fullscreen error:', err);
-    }
-  };
 
   // #309 C1: how focus reached the active element (Space ownership).
   const focusArrivedBy = useFocusModality();
@@ -778,7 +742,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     return () => {
       window.removeEventListener('keydown', handleKeyPress);
     };
-  }, [focusArrivedBy, currentPage, numPages, isLandscape, pagesPerView, isFullscreen, onClose, setlistNav, toggleFullscreen, metronome, showMetronomeOverlay,
+  }, [focusArrivedBy, currentPage, numPages, isLandscape, pagesPerView, isFullscreen, onClose, setlistNav, toggleFullscreen, exitFullscreen, metronome, showMetronomeOverlay,
       showChartOptionsModal, showOverflowMenu, showAddToSetlistModal, showShareMenu, showNotePanel, setShowNotePanel, showFeedbackModal, resetInactivityTimer, isFollowing, covered, flashSwipe]);
 
   function onDocumentLoadSuccess(doc: PDFDocumentProxy) {
@@ -1211,6 +1175,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     const active = document.activeElement;
     if (active instanceof HTMLElement && containerRef.current?.contains(active)) active.blur();
   }, [covered]);
+
+  // A surface that covers the viewer (the versions chooser, the Groove Sync
+  // follower view) renders outside this root, so it would sit behind a
+  // fullscreen viewer: leave fullscreen so it can be seen.
+  useEffect(() => {
+    if (covered) void exitFullscreen();
+  }, [covered, exitFullscreen]);
 
   return (
     <div ref={containerRef} inert={covered || undefined} data-ground="studio" className="fixed inset-0 bg-white z-50">

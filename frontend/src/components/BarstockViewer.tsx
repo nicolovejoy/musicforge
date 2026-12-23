@@ -62,6 +62,7 @@ import { chartTapAction, splitLayout } from './viewerSplitLogic';
 import type { SetlistNavigation } from '@/types/app';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useViewerChrome } from '@/hooks/useViewerChrome';
+import { useViewerFullscreen } from '@/hooks/useViewerFullscreen';
 import { usePageCountToast } from '@/hooks/usePageCountToast';
 import { PageCountToast } from './PageCountToast';
 import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useViewportWidth';
@@ -211,6 +212,12 @@ export function BarstockViewer({
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showChartOptionsModal, setShowChartOptionsModal] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Element fullscreen, shared with the PDF viewer: the root goes fullscreen,
+  // and the docked inset lives on the inner chart region (barstock-chart-region),
+  // since the browser pins a fullscreen element to the screen edges. The state
+  // re-renders the viewer on fullscreenchange, so the portaled surfaces
+  // (floatingSurfaceHost) follow it into and out of fullscreen.
+  const { isFullscreen, toggle: toggleFullscreen, exit: exitFullscreen } = useViewerFullscreen(containerRef);
   // #718: whether this chart may be deleted is App's call (viewerDeletePlan): it
   // hands `onDelete` only when the plan is non-null. A Drive chart has no
   // ownership check (the file is the holder's own), so ownerId gates nothing
@@ -449,7 +456,8 @@ export function BarstockViewer({
   };
   const chartOptionsOpen = showChartOptionsModal;
   // #660: in landscape at ≥1000px an open metronome or Chart Options docks on
-  // the right and the root takes a right inset of the panel's width; the
+  // the right and the chart region (not the root, which is the fullscreen
+  // element) takes a right inset of the panel's width; the
   // paged body re-lays into the narrower box through its ResizeObserver and
   // stays on the same measure (pageForMeasure).
   const { split, panelWidth } = splitLayout(
@@ -845,7 +853,8 @@ export function BarstockViewer({
   // Keyboard shortcuts. Decisions live in pdfViewerLogic.keyboardAction (the
   // same ladder the PDF viewer uses); this shell only executes them.
   // Left/Right turn pages and fall through to the neighbouring setlist song
-  // at the edges.
+  // at the edges. `f` toggles fullscreen, and Escape leaves fullscreen before
+  // it closes the chart.
   //
   // #739: the listener is registered once and calls the latest handler through
   // a ref. The auto-hide effect used to listen for keydown too (gone since
@@ -873,7 +882,7 @@ export function BarstockViewer({
       currentPage: page + 1,
       numPages,
       isLandscape: false, // one page per view in both orientations
-      isFullscreen: false,
+      isFullscreen,
       showMetronomeOverlay,
       metronomeSessionActive: metronome.sessionActive,
       // A following user's viewer can sit under the follower view and still
@@ -891,8 +900,7 @@ export function BarstockViewer({
       spaceClosesSurface: showOverflowMenu || chartOptionsOpen,
       commandModifier: hasCommandModifier(e),
     });
-    // Fullscreen is not offered here; leave `f` to the browser.
-    if (result.action === 'none' || result.action === 'toggle-fullscreen' || result.action === 'exit-fullscreen') return;
+    if (result.action === 'none') return;
     e.preventDefault();
     switch (result.action) {
       case 'prev-page':
@@ -912,6 +920,12 @@ export function BarstockViewer({
         break;
       case 'close-overlay':
         setShowMetronomeOverlay(false);
+        break;
+      case 'exit-fullscreen':
+        void exitFullscreen();
+        break;
+      case 'toggle-fullscreen':
+        void toggleFullscreen();
         break;
       case 'close-modal':
         closeModals();
@@ -982,8 +996,7 @@ export function BarstockViewer({
   // its keys and swipes and shows neither.
   const songPositionNav = setlistNav && showsSongPosition(setlistNav) ? setlistNav : null;
   const layout = viewerChromeLayout({
-    // #660: the pill's budget is the chart region (the root's inset width), not
-    // the window; panelWidth is 0 when not split.
+    // #660: the pill's budget is the chart region (its right inset is the docked panel), not the window; panelWidth is 0 when not split.
     chartWidth: viewportWidth - panelWidth,
     remPx: rootFontPx,
     keyChip: true,
@@ -1054,32 +1067,48 @@ export function BarstockViewer({
     if (active instanceof HTMLElement && containerRef.current?.contains(active)) active.blur();
   }, [covered]);
 
+  // A surface that covers the viewer (the versions chooser, the Groove Sync
+  // follower view) renders outside this root, so it would sit behind a
+  // fullscreen viewer: leave fullscreen so it can be seen.
+  useEffect(() => {
+    if (covered) void exitFullscreen();
+  }, [covered, exitFullscreen]);
+
   return (
     <div
       ref={containerRef}
       inert={covered || undefined}
       data-ground="studio"
-      // #728: on a phone the in-flow children (the page body, the dock) stay
-      // inside the safe area, so a notch or the status bar never covers a
-      // column once the toolbar has faded (`index.html` sets
-      // viewport-fit=cover). The body measures its own box, so the inset
-      // must sit on this root, outside it. The toolbar and the song note
-      // badge are absolute and set their own place below the safe area.
       data-testid="barstock-viewer-root"
-      // #1142: the top inset is on every layout, not the phone's alone. In
-      // the installed app the page runs under the status bar, and iPadOS 26
-      // blurs the top of the web view unless the strip under the status bar
-      // is this root's own opaque ground: no page, and nothing with a
-      // backdrop-filter, may sit in it. The toolbar pill sits below the strip
+      // The root is the element that goes fullscreen. The browser pins a
+      // fullscreen element to the screen edges, so the docked inset (#660)
+      // and the safe-area padding live on the chart region inside it. #1142:
+      // the strip under the status bar is this root's own opaque ground
+      // (bg-deep): the region pads it and paints nothing, and nothing with a
+      // backdrop-filter may sit in it. The toolbar pill sits below the strip
       // and carries no blur. The PDF viewer keeps the same strip.
-      className={`fixed inset-0 z-40 bg-deep flex flex-col pt-[env(safe-area-inset-top)] print:static print:block print:bg-white print:pt-0${
-        phoneLayout ? ' pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]' : ''
-      }`}
-      // #660: a docked panel sits in the strip this inset frees on the right.
-      // No fullscreen here, so the inset can live on the root itself (the PDF
-      // viewer needs an inner region for that reason).
-      style={split ? { right: panelWidth } : undefined}
+      className="fixed inset-0 z-40 bg-deep print:static print:block print:bg-white"
     >
+      {/* #660: the chart region, as the PDF viewer's pdf-chart-region.
+          Everything that belongs to the chart (the toolbar, the badge, the
+          page, the dock, the beat visuals, the floating control) lives inside
+          it, so a docked panel on the right pushes all of it left by the
+          region's right inset. #728: on a phone the in-flow children (the page
+          body, the dock) stay inside the safe area, so a notch or the status
+          bar never covers a column once the toolbar has faded (`index.html`
+          sets viewport-fit=cover); the body measures its own box, so the inset
+          sits here, outside it. The toolbar and the badge are absolute and set
+          their own place below the safe area. No layer and no background: the
+          region makes no stacking context (the toolbar's z-30 and Chart
+          Options' z-50 still meet in the root's), and the root's ground shows
+          through it. */}
+      <div
+        data-testid="barstock-chart-region"
+        className={`absolute inset-0 flex flex-col pt-[env(safe-area-inset-top)] print:static print:block print:pt-0${
+          phoneLayout ? ' pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]' : ''
+        }`}
+        style={split ? { right: panelWidth } : undefined}
+      >
       {/* No title in the chrome (the shared pill has no top-left cluster,
           ruled 2026-12-08 round 2): the page's own header (songbookLayout's
           SongbookHeader) is the one h1, in the paged view and the chords view. */}
@@ -1162,7 +1191,9 @@ export function BarstockViewer({
           versions: onShowVersions ? { label: versionsCopy.menuRow, icon: PiStackBold, onPress: onShowVersions } : undefined,
         }}
         tail={{
-          fullscreen: null,
+          // Shown only where the browser offers element fullscreen
+          // (ViewerToolbar reads document.fullscreenEnabled; an iPhone has none).
+          fullscreen: { active: isFullscreen, onToggle: toggleFullscreen },
           download: null,
           editDetails: null,
           editSongs: null,
@@ -1325,6 +1356,24 @@ export function BarstockViewer({
         </div>
       )}
 
+      {/* Another chart loading in place of this one (a version swap), as the PDF viewer's transition. Under the
+          toolbar (z-30), so Close stays in reach; the live region below says it to a screen reader. No backdrop-blur:
+          iPadOS 26 blurs the strip under the status bar in the installed app wherever one sits (#1142, #1143). */}
+      {isTransitioning && (
+        <div aria-hidden="true" data-testid="barstock-transition" className="absolute inset-0 bg-black/80 z-20 flex items-center justify-center print:hidden">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent mx-auto mb-4"></div>
+            {transitionLabel && <p className="text-ink-muted">{transitionLabel}</p>}
+          </div>
+        </div>
+      )}
+      {/* Always mounted, so the words are announced when they arrive. */}
+      <p role="status" data-testid="viewer-transition-status" className="sr-only">{isTransitioning ? (transitionLabel ?? '') : ''}</p>
+      </div>
+      {/* End of the chart region. The panels below float over it, or dock
+          beside it (#660, `docked`); they are fixed, so the region's inset
+          does not move them. */}
+
       {showMetronomeOverlay && (
         <MetronomeOverlay
           state={metronome}
@@ -1375,20 +1424,6 @@ export function BarstockViewer({
       {printSurface}
 
       {showFeedbackModal && <FeedbackModal onClose={() => setShowFeedbackModal(false)} />}
-
-      {/* Another chart loading in place of this one (a version swap), as the PDF viewer's transition. Under the
-          toolbar (z-30), so Close stays in reach; the live region below says it to a screen reader. No backdrop-blur:
-          iPadOS 26 blurs the strip under the status bar in the installed app wherever one sits (#1142, #1143). */}
-      {isTransitioning && (
-        <div aria-hidden="true" data-testid="barstock-transition" className="absolute inset-0 bg-black/80 z-20 flex items-center justify-center print:hidden">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent mx-auto mb-4"></div>
-            {transitionLabel && <p className="text-ink-muted">{transitionLabel}</p>}
-          </div>
-        </div>
-      )}
-      {/* Always mounted, so the words are announced when they arrive. */}
-      <p role="status" data-testid="viewer-transition-status" className="sr-only">{isTransitioning ? (transitionLabel ?? '') : ''}</p>
     </div>
   );
 }

@@ -8,8 +8,9 @@
 // focusable, over it after the auto-return. The set that closes is pinned in
 // metronomeDismissLogic.test.ts; this pins the wiring. Mock scaffold follows
 // PDFViewer.addToSetlist.test.tsx, the setlist seam PDFViewer.download.test.tsx.
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { withFullscreenEnabled } from '@/test/fullscreenEnabled';
 import { PDFViewer } from './PDFViewer';
 import type { PdfMetadata } from '@/types/app';
 import type { MetronomeState } from './Metronome';
@@ -228,6 +229,62 @@ describe('PDFViewer closes its surfaces when the follower view covers it (#841)'
     openAddToSetlist();
     rerender(viewer({ covered: false }));
     expect(addToSetlistDialog()).not.toBeNull();
+  });
+});
+
+// A surface that covers the viewer renders outside its root, so in fullscreen
+// (the browser's top layer) it would paint behind it: covering leaves fullscreen.
+describe('PDFViewer leaves fullscreen when a surface covers it', () => {
+  withFullscreenEnabled();
+  let element: Element | null = null;
+  let exitFullscreen = vi.fn(async () => {});
+  let own: { element?: PropertyDescriptor; exit?: PropertyDescriptor } = {};
+  const restoreOwn = (key: 'fullscreenElement' | 'exitFullscreen', desc: PropertyDescriptor | undefined) => {
+    if (desc) Object.defineProperty(document, key, desc);
+    else Reflect.deleteProperty(document, key);
+  };
+
+  beforeEach(() => {
+    element = null;
+    own = {
+      element: Object.getOwnPropertyDescriptor(document, 'fullscreenElement'),
+      exit: Object.getOwnPropertyDescriptor(document, 'exitFullscreen'),
+    };
+    exitFullscreen = vi.fn(async () => {
+      element = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => element });
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreen });
+  });
+
+  afterEach(() => {
+    restoreOwn('fullscreenElement', own.element);
+    restoreOwn('exitFullscreen', own.exit);
+  });
+
+  it('covered while fullscreen: exits fullscreen once', async () => {
+    const { container, rerender } = render(viewer({ covered: false }));
+    const el = root(container);
+    Object.defineProperty(el, 'requestFullscreen', {
+      configurable: true,
+      value: vi.fn(async () => {
+        element = el;
+        document.dispatchEvent(new Event('fullscreenchange'));
+      }),
+    });
+    await act(async () => { fireEvent.keyDown(window, { key: 'f' }); });
+    expect(document.fullscreenElement).toBe(el);
+    expect(exitFullscreen).not.toHaveBeenCalled();
+    await act(async () => { rerender(viewer({ covered: true })); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('covered while not fullscreen: nothing to exit', async () => {
+    const { rerender } = render(viewer({ covered: false }));
+    await act(async () => { rerender(viewer({ covered: true })); });
+    expect(exitFullscreen).not.toHaveBeenCalled();
   });
 });
 

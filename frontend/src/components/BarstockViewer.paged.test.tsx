@@ -13,6 +13,7 @@ import { NAV_HIDE_MS } from './pdfViewerLogic';
 import { markChartRendered, markChartClosed } from '@/services/chartOpenWatch';
 import { reportHandledError } from '@/services/errorCapture';
 import { styleProp } from '@/test/styleProp';
+import { setFullscreenEnabled, withFullscreenEnabled } from '@/test/fullscreenEnabled';
 import type { Setlist } from '@/types/setlist';
 import type { SetlistNavigation } from '@/types/app';
 
@@ -176,10 +177,11 @@ function fireResize() {
   act(() => { observers.forEach(cb => cb()); });
 }
 
-function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>> = {}) {
-  const queryClient = new QueryClient();
-  const result = render(
-    <QueryClientProvider client={queryClient}>
+// The client renderChart made last, so a rerender keeps the same one.
+let lastQueryClient = new QueryClient();
+function chartElement(props: Partial<React.ComponentProps<typeof BarstockViewer>> = {}) {
+  return (
+    <QueryClientProvider client={lastQueryClient}>
       <BarstockViewer
         chartContent={SHORT_CHART}
         songTitle="All of Me"
@@ -191,8 +193,13 @@ function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>>
         onClose={vi.fn()}
         {...props}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+
+function renderChart(props: Partial<React.ComponentProps<typeof BarstockViewer>> = {}) {
+  lastQueryClient = new QueryClient();
+  const result = render(chartElement(props));
   fireResize();
   return result;
 }
@@ -261,21 +268,33 @@ describe('BarstockViewer paged mode: which viewer renders', () => {
     expect(within(body).queryByTestId('barstock-page-indicator')).toBeNull();
     // The toolbar floats over the page top, as on iPad, at the shared place.
     expectToolbarPlace();
-    // The root keeps the body and the dock inside the safe area (notch,
-    // status bar), and the floating toolbar keeps its controls clear of a
-    // notch on its own; the DOM cannot evaluate env(), so this pins the values.
-    const root = body.closest('[data-testid="barstock-viewer-root"]') as HTMLElement;
-    expect(root.className).toContain('pt-[env(safe-area-inset-top)]');
-    expect(root.className).toContain('pl-[env(safe-area-inset-left)]');
-    expect(root.className).toContain('pr-[env(safe-area-inset-right)]');
+    // The chart region keeps the body and the dock inside the safe area
+    // (notch, status bar); the root, the element that goes fullscreen, carries
+    // no inset. The floating toolbar keeps its controls clear of a notch on its
+    // own; the DOM cannot evaluate env(), so this pins the values.
+    const region = body.closest('[data-testid="barstock-chart-region"]') as HTMLElement;
+    expect(region.className).toContain('pt-[env(safe-area-inset-top)]');
+    expect(region.className).toContain('pl-[env(safe-area-inset-left)]');
+    expect(region.className).toContain('pr-[env(safe-area-inset-right)]');
+    const root = region.closest('[data-testid="barstock-viewer-root"]') as HTMLElement;
+    expect(root.className).not.toContain('safe-area-inset');
+    expect(within(region).getByTestId('barstock-phone-dock')).toBeTruthy();
   });
 
-  it('at 1024 by 768 (iPad): the root keeps the strip under the status bar clear, and the toolbar starts below it (#1142)', () => {
+  it('at 1024 by 768 (iPad): the strip under the status bar is the root\'s own opaque ground, and the toolbar starts below it (#1142)', () => {
     setViewport(1024, 768);
-    const { container } = renderChart();
-    const root = container.querySelector('[data-testid="barstock-viewer-root"]') as HTMLElement;
-    expect(root.className).toContain('pt-[env(safe-area-inset-top)]');
-    expect(root.className).not.toContain('safe-area-inset-left');
+    renderChart();
+    const root = screen.getByTestId('barstock-viewer-root');
+    const region = screen.getByTestId('barstock-chart-region');
+    expect(region.parentElement).toBe(root);
+    // The region pads the strip and paints nothing, so the root's bg-deep is
+    // what shows there; it sets no layer, so it makes no stacking context.
+    expect(root.className.split(/\s+/)).toContain('bg-deep');
+    expect(region.className).toContain('pt-[env(safe-area-inset-top)]');
+    expect(region.className).not.toContain('safe-area-inset-left');
+    expect(region.className.split(/\s+/).some(c => /^bg-/.test(c))).toBe(false);
+    expect(region.className.split(/\s+/).some(c => /^z-/.test(c))).toBe(false);
+    expect(region.contains(screen.getByTestId('barstock-toolbar'))).toBe(true);
     expectToolbarPlace();
   });
 
@@ -909,23 +928,37 @@ describe('BarstockViewer paged mode: page-count toast (#883)', () => {
 
 describe('BarstockViewer paged mode: landscape split (#660)', () => {
   const root = () => document.querySelector<HTMLElement>('[data-testid="barstock-viewer-root"]')!;
+  const region = () => document.querySelector<HTMLElement>('[data-testid="barstock-chart-region"]')!;
   const overlay = () => document.querySelector('[data-metronome-overlay]');
 
-  it('iPad landscape: the metronome docks and the chart root takes a 420px right inset', () => {
+  it('iPad landscape: the metronome docks and the chart region takes a 420px right inset; the root, the fullscreen element, takes none', () => {
     setViewport(1180, 820);
     renderChart();
-    expect(root().style.right).toBe('');
+    expect(region().style.right).toBe('');
     fireEvent.click(screen.getByLabelText('Metronome'));
     expect(overlay()!.getAttribute('data-docked')).toBe('true');
-    expect(root().style.right).toBe('420px');
+    expect(region().style.right).toBe('420px');
+    expect(root().style.right).toBe('');
     // A tap on the chart is not a dismissal (ruling 2).
     fireEvent.pointerDown(screen.getByTestId('barstock-paged-body'));
     expect(overlay()).not.toBeNull();
-    expect(root().style.right).toBe('420px');
+    expect(region().style.right).toBe('420px');
     // Escape closes it and the inset goes.
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(overlay()).toBeNull();
-    expect(root().style.right).toBe('');
+    expect(region().style.right).toBe('');
+  });
+
+  it('the toolbar, the page and the badge are inside the region; docked Chart Options is beside it, inside the root', () => {
+    setViewport(1180, 820);
+    renderChart();
+    fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
+    const frame = document.querySelector<HTMLElement>('[data-chart-options-frame]')!;
+    for (const id of ['barstock-toolbar', 'barstock-paged-body', 'barstock-note-badge']) {
+      expect(region().contains(screen.getByTestId(id)), id).toBe(true);
+    }
+    expect(region().contains(frame)).toBe(false);
+    expect(root().contains(frame)).toBe(true);
   });
 
   it('Chart Options docks and stays open across a key tap (ruling 5)', () => {
@@ -935,7 +968,8 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
     const frame = document.querySelector('[data-chart-options-frame]')!;
     expect(frame.getAttribute('data-docked')).toBe('true');
-    expect(root().style.right).toBe('420px');
+    expect(region().style.right).toBe('420px');
+    expect(root().style.right).toBe('');
     fireEvent.click(within(frame as HTMLElement).getByText('G'));
     expect(onKeyChange).toHaveBeenCalledWith('G');
     expect(document.querySelector('[data-chart-options-frame]')).not.toBeNull();
@@ -943,7 +977,7 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     // The viewer Close dismisses it first (#658).
     fireEvent.click(closeButton());
     expect(document.querySelector('[data-chart-options-frame]')).toBeNull();
-    expect(root().style.right).toBe('');
+    expect(region().style.right).toBe('');
   });
 
   it('portrait is unchanged: the panel floats, no inset, a tap outside closes it', () => {
@@ -951,7 +985,7 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     renderChart();
     fireEvent.click(screen.getByLabelText('Metronome'));
     expect(overlay()!.getAttribute('data-docked')).toBeNull();
-    expect(root().style.right).toBe('');
+    expect(region().style.right).toBe('');
     fireEvent.pointerDown(document.body);
     expect(overlay()).toBeNull();
     fireEvent.click(document.body); // spend swallowNextClick
@@ -963,7 +997,161 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     expect(screen.getByTestId('barstock-paged-body').getAttribute('data-phone-layout')).toBe('true');
     fireEvent.click(screen.getByLabelText('Metronome'));
     expect(overlay()!.getAttribute('data-docked')).toBe('true');
-    expect(root().style.right).toBe('420px');
+    expect(region().style.right).toBe('420px');
+    expect(root().style.right).toBe('');
+    // The phone dock is in the region, so it narrows with the page.
+    expect(region().contains(screen.getByTestId('barstock-phone-dock'))).toBe(true);
+  });
+});
+
+// PR 4 of the toolbar pill plan: Fullscreen in BarStock, as in the PDF viewer.
+// The root goes fullscreen; the docked inset stays on the chart region.
+describe('BarstockViewer: Fullscreen', () => {
+  withFullscreenEnabled();
+  const root = () => screen.getByTestId('barstock-viewer-root');
+  const region = () => screen.getByTestId('barstock-chart-region');
+  let element: Element | null = null;
+  let exitFullscreen = vi.fn(async () => {});
+  let own: { element?: PropertyDescriptor; exit?: PropertyDescriptor } = {};
+  const restoreOwn = (key: 'fullscreenElement' | 'exitFullscreen', desc: PropertyDescriptor | undefined) => {
+    if (desc) Object.defineProperty(document, key, desc);
+    else Reflect.deleteProperty(document, key);
+  };
+
+  beforeEach(() => {
+    element = null;
+    own = {
+      element: Object.getOwnPropertyDescriptor(document, 'fullscreenElement'),
+      exit: Object.getOwnPropertyDescriptor(document, 'exitFullscreen'),
+    };
+    exitFullscreen = vi.fn(async () => {
+      element = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => element });
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreen });
+  });
+
+  afterEach(() => {
+    restoreOwn('fullscreenElement', own.element);
+    restoreOwn('exitFullscreen', own.exit);
+  });
+
+  /** The root's requestFullscreen, as a browser's: it becomes the fullscreen element and the change fires. */
+  const stubRequest = () => {
+    const el = root();
+    const request = vi.fn(async () => {
+      element = el;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    Object.defineProperty(el, 'requestFullscreen', { configurable: true, value: request });
+    return request;
+  };
+  const openMenu = () => {
+    fireEvent.click(screen.getByLabelText('More options'));
+    return screen.getByLabelText('More options').closest('[data-overflow-menu]')!.lastElementChild as HTMLElement;
+  };
+  const enterFromMenu = async () => {
+    const request = stubRequest();
+    const menu = openMenu();
+    await act(async () => { fireEvent.click(within(menu).getByRole('button', { name: 'Fullscreen' })); });
+    return request;
+  };
+
+  it('⋯ has Fullscreen and no Download, and Fullscreen puts the viewer root into fullscreen', async () => {
+    renderChart();
+    const request = stubRequest();
+    const menu = openMenu();
+    expect(within(menu).queryByRole('button', { name: /^(Download|Share)$/ })).toBeNull();
+    await act(async () => { fireEvent.click(within(menu).getByRole('button', { name: 'Fullscreen' })); });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBe(root());
+  });
+
+  it('in fullscreen the row reads Exit Fullscreen, and it leaves fullscreen', async () => {
+    renderChart();
+    await enterFromMenu();
+    const menu = openMenu();
+    expect(within(menu).queryByRole('button', { name: 'Fullscreen' })).toBeNull();
+    await act(async () => { fireEvent.click(within(menu).getByRole('button', { name: 'Exit Fullscreen' })); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('f enters fullscreen; Escape leaves it first and a second Escape closes the chart', async () => {
+    const onClose = vi.fn();
+    renderChart({ onClose });
+    const request = stubRequest();
+    await act(async () => { fireEvent.keyDown(window, { key: 'f' }); });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBe(root());
+    await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.fullscreenElement).toBeNull();
+    await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second f leaves fullscreen', async () => {
+    renderChart();
+    stubRequest();
+    await act(async () => { fireEvent.keyDown(window, { key: 'f' }); });
+    await act(async () => { fireEvent.keyDown(window, { key: 'F' }); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('a surface that covers the viewer (Versions, the follower view) leaves fullscreen so it can be seen', async () => {
+    const { rerender } = renderChart();
+    stubRequest();
+    await act(async () => { fireEvent.keyDown(window, { key: 'f' }); });
+    expect(document.fullscreenElement).toBe(root());
+    expect(exitFullscreen).not.toHaveBeenCalled();
+    await act(async () => { rerender(chartElement({ covered: true })); });
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('covered while not fullscreen leaves nothing to exit', async () => {
+    const { rerender } = renderChart();
+    await act(async () => { rerender(chartElement({ covered: true })); });
+    expect(exitFullscreen).not.toHaveBeenCalled();
+  });
+
+  it('where the browser has no element fullscreen (an iPhone), ⋯ has no Fullscreen row', () => {
+    const restore = setFullscreenEnabled(false);
+    try {
+      renderChart();
+      const menu = openMenu();
+      expect(within(menu).getByRole('button', { name: 'Send feedback' })).toBeTruthy();
+      expect(within(menu).queryByRole('button', { name: 'Fullscreen' })).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('docked in fullscreen: Chart Options sits on the right inside the fullscreen root, and the region, not the root, takes the inset', async () => {
+    setViewport(1180, 820);
+    renderChart();
+    await enterFromMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
+    const frame = document.querySelector<HTMLElement>('[data-chart-options-frame]')!;
+    expect(frame.getAttribute('data-docked')).toBe('true');
+    expect(root().contains(frame)).toBe(true);
+    expect(region().style.right).toBe('420px');
+    expect(root().style.right).toBe('');
+  });
+
+  it('in fullscreen the metronome portals into the fullscreen root and docks', async () => {
+    setViewport(1180, 820);
+    renderChart();
+    await enterFromMenu();
+    fireEvent.click(screen.getByLabelText('Metronome'));
+    const overlay = document.querySelector('[data-metronome-overlay]')!;
+    expect(overlay.getAttribute('data-docked')).toBe('true');
+    expect(overlay.parentElement).toBe(root());
+    expect(region().style.right).toBe('420px');
   });
 });
 
