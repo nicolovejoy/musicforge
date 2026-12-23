@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, showSaveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
 import copy from '@/content/songforge.json';
 
 describe('saveWhereLine', () => {
@@ -10,6 +10,19 @@ describe('saveWhereLine', () => {
   it('says where a MusicForge draft goes, before and after its first save', () => {
     expect(saveWhereLine({ source: 'firestore', catalogStatus: 'draft' })).toBe(copy.whereLine.catalog.first);
     expect(saveWhereLine({ source: 'firestore', catalogStatus: 'saved' })).toBe(copy.whereLine.catalog.update);
+  });
+});
+
+describe('showSaveWhereLine', () => {
+  it('shows in the preview of a draft that has a file and some content', () => {
+    expect(showSaveWhereLine({ id: 'd-1' }, true, true)).toBe(true);
+  });
+  it('is hidden for a draft with no file yet, whose destination is not chosen', () => {
+    expect(showSaveWhereLine({ id: '' }, true, true)).toBe(false);
+  });
+  it('is hidden outside the preview and with no content', () => {
+    expect(showSaveWhereLine({ id: 'd-1' }, false, true)).toBe(false);
+    expect(showSaveWhereLine({ id: 'd-1' }, true, false)).toBe(false);
   });
 });
 

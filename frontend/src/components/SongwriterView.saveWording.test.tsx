@@ -38,7 +38,8 @@ vi.mock('@/services/songwriterFirestoreService', () => ({
   updateDraftCatalogStatus: vi.fn(async () => {}), updateDraftDisplayKey: vi.fn(async () => {}),
   createDraftVersion: vi.fn(async () => {}), subscribeToDraftVersions: vi.fn(() => () => {}), restoreDraftVersion: vi.fn(async () => {}),
 }));
-vi.mock('@/services/setlistFirestoreService', () => ({ upsertMyCompositions: vi.fn(async () => {}) }));
+const upsertMyCompositions = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('@/services/setlistFirestoreService', () => ({ upsertMyCompositions }));
 
 const songwriter = vi.hoisted(() => ({
   drafts: [] as SongwriterDraft[], loading: false,
@@ -102,6 +103,33 @@ describe('the where line', () => {
   });
 });
 
+describe('the where line on a new draft', () => {
+  const newDraftInPreview = () => {
+    songwriter.drafts = [];
+    render(<BrowserRouter><SongwriterView /></BrowserRouter>);
+    fireEvent.click(screen.getAllByRole('button', { name: /New Draft/ })[0]);
+    const box = screen.getByPlaceholderText(/Title: My Song/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: box.value.replace('Title:', 'Title: Fresh') } });
+    preview();
+  };
+
+  it('says nothing while the draft has no file yet, so it cannot name a destination it has not chosen', async () => {
+    songwriter.createDraft.mockImplementationOnce(() => new Promise(() => {}));
+    newDraftInPreview();
+    expect(screen.queryByText(copy.whereLine.catalog.first)).toBeNull();
+    expect(screen.queryByText(copy.whereLine.drive.first)).toBeNull();
+  });
+
+  it('shows the Drive line once the first write has landed the draft in Drive', async () => {
+    songwriter.sourceOf.mockReturnValue('drive' as never);
+    newDraftInPreview();
+    await waitFor(() => expect(screen.getByText(copy.whereLine.drive.first)).toBeTruthy());
+    expect(screen.queryByText(copy.whereLine.catalog.first)).toBeNull();
+    expect(songwriter.createDraft).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Save to my charts/ })).toBeTruthy();
+  });
+});
+
 describe('the confirmation', () => {
   it('after a first catalog save by an account with a band, names My Compositions', async () => {
     open(draftOf());
@@ -151,6 +179,43 @@ describe('the confirmation', () => {
     await press(/Save to my charts/);
     await waitFor(() => expect(screen.getByText(/Save failed/)).toBeTruthy());
     expect(screen.queryByText(copy.confirmation.drive.first)).toBeNull();
+  });
+
+  it('leaves the My Compositions clause out when filing the song there failed', async () => {
+    upsertMyCompositions.mockRejectedValueOnce(new Error('rules'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    open(draftOf());
+    preview();
+    await press(/Add to Catalog/);
+    await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.first)).toBeTruthy());
+    expect(screen.queryByText(/My Compositions/)).toBeNull();
+    expect(screen.queryByText('rules')).toBeNull();
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('is removed by the next edit, since the text is no longer what was published', async () => {
+    open(draftOf());
+    preview();
+    await press(/Add to Catalog/);
+    await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
+    fireEvent.click(screen.getByTitle('Show editor'));
+    expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy();
+    const box = screen.getByPlaceholderText(/Title: My Song/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: box.value + '\n| G | D |' } });
+    expect(screen.queryByText(copy.confirmation.catalog.firstWithSetlist)).toBeNull();
+  });
+
+  it('sits in a status region that is on the page before it has anything to say', async () => {
+    open(draftOf());
+    preview();
+    const empty = screen.getAllByRole('status').filter((el) => el.textContent === '' && el.children.length === 0);
+    expect(empty).toHaveLength(1);
+    await press(/Add to Catalog/);
+    await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
+    expect(empty[0].isConnected).toBe(true);
+    expect(empty[0].textContent).toContain(copy.confirmation.catalog.firstWithSetlist);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(empty[0].textContent).toBe('');
   });
 
   it('is removed by Dismiss', async () => {

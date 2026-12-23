@@ -15,7 +15,7 @@ Bill lost a text chart in November. The SongForge button reads "Save to my chart
 ## What changes for a person using the app
 
 1. **A line under the editor toolbar, whenever the save button shows**, says where the chart will go and who will see it, before the click.
-2. **A confirmation after a save** says where it went and who sees it, and stays until dismissed or the editor closes.
+2. **A confirmation after a save** says where it went and who sees it, and stays until dismissed, the chart is edited or the editor closes.
 3. **The autosave status reads "Draft saved"**, not "Saved".
 4. **A chart saved to Drive reads "In my charts"** in the list, has no "Remove from catalog" X, and its open button reads "Open chart".
 

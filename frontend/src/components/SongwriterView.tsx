@@ -5,7 +5,7 @@ import { useSongwriter } from '@/contexts/SongwriterContext';
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { useStorage } from '@/contexts/StorageContext';
 import { DuplicateTitleError } from '@/storage/chartStore';
-import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, showSaveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
 import copy from '@/content/songforge.json';
 import { parseChart, transposeContent, validateChartChords } from '@/lib/chartParser';
 import { ChartPreview, KeyPicker, TEXT_SCALE_DEFAULT, TEXT_SCALE_MIN, TEXT_SCALE_MAX, SPACING_DEFAULT } from './chartRendering';
@@ -605,10 +605,18 @@ function DraftEditor({
       // an unshared "My Compositions"; the rules refuse it a band's.
       const groupId = resolveActiveGroupId(profile?.lastUsedGroupId, profile?.groups ?? []);
       const filedInSetlist = !!user?.uid && !!groupId;
+      // The confirmation names the setlist only when the filing resolved. A
+      // failure is logged and never turns the catalog save into an error.
+      let filedOk = false;
       if (filedInSetlist) {
-        upsertMyCompositions(chart.title, user.uid, groupId, chart.key || 'C', needsEmailConfirmation !== true).catch(console.error);
+        try {
+          await upsertMyCompositions(chart.title, user.uid, groupId, chart.key || 'C', needsEmailConfirmation !== true);
+          filedOk = true;
+        } catch (err) {
+          console.error(err);
+        }
       }
-      setSaveConfirmationText(saveConfirmation('firestore', wasSaved, filedInSetlist));
+      setSaveConfirmationText(saveConfirmation('firestore', wasSaved, filedOk));
       setCatalogSaving(false);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : 'Save failed');
@@ -619,6 +627,8 @@ function DraftEditor({
   const handleChange = useCallback(
     (newContent: string) => {
       setContent(newContent);
+      // The confirmation describes the text that was saved; an edit ends that.
+      setSaveConfirmationText(null);
       setSaveStatus(statusAfterEdit(getWriter().persisted, draftTouched(newContent, lastWrittenRef.current)));
 
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -847,7 +857,12 @@ function DraftEditor({
             </button>
           )}
           <button
-            onClick={() => setPreviewOnly(!previewOnly)}
+            onClick={() => {
+              // Entering the preview writes a new draft's first save, so its real
+              // destination is known before the where line and the button name it.
+              if (!previewOnly) void flushSave();
+              setPreviewOnly(!previewOnly);
+            }}
             className="flex items-center gap-1.5 px-2 py-1 text-xs whitespace-nowrap text-ink-dim hover:text-ink-hover transition-colors"
             title={previewOnly ? 'Show editor' : 'Preview only'}
           >
@@ -874,16 +889,20 @@ function DraftEditor({
         </div>
       </div>
 
-      {previewOnly && hasContent && (
+      {showSaveWhereLine(draft, previewOnly, hasContent) && (
         <p className="text-xs text-ink-dim -mt-2 mb-4 sm:text-right">{saveWhereLine(draft)}</p>
       )}
 
-      {saveConfirmationText && (
-        <div role="status" className="mb-4 p-3 bg-live-tint border border-live-line text-ink-strong text-sm flex items-center justify-between gap-3">
-          <span>{saveConfirmationText}</span>
-          <button onClick={() => setSaveConfirmationText(null)} aria-label={copy.confirmation.dismiss} className="text-ink-muted hover:text-ink-strong shrink-0"><PiXBold size={14} /></button>
-        </div>
-      )}
+      {/* Always mounted, so a screen reader announces the text when it arrives;
+          empty, it has no padding, border or margin. */}
+      <div role="status">
+        {saveConfirmationText && (
+          <div className="mb-4 p-3 bg-live-tint border border-live-line text-ink-strong text-sm flex items-center justify-between gap-3">
+            <span>{saveConfirmationText}</span>
+            <button onClick={() => setSaveConfirmationText(null)} aria-label={copy.confirmation.dismiss} className="text-ink-muted hover:text-ink-strong shrink-0"><PiXBold size={14} /></button>
+          </div>
+        )}
+      </div>
 
       {catalogError && (
         <div className="mb-4 p-3 bg-danger-tint border border-danger-line text-danger text-sm flex items-center justify-between">
