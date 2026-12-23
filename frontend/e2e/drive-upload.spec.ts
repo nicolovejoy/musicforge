@@ -45,17 +45,27 @@ const versions = JSON.parse(readFileSync(new URL('../src/content/songVersions.js
   menuRow: string;
   dialog: { heading: string; firstMark: string; defaultMark: string; openMark: string; close: string };
 };
+const removeBook = JSON.parse(readFileSync(new URL('../src/content/removeBook.json', import.meta.url), 'utf8')) as {
+  sameBytes: string;
+};
 const MOCK_PDF = path.join(__dirname, 'fixtures', 'mock.pdf');
+// The same fixture with a trailing PDF comment after %%EOF: still a valid PDF, but other bytes (a different sha256),
+// as a C part and a Bb part of one title are different files. Without a tag it is mock.pdf itself.
+const pdfBytes = (tag?: string) => {
+  const bytes = readFileSync(MOCK_PDF);
+  return tag ? Buffer.concat([bytes, Buffer.from(`\n% e2e variant: ${tag}\n`)]) : bytes;
+};
+const mockUpload = (tag?: string) => ({ name: tag ? `mock-${tag}.pdf` : 'mock.pdf', mimeType: 'application/pdf', buffer: pdfBytes(tag) });
 // Import is the menu bar's button, on every page (#1019 Phase 5).
 const upload = (page: Page) => page.locator('header').getByRole('button', { name: copy.upload.label, exact: true });
 
 // Upload dialog: the file, then the details (the fields of PdfDetailsFields.tsx), then Add.
 async function uploadWithDetails(
   page: Page,
-  d: { title: string; composer?: string; writtenFor?: string; key?: string },
+  d: { title: string; composer?: string; writtenFor?: string; key?: string; variant?: string },
 ) {
   await upload(page).click();
-  await page.getByLabel('PDF file').setInputFiles(MOCK_PDF);
+  await page.getByLabel('PDF file').setInputFiles(d.variant ? mockUpload(d.variant) : MOCK_PDF);
   await page.getByLabel('Title', { exact: true }).fill(d.title);
   if (d.composer) await page.getByLabel(details.fields.composer, { exact: true }).fill(d.composer);
   if (d.writtenFor) await page.getByRole('radio', { name: d.writtenFor, exact: true }).check();
@@ -371,15 +381,31 @@ test.describe('Drive storage slice 1 (in-memory seam)', () => {
     await uploadWithDetails(page, { title: 'Mock Wave', writtenFor: details.writtenFor.C });
     await expect(page.getByRole('heading', { name: 'Mock Wave', exact: true })).toHaveCount(1);
     await expect(versionsButton(page, 'Mock Wave', 2)).toHaveCount(0);
-    await uploadWithDetails(page, { title: 'Mock Wave', writtenFor: details.writtenFor.Bb });
+    await uploadWithDetails(page, { title: 'Mock Wave', writtenFor: details.writtenFor.Bb, variant: 'Bb part' });
     await expect(page.getByRole('heading', { name: 'Mock Wave', exact: true })).toHaveCount(1);
     await expect(versionsButton(page, 'Mock Wave', 2)).toBeVisible();
 
-    await uploadWithDetails(page, { title: 'Mock Wave', writtenFor: details.writtenFor.C });
+    // A third file, other bytes than both: the same title in the same pitch as the first is still refused.
+    await uploadWithDetails(page, { title: 'Mock Wave', writtenFor: details.writtenFor.C, variant: 'C part again' });
     await expect(page.getByRole('alert').filter({
       hasText: details.import.duplicateSameLabels.replace('{title}', 'Mock Wave'),
     })).toBeVisible();
     await expect(page.getByLabel('PDF file')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mock Wave', exact: true })).toHaveCount(1);
+  });
+
+  test('the very same file twice is refused when it is read', async ({ page }) => {
+    await page.goto('/browse');
+    await uploadWithDetails(page, { title: 'Mock Wave', writtenFor: details.writtenFor.C });
+    await expect(page.getByRole('heading', { name: 'Mock Wave', exact: true })).toHaveCount(1);
+
+    await upload(page).click();
+    await page.getByLabel('PDF file').setInputFiles(MOCK_PDF);
+    await expect(page.getByRole('alert').filter({
+      hasText: removeBook.sameBytes.replace('{pdf}', 'Mock Wave'),
+    })).toBeVisible();
+    await page.getByLabel('Title', { exact: true }).fill('Mock Wave Again');
+    await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
     await expect(page.getByRole('heading', { name: 'Mock Wave', exact: true })).toHaveCount(1);
   });
 
