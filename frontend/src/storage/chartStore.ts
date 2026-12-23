@@ -454,6 +454,7 @@ export class InMemoryChartStore implements ChartStore {
   async saveCollection(input: CollectionSaveInput) {
     const held = findCollectionBySha(this.collections, input.sha256);
     if (held) throw new DuplicateCollectionError(held.title);
+    // No PDFs with many songs here: they were checked just above, to keep DuplicateCollectionError.
     const heldChart = findPdfBySha(this.charts, [], input.sha256);
     if (heldChart) throw new DuplicateBytesError(heldChart.title);
     const { entries, nextEntry } = newCollectionEntries(input, this.charts, this.collections);

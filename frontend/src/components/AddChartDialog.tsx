@@ -211,8 +211,10 @@ export function AddChartDialog({ onClose, onAdded, instrument, takenChartIds, ho
     ? [pagesLabel(read.pages), fileSizeLabel(file.size)].filter((part) => part !== '').join(', ')
     : null;
 
-  // Songs can be marked by hand in a PDF of two or more pages whose outline gave none.
-  const canMark = !!file && read?.file === file && !read.manySongs && read.pages !== null && read.pages >= 2;
+  // Songs can be marked by hand in a PDF of two or more pages whose outline gave none, unless the file was refused for its
+  // bytes: the import list would refuse it again.
+  const canMark =
+    !!file && read?.file === file && !read.manySongs && read.pages !== null && read.pages >= 2 && refusedFile !== file;
 
   const readState: FileReadState = !file || settledFile === file ? 'settled' : waitedFile === file ? 'waited' : 'pending';
   const canAdd = canAddFile({ hasFile: !!file, title: draft.title, busy, read: readState, refused: !!file && refusedFile === file });

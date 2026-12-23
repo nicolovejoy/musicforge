@@ -854,7 +854,10 @@ describe('createDriveChartStore, a PDF with many songs (collection)', () => {
     it('no hash never refuses, and an upload with no hash lists no collections', async () => {
       withChart('Wave', 'h-same');
       const store = makeStore(client);
+      const collectionLists = () => vi.mocked(client.list).mock.calls.filter(([q]) => q.includes("value='collection'")).length;
+      const before = collectionLists();
       await expect(store.uploadPdf('Solar', pdf(), {})).resolves.toMatchObject({ title: 'Solar' });
+      expect(collectionLists()).toBe(before);
       await expect(store.saveCollection(twoSongs({ sha256: undefined }))).resolves.toMatchObject({ title: 'Real Book' });
     });
 

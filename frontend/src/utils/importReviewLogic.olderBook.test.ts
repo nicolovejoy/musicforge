@@ -127,6 +127,21 @@ describe('a bookmarked PDF read under the title of a held PDF with many songs', 
     expect(importItemsOf(included, rowNotes(included, [], EMPTY, [], BOOKS))).toEqual([]);
   });
 
+  it('a row imported as one chart is told the title is held and given both ways out; as its songs it is told to remove', () => {
+    const asSongs = read(start(), { outline: OUTLINE });
+    const asOne = reviewReducer(asSongs, { type: 'AS_ONE', id: 'row-0', asOne: true, books: BOOKS });
+    expect(noteLine(notesOf(asSongs)[0])).toBe('You have an older Gig Book with 246 songs. Remove it to import this one.');
+    expect(noteLine(notesOf(asOne)[0])).toBe(
+      'You have a PDF called Gig Book with 246 songs. Give this one another title, or remove that PDF first.',
+    );
+    const plain = read(start(), { guess: { title: { value: 'Gig Book', source: 'properties' } } });
+    expect(noteLine(notesOf(plain)[0])).toBe(
+      'You have a PDF called Gig Book with 246 songs. Give this one another title, or remove that PDF first.',
+    );
+    // Still the same hold, whichever sentence: the note kind and the book do not change.
+    expect(notesOf(asOne)).toEqual([expect.objectContaining({ kind: 'olderBookHeld', book: OLDER })]);
+  });
+
   it('a row left out by hand stays out through "Import as one chart"', () => {
     let state = read(start(), { outline: OUTLINE, books: [] });
     state = reviewReducer(state, { type: 'SKIP', id: 'row-0' });
@@ -273,6 +288,43 @@ describe('a PDF that looks like a held PDF with many songs', () => {
     expect(kinds(state, [BIG])).toEqual(['looksLikeBook']);
   });
 
+  it('held only by its songs, a row turned into one chart is put back in; as its songs again it is held again', () => {
+    const fakes = { fileTitle: { value: 'My Fakes', source: 'fileName' as const } };
+    let state = mark(read(start(), fakes), songsOf(TEN.slice(0, 8)), [BIG]);
+    expect(row(state)).toMatchObject({ skipped: true, outForBook: true });
+    state = reviewReducer(state, { type: 'AS_ONE', id: 'row-0', asOne: true, books: [BIG] });
+    expect(row(state)).toMatchObject({ skipped: false, outForBook: false });
+    const notes = rowNotes(state, [], EMPTY, [], [BIG]);
+    expect(notes.get('row-0')).toEqual([]);
+    expect(importItemsOf(state, notes)).toHaveLength(1);
+    state = reviewReducer(state, { type: 'AS_ONE', id: 'row-0', asOne: false, books: [BIG] });
+    expect(row(state)).toMatchObject({ skipped: true, outForBook: true });
+    expect(kinds(state, [BIG])).toEqual(['looksLikeBook']);
+  });
+
+  it('a row held by a near title stays held as one chart, and so does one held by an exact title', () => {
+    for (const title of ['Gig Book (1)', 'Gig Book']) {
+      let state = read(start(), { outline: OUTLINE, fileTitle: { value: title, source: 'fileName' as const } });
+      expect(row(state)).toMatchObject({ skipped: true, outForBook: true });
+      state = reviewReducer(state, { type: 'AS_ONE', id: 'row-0', asOne: true, books: BOOKS });
+      expect(row(state)).toMatchObject({ skipped: true, outForBook: true });
+      expect(importItemsOf(state, rowNotes(state, [], EMPTY, [], BOOKS))).toEqual([]);
+    }
+  });
+
+  it('a row also out for its chart title stays out when its song hold ends as one chart, and is held again as songs', () => {
+    const heldWave = { id: 'drv:w', title: 'Wave', format: 'pdf-upload' as const, sha256: 'f'.repeat(64) };
+    const fakes = { fileTitle: { value: 'My Fakes', source: 'fileName' as const } };
+    let state = read(start(), { ...fakes, held: [heldWave], books: [BIG] });
+    expect(row(state)).toMatchObject({ skipped: true, outForTitle: true });
+    state = reviewReducer(state, { type: 'MARK_SONGS', id: 'row-0', songs: songsOf(TEN.slice(0, 8)), held: [heldWave], books: [BIG] });
+    expect(row(state)).toMatchObject({ skipped: true, outForTitle: true, outForBook: true });
+    state = reviewReducer(state, { type: 'AS_ONE', id: 'row-0', asOne: true, books: [BIG] });
+    expect(row(state)).toMatchObject({ skipped: true, outForTitle: true, outForBook: false });
+    state = reviewReducer(state, { type: 'AS_ONE', id: 'row-0', asOne: false, books: [BIG] });
+    expect(row(state)).toMatchObject({ skipped: true, outForBook: true });
+  });
+
   it('a row whose Keep both was pressed stays in when its songs come back', () => {
     let state = mark(read(start(), { fileTitle: { value: 'My Fakes', source: 'fileName' } }), songsOf(TEN.slice(0, 8)), [BIG]);
     state = reviewReducer(state, { type: 'KEEP_BOTH', id: 'row-0' });
@@ -320,11 +372,85 @@ describe('two files of one title in the batch', () => {
     expect(notesFor(state, 'row-1')).toEqual([]);
   });
 
+  it('the second is out for the earlier file alone, not for its own title: the flag a toggle or marking would clear stays off', () => {
+    const state = both();
+    expect(state.rows[1]).toMatchObject({ skipped: true, outForTitle: false, outForBook: false });
+  });
+
+  it('"Import as one chart" on and off, and marking its songs, leave the second out with "Same as" showing', () => {
+    let state = both();
+    const stillOut = () => {
+      expect(state.rows[1].skipped).toBe(true);
+      expect(notesFor(state, 'row-1')).toEqual([{ kind: 'sameAsRow', fileName: 'Gig Book.pdf' }]);
+      expect(importItemsOf(state, rowNotes(state, [], EMPTY, [], [])).map((i) => i.rowId)).toEqual(['row-0']);
+    };
+    state = reviewReducer(state, { type: 'AS_ONE', id: 'row-1', asOne: true, books: [] });
+    stillOut();
+    state = reviewReducer(state, { type: 'AS_ONE', id: 'row-1', asOne: false, books: [] });
+    stillOut();
+    state = reviewReducer(state, { type: 'MARK_SONGS', id: 'row-1', songs: SONGS, held: [], books: [] });
+    stillOut();
+    state = reviewReducer(state, { type: 'MARK_SONGS', id: 'row-1', songs: [], held: [], books: [] });
+    expect(state.rows[1].skipped).toBe(true);
+  });
+
+  it('a one-chart row out for a held chart of its title is still put in by marking its songs (the chart rule goes)', () => {
+    const heldGig = { id: 'drv:g', title: 'Gig Book', format: 'pdf-upload' as const, sha256: 'f'.repeat(64) };
+    let state = readRow(two(), 'row-0', { outline: null, guess: { title: { value: 'Gig Book', source: 'properties' } }, held: [heldGig] });
+    expect(state.rows[0]).toMatchObject({ skipped: true, outForTitle: true });
+    state = reviewReducer(state, { type: 'MARK_SONGS', id: 'row-0', songs: SONGS, held: [heldGig], books: [] });
+    expect(state.rows[0]).toMatchObject({ skipped: false, outForTitle: true });
+  });
+
   it('a one-chart file of the title, with a different key, still clashes with a PDF with many songs', () => {
     const state = readRow(readRow(two(), 'row-0'), 'row-1', {
       outline: null, guess: { title: { value: 'Gig Book', source: 'properties' } },
     });
     expect(notesFor(state, 'row-1').map((n) => n.kind)).toEqual(['sameAsRow']);
     expect(state.rows[1].skipped).toBe(true);
+  });
+});
+
+describe('"Remove the older one" on one row frees every row that only that PDF held', () => {
+  const NEAR_SHA = 'c'.repeat(64);
+  const rows = () => initialReview([pdf('Gig Book.pdf'), pdf('Gig Book (1).pdf')], 'C');
+  const readRow = (state: ReviewState, id: string, title: string, sha: string, books: readonly HeldBook[] = BOOKS) =>
+    reviewReducer(state, {
+      type: 'READ', id, pages: 6, hasText: true, guess: {}, sha256: sha, held: [], outline: OUTLINE,
+      fileTitle: { value: title, source: 'fileName' }, books,
+    });
+  const held = () => readRow(readRow(rows(), 'row-0', 'Gig Book', NEW_SHA), 'row-1', 'Gig Book (1)', NEAR_SHA);
+  const notesFor = (state: ReviewState, id: string, books: readonly HeldBook[]) =>
+    rowNotes(state, [], EMPTY, [], books).get(id) ?? [];
+
+  it('both rows arrive left out, held by the one PDF', () => {
+    const state = held();
+    expect(state.rows.map((r) => [r.skipped, r.outForBook])).toEqual([[true, true], [true, true]]);
+    expect(notesFor(state, 'row-0', BOOKS).map((n) => n.kind)).toEqual(['olderBookHeld']);
+    expect(notesFor(state, 'row-1', BOOKS).map((n) => n.kind)).toEqual(['looksLikeBook']);
+  });
+
+  it('the pressed row and the other are both in, and both import', () => {
+    const state = reviewReducer(held(), { type: 'BOOK_REMOVED', id: 'row-0', books: [] });
+    expect(state.rows.map((r) => [r.skipped, r.outForBook])).toEqual([[false, false], [false, false]]);
+    expect(importItemsOf(state, rowNotes(state, [], EMPTY, [], [])).map((i) => i.rowId)).toEqual(['row-0', 'row-1']);
+  });
+
+  it('a row still held by another PDF stays out; a row left out by hand stays out', () => {
+    const other: HeldBook = { id: 'other', title: 'Gig Book (1)', sha256: 'd'.repeat(64), songCount: 9, lineCount: 0 };
+    const withOther = reviewReducer(held(), { type: 'BOOK_REMOVED', id: 'row-0', books: [other] });
+    expect(withOther.rows.map((r) => r.skipped)).toEqual([false, true]);
+    expect(withOther.rows[1].outForBook).toBe(true);
+    const byHand = reviewReducer(reviewReducer(held(), { type: 'INCLUDE', id: 'row-1' }), { type: 'SKIP', id: 'row-1' });
+    const freed = reviewReducer(byHand, { type: 'BOOK_REMOVED', id: 'row-0', books: [] });
+    expect(freed.rows.map((r) => r.skipped)).toEqual([false, true]);
+  });
+
+  it('two rows of one exact title: the pressed one is in and the other is out for "Same as" it', () => {
+    let state = readRow(readRow(rows(), 'row-0', 'Gig Book', NEW_SHA), 'row-1', 'Gig Book', NEAR_SHA);
+    state = reviewReducer(state, { type: 'BOOK_REMOVED', id: 'row-0', books: [] });
+    expect(state.rows.map((r) => r.skipped)).toEqual([false, true]);
+    expect(notesFor(state, 'row-1', []).map((n) => n.kind)).toEqual(['sameAsRow']);
+    expect(importItemsOf(state, rowNotes(state, [], EMPTY, [], [])).map((i) => i.rowId)).toEqual(['row-0']);
   });
 });

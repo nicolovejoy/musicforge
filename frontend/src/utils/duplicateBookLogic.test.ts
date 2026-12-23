@@ -36,6 +36,17 @@ describe('nearTitleKey', () => {
     expect(nearTitleKey('Copy of Country Book (1)')).toBe('country book');
   });
 
+  it('drops a leading "Copy of " repeatedly, as Drive does for a copy of a copy', () => {
+    expect(nearTitleKey('Copy of Copy of Country Book')).toBe('country book');
+    expect(nearTitleKey('Copy of Copy of Country Book (1)')).toBe('country book');
+    expect(nearTitleKey('Copy of Copy of Country Book')).toBe(nearTitleKey('Country Book'));
+  });
+
+  it('leaves a title that is only "Copy of" as it is', () => {
+    expect(nearTitleKey('Copy of')).toBe('copy of');
+    expect(nearTitleKey('Copy of Copy of')).toBe('copy of');
+  });
+
   it.each(['Country Book Vol 2', 'Country Book 2', 'Country Book 2024', 'Country Books'])('%s is kept apart from Country Book', (title) => {
     expect(nearTitleKey(title)).not.toBe(nearTitleKey('Country Book'));
   });

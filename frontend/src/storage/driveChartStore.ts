@@ -258,6 +258,7 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
       const [charts, collections] = await Promise.all([listChartMetas(), listCollectionsNow()]);
       const held = findCollectionBySha(collections, input.sha256);
       if (held) throw new DuplicateCollectionError(held.title);
+      // No PDFs with many songs here: they were checked just above, to keep DuplicateCollectionError.
       const heldChart = findPdfBySha(charts, [], input.sha256);
       if (heldChart) throw new DuplicateBytesError(heldChart.title);
       const { entries, nextEntry } = newCollectionEntries(input, charts, collections);

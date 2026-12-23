@@ -15,7 +15,7 @@ export const SONG_OVERLAP_BAR = 0.8;
 /**
  * A title with the marks of a copy taken off, so "Country Book (1)", "Country Book copy" and "Copy of Country Book" read
  * as "Country Book". Off the end, repeatedly: "(n)", "copy", "copy n", "- copy", "vN" and "vN.N"; off the front, Drive's
- * own "Copy of ". Bare numbers, years and "Vol 2" are kept, and a title is never stripped to nothing. Empty for a blank title.
+ * own "Copy of " (repeatedly: a copy of a copy). Bare numbers, years and "Vol 2" are kept, and a title is never stripped to nothing. Empty for a blank title.
  */
 export function nearTitleKey(title: string): string {
   let key = chartTitleKey(title).replace(/\s+/g, ' ');
@@ -25,7 +25,7 @@ export function nearTitleKey(title: string): string {
     key = next;
     return true;
   };
-  strip(/^copy of /);
+  while (strip(/^copy of /));
   while (
     strip(/\s*\(\d+\)$/) ||
     strip(/(?:\s+-)?\s+copy(?:\s+\d+)?$/) ||

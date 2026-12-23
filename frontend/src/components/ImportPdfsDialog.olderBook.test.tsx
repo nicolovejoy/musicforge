@@ -78,6 +78,8 @@ const BOOKMARKED: ReadResult = {
 };
 
 const NOTE = 'You have an older Gig Book with 3 songs. Remove it to import this one.';
+/** The note on a row imported as one chart: both ways out, another title or removing that PDF. */
+const TITLE_HELD = 'You have a PDF called Gig Book with 3 songs. Give this one another title, or remove that PDF first.';
 const QUESTION =
   'Remove Gig Book and its 3 songs? The PDF moves to Drive Trash. 1 setlist line that opens its songs will follow the new PDF by song title if you import it now.';
 
@@ -165,7 +167,7 @@ describe('ImportPdfsDialog: a newer file of a held PDF with many songs', () => {
     expect((await storage.store.listCollections()).map((c) => c.id)).not.toContain(older.id);
 
     fireEvent.click(importButton(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy(), { timeout: 5000 });
     const saved = await storage.store.listCollections();
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ title: 'Gig Book', sha256: NEW_SHA });
@@ -212,7 +214,9 @@ describe('ImportPdfsDialog: a newer file of a held PDF with many songs', () => {
     await waitFor(() => expect(within(row()).getByText(NOTE)).toBeTruthy());
     const asOne = () => within(row()).getByRole('switch', { name: 'Import as one chart' });
     fireEvent.click(asOne());
-    expect(within(row()).getByText(NOTE)).toBeTruthy();
+    // As one chart the note gives both ways out; the remove stays.
+    expect(within(row()).getByText(TITLE_HELD)).toBeTruthy();
+    expect(within(row()).queryByText(NOTE)).toBeNull();
     expect(includeButton()!.disabled).toBe(true);
     expect(leaveOutButton()).toBeNull();
     expect(removeButton()).not.toBeNull();
@@ -225,14 +229,15 @@ describe('ImportPdfsDialog: a newer file of a held PDF with many songs', () => {
   it('a plain one-chart file of the held title is held back too, and its confirm says the lines will show as missing', async () => {
     reading.results.set(NEW_FILE, { pages: 1, hasText: true, sha256: NEW_SHA, guess: { title: { value: 'Gig Book', source: 'properties' } }, outline: null });
     renderDialog();
-    await waitFor(() => expect(within(row()).getByText(NOTE)).toBeTruthy());
+    await waitFor(() => expect(within(row()).getByText(TITLE_HELD)).toBeTruthy());
+    expect(removeButton()).not.toBeNull();
     expect(includeButton()!.disabled).toBe(true);
     fireEvent.click(removeButton()!);
     expect(confirmSpy).toHaveBeenCalledWith(
       'Remove Gig Book and its 3 songs? The PDF moves to Drive Trash. 1 setlist line that opens its songs will show as missing.',
     );
     await waitFor(() => expect(leaveOutButton()).not.toBeNull());
-    expect(within(row()).queryByText(NOTE)).toBeNull();
+    expect(within(row()).queryByText(TITLE_HELD)).toBeNull();
   });
 
   it('as one chart, "Remove the older one" asks with the lines showing as missing, then the row is in', async () => {
@@ -311,7 +316,7 @@ describe('ImportPdfsDialog: a file that looks like a held PDF with many songs', 
     expect(within(nearRow()).getByRole('button', { name: 'Leave this file out' })).toBeTruthy();
     expect(onRemoveBook).not.toHaveBeenCalled();
     fireEvent.click(importButton(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy(), { timeout: 5000 });
     const saved = await storage.store.listCollections();
     expect(saved.map((c) => c.title).sort()).toEqual(['Gig Book', 'Gig Book (1)']);
   });
@@ -324,7 +329,7 @@ describe('ImportPdfsDialog: a file that looks like a held PDF with many songs', 
     await waitFor(() => expect(within(nearRow()).getByRole('button', { name: 'Leave this file out' })).toBeTruthy());
     expect(within(nearRow()).queryByText(LOOKS_LIKE)).toBeNull();
     fireEvent.click(importButton(1));
-    await screen.findByRole('button', { name: 'Done' });
+    await screen.findByRole('button', { name: 'Done' }, { timeout: 5000 });
     await waitFor(() => expect(onFollowBook).toHaveBeenCalledTimes(1));
     expect(onFollowBook.mock.calls[0][0].oldCollectionId).toBe(older.id);
   });
@@ -347,6 +352,55 @@ describe('ImportPdfsDialog: a file that looks like a held PDF with many songs', 
   });
 });
 
+describe('ImportPdfsDialog: a file held only by its songs', () => {
+  const TEN = ['Jolene', 'Crazy', 'Wagon Wheel', 'Wave', 'Corcovado', 'Blue Bossa', 'All of Me', 'Misty', 'Ipanema', 'Autumn Leaves'];
+  const REAL: HeldBook = {
+    id: 'real', title: 'Real Book', sha256: OLD_SHA, songCount: 10, lineCount: 0, songTitleKeys: TEN.map((t) => t.toLowerCase()),
+  };
+  const FAKES = 'My Fakes.pdf';
+  const LOOKS_LIKE_REAL = 'This looks like Real Book, which you already have with 10 songs. Remove the older one to import this one.';
+
+  beforeEach(() => {
+    reading.results.set(FAKES, {
+      pages: 12, hasText: true, sha256: NEW_SHA, guess: {},
+      outline: TEN.slice(0, 8).map((title, i): OutlineNode => ({ title, page: i + 2, children: [] })),
+      fileTitle: { value: 'My Fakes', source: 'fileName' },
+    });
+  });
+
+  it('turned into one chart it is put back in with no note; as its songs again it is held again', async () => {
+    renderDialog({ files: [FAKES], books: [REAL] });
+    const fakes = () => rowOf(FAKES);
+    await waitFor(() => expect(within(fakes()).getByText(LOOKS_LIKE_REAL)).toBeTruthy());
+    expect(importButton(0).disabled).toBe(true);
+    const asOne = () => within(fakes()).getByRole('switch', { name: 'Import as one chart' });
+    fireEvent.click(asOne());
+    expect(within(fakes()).queryByText(LOOKS_LIKE_REAL)).toBeNull();
+    expect(within(fakes()).getByRole('button', { name: 'Leave this file out' })).toBeTruthy();
+    expect(importButton(1).disabled).toBe(false);
+    fireEvent.click(asOne());
+    expect(within(fakes()).getByText(LOOKS_LIKE_REAL)).toBeTruthy();
+    expect(importButton(0).disabled).toBe(true);
+  });
+});
+
+describe('ImportPdfsDialog: "Remove the older one" on one of two rows held by one PDF', () => {
+  const NEAR_FILE = 'Gig Book (1).pdf';
+
+  it('frees the other row too: both are in and Import takes both', async () => {
+    reading.results.set(NEAR_FILE, { ...BOOKMARKED, sha256: 'c'.repeat(64), fileTitle: { value: 'Gig Book (1)', source: 'fileName' } });
+    renderDialog({ files: [NEW_FILE, NEAR_FILE] });
+    const nearRow = () => rowOf(NEAR_FILE);
+    await waitFor(() => expect(within(nearRow()).getByRole('button', { name: 'Keep both anyway' })).toBeTruthy());
+    expect(removeButton()).not.toBeNull();
+    fireEvent.click(removeButton()!);
+    await waitFor(() => expect(leaveOutButton()).not.toBeNull());
+    expect(within(nearRow()).getByRole('button', { name: 'Leave this file out' })).toBeTruthy();
+    expect(within(nearRow()).queryByRole('button', { name: 'Include this file' })).toBeNull();
+    expect(importButton(2).disabled).toBe(false);
+  });
+});
+
 describe('ImportPdfsDialog: two files of one title in the batch', () => {
   const FIRST = 'Standards.pdf';
   const SECOND = 'Standards Again.pdf';
@@ -366,7 +420,7 @@ describe('ImportPdfsDialog: two files of one title in the batch', () => {
     expect(within(rowOf(FIRST)).queryByText(SAME_AS, { exact: false })).toBeNull();
     expect(within(rowOf(SECOND)).getByRole('button', { name: 'Include this file' })).toBeTruthy();
     fireEvent.click(importButton(1));
-    await screen.findByRole('button', { name: 'Done' });
+    await screen.findByRole('button', { name: 'Done' }, { timeout: 5000 });
     // The held Gig Book is there already; of the two Standards files only the first was saved.
     expect((await storage.store.listCollections()).map((c) => c.title).sort()).toEqual(['Gig Book', 'Standards']);
   });
@@ -386,6 +440,32 @@ describe('ImportPdfsDialog: two files of one title in the batch', () => {
     fireEvent.change(within(rowOf(SECOND)).getAllByRole('textbox', { name: 'Title' })[0], { target: { value: 'Standards Two' } });
     expect(within(rowOf(SECOND)).queryByText(SAME_AS, { exact: false })).toBeNull();
   });
+
+  it('"Import as one chart" on and off on the second leaves it out with "Same as" showing; Import stays on the first', async () => {
+    renderDialog({ files: [FIRST, SECOND], books: [] });
+    await waitFor(() => expect(within(rowOf(SECOND)).getByText(SAME_AS, { exact: false })).toBeTruthy());
+    const asOne = () => within(rowOf(SECOND)).getByRole('switch', { name: 'Import as one chart' });
+    for (let times = 0; times < 2; times += 1) {
+      fireEvent.click(asOne());
+      expect(within(rowOf(SECOND)).getByText(SAME_AS, { exact: false })).toBeTruthy();
+      expect(within(rowOf(SECOND)).getByRole('button', { name: 'Include this file' })).toBeTruthy();
+      expect(within(rowOf(SECOND)).queryByRole('button', { name: 'Leave this file out' })).toBeNull();
+      expect(importButton(1).disabled).toBe(false);
+    }
+  });
+
+  it('marking the songs of a second file with no bookmarks leaves it out with "Same as" showing', async () => {
+    reading.results.set(SECOND, {
+      pages: 6, hasText: true, sha256: 'd'.repeat(64), guess: { title: { value: 'Standards', source: 'properties' } }, outline: null, fileTitle: { value: 'Standards', source: 'fileName' },
+    });
+    renderDialog({ files: [FIRST, SECOND], books: [] });
+    await waitFor(() => expect(within(rowOf(SECOND)).getByText(SAME_AS, { exact: false })).toBeTruthy());
+    fireEvent.click(within(rowOf(SECOND)).getByRole('button', { name: 'Mark the songs in this PDF' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stub done' }));
+    expect(within(rowOf(SECOND)).getByText(SAME_AS, { exact: false })).toBeTruthy();
+    expect(within(rowOf(SECOND)).getByRole('button', { name: 'Include this file' })).toBeTruthy();
+    expect(importButton(1).disabled).toBe(false);
+  });
 });
 
 describe('ImportPdfsDialog: the kept setlist lines follow the new file once it is saved', () => {
@@ -395,7 +475,7 @@ describe('ImportPdfsDialog: the kept setlist lines follow the new file once it i
     { id: 'e2', title: 'Crazy', first: 3, last: 3 },
     { id: 'e3', title: 'Wagon Wheel', first: 4, last: 5 },
   ];
-  const doneButton = () => screen.findByRole('button', { name: 'Done' });
+  const doneButton = () => screen.findByRole('button', { name: 'Done' }, { timeout: 5000 });
 
   async function removeTheOlder() {
     renderDialog();

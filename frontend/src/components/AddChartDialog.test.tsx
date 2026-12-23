@@ -633,6 +633,18 @@ describe('AddChartDialog', () => {
       expect(storage.store.uploadPdf).not.toHaveBeenCalled();
     });
 
+    it('offers no "Mark the songs in this PDF" on a file refused for its bytes: the list would refuse it again', async () => {
+      reading.readAndGuess.mockResolvedValue(readOf('Other Title', SHA_BOOK));
+      withHeld();
+      pickFile(screen.getByLabelText('PDF file'), file());
+      await waitFor(() => expect(alertText()).toBe(BYTES_BOOK));
+      expect(screen.queryByRole('button', { name: 'Mark the songs in this PDF' })).toBeNull();
+      // Another file, not refused, offers it again.
+      reading.readAndGuess.mockResolvedValue(readOf('Fresh Title', SHA_NEW));
+      pickFile(screen.getByLabelText('PDF file'), file('Fresh.pdf'));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark the songs in this PDF' })).not.toBeNull());
+    });
+
     it('refuses the same bytes as a held one-chart PDF, named by its title', async () => {
       reading.readAndGuess.mockResolvedValue(readOf('Other Title', SHA_SOLO));
       withHeld();

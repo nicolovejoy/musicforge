@@ -303,7 +303,8 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
   }, [markSongsOnRead, state.rows, markable, openMarking]);
   const markingRow = marking ? state.rows.find((r) => r.id === marking.rowId) : undefined;
 
-  // "Remove the older one" on a row: ask, remove, then the row is in. A failure stays on the row, which stays out.
+  // "Remove the older one" on a row: ask, remove, then the row is in, and any row only that PDF held. A failure stays on
+  // the row, which stays out.
   const [removingBook, setRemovingBook] = useState<string | null>(null);
   const [removeFailure, setRemoveFailure] = useState<{ rowId: string; text: string } | null>(null);
   const removeOlder = async (rowId: string, book: HeldBook) => {
@@ -326,7 +327,8 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
     }
     setRemovedBooks((prev) => new Set(prev).add(book.id));
     removedOlderRef.current.set(rowId, [...(removedOlderRef.current.get(rowId) ?? []), { oldCollectionId: book.id, oldEntries }]);
-    dispatch({ type: 'INCLUDE', id: rowId });
+    // The reducer puts this row in, and every other row that only that PDF held; `books` is the list before the remove.
+    dispatch({ type: 'BOOK_REMOVED', id: rowId, books: books.filter((b) => b.id !== book.id) });
   };
 
   const startImport = () => {
