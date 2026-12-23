@@ -151,6 +151,20 @@ describe('followBookLines', () => {
     expect(follow([elsewhere, whole])).toBeNull();
   });
 
+  it('a file whose id only starts like the old one, or is cut short of it, and a title-form line are untouched', () => {
+    const longer: SetlistItem = { ...wave, songID: 'drv:old2#p7-12.e3' };
+    const shorter: SetlistItem = { ...wave, songID: 'drv:ol#p7-12.e3' };
+    const byTitle: SetlistItem = { ...wave, songID: 'drv:old#Wave' };
+    expect(follow([longer, shorter, byTitle])).toBeNull();
+  });
+
+  it('leaves the line it was given as it was', () => {
+    const before = structuredClone(wave);
+    followBookLines('old', oldEntries, 'new', newEntries)([wave]);
+    followBookLines('old', oldEntries, 'new', newEntries, 'h2')([wave]);
+    expect(wave).toEqual(before);
+  });
+
   it('answers null when no line changes', () => {
     expect(follow([])).toBeNull();
     expect(follow([{ id: 'x', songTitle: 'Autumn Leaves', songID: 'drv:old#p4-4.e2', position: 0, notes: null }])).toBeNull();
@@ -165,6 +179,11 @@ describe('followBookLines', () => {
       const next = followBookLines('old', oldEntries, 'new', newEntries, 'h2')([wave])!;
       expect(next[0].pdfSha256).toBe('h2');
       expect(next[0].pdfKey).toBe('eb');
+    });
+
+    it('a followed line that had no hash takes the new PDF\'s', () => {
+      const next = followBookLines('old', oldEntries, 'new', newEntries, 'h2')([allOfMe])!;
+      expect(next[0].pdfSha256).toBe('h2');
     });
 
     it('with no new hash, a followed line has no hash at all, and keeps its own key', () => {
