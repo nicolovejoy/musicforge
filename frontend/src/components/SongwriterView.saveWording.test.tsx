@@ -210,3 +210,47 @@ describe('the draft list row', () => {
     expect(onViewSong).toHaveBeenCalledWith('New Tune');
   });
 });
+
+describe('the confirmation, edge cases', () => {
+  it('first save versus update is decided at the click, not when the save finishes', async () => {
+    let finish: () => void = () => {};
+    api.saveToCatalog.mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({}); }));
+    songwriter.drafts = [draftOf()];
+    const view = render(<BrowserRouter><SongwriterView /></BrowserRouter>);
+    fireEvent.click(screen.getByText('New Tune'));
+    preview();
+    await press(/Add to Catalog/);
+    // The draft list now reports the draft as saved while the save is still in flight.
+    songwriter.drafts = [draftOf({ catalogStatus: 'saved', catalogTitle: 'New Tune' })];
+    view.rerender(<BrowserRouter><SongwriterView /></BrowserRouter>);
+    await act(async () => { finish(); });
+    await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
+    expect(screen.queryByText(copy.confirmation.catalog.update)).toBeNull();
+  });
+
+  it('shows no confirmation when the save is refused because the draft could not be saved yet', async () => {
+    songwriter.drafts = [];
+    songwriter.createDraft.mockRejectedValueOnce(new Error('network down'));
+    render(<BrowserRouter><SongwriterView /></BrowserRouter>);
+    fireEvent.click(screen.getAllByRole('button', { name: /New Draft/ })[0]);
+    const box = screen.getByPlaceholderText(/Title: My Song/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: box.value.replace('Title:', 'Title: Refused') } });
+    preview();
+    await press(/Add to Catalog/);
+    await waitFor(() => expect(screen.getByText('The draft could not be saved yet, so it cannot be published.')).toBeTruthy());
+    expect(api.saveToCatalog).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: copy.confirmation.dismiss })).toBeNull();
+    expect(screen.queryByText(/Added to the catalog/)).toBeNull();
+  });
+
+  it('a successful save followed by a failing one clears the confirmation and shows the error', async () => {
+    open(draftOf());
+    preview();
+    await press(/Add to Catalog/);
+    await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
+    api.saveToCatalog.mockRejectedValueOnce(new Error('boom'));
+    await press(/Add to Catalog/);
+    await waitFor(() => expect(screen.getByText('boom')).toBeTruthy());
+    expect(screen.queryByText(copy.confirmation.catalog.firstWithSetlist)).toBeNull();
+  });
+});

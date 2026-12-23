@@ -604,8 +604,8 @@ function DraftEditor({
       // #1099: an account still asked to confirm its email files the song in
       // an unshared "My Compositions"; the rules refuse it a band's.
       const groupId = resolveActiveGroupId(profile?.lastUsedGroupId, profile?.groups ?? []);
-      const filedInSetlist = Boolean(user?.uid && groupId);
-      if (user?.uid && groupId) {
+      const filedInSetlist = !!user?.uid && !!groupId;
+      if (filedInSetlist) {
         upsertMyCompositions(chart.title, user.uid, groupId, chart.key || 'C', needsEmailConfirmation !== true).catch(console.error);
       }
       setSaveConfirmationText(saveConfirmation('firestore', wasSaved, filedInSetlist));
@@ -823,14 +823,14 @@ function DraftEditor({
       />
 
       {/* Toolbar */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-start sm:items-center justify-between gap-3 mb-4">
         <button
           onClick={() => previewOnly ? setPreviewOnly(false) : void handleBack()}
-          className="flex items-center gap-2 text-ink-muted hover:text-ink-strong transition-colors"
+          className="flex items-center gap-2 shrink-0 whitespace-nowrap text-ink-muted hover:text-ink-strong transition-colors"
         >
           <PiArrowLeftBold /> {previewOnly ? 'Edit' : 'Back'}
         </button>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 min-w-0">
           <span className={`text-xs whitespace-nowrap ${status?.tone === 'accent' ? 'text-accent' : 'text-ink-faint'}`} role="status">
             {status?.text ?? ''}
           </span>
@@ -848,7 +848,7 @@ function DraftEditor({
           )}
           <button
             onClick={() => setPreviewOnly(!previewOnly)}
-            className="flex items-center gap-1.5 px-2 py-1 text-xs text-ink-dim hover:text-ink-hover transition-colors"
+            className="flex items-center gap-1.5 px-2 py-1 text-xs whitespace-nowrap text-ink-dim hover:text-ink-hover transition-colors"
             title={previewOnly ? 'Show editor' : 'Preview only'}
           >
             {previewOnly ? <PiPencilSimpleFill /> : <PiEyeFill />}
@@ -857,18 +857,18 @@ function DraftEditor({
           {hasContent && draft.catalogStatus === 'saved' && onViewSong && chart.title && (
             <button
               onClick={() => { flushSave().finally(() => onViewSong(chart.title)); }}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-accent hover:text-accent-press border border-forge-500/30 hover:bg-accent-tint rounded-none transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs whitespace-nowrap text-accent hover:text-accent-press border border-forge-500/30 hover:bg-accent-tint rounded-none transition-colors"
             >
-              <PiEyeFill /> {openChartLabel(draft.source)}
+              <PiEyeFill className="shrink-0" /> {openChartLabel(draft.source)}
             </button>
           )}
           {previewOnly && hasContent && (
             <button
               onClick={handleSaveToCatalog}
               disabled={!chart.title || catalogSaving}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-accent-strong hover:bg-accent-press disabled:bg-surface-raised disabled:text-ink-dim text-on-accent rounded-none transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs whitespace-nowrap bg-accent-strong hover:bg-accent-press disabled:bg-surface-raised disabled:text-ink-dim text-on-accent rounded-none transition-colors"
             >
-              <PiBookOpenFill /> {saveButtonLabel(draft, catalogSaving)}
+              <PiBookOpenFill className="shrink-0" /> {saveButtonLabel(draft, catalogSaving)}
             </button>
           )}
         </div>
