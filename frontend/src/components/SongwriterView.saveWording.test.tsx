@@ -212,7 +212,7 @@ describe('the draft list row', () => {
 });
 
 describe('the confirmation, edge cases', () => {
-  it('first save versus update is decided at the click, not when the save finishes', async () => {
+  it('a first catalog save confirms as a first save even when the draft turns saved while it is in flight', async () => {
     let finish: () => void = () => {};
     api.saveToCatalog.mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({}); }));
     songwriter.drafts = [draftOf()];
