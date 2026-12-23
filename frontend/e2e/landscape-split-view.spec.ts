@@ -172,6 +172,47 @@ test.describe('PDF viewer, iPad landscape (1180×820): panels dock beside the ch
   });
 });
 
+// 2026-12-23: the region left of the panel decides the page count. 1920×1080
+// leaves 1500×1080 (wider than tall): a pair. A 1366×1024 iPad leaves 946×1024:
+// one page, as the 1180×820 tests above keep asserting.
+test.describe('PDF viewer, monitor (1920×1080): a docked panel leaves two pages', () => {
+  const MONITOR = { width: 1920, height: 1080 };
+
+  test('metronome: the pair stays in the region left of the panel, and it is still two pages after Escape', async ({ page }) => {
+    await openPdf(page, MONITOR);
+    await expect(pages(page)).toHaveCount(2);
+    await tapToolbar(page, 'Metronome');
+    const overlay = metronomeOverlay(page);
+    await expect(overlay).toHaveAttribute('data-docked', 'true');
+    const regionBox = (await region(page).boundingBox())!;
+    expect(Math.round(regionBox.width)).toBe(MONITOR.width - PANEL_WIDTH);
+    await expect(pages(page)).toHaveCount(2);
+    // Both pages sit left of the panel.
+    for (const n of [0, 1]) {
+      const box = (await pages(page).nth(n).boundingBox())!;
+      expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(MONITOR.width - PANEL_WIDTH);
+    }
+    await page.keyboard.press('Escape');
+    await expect(overlay).toHaveCount(0);
+    await expect(pages(page)).toHaveCount(2);
+  });
+
+  test('Chart Options docks beside the pair too', async ({ page }) => {
+    await openPdf(page, MONITOR);
+    await tapToolbar(page, 'Chart Options');
+    await expect(chartOptionsFrame(page)).toHaveAttribute('data-docked', 'true');
+    await expect(pages(page)).toHaveCount(2);
+  });
+
+  test('1366×1024 iPad landscape keeps one page beside the panel', async ({ page }) => {
+    await openPdf(page, { width: 1366, height: 1024 });
+    await expect(pages(page)).toHaveCount(2);
+    await tapToolbar(page, 'Metronome');
+    await expect(metronomeOverlay(page)).toHaveAttribute('data-docked', 'true');
+    await expect(pages(page)).toHaveCount(1);
+  });
+});
+
 test.describe('BarStock paged viewer, iPad landscape (1180×820): panels dock beside the chart', () => {
   test.use({ hasTouch: true });
 

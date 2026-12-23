@@ -358,6 +358,25 @@ describe('PDFViewer: one floating surface at a time (#626)', () => {
     expect(screen.queryByTestId('add-to-setlist-modal')).toBeNull();
   });
 
+  it('a live session shows the tempo in the toolbar pill, a tap on it opens the panel, and the floating caret keeps its own name', () => {
+    metronomeValue.current = baseMetronome({ sessionActive: true, bpm: 132 });
+    const { container } = renderViewer();
+    const floating = within(container).getByTestId('metronome-floating-control-anchor');
+    expect(within(floating).getAllByRole('button', { name: 'Metronome options' })).toHaveLength(1);
+    const tempo = within(screen.getByTestId('pdf-toolbar-pill')).getByRole('button', { name: 'Metronome options' });
+    expect(tempo.textContent).toBe('132');
+    expect(screen.getAllByRole('button', { name: 'Metronome options' })).toHaveLength(2);
+    expect(overlayOpen()).toBe(false);
+    fireEvent.click(tempo);
+    expect(overlayOpen()).toBe(true);
+  });
+
+  it('with no session the pill shows no tempo', () => {
+    metronomeValue.current = baseMetronome({ sessionActive: false, bpm: 132 });
+    renderViewer();
+    expect(screen.queryByRole('button', { name: 'Metronome options' })).toBeNull();
+  });
+
   // Final review M1: the toolbar (z-70) stays clickable above Chart Options'
   // scrim, so without this both dialogs could be up at once.
   it('opening Add to Setlist closes an open Chart Options', () => {

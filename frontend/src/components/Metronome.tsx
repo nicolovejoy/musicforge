@@ -48,6 +48,7 @@ import {
   bpmStepForKey,
   floatingControlSurface,
   type FloatingControlGround,
+  type FloatingControlSize,
 } from './metronomeControlLogic';
 
 // ---------------------------------------------------------------------------
@@ -782,17 +783,35 @@ interface FloatingControlProps {
   /** What the control floats over (#710 ruling 2): decides its wash and ink.
    *  See `floatingControlSurface` in metronomeControlLogic.ts. */
   ground: FloatingControlGround;
+  /** `large` on a big landscape screen (`floatingControlSize`): 56px buttons
+   *  and 26px type. Default `regular`: the phone dock, SongForge's editor and
+   *  every smaller viewport pass nothing. */
+  size?: FloatingControlSize;
 }
 
 /** A 40px round button: the key chip's inner height (#710 ruling 1), so the
- *  pill stays inside the band the paged viewer reserves under a page. */
-const CONTROL_BUTTON = 'h-10 w-10 flex items-center justify-center rounded-full transition-colors';
+ *  pill stays inside the band the paged viewer reserves under a page. The
+ *  large size is 56px, about 1.4 times. */
+const CONTROL_BUTTON: Record<FloatingControlSize, string> = {
+  regular: 'h-10 w-10 flex items-center justify-center rounded-full transition-colors',
+  large: 'h-14 w-14 flex items-center justify-center rounded-full transition-colors',
+};
+/** The icons scale with the buttons. */
+const CONTROL_ICON_PX: Record<FloatingControlSize, { main: number; small: number }> = {
+  regular: { main: 18, small: 16 },
+  large: { main: 26, small: 22 },
+};
 
 /** Readout: the key chip's 19px tabular type, as tall as the buttons. A
  *  slider for the keyboard and a drag surface for the pointer (ruling 3);
  *  `touch-none` so a finger drag is ours and not the page's scroll,
  *  `select-none` so a mouse drag selects no text. */
-const READOUT = 'h-10 min-w-10 px-1 flex items-center justify-center rounded-full text-ink-strong text-[19px] font-bold tabular-nums leading-none select-none touch-none cursor-ew-resize';
+const READOUT: Record<FloatingControlSize, string> = {
+  regular: 'h-10 min-w-10 px-1 flex items-center justify-center rounded-full text-ink-strong text-[19px] font-bold tabular-nums leading-none select-none touch-none cursor-ew-resize',
+  large: 'h-14 min-w-14 px-1 flex items-center justify-center rounded-full text-ink-strong text-[26px] font-bold tabular-nums leading-none select-none touch-none cursor-ew-resize',
+};
+/** The beat dots, a little larger beside the large buttons. */
+const BEAT_DOT: Record<FloatingControlSize, string> = { regular: 'w-1.5 h-1.5', large: 'w-2 h-2' };
 
 interface ReadoutDrag {
   pointerId: number;
@@ -821,9 +840,11 @@ interface ReadoutDrag {
  * A pointer interaction ends with the readout blurred, so after a drag the
  * arrows are the viewer's again.
  */
-export function MetronomeFloatingControl({ state, onExpand, ground }: FloatingControlProps) {
+export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regular' }: FloatingControlProps) {
   const dragRef = useRef<ReadoutDrag | null>(null);
   const { setBpm, adjustBpm } = state;
+  const button = CONTROL_BUTTON[size];
+  const icon = CONTROL_ICON_PX[size];
 
   if (!state.sessionActive) return null;
 
@@ -870,13 +891,13 @@ export function MetronomeFloatingControl({ state, onExpand, ground }: FloatingCo
         type="button"
         onClick={state.toggle}
         aria-label={state.isPlaying ? METRONOME_CONTROL_COPY.pause : METRONOME_CONTROL_COPY.play}
-        className={`${CONTROL_BUTTON} ${
+        className={`${button} ${
           state.isPlaying
             ? 'bg-[rgb(140,140,140)] text-on-accent'
             : 'bg-[rgb(51,179,77)] text-on-accent'
         }`}
       >
-        {state.isPlaying ? <PiPauseFill size={18} /> : <PiPlayFill size={18} />}
+        {state.isPlaying ? <PiPauseFill size={icon.main} /> : <PiPlayFill size={icon.main} />}
       </button>
 
       {/* BPM readout: drag or arrow keys to change (#710 ruling 3) */}
@@ -893,7 +914,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground }: FloatingCo
         onPointerUp={endReadoutDrag}
         onPointerCancel={endReadoutDrag}
         onKeyDown={onReadoutKeyDown}
-        className={READOUT}
+        className={READOUT[size]}
       >
         {state.bpm}
       </div>
@@ -904,7 +925,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground }: FloatingCo
           {Array.from({ length: Math.min(state.beatsPerMeasure, 7) }, (_, i) => (
             <div
               key={i}
-              className={`w-1.5 h-1.5 rounded-full transition-all duration-75 ${
+              className={`${BEAT_DOT[size]} rounded-full transition-all duration-75 ${
                 state.beatLevels[i] === 'mute'
                   ? i === state.currentBeat
                     ? 'border border-white/60 bg-transparent'
@@ -925,9 +946,9 @@ export function MetronomeFloatingControl({ state, onExpand, ground }: FloatingCo
         type="button"
         onClick={onExpand}
         aria-label={METRONOME_CONTROL_COPY.options}
-        className={`${CONTROL_BUTTON} text-ink-muted hover:text-ink-strong hover:bg-surface-raised`}
+        className={`${button} text-ink-muted hover:text-ink-strong hover:bg-surface-raised`}
       >
-        <PiCaretUpBold size={16} />
+        <PiCaretUpBold size={icon.small} />
       </button>
 
       {/* End session (only when stopped) */}
@@ -936,9 +957,9 @@ export function MetronomeFloatingControl({ state, onExpand, ground }: FloatingCo
           type="button"
           onClick={state.endSession}
           aria-label={METRONOME_CONTROL_COPY.end}
-          className={`${CONTROL_BUTTON} text-ink-muted hover:text-ink-strong hover:bg-surface-raised`}
+          className={`${button} text-ink-muted hover:text-ink-strong hover:bg-surface-raised`}
         >
-          <PiXBold size={16} />
+          <PiXBold size={icon.small} />
         </button>
       )}
     </div>

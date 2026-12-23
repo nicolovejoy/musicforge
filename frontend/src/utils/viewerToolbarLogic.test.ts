@@ -231,6 +231,64 @@ describe('shared viewer toolbar: layout, menu order, Close', () => {
     });
   });
 
+  describe('with a metronome session live, the tempo takes one more slot beside the Metronome icon', () => {
+    const G = VIEWER_PILL_GEOMETRY;
+    /** The pill's width in px at a 16px root, built from the geometry and the layout alone. */
+    const pillPx = (l: ReturnType<typeof layout>) =>
+      (l.inline.size + (l.inline.has('metronome') ? 1 : 0)) * G.slot + G.overflowTrigger;
+    const room = (chartWidth: number, l: ReturnType<typeof layout>) =>
+      chartWidth - (G.reserve + G.chartOptions + (l.count ? G.count : 0));
+
+    for (const chartWidth of [390, 768, 820]) {
+      for (const inSetlist of [false, true]) {
+        it(`${chartWidth} px with every item present${inSetlist ? ', in a setlist' : ''}: the pill never overflows`, () => {
+          const l = layout({ chartWidth, inSetlist, metronomeTempo: true });
+          expect(pillPx(l)).toBeLessThanOrEqual(room(chartWidth, l));
+        });
+      }
+    }
+
+    it('820 px, every row item: the tempo fits, the pill still holds all five', () => {
+      const l = layout({ chartWidth: 820, present: rowOnly, metronomeTempo: true });
+      expect([...l.inline]).toEqual(ROW_ITEMS);
+      expect(l.overflow).toEqual([]);
+    });
+
+    it('390 px with Share: Metronome (icon and tempo) folds into ⋯ rather than overflow the pill', () => {
+      const l = layout({ chartWidth: 390, present: { share: true, addToSetlist: true, chordChart: true, listen: true }, metronomeTempo: true });
+      expect([...l.inline]).toEqual(['share']);
+      expect(l.overflow.slice(0, 3)).toEqual(['metronome', 'print', 'addToSetlist']);
+      // Without a session the same chart keeps Metronome in the row.
+      const idle = layout({ chartWidth: 390, present: { share: true, addToSetlist: true, chordChart: true, listen: true } });
+      expect([...idle.inline]).toEqual(['share', 'metronome']);
+    });
+
+    it('540 px with Share: the tempo costs Add to Setlist its place in the row', () => {
+      const present: ViewerChromeInput['present'] = { share: true, addToSetlist: true, listen: true };
+      expect([...layout({ chartWidth: 540, present }).inline]).toEqual(['share', 'metronome', 'print', 'addToSetlist']);
+      const live = layout({ chartWidth: 540, present, metronomeTempo: true });
+      expect([...live.inline]).toEqual(['share', 'metronome', 'print']);
+      expect(live.overflow[0]).toBe('addToSetlist');
+    });
+
+    it('no session, no change at any width', () => {
+      for (let w = 320; w <= 1440; w += 10) {
+        const a = layout({ chartWidth: w });
+        const b = layout({ chartWidth: w, metronomeTempo: false });
+        expect([...b.inline]).toEqual([...a.inline]);
+        expect(b.overflow).toEqual(a.overflow);
+      }
+    });
+
+    it('a 20px root scales the extra slot too', () => {
+      for (let w = 320; w <= 1440; w += 10) {
+        const l = layout({ chartWidth: w, remPx: 20, metronomeTempo: true });
+        const px = (l.inline.size + (l.inline.has('metronome') ? 1 : 0)) * G.slot * 1.25 + G.overflowTrigger * 1.25;
+        expect(px, `width ${w}`).toBeLessThanOrEqual(w - (G.reserve + G.chartOptions + (l.count ? G.count : 0)) * 1.25);
+      }
+    });
+  });
+
   it('a 640 px chart in a setlist folds the fifth row item to make room for the count', () => {
     const l = layout({ chartWidth: 640, inSetlist: true, present: rowOnly });
     expect(l.count).toBe(true);

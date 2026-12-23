@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { MAX_BPM, MIN_BPM } from './metronomeReducer';
 import { VIEWER_CHROME_BACKDROP } from '@/utils/viewerToolbarLogic';
-import { letterboxBelowPage, viewerGeometry } from '@/lib/songbookGeometry';
+import { PAGE_INDICATOR_BAND_PX, letterboxBelowPage, viewerGeometry } from '@/lib/songbookGeometry';
 import {
   BPM_DRAG_PX_PER_STEP,
   FLOATING_CONTROL_BOTTOM_PX,
@@ -11,7 +11,10 @@ import {
   bpmFromDrag,
   bpmStepForKey,
   floatingControlInset,
+  floatingControlPlacement,
+  floatingControlSize,
   floatingControlSurface,
+  pagedBandPx,
   pagedControlGround,
 } from './metronomeControlLogic';
 
@@ -159,5 +162,72 @@ describe('floatingControlInset (#823): the control clears the right edge on a po
     expect(floatingControlInset(834, 1194)).toBe(64); // iPad Pro 11, standalone
     expect(floatingControlInset(768, 1024)).toBe(64);
     expect(floatingControlInset(600, 900)).toBe(64);  // the phone threshold's edge
+  });
+});
+
+describe('floatingControlSize and floatingControlPlacement: larger and further in on a wide landscape screen', () => {
+  it('large exactly where panels dock: landscape and at least 1000px wide', () => {
+    expect(floatingControlSize(1920, 1080)).toBe('large');
+    expect(floatingControlSize(1366, 1024)).toBe('large');
+    expect(floatingControlSize(1000, 700)).toBe('large');
+    expect(floatingControlSize(999, 700)).toBe('regular');
+    expect(floatingControlSize(820, 1180)).toBe('regular'); // portrait iPad
+    expect(floatingControlSize(844, 390)).toBe('regular'); // phone landscape
+  });
+
+  it('large sits 32px in from the right and bottom, 56px tall; regular keeps today\'s box', () => {
+    expect(floatingControlPlacement(1920, 1080)).toEqual({ right: 32, bottom: 32, height: 56 });
+    expect(floatingControlPlacement(820, 1180)).toEqual({ right: 64, bottom: 16, height: 40 });
+    expect(floatingControlPlacement(390, 844)).toEqual({ right: 16, bottom: 16, height: 40 });
+  });
+
+  it('the PDF viewer\'s large control sits lower (16px up) so it stays below an engraved page\'s footer; BarStock keeps 32', () => {
+    expect(floatingControlPlacement(1920, 1080, 'pdf')).toEqual({ right: 32, bottom: 16, height: 56 });
+    expect(floatingControlPlacement(1366, 1024, 'pdf')).toEqual({ right: 32, bottom: 16, height: 56 });
+    expect(floatingControlPlacement(1920, 1080, 'barstock')).toEqual({ right: 32, bottom: 32, height: 56 });
+    expect(floatingControlPlacement(1920, 1080)).toEqual({ right: 32, bottom: 32, height: 56 });
+    // Regular sizes are the same for both hosts.
+    expect(floatingControlPlacement(820, 1180, 'pdf')).toEqual({ right: 64, bottom: 16, height: 40 });
+    expect(floatingControlPlacement(390, 844, 'pdf')).toEqual({ right: 16, bottom: 16, height: 40 });
+  });
+});
+
+describe('pagedControlGround reads the ground at the placement\'s midline', () => {
+  it('a large control\'s midline is 60px up: a 57px letterbox is still sheet, 60px is ground', () => {
+    const large = floatingControlPlacement(1920, 1080);
+    expect(pagedControlGround(59, large)).toBe('sheet');
+    expect(pagedControlGround(60, large)).toBe('ground');
+  });
+
+  it('with no placement the result is today\'s (midline 36px)', () => {
+    expect(pagedControlGround(35)).toBe('sheet');
+    expect(pagedControlGround(36)).toBe('ground');
+    expect(pagedControlGround(36, floatingControlPlacement(390, 844))).toBe('ground');
+  });
+});
+
+describe('pagedBandPx: the band the paged page reserves at its foot follows the control\'s placement', () => {
+  it('regular sizes keep the indicator\'s band, so the pages are what they were', () => {
+    expect(pagedBandPx(768, 1024)).toBe(PAGE_INDICATOR_BAND_PX);
+    expect(pagedBandPx(820, 1180)).toBe(PAGE_INDICATOR_BAND_PX);
+    expect(pagedBandPx(999, 700)).toBe(PAGE_INDICATOR_BAND_PX);
+  });
+
+  it('large sizes reserve the control\'s bottom, height and a 4px clearance', () => {
+    expect(pagedBandPx(1920, 1080)).toBe(32 + 56 + 4);
+    expect(pagedBandPx(1366, 1024)).toBe(92);
+    expect(pagedBandPx(1000, 700)).toBe(92);
+  });
+
+  it('the control\'s top is never inside the page: the band reaches past it', () => {
+    for (const [w, h] of [[1000, 700], [1192, 774], [1366, 1024], [1920, 1080], [2560, 1440]] as const) {
+      const p = floatingControlPlacement(w, h);
+      expect(pagedBandPx(w, h), `${w}x${h}`).toBeGreaterThanOrEqual(p.bottom + p.height);
+      expect(pagedBandPx(w, h), `${w}x${h}`).toBeGreaterThanOrEqual(PAGE_INDICATOR_BAND_PX);
+    }
+    for (const [w, h] of [[768, 1024], [834, 1194], [390, 844], [844, 390]] as const) {
+      const p = floatingControlPlacement(w, h);
+      expect(pagedBandPx(w, h), `${w}x${h}`).toBeGreaterThanOrEqual(p.bottom + p.height);
+    }
   });
 });

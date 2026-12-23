@@ -20,7 +20,7 @@ import {
   type LeaderPlayheadTrigger,
 } from '@/utils/grooveSyncLeaderPlayhead';
 import { useMetronome, MetronomeOverlay, MetronomeFloatingControl } from './Metronome';
-import { floatingControlInset, pagedControlGround } from './metronomeControlLogic';
+import { floatingControlPlacement, floatingControlSize, pagedControlGround } from './metronomeControlLogic';
 import { useBarstockPrint } from './print/useBarstockPrint';
 import { Toast } from './ui/Toast';
 import { ShareLinkStatusDock } from './ShareLinkStatusDock';
@@ -226,6 +226,7 @@ export function BarstockViewer({
   const { profile, metronomeAutoStart, getBarstockDefaults, setBarstockDefaults, setChordNames, listenService, metronomePreview, barstockWrittenPitch, loading: profileLoading } = useUserProfile();
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
+  const controlPlacement = floatingControlPlacement(viewportWidth, viewportHeight);
   // Pages on every screen (#726, #728): the full-size page where it fits, the
   // phone page layout below PAGED_MIN_SHORT_SIDE (ruled 2026-10-16 from the
   // PR #734 board, variant A: iPad-size type, the toolbar floats and
@@ -811,10 +812,22 @@ export function BarstockViewer({
   rowsArmableRef.current = rowsArmable;
   const isCovered = useCallback(() => coveredRef.current, []);
   const rowsAreActions = useCallback(() => rowsArmableRef.current, []);
-  const { visible: showToolbar, extend: extendToolbarLinger, restart: restartToolbarHideTimer } = useViewerChrome(
+  const { visible: showToolbar, show: showToolbarNow, extend: extendToolbarLinger, restart: restartToolbarHideTimer } = useViewerChrome(
     NAV_HIDE_MS,
     { extendMs: NAV_INTERACT_EXTEND_MS, canHide: canHideToolbar, covered: isCovered, rowsAreActions }
   );
+  // With a menu open the timer's hide is skipped and nothing re-arms it, so a
+  // menu that closes after the delay left the toolbar up until the next tap.
+  // A menu going from open to closed starts the clock again. The toolbar is
+  // visible then (it held for the menu), so this never reveals a hidden one;
+  // it does not fire on mount.
+  const anyMenuOpen = showOverflowMenu || showShareMenu;
+  const prevAnyMenuOpenRef = useRef(anyMenuOpen);
+  useEffect(() => {
+    const closed = prevAnyMenuOpenRef.current && !anyMenuOpen;
+    prevAnyMenuOpenRef.current = anyMenuOpen;
+    if (closed) showToolbarNow();
+  }, [anyMenuOpen, showToolbarNow]);
 
   // #752: while Chart Options is docked, a tap on the chart closes it and is
   // spent on that. Capture phase on the window, so the tap never reaches the
@@ -1012,6 +1025,8 @@ export function BarstockViewer({
       versions: !!onShowVersions,
       returnToSession,
     },
+    // The tempo beside the Metronome icon takes one more slot of the row.
+    metronomeTempo: metronome.sessionActive,
   });
   // Shared by the pill button and its ⋯ row, so folding it cannot change what it does.
   const handleMetronomeButton = () => {
@@ -1155,7 +1170,7 @@ export function BarstockViewer({
             />
           ),
         } : null}
-        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone }}
+        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone, bpm: metronome.bpm, onOpenOptions: () => openSurface('metronome') }}
         print={{ onPress: handlePrint, disabled: printPreparing, busy: printPreparing }}
         addToSetlist={{ onOpen: () => openSurface('add-to-setlist'), expanded: showAddToSetlistModal }}
         menu={{
@@ -1280,6 +1295,9 @@ export function BarstockViewer({
         phone={phoneLayout}
         showIndicator={!phoneLayout}
         onLetterboxChange={setPagedLetterbox}
+        largeControlBand
+        viewportWidth={viewportWidth}
+        viewportHeight={viewportHeight}
         // #1087: the chords view of a LilyPond chart draws square rows.
         squareRows={!!derived}
       />
@@ -1338,11 +1356,13 @@ export function BarstockViewer({
       {!phoneLayout && metronome.sessionActive && !showMetronomeOverlay && (
         <div
           data-testid="metronome-floating-control-anchor"
-          className="fixed bottom-4 z-50 print:hidden"
+          className="fixed z-50 print:hidden"
           // Beside a docked Chart Options column, not under it (#660;
-          // panelWidth is 0 when not split), and half an inch further in on
-          // a portrait iPad so the options caret is not flush with the edge (#823).
-          style={{ right: panelWidth + floatingControlInset(viewportWidth, viewportHeight) }}
+          // panelWidth is 0 when not split), half an inch further in on a
+          // portrait iPad so the options caret is not flush with the edge
+          // (#823), and larger and 32px in from the corner on a wide
+          // landscape screen (`floatingControlPlacement`).
+          style={{ right: panelWidth + controlPlacement.right, bottom: controlPlacement.bottom }}
         >
           {/* #710: over the sheet's reserved band when the page reaches it
               (landscape, a 768×1024 iPad), over the dark letterbox when a
@@ -1351,7 +1371,8 @@ export function BarstockViewer({
           <MetronomeFloatingControl
             state={metronome}
             onExpand={() => openSurface('metronome')}
-            ground={pagedControlGround(pagedLetterbox)}
+            ground={pagedControlGround(pagedLetterbox, controlPlacement)}
+            size={floatingControlSize(viewportWidth, viewportHeight)}
           />
         </div>
       )}

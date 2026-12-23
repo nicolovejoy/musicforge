@@ -5,6 +5,7 @@ import {
   PiBroadcastFill,
   PiCaretLeftBold,
   PiCaretRightBold,
+  PiCaretUpBold,
   PiCornersInBold,
   PiCornersOutBold,
   PiDotsThreeVerticalBold,
@@ -16,10 +17,12 @@ import {
   PiXBold,
 } from 'react-icons/pi';
 import { KeyChipButton } from './KeyChipButton';
+import { METRONOME_CONTROL_COPY } from './metronomeControlLogic';
 import { ReturnToSessionButton } from './ReturnToSessionButton';
 import { Tooltip } from './Tooltip';
 import type { KeyChipParts } from '@/utils/keyChipLogic';
 import {
+  KEY_CHIP_BUTTON,
   TOOLBAR_BUTTON,
   TOOLBAR_ICON,
   VIEWER_MENU_SURFACE,
@@ -76,7 +79,10 @@ export interface ViewerToolbarProps {
     leadingGroupName: string | null;
     panel: (anchor: SharePanelAnchor) => ReactNode;
   } | null;
-  metronome: { onPress: () => void; sessionActive: boolean; iconTone: string };
+  /** `bpm` and `onOpenOptions` together draw the tempo beside the icon while
+   *  a session is live: the number opens the metronome panel, the icon still
+   *  plays and pauses (`onPress`). */
+  metronome: { onPress: () => void; sessionActive: boolean; iconTone: string; bpm?: number; onOpenOptions?: () => void };
   print: { onPress: () => void; disabled: boolean; busy: boolean };
   addToSetlist: { onOpen: () => void; expanded: boolean } | null;
   menu: {
@@ -166,6 +172,23 @@ function MenuButton({ c, closeMenu }: { c: Control; closeMenu: () => void }) {
   );
 }
 
+/** The tempo number beside the Metronome icon, in the key chip's type. Its
+ *  accessible name is the floating control's caret's (the same action); the
+ *  caret sits outside the pill. */
+function TempoButton({ bpm, onOpen }: { bpm: number; onOpen: () => void }) {
+  return (
+    <Tooltip label={METRONOME_CONTROL_COPY.options}>
+      <button
+        onClick={onOpen}
+        className={`${KEY_CHIP_BUTTON} text-ink-strong font-bold text-[19px] leading-none tabular-nums`}
+        aria-label={METRONOME_CONTROL_COPY.options}
+      >
+        {bpm}
+      </button>
+    </Tooltip>
+  );
+}
+
 const actionControl = (a: ViewerMenuAction): Control => ({
   label: a.label, text: a.label, Icon: a.icon, onPress: a.onPress, disabled: a.busy, busy: a.busy,
 });
@@ -212,6 +235,10 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
     } : undefined,
   };
 
+  // The tempo shows while a session is live, in the pill beside the icon or,
+  // when Metronome folds into ⋯, as a row after it.
+  const tempoOpen = metronome.sessionActive && metronome.bpm != null ? metronome.onOpenOptions : undefined;
+
   const has = (item: ViewerToolbarItem): boolean =>
     item === 'returnToSession' ? returnToSession != null
       : item === 'share' || item === 'metronome' || item === 'print' || item === 'addToSetlist' ? controls[item] != null
@@ -235,7 +262,17 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
     }
     if (item === 'share' || item === 'metronome' || item === 'print' || item === 'addToSetlist') {
       const c = controls[item];
-      return c && <MenuButton c={c} closeMenu={closeMenu} />;
+      return c && (
+        <>
+          <MenuButton c={c} closeMenu={closeMenu} />
+          {item === 'metronome' && tempoOpen && (
+            <MenuButton
+              closeMenu={closeMenu}
+              c={{ label: METRONOME_CONTROL_COPY.options, text: METRONOME_CONTROL_COPY.options, Icon: PiCaretUpBold, onPress: tempoOpen }}
+            />
+          )}
+        </>
+      );
     }
     if (item === 'bandNote') return menuItems.bandNote?.(MENU_ROW, closeMenu);
     const action = menuItems[item];
@@ -340,6 +377,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         {keyChip && <KeyChipButton chip={keyChip.chip} tooltip={keyChip.tooltip} onClick={keyChip.onOpen} />}
 
         {controls.metronome && inPill('metronome') && <PillButton c={controls.metronome} />}
+        {inPill('metronome') && tempoOpen && metronome.bpm != null && <TempoButton bpm={metronome.bpm} onOpen={tempoOpen} />}
         {controls.print && inPill('print') && <PillButton c={controls.print} />}
         {controls.addToSetlist && inPill('addToSetlist') && <PillButton c={controls.addToSetlist} />}
 

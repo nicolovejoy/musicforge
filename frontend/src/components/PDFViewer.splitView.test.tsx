@@ -3,7 +3,8 @@
 // #660 landscape split view, PDF viewer half. In landscape on a viewport at
 // least 1000px wide, an open metronome or Chart Options docks on the right and
 // the chart re-lays into the region to its left: one page (the left page of
-// the pair), turned one at a time; closing restores the pair that holds the
+// the pair), turned one at a time, or a pair when that region is wider than
+// the viewport is tall (2026-12-23); closing restores the pair that holds the
 // page being read. Portrait and narrow landscape are unchanged. The mock
 // scaffold follows PDFViewer.metronomeOverlay.test.tsx.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -208,6 +209,81 @@ describe('PDF viewer landscape split (#660)', () => {
     // page 3 (0-indexed 2), never a lone page 4 (0-indexed 3).
     expect(payload.visiblePages).toBe(2);
     expect(payload.currentPage).toBe(2);
+  });
+
+  // 2026-12-23: the region left of the panel decides. 1920x1080 leaves 1500x1080
+  // (wider than tall): a pair. 1366x1024 leaves 946x1024: one page.
+  it('a monitor: the docked metronome leaves the pair, in a region inset by the panel width', () => {
+    setViewport(1920, 1080);
+    renderViewer();
+    expect(shownPages()).toEqual([1, 2]);
+    openMetronome();
+    expect(overlayOpen()).toBe(true);
+    expect(shownPages()).toEqual([1, 2]);
+    expect(regionRight()).toBe(`${SPLIT_PANEL_WIDTH}px`);
+  });
+
+  it('a monitor: docked Chart Options leaves the pair too', () => {
+    setViewport(1920, 1080);
+    renderViewer();
+    fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
+    expect(screen.getByTestId('chart-options-modal').getAttribute('data-docked')).toBe('1');
+    expect(shownPages()).toEqual([1, 2]);
+  });
+
+  it('a 1366x1024 iPad in landscape keeps one page beside the panel', () => {
+    setViewport(1366, 1024);
+    renderViewer();
+    openMetronome();
+    expect(shownPages()).toEqual([1]);
+    expect(regionRight()).toBe(`${SPLIT_PANEL_WIDTH}px`);
+  });
+
+  it('resizing a monitor down to an iPad with the panel open on page 3 of 4: one page, and it is page 3', () => {
+    setViewport(1920, 1080);
+    renderViewer();
+    pressRight();
+    openMetronome();
+    expect(shownPages()).toEqual([3, 4]);
+    act(() => {
+      setViewport(1366, 1024);
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(overlayOpen()).toBe(true);
+    expect(shownPages()).toEqual([3]);
+  });
+
+  it('resizing an iPad up to a monitor with the panel open: the page being read stays in the pair', () => {
+    setViewport(1366, 1024);
+    renderViewer();
+    openMetronome();
+    pressRight();
+    expect(shownPages()).toEqual([2]);
+    act(() => {
+      setViewport(1920, 1080);
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(shownPages()).toEqual([2, 3]);
+  });
+
+  it('a 3-page chart docked two-up ends on the full last pair, as undocked landscape does', () => {
+    pdfDoc.numPages = 3;
+    setViewport(1366, 1024);
+    renderViewer();
+    openMetronome();
+    pressRight(); pressRight();
+    expect(shownPages()).toEqual([3]);
+    act(() => {
+      setViewport(1920, 1080);
+      window.dispatchEvent(new Event('resize'));
+    });
+    const docked = shownPages();
+    cleanup();
+    // Undocked landscape, same chart, same last page.
+    renderViewer();
+    pressRight(); pressRight();
+    expect(docked).toEqual(shownPages());
+    expect(docked).toEqual([2, 3]);
   });
 
   it('portrait is unchanged: one page, no inset, the panel floats', () => {

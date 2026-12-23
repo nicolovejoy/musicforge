@@ -9,17 +9,20 @@ import type { PageRange } from '@/types/chartRef';
 /**
  * How long the floating toolbar stays up after the last interaction. Was 4s;
  * #676 (Nico, 2026-10-03: "it's staying too long — reduce it by about 30 to
- * 40%") cut it to 2.5s.
+ * 40%") cut it to 2.5s. 2026-12-23: Bill could not pick an icon in 2.5 s, so it
+ * is 4s again; a mouse resting on the toolbar holds it past this (useViewerChrome).
  */
-export const NAV_HIDE_MS = 2500;
+export const NAV_HIDE_MS = 4000;
 
 /**
  * Extra linger granted when the user touches the toolbar itself (as opposed
  * to merely moving the mouse). Nico, 2026-09-02: "add 10 more seconds once
  * the user interacts with any of it." — cut to 5s on the 2026-09-03 device
- * smoke ("10 seconds extra is too long"), and to 3s with #676.
+ * smoke ("10 seconds extra is too long"), and to 3s with #676. 2026-12-23: Bill
+ * could not pick an icon in 2.5 s; with the base at 4s the extension is 1.5s, so
+ * a touch on the toolbar still holds it 5.5s in all.
  */
-export const NAV_INTERACT_EXTEND_MS = 3_000;
+export const NAV_INTERACT_EXTEND_MS = 1_500;
 
 /**
  * Delay before the toolbar hides, given an optional "keep it up until"

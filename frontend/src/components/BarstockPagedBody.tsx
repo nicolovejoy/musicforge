@@ -12,12 +12,13 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PrintChart } from '@/lib/printChartModel';
 import {
-  LETTER_GEOMETRY, PAGE_INDICATOR_BOTTOM_PX, PAGE_INDICATOR_PILL, letterboxBelowPage, otherOrientationViewport, phoneViewerGeometry, viewerGeometry, withPageIndicatorBand,
+  LETTER_GEOMETRY, PAGE_INDICATOR_BAND_PX, PAGE_INDICATOR_BOTTOM_PX, PAGE_INDICATOR_PILL, letterboxBelowPage, otherOrientationViewport, phoneViewerGeometry, viewerGeometry, withPageIndicatorBand,
 } from '@/lib/songbookGeometry';
 import { SongbookSheet, useSongbookLayout, type SongbookLayout, type SongbookRowMark } from '@/components/print/songbookLayout';
 import { barlinesShown, type BarlineStyle } from '@/lib/songbookBarlines';
 import { VIEWER_CHROME_BACKDROP_FLAT } from '@/utils/viewerToolbarLogic';
 import { pageIndicatorText } from './pdfViewerLogic';
+import { pagedBandPx } from './metronomeControlLogic';
 import {
   PHONE_PAGE_TYPE_SCALE, clampPage, pageForAnchor, pageForMeasure, pagedChromeInk, pagedPillGround, swipeCloses, swipeDirection, topRowOf, turnPage,
   type PageAnchor,
@@ -58,6 +59,17 @@ export interface BarstockPagedBodyProps {
   /** Default false. The chords view (#1087): square rows, fitted to one page
    *  in type as large as fits (useSongbookLayout), in place of the ladder. */
   squareRows?: boolean;
+  /** Default false: the page reserves the page indicator's band
+   *  (`PAGE_INDICATOR_BAND_PX`), which clears the regular 40px floating
+   *  control. True only in the BarStock viewer, whose floating control is the
+   *  larger one on a big landscape window: the page then reserves the taller
+   *  band that control needs (`pagedBandPx`). */
+  largeControlBand?: boolean;
+  /** The window's width and height, for `largeControlBand`: the band is by the
+   *  window, not by this body, whose width a docked panel takes. Pass both from
+   *  the same box. Default: the body's own. */
+  viewportWidth?: number;
+  viewportHeight?: number;
 }
 
 /** The physical screen, on a touch tablet only (coarse primary pointer). */
@@ -82,7 +94,8 @@ function sameLayout(a: SongbookLayout, b: SongbookLayout): boolean {
 
 function BarstockPagedBodyImpl({
   chart, barlineStyle, textStep, updatedAt, page, onPageChange, onNumPages, onEdgeSwipe, onSwipeClose,
-  markedRow, onRowTap, followMeasure, phone = false, showIndicator = true, onLetterboxChange, squareRows = false,
+  markedRow, onRowTap, followMeasure, phone = false, showIndicator = true, onLetterboxChange, squareRows = false, largeControlBand = false,
+  viewportWidth, viewportHeight,
 }: BarstockPagedBodyProps): ReactNode {
   const rootRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number; screen?: { w: number; h: number } } | null>(null);
@@ -113,12 +126,17 @@ function BarstockPagedBodyImpl({
   // band its page indicator floats in (#740), in both orientations, so the
   // ladder step agreed across a rotation is budgeted the same way; the
   // letterbox under a page shorter than its viewport counts toward it (#746).
+  const bandPx = !largeControlBand
+    ? PAGE_INDICATOR_BAND_PX
+    : hasSize ? pagedBandPx(viewportWidth ?? size.w, viewportHeight ?? size.h) : PAGE_INDICATOR_BAND_PX;
   const vg = hasSize
-    ? (phone ? phoneViewerGeometry(size.w, size.h, PHONE_PAGE_TYPE_SCALE) : withPageIndicatorBand(viewerGeometry(size.w, size.h, device), size.h))
+    ? (phone ? phoneViewerGeometry(size.w, size.h, PHONE_PAGE_TYPE_SCALE) : withPageIndicatorBand(viewerGeometry(size.w, size.h, device), size.h, bandPx))
     : null;
   const geometry = vg?.geometry ?? LETTER_GEOMETRY;
   const other = hasSize && !phone && size.screen ? otherOrientationViewport(size.w, size.h, size.screen.w, size.screen.h) : null;
-  const fitAlsoFor = other ? withPageIndicatorBand(viewerGeometry(other.w, other.h, device), other.h).geometry : undefined;
+  const fitAlsoFor = other
+    ? withPageIndicatorBand(viewerGeometry(other.w, other.h, device), other.h, largeControlBand ? pagedBandPx(other.w, other.h) : PAGE_INDICATOR_BAND_PX).geometry
+    : undefined;
 
   const { measurers, layout } = useSongbookLayout(chart, {
     geometry, fitAlsoFor, textStep, showBarlines: barlinesShown(barlineStyle), updatedAt,

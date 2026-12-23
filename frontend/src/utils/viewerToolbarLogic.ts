@@ -265,6 +265,10 @@ export interface ViewerChromeInput {
   /** Which controls this chart has at all. `metronome` and `print` are
    *  always present, whatever this says. */
   present: Partial<Record<ViewerToolbarItem, boolean>>;
+  /** A metronome session is live, so the pill draws the tempo number beside
+   *  the Metronome icon (a second button, one more `slot` wide). Both go
+   *  inline or both fold; the tempo never stays when the icon folds. */
+  metronomeTempo?: boolean;
 }
 
 export interface ViewerChromeLayout {
@@ -284,7 +288,7 @@ export function showsSongPosition(nav: SetlistNavigation | null | undefined): bo
   return nav != null && nav.setlistId !== undefined;
 }
 
-export function viewerChromeLayout({ chartWidth, remPx, keyChip, inSetlist, present }: ViewerChromeInput): ViewerChromeLayout {
+export function viewerChromeLayout({ chartWidth, remPx, keyChip, inSetlist, present, metronomeTempo }: ViewerChromeInput): ViewerChromeLayout {
   const k = remScale(remPx);
   const g = VIEWER_PILL_GEOMETRY;
   // Paging costs no width at phone width: the count is not drawn there.
@@ -294,7 +298,7 @@ export function viewerChromeLayout({ chartWidth, remPx, keyChip, inSetlist, pres
   );
   const candidates = presentItems
     .filter(item => !isMenuOnlyViewerItem(item))
-    .map(item => ({ key: item, width: g.slot * k }));
+    .map(item => ({ key: item, width: g.slot * k * (item === 'metronome' && metronomeTempo ? 2 : 1) }));
   const budget = chartWidth - (g.reserve + (keyChip ? g.chartOptions : 0) + (count ? g.count : 0)) * k;
   const fit = fitToolbarRow(candidates, budget, g.overflowTrigger * k, true);
   return { inline: fit.inline, overflow: presentItems.filter(item => !fit.inline.has(item)), count };

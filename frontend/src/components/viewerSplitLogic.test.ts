@@ -53,12 +53,24 @@ describe('splitLayout', () => {
   });
 });
 
-describe('pdfPagesPerView (ruling 3) and broadcastPagesPerView (ruling 4)', () => {
-  it('shows one page while docked, two in landscape otherwise, one in portrait', () => {
-    expect(pdfPagesPerView(true, true)).toBe(1);
-    expect(pdfPagesPerView(true, false)).toBe(2);
-    expect(pdfPagesPerView(false, false)).toBe(1);
-    expect(pdfPagesPerView(false, true)).toBe(1);
+describe('pdfPagesPerView (2026-12-23) and broadcastPagesPerView (ruling 4)', () => {
+  it('shows two pages beside a docked panel when the region is wider than tall', () => {
+    expect(pdfPagesPerView(true, true, 1920 - 420, 1080)).toBe(2);
+  });
+
+  it('keeps one page beside a docked panel on an iPad in landscape', () => {
+    expect(pdfPagesPerView(true, true, 1366 - 420, 1024)).toBe(1);
+    expect(pdfPagesPerView(true, true, 1180 - 420, 820)).toBe(1);
+  });
+
+  it('a square region is one page', () => {
+    expect(pdfPagesPerView(true, true, 1000, 1000)).toBe(1);
+  });
+
+  it('is unchanged when not docked: two in landscape, one in portrait', () => {
+    expect(pdfPagesPerView(true, false, 1920, 1080)).toBe(2);
+    expect(pdfPagesPerView(false, false, 820, 1180)).toBe(1);
+    expect(pdfPagesPerView(false, true, 1500, 1080)).toBe(1);
   });
 
   it('the leader broadcast ignores the panel: two in landscape, one in portrait', () => {

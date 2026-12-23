@@ -243,6 +243,39 @@ describe('BarstockViewer toolbar auto-hide (#469)', () => {
     expect(toolbarOpacity()).toContain('opacity-100');
   });
 
+  // With the menu open past the hide delay the timer skipped its hide and
+  // nothing re-armed it; closing the menu must start the clock again.
+  it('the share menu closing by Escape after a long hold lets the toolbar hide again', () => {
+    renderChart();
+    act(() => { fireEvent.click(screen.getByLabelText('Share with band')); });
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(toolbarOpacity()).toContain('opacity-100');
+
+    act(() => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(screen.queryByText('Share with Band')).toBeNull();
+    expect(toolbarOpacity()).toContain('opacity-100');
+
+    act(() => { vi.advanceTimersByTime(NAV_HIDE_MS); });
+    expect(toolbarOpacity()).toContain('opacity-0');
+  });
+
+  it('the ⋯ menu closing by Escape after a long hold lets the toolbar hide again', () => {
+    // A phone width: the row folds its rare actions into ⋯.
+    setViewport(390, 844);
+    renderChart();
+    act(() => { fireEvent.click(screen.getByLabelText('More options')); });
+    expect(screen.getByLabelText('Send feedback')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(toolbarOpacity()).toContain('opacity-100');
+
+    act(() => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(screen.queryByLabelText('Send feedback')).toBeNull();
+    expect(toolbarOpacity()).toContain('opacity-100');
+
+    act(() => { vi.advanceTimersByTime(NAV_HIDE_MS); });
+    expect(toolbarOpacity()).toContain('opacity-0');
+  });
+
   it('keeps the toolbar visible while the Add to Setlist modal is open', () => {
     renderChart();
     act(() => {
@@ -518,6 +551,24 @@ describe('BarstockViewer: one floating surface at a time (#626)', () => {
     fireEvent.click(within(floating).getByRole('button', { name: 'Metronome options' }));
     expect(overlayOpen()).toBe(true);
     expect(screen.queryByRole('heading', { name: 'Add to Setlist' })).toBeNull();
+  });
+
+  it('a live session shows the tempo in the toolbar pill, a tap on it opens the panel, and the floating caret keeps its own name', async () => {
+    vi.spyOn(MetronomeEngine.prototype, 'start').mockImplementation(() => {});
+    renderChart();
+    expect(screen.queryByRole('button', { name: 'Metronome options' })).toBeNull();
+    const button = screen.getByLabelText('Metronome');
+    fireEvent.click(button); // settings open
+    await act(async () => { fireEvent.click(button); }); // play: session starts, settings close
+    await act(async () => { fireEvent.click(button); }); // stop: the session stays
+    const floating = screen.getByTestId('metronome-floating-control-anchor');
+    expect(within(floating).getAllByRole('button', { name: 'Metronome options' })).toHaveLength(1);
+    const tempo = within(screen.getByTestId('barstock-toolbar-pill')).getByRole('button', { name: 'Metronome options' });
+    expect(tempo.textContent).toMatch(/^\d+$/);
+    expect(screen.getAllByRole('button', { name: 'Metronome options' })).toHaveLength(2);
+    expect(overlayOpen()).toBe(false);
+    fireEvent.click(tempo);
+    expect(overlayOpen()).toBe(true);
   });
 
   it('a tap on a chord row that dismisses the metronome does not also act on the chart', async () => {

@@ -308,6 +308,24 @@ describe('songbookGeometry', () => {
         }
       });
 
+      it('a taller band (the large floating control\'s) comes off the page: the footer and last row end above it at every large size', () => {
+        const BAND = 92;
+        for (const [w, h, device] of SIZES.filter(([w, h]) => w >= 1000 && w > h)) {
+          const base = viewerGeometry(w, h, device);
+          const regular = withPageIndicatorBand(base, h);
+          const v = withPageIndicatorBand(base, h, BAND);
+          const pageBottomGap = (h - v.geometry.pageHeight * v.screenScale) / 2;
+          expect(pageBottomGap + pageInset(v.geometry).bottom * v.screenScale, `${w}x${h}`).toBeGreaterThanOrEqual(BAND - 0.01);
+          expect(pageInset(v.geometry).bottom, `${w}x${h}`).toBeGreaterThan(pageInset(regular.geometry).bottom);
+          expect(v.screenScale).toBe(base.screenScale);
+        }
+      });
+
+      it('without a band argument the indicator\'s own band is used', () => {
+        const base = viewerGeometry(1920, 1080, 1080);
+        expect(withPageIndicatorBand(base, 1080, PAGE_INDICATOR_BAND_PX)).toEqual(withPageIndicatorBand(base, 1080));
+      });
+
       it('a landscape page fills its viewport, so the height changes nothing', () => {
         const base = viewerGeometry(1024, 768, 768);
         expect(withPageIndicatorBand(base, 768)).toEqual(withPageIndicatorBand(base));

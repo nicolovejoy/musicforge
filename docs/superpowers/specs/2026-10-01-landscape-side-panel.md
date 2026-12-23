@@ -77,6 +77,9 @@ page in view, which the modal today prevents by closing on each key tap.
 3. **Which page stays in the PDF viewer?** Proposal: the left page of the
    current pair, with page turns moving one page at a time while the panel is
    open.
+   Superseded 2026-12-23 for the page count: two pages show beside the panel
+   when the region left of it is wider than the viewport is tall
+   (`2026-12-23-viewer-big-screen-chrome-design.md`).
 4. **Groove Sync leader.** Should a leader opening the metronome change the
    followers' page count? Proposal: no; the leader keeps broadcasting the
    two-page view it would have without the panel.

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 //
-// #823: the metronome floating control's right inset in the PDF viewer comes
-// from floatingControlInset — 16px everywhere but a portrait iPad, where it
+// #823: the metronome floating control's place in the PDF viewer comes from
+// floatingControlPlacement — 16px everywhere but a portrait iPad, where it
 // moves half an inch further in so the options caret is not flush with the
-// screen edge. Scaffold copied from PDFViewer.metronomeOverlay.test.tsx.
+// screen edge, and a wide landscape screen, where it is larger and 32px in. Scaffold copied from PDFViewer.metronomeOverlay.test.tsx.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { PDFViewer } from './PDFViewer';
@@ -172,12 +172,25 @@ describe('PDFViewer metronome floating control inset (#823)', () => {
     metronomeValue.current = baseMetronome({ sessionActive: true });
     renderViewer();
     expect(anchor().style.right).toBe('64px');
+    expect(anchor().style.bottom).toBe('16px');
+    expect(screen.getByRole('button', { name: 'Play' }).className.split(/\s+/)).toContain('h-10');
   });
 
-  it('landscape iPad (1192 by 774): the control keeps its 16px inset', () => {
+  it('landscape iPad (1192 by 774): a big screen, so 32px in from the right, 16px up (below an engraved footer), and the larger control', () => {
     setViewport(1192, 774);
     metronomeValue.current = baseMetronome({ sessionActive: true });
     renderViewer();
+    expect(anchor().style.right).toBe('32px');
+    expect(anchor().style.bottom).toBe('16px');
+    expect(screen.getByRole('button', { name: 'Play' }).className.split(/\s+/)).toContain('h-14');
+  });
+
+  it('a window under 1000px wide in landscape (844 by 390): the regular control, 16px in', () => {
+    setViewport(844, 390);
+    metronomeValue.current = baseMetronome({ sessionActive: true });
+    renderViewer();
     expect(anchor().style.right).toBe('16px');
+    expect(anchor().style.bottom).toBe('16px');
+    expect(screen.getByRole('button', { name: 'Play' }).className.split(/\s+/)).toContain('h-10');
   });
 });

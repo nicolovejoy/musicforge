@@ -24,9 +24,11 @@ import {
 // ============================================================================
 
 describe('navHideDelay', () => {
-  it('#676 timers: 2.5s base, +3s on toolbar interaction', () => {
-    expect(NAV_HIDE_MS).toBe(2500);
-    expect(NAV_INTERACT_EXTEND_MS).toBe(3_000);
+  it('2026-12-23 timers: 4s base, +1.5s on toolbar interaction (5.5s in all)', () => {
+    expect(NAV_HIDE_MS).toBe(4000);
+    expect(NAV_INTERACT_EXTEND_MS).toBe(1_500);
+    expect(navHideDelay(0, null)).toBe(4000);
+    expect(NAV_HIDE_MS + NAV_INTERACT_EXTEND_MS).toBe(5500);
   });
 
   it('null deadline → base', () => {
@@ -46,7 +48,7 @@ describe('navHideDelay', () => {
     const until = now + NAV_HIDE_MS + NAV_INTERACT_EXTEND_MS;
     expect(navHideDelay(now, until)).toBe(NAV_HIDE_MS + NAV_INTERACT_EXTEND_MS);
     // Time passes; the remaining window shrinks, not resets.
-    expect(navHideDelay(now + 3_000, until)).toBe(NAV_HIDE_MS + NAV_INTERACT_EXTEND_MS - 3_000);
+    expect(navHideDelay(now + 1_000, until)).toBe(NAV_HIDE_MS + NAV_INTERACT_EXTEND_MS - 1_000);
   });
 
   it('exact boundary: deadline exactly base away → base', () => {

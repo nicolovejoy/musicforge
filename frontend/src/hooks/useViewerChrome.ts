@@ -24,10 +24,14 @@ export interface UseViewerChromeOptions extends UseAutoHideOptions {
  * - A click on the chart toggles the chrome: hidden → show and arm the timer,
  *   visible → hide now (classifyViewerTap / toolbarTapAction, #676). A click on
  *   the toolbar, a panel, Close or a row that acts is not a chart click.
- * - Mouse movement does nothing. It used to reveal, so a desktop click moved
- *   the pointer first (show) and then toggled (hide) and read inverted (#853).
- *   With nothing revealing on mousemove, the compatibility mousemove a touch
- *   tap fires needs no guard either.
+ * - Mouse movement over the chart does nothing. It used to reveal, so a desktop
+ *   click moved the pointer first (show) and then toggled (hide) and read
+ *   inverted (#853). With nothing revealing on mousemove, the compatibility
+ *   mousemove a touch tap fires needs no guard either.
+ * - A mouse pointer resting on the visible toolbar (or a menu nested in it)
+ *   holds it up; the base delay runs from when the pointer leaves. It keys on
+ *   pointer events with `pointerType === 'mouse'`, never on mouseover or
+ *   mousemove, which a touch tap fires too. It never reveals a hidden toolbar.
  * - No key press reveals. Paging stays keyboard (desktop) and swipe (touch),
  *   and neither touches the chrome. A keyboard user reaches it by Tab: focus
  *   arriving on a toolbar control by a navigation key (focusArrival) shows it
@@ -50,11 +54,17 @@ export function useViewerChrome(delayMs: number, options: UseViewerChromeOptions
   // Set when a Tab (or menu arrow) lands focus in the toolbar; cleared when
   // focus leaves it or on any pointer press.
   const keyboardFocusInToolbarRef = useRef(false);
+  // The toolbar element a mouse pointer is resting on; cleared when the pointer
+  // leaves it or presses elsewhere.
+  const mouseOverToolbarRef = useRef<Element | null>(null);
 
   const canHideChrome = useCallback(() => {
     // Checked against the live focus too, in case the focused control was
     // removed without a focusout.
     if (keyboardFocusInToolbarRef.current && isInViewerToolbar(document.activeElement)) return false;
+    // Not while covered, or after the toolbar left the document under the pointer.
+    const resting = mouseOverToolbarRef.current;
+    if (resting?.isConnected && !coveredRef.current?.()) return false;
     return !canHideRef.current || canHideRef.current();
   }, []);
 
@@ -98,19 +108,38 @@ export function useViewerChrome(delayMs: number, options: UseViewerChromeOptions
       // The base delay runs from when focus leaves.
       showRef.current();
     };
-    const handlePointerDown = () => {
+    const handlePointerDown = (e: PointerEvent) => {
       keyboardFocusInToolbarRef.current = false;
+      // A press outside the toolbar means the pointer is not resting on it.
+      if (!isInViewerToolbar(e.target)) mouseOverToolbarRef.current = null;
+    };
+    const handlePointerOver = (e: PointerEvent) => {
+      if (isCovered() || e.pointerType !== 'mouse' || !isInViewerToolbar(e.target)) return;
+      mouseOverToolbarRef.current = e.target as Element;
+    };
+    const handlePointerOut = (e: PointerEvent) => {
+      if (!mouseOverToolbarRef.current || e.pointerType !== 'mouse') return;
+      if (isInViewerToolbar(e.relatedTarget)) return;
+      mouseOverToolbarRef.current = null;
+      // The base delay runs from when the pointer leaves, but only on a toolbar
+      // that is still up: one that faded under the pointer (a stale hold) stays
+      // hidden. A mouse never reveals it.
+      if (visibleRef.current) showRef.current();
     };
 
     window.addEventListener('click', handleClick);
     document.addEventListener('focusin', handleFocusIn);
     document.addEventListener('focusout', handleFocusOut);
     document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('pointerover', handlePointerOver);
+    document.addEventListener('pointerout', handlePointerOut);
     return () => {
       window.removeEventListener('click', handleClick);
       document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('focusout', handleFocusOut);
       document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('pointerover', handlePointerOver);
+      document.removeEventListener('pointerout', handlePointerOut);
     };
   }, []);
 

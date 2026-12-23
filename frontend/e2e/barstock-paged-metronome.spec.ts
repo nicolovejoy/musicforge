@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { NAV_HIDE_MS } from '../src/components/pdfViewerLogic';
 
 /**
  * BarStock paged viewer, session 2: the metronome engine's beats drive the
@@ -159,7 +160,7 @@ test.describe('BarStock paged viewer: metronome', () => {
   // to re-activate the focused Metronome button.
   test('Space after a toolbar tap starts, pauses and resumes the metronome; Escape alone closes the overlay', async ({ page }) => {
     await openSong(page);
-    const toolbarMetronome = page.getByTestId('barstock-toolbar').getByRole('button', { name: 'Metronome' });
+    const toolbarMetronome = page.getByTestId('barstock-toolbar').getByRole('button', { name: 'Metronome', exact: true });
     const playing = page.locator('.sbv-page .sb-dot-playing');
 
     // Tap Metronome: the overlay opens and the button keeps focus. Space is
@@ -234,8 +235,8 @@ test.describe('BarStock paged viewer: metronome', () => {
     const toolbar = page.getByTestId('barstock-toolbar');
     const playing = page.locator('.sbv-page .sb-dot-playing');
 
-    // Wait out the auto-hide (NAV_HIDE_MS 2500 ms), no pointer movement.
-    await page.waitForTimeout(3200);
+    // Wait out the auto-hide (NAV_HIDE_MS), no pointer movement.
+    await page.waitForTimeout(NAV_HIDE_MS + 700);
     await expect(toolbar).toHaveCSS('opacity', '0');
 
     await page.keyboard.press('Space');

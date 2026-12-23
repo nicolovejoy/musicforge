@@ -39,7 +39,7 @@ import { ChartOptionsModal } from './ChartOptionsModal';
 import { AddToSetlistModal } from './AddToSetlistModal';
 import { FeedbackModal } from './FeedbackModal';
 import { useMetronome, MetronomeOverlay, MetronomeFloatingControl } from './Metronome';
-import { floatingControlInset } from './metronomeControlLogic';
+import { floatingControlPlacement, floatingControlSize } from './metronomeControlLogic';
 import { BeatPulseOverlay } from './BeatPulseOverlay';
 import { BeatIndicatorDots } from './BeatIndicatorDots';
 import { useMetronomePreviewOnOpen } from '@/hooks/useMetronomePreviewOnOpen';
@@ -308,6 +308,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // and the floating metronome control is placed by it.
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
+  const controlPlacement = floatingControlPlacement(viewportWidth, viewportHeight, 'pdf');
   const rootFontPx = useRootFontPx();
   // #290: the BAND note on this song's setlist item, when the song was opened
   // from a setlist. Subscribed here rather than inside the panel so the toolbar
@@ -388,15 +389,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   );
   // #660: in landscape on a wide enough viewport, an open metronome or Chart
   // Options docks on the right and the chart re-lays into the region to its
-  // left — one page (the left page of the pair), turned one at a time.
-  // Otherwise the panel floats as before. Both surfaces dock; one is open at a
-  // time (openViewerSurface). The region's width is what the scale fits to.
+  // left — a pair when that region is wider than the viewport is tall (a
+  // monitor), one page turned at a time otherwise (an iPad). Otherwise the
+  // panel floats as before. Both surfaces dock; one is open at a time
+  // (openViewerSurface). The region's width is what the scale fits to.
   const { split, panelWidth, chartWidth } = splitLayout(
     viewportWidth,
     viewportHeight,
     showMetronomeOverlay ? 'metronome' : showChartOptionsModal ? 'chart-options' : null,
   );
-  const pagesPerView = pdfPagesPerView(isLandscape, split);
+  const pagesPerView = pdfPagesPerView(isLandscape, split, chartWidth, viewportHeight);
   // #883: "Page 1 of N" when a chart (or a re-render of it, a key change say)
   // opens with more pages than are on screen (#1021: every such open).
   const pageCountToast = usePageCountToast({
@@ -443,12 +445,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const { openRef: notePanelOpenRef } = setlistNote;
 
 
-  // The page (one in portrait or while docked, a pair in landscape) fits the
-  // chart region: the whole window, or the part left of a docked panel.
+  // The page (or the pair, when the count is two) fits the chart region: the
+  // whole window, or the part left of a docked panel.
   const calculateOptimalScale = () => {
     const isLandscapeNow = window.innerWidth > window.innerHeight;
     const { split: splitNow, chartWidth: regionWidth } = splitRef.current;
-    return calcScale(splitNow ? regionWidth : window.innerWidth, window.innerHeight, isLandscapeNow && !splitNow);
+    const twoPages = pdfPagesPerView(isLandscapeNow, splitNow, regionWidth, window.innerHeight) === 2;
+    return calcScale(splitNow ? regionWidth : window.innerWidth, window.innerHeight, twoPages);
   };
 
   // Reset PDF viewer state when URL changes (key/octave/song change)
@@ -578,13 +581,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   }, [isLandscape, numPages, pagesPerView]); // eslint-disable-line react-hooks/exhaustive-deps -- currentPage is read at the moment of rotation, not a trigger
 
   // #660: the page is re-fitted to the chart region when a panel docks or
-  // undocks, as it is on rotation. Nothing to fit before the document loads.
-  const prevSplitRef = useRef(split);
+  // undocks, as it is on rotation, and when the docked region changes between
+  // one page and a pair (a resize past the iPad/monitor line). Nothing to fit
+  // before the document loads.
+  const prevSplitRef = useRef({ split, pagesPerView });
   useEffect(() => {
-    if (prevSplitRef.current === split) return;
-    prevSplitRef.current = split;
+    const prev = prevSplitRef.current;
+    if (prev.split === split && prev.pagesPerView === pagesPerView) return;
+    prevSplitRef.current = { split, pagesPerView };
     if (numPages > 0) setScale(calculateOptimalScale());
-  }, [split]); // eslint-disable-line react-hooks/exhaustive-deps -- numPages and the scale helper are read at the moment the split changes
+  }, [split, pagesPerView]); // eslint-disable-line react-hooks/exhaustive-deps -- numPages and the scale helper are read at the moment the split changes
 
   // Keep the screen awake while a chart is up (shared with the barstock
   // viewer and the Groove Sync follower — see useWakeLock).
@@ -606,8 +612,14 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // never reveal it, and Tab onto a toolbar control shows and keeps it. Page
   // turns stay silent: a swipe fires no click, and the keyboard switch below
   // does not call resetInactivityTimer() for prev-page/next-page.
+  // 2026-12-23: nor while the ⋯ menu or the share menu is open (BarStock's
+  // canHideToolbar has the same two).
+  const overflowMenuOpenRef = useRef(false);
+  overflowMenuOpenRef.current = showOverflowMenu;
+  const shareMenuOpenRef = useRef(false);
+  shareMenuOpenRef.current = showShareMenu;
   const canHideNav = useCallback(
-    () => !notePanelOpenRef.current,
+    () => !notePanelOpenRef.current && !overflowMenuOpenRef.current && !shareMenuOpenRef.current,
     [notePanelOpenRef]
   );
   const isCovered = useCallback(() => coveredRef.current, []);
@@ -615,6 +627,19 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     NAV_HIDE_MS,
     { extendMs: NAV_INTERACT_EXTEND_MS, canHide: canHideNav, covered: isCovered }
   );
+
+  // With a menu open the timer's hide is skipped and nothing re-arms it, so a
+  // menu that closes after the delay left the toolbar up until the next tap.
+  // A menu going from open to closed starts the clock again. The toolbar is
+  // visible then (it held for the menu), so this never reveals a hidden one;
+  // it does not fire on mount.
+  const anyMenuOpen = showOverflowMenu || showShareMenu;
+  const prevAnyMenuOpenRef = useRef(anyMenuOpen);
+  useEffect(() => {
+    const closed = prevAnyMenuOpenRef.current && !anyMenuOpen;
+    prevAnyMenuOpenRef.current = anyMenuOpen;
+    if (closed) resetInactivityTimer();
+  }, [anyMenuOpen, resetInactivityTimer]);
 
   // #752: while Chart Options is docked, a tap on the chart closes it and is
   // spent on that. Capture phase on the window, so the tap never reaches the
@@ -1120,6 +1145,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       shareLink: !!shareLinkUrl,
       returnToSession,
     },
+    // The tempo beside the Metronome icon takes one more slot of the row.
+    metronomeTempo: metronome.sessionActive,
   });
   // #658: Close dismisses an open metronome first (its own pointerdown
   // listener does this for a tap and eats the click; this covers the keyboard,
@@ -1280,7 +1307,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
             />
           ),
         } : null}
-        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone }}
+        metronome={{ onPress: handleMetronomeButton, sessionActive: metronome.sessionActive, iconTone: metronomeIconTone, bpm: metronome.bpm, onOpenOptions: () => openSurface('metronome') }}
         print={{ onPress: handlePrint, disabled: printPreparing || !pagesActions.print, busy: printPreparing }}
         // Add to Setlist: every chart, an uploaded PDF (#drv) included (#708):
         // its row names the file in the holder's Drive and SetlistViewer opens
@@ -1592,17 +1619,20 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
       {/* Metronome Floating Control (bottom-right). Inside the chart region,
           so a docked panel already pushes it left; half an inch further in
-          on a portrait iPad so the options caret is not flush with the edge (#823). */}
+          on a portrait iPad so the options caret is not flush with the edge
+          (#823), and larger and 32px in from the corner on a wide landscape
+          screen (`floatingControlPlacement`). */}
       {metronome.sessionActive && !showMetronomeOverlay && (
         <div
           data-testid="metronome-floating-control-anchor"
-          className="absolute bottom-4 z-40"
-          style={{ right: floatingControlInset(viewportWidth, viewportHeight) }}
+          className="absolute z-40"
+          style={{ right: controlPlacement.right, bottom: controlPlacement.bottom }}
         >
           <MetronomeFloatingControl
             state={metronome}
             onExpand={() => openSurface('metronome')}
             ground="sheet"
+            size={floatingControlSize(viewportWidth, viewportHeight)}
           />
         </div>
       )}
