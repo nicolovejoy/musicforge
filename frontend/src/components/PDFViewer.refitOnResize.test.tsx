@@ -7,17 +7,22 @@
 // the page mock exposes the scale it was given.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { PDFViewer } from './PDFViewer';
+import { calculateOptimalScale } from './pdfViewerLogic';
+import { SPLIT_PANEL_WIDTH } from './viewerSplitLogic';
 import type { PdfMetadata } from '@/types/app';
 import { INSTRUMENTS } from '@/types/catalog';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('react-pdf', () => ({
   Document: ({ children, onLoadSuccess }: { children?: React.ReactNode; onLoadSuccess?: (d: { numPages: number }) => void }) => {
-    // Once per document, as react-pdf does: the viewer's handler is a new
-    // function every render, and re-running on it would re-fit on every render.
-    useEffect(() => { onLoadSuccess?.({ numPages: 4 }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    // Once per document, and after the viewer's own mount effects, as react-pdf
+    // does (it loads async). Re-running on the viewer's handler, a new function
+    // every render, would re-fit on every render.
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => setMounted(true), []);
+    useEffect(() => { if (mounted) onLoadSuccess?.({ numPages: 4 }); }, [mounted]); // eslint-disable-line react-hooks/exhaustive-deps
     return <div data-testid="pdf-doc">{children}</div>;
   },
   Page: ({ pageNumber, scale }: { pageNumber: number; scale: number }) => (
@@ -117,5 +122,18 @@ describe('PDF viewer re-fits on a viewport size change', () => {
     const pinched = pageScale();
     resizeTo(900, 1440);
     expect(pageScale()).toBeLessThan(pinched);
+  });
+
+  it('with a panel docked, a resize fits the region left of the panel, not the whole window', () => {
+    setViewport(1920, 1080);
+    renderViewer();
+    fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
+    resizeTo(1366, 768);
+    // Still a pair beside the panel: 946 px of chart region is wider than 768 tall.
+    expect(screen.getAllByTestId('pdf-page')).toHaveLength(2);
+    const docked = calculateOptimalScale(1366 - SPLIT_PANEL_WIDTH, 768, true);
+    const undocked = calculateOptimalScale(1366, 768, true);
+    expect(docked).not.toBeCloseTo(undocked, 2);
+    expect(pageScale()).toBeCloseTo(docked, 6);
   });
 });

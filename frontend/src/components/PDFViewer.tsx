@@ -557,7 +557,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         lastFitScale: lastFitScaleRef.current,
         pinching: pinchingRef.current,
       })) {
-        console.log('[PDFViewer] Viewport changed, new scale:', fitScale());
+        fitScale();
       }
     };
 

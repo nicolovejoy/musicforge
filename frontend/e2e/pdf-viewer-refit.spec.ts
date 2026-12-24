@@ -78,7 +78,6 @@ test('resizing the window puts the page where a fresh load at that size puts it'
     // The old behaviour left the top cut off by 136 to 286 px; a re-fit is at most about 11 px over the box.
     await expect.poll(async () => (await page.locator(CANVAS).first().boundingBox())?.y ?? -9999).toBeGreaterThanOrEqual(-15);
     const box = await settledBox(page);
-    console.log(`resized ${size.width}x${size.height}: y ${box.y}, height ${box.height}, bottom ${box.y + box.height}`);
     resized.push(box);
   }
 
@@ -86,7 +85,6 @@ test('resizing the window puts the page where a fresh load at that size puts it'
     await page.setViewportSize(size);
     await openPdfChart(page);
     const fresh = await settledBox(page);
-    console.log(`fresh   ${size.width}x${size.height}: y ${fresh.y}, height ${fresh.height}, bottom ${fresh.y + fresh.height}`);
     expect(Math.abs(resized[i].y - fresh.y), `y at ${size.width}x${size.height}`).toBeLessThanOrEqual(1);
     expect(Math.abs(resized[i].height - fresh.height), `height at ${size.width}x${size.height}`).toBeLessThanOrEqual(1);
   }
