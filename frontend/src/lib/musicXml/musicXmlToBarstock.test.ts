@@ -462,6 +462,15 @@ describe('musicXmlToBarstock', () => {
     expect(out.notes).toEqual([]);
   });
 
+  it('reads a pickup written as a full bar as the pickup: no empty row, bars counted from the next', () => {
+    const out = convert({
+      title: 'Full Bar Pickup',
+      bars: [{ soundFrom: 3.75 }, { chords: [{ root: 'C' }] }, { chords: [{ root: 'F' }] }, { chords: [{ root: 'G' }] }, { chords: [{ root: 'C' }] }],
+    });
+    expect(out.barstock.split('\n').slice(4)).toEqual(['| C | F | G | C |']);
+    expect(out.barstock).not.toContain('| - |');
+  });
+
   it('notes a third verse under a repeat played twice', () => {
     const out = convert({
       title: 'Three Verses',

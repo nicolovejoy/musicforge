@@ -290,7 +290,9 @@ export function readMusicXml(doc: Document): ReadResult {
   let transposeNow: Transposition | null = null;
   const measureEls = kids(part, 'measure');
   if (measureEls.length > MAX_MEASURES) return { ok: false, reason: 'notMusicXml' };
-  const hasPickup = measureEls[0]?.getAttribute('implicit') === 'yes';
+  // A first bar marked implicit is the pickup. One written as a full bar of rests with a few
+  // notes in its last beat is read as one too, once its notes are known (see the end of the walk).
+  let hasPickup = measureEls[0]?.getAttribute('implicit') === 'yes';
 
   measureEls.forEach((el, index) => {
     const m: ReadMeasure = {
@@ -313,6 +315,8 @@ export function readMusicXml(doc: Document): ReadResult {
     let cursor = 0;
     let reached = 0;
     let lastNoteStart = 0;
+    // Where the first sounding note of the bar starts, in quarter notes (null with none).
+    let firstSoundAt: number | null = null;
     // Each chord with the transposition in force where it stands.
     const placed: [ReadHarmony, Transposition | null][] = [];
     const at = (divisions: number) => wholeNoteFraction(Math.max(0, divisions), perQuarter);
@@ -375,6 +379,10 @@ export function readMusicXml(doc: Document): ReadResult {
           const duration = num(kid(child, 'duration')) ?? 0;
           const inChord = kid(child, 'chord') !== null;
           const start = inChord ? lastNoteStart : cursor;
+          if (!kid(child, 'rest')) {
+            const quarters = start / perQuarter;
+            firstSoundAt = firstSoundAt === null ? quarters : Math.min(firstSoundAt, quarters);
+          }
           for (const lyric of kids(child, 'lyric')) {
             const words = kids(lyric, 'text').map((t) => t.textContent ?? '').join(' ').trim();
             if (!words) continue;
@@ -474,6 +482,19 @@ export function readMusicXml(doc: Document): ReadResult {
     if (reached > 0 && barLength) {
       const full = (barLength.n * 4 * perQuarter) / barLength.d;
       if (Math.abs(reached - full) > 1e-6 && reached < full) m.len = at(reached);
+    }
+    // The first bar written as a full bar of rests with its notes in the last beat is the pickup.
+    if (
+      index === 0 &&
+      !hasPickup &&
+      measureEls.length > 1 &&
+      barLength &&
+      m.harmonies.length === 0 &&
+      firstSoundAt !== null &&
+      firstSoundAt >= (barLength.n * 4) / barLength.d - 4 / barLength.d - 1e-6
+    ) {
+      hasPickup = true;
+      m.n = 0;
     }
     const same = (a: Transposition | null, b: Transposition | null) =>
       a === b || (a !== null && b !== null && a.chromatic === b.chromatic && a.diatonic === b.diatonic);

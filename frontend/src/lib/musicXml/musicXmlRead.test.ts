@@ -149,6 +149,55 @@ describe('readMusicXml', () => {
     expect(bars[1].len).toBeNull();
   });
 
+  describe('a pickup written as a full bar', () => {
+    const rest = [{ chords: [{ root: 'C' }] }, { chords: [{ root: 'F' }] }, { chords: [{ root: 'G' }] }, { chords: [{ root: 'C' }] }];
+    const numbers = (first: FixtureScore['bars'][number], more = rest) => read({ bars: [first, ...more] }).measures.map((b) => b.n);
+
+    it('is bar 0 when every note sounds in the last beat', () => {
+      expect(numbers({ soundFrom: 3.75 })).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('is bar 0 when the first note starts exactly one beat before the end', () => {
+      expect(numbers({ soundFrom: 3 })).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('is bar 1 when a note starts earlier than the last beat', () => {
+      expect(numbers({ soundFrom: 2.5 })[0]).toBe(1);
+    });
+
+    it('is bar 1 when notes sound from the first beat', () => {
+      expect(numbers({})[0]).toBe(1);
+    });
+
+    it('is bar 1 when the bar has a chord', () => {
+      expect(numbers({ soundFrom: 3.75, chords: [{ root: 'C' }] })[0]).toBe(1);
+    });
+
+    it('is bar 1 when the bar is all rests', () => {
+      expect(numbers({ soundFrom: 4 })[0]).toBe(1);
+    });
+
+    it('is bar 1 in a one-bar file', () => {
+      expect(read({ bars: [{ soundFrom: 3.75, chords: [{ root: 'C' }] }] }).measures[0].n).toBe(1);
+    });
+
+    it('takes the beat from the time signature', () => {
+      const six = { time: [6, 8] as [number, number] };
+      expect(numbers({ ...six, soundFrom: 2.5 })[0]).toBe(0);
+      expect(numbers({ ...six, soundFrom: 2 })[0]).toBe(1);
+    });
+
+    it('is written in sixteenths for a chord off the half beat, and the chord keeps its place', () => {
+      const bars = read({ bars: [{ chords: [{ root: 'C' }, { root: 'F', beat: 3.75 }] }, {}] }).measures;
+      expect(bars[0].harmonies.map((h) => h.at)).toEqual(['0', '15/16']);
+      expect(bars[0].len).toBeNull();
+    });
+
+    it('is bar 0 with implicit set, whatever the notes are', () => {
+      expect(numbers({ implicit: true, quarters: 1 })).toEqual([0, 1, 2, 3, 4]);
+    });
+  });
+
   it('marks a change of time and a jump', () => {
     const bars = read({ bars: [{ chords: [{ root: 'C' }] }, { time: [3, 4] }, { sound: 'dacapo' }] }).measures;
     expect(bars[0].time).toBe('4/4');
