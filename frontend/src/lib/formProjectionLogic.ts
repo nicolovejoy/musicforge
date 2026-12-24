@@ -177,6 +177,12 @@ function playedBars(form: CoreForm, byNumber: Map<number, FormMeasure>, pushAcro
     if (placeBar(measure, form.time, true, push).slots.length > floorDiv(length, beat)) continue;
 
     const tied = late[0];
+    // A chord that restates the one sounding before it in its bar is no new chord: it stays.
+    const before = measure.harmony
+      .map((h, index) => ({ h, index, at: parseFrac(h.at) ?? ZERO }))
+      .sort((a, b) => cmp(a.at, b.at) || a.index - b.index);
+    const position = before.findIndex((x) => x.h === tied);
+    if (position > 0 && chordToken(before[position - 1].h) === chordToken(tied)) continue;
     const downbeat = next.measure.harmony.filter((h) => cmp(parseFrac(h.at) ?? ZERO, ZERO) === 0);
     if (downbeat.some((h) => chordToken(h) !== chordToken(tied))) continue;
     measure.harmony = measure.harmony.filter((h) => h !== tied);

@@ -730,10 +730,21 @@ describe('pushAcrossBar', () => {
 
   it('moves nothing from a bar split finer than the beat', () => {
     const roots = [['0', 'C'], ['1/8', 'D'], ['1/4', 'E'], ['3/8', 'F'], ['7/8', 'G']] as const;
-    const f = form({ measures: [m(1, roots.map(([at, r]) => h(at, r, ''))), m(2, [C('0')])] });
+    const f = form({ measures: [m(1, roots.map(([at, r]) => h(at, r, ''))), m(2, [])] });
     const written = bars(f, off)[0].split('|')[1].trim().split(' ');
     expect(written.length).toBeGreaterThan(4);
     expect(bars(f, on)).toEqual(bars(f, off));
+  });
+
+  it('keeps a late chord that restates the chord before it in its bar', () => {
+    const f = form({ measures: [m(1, [C('0'), C('15/16')]), m(2, [])] });
+    expect(bars(f, on)).toEqual(['| C | % |']);
+    expect(bars(f, on)).toEqual(bars(f, off));
+  });
+
+  it('passes a chord on along a chain of bars', () => {
+    const f = form({ measures: [m(1, [C('0'), h('15/16', 'D', '')]), m(2, [h('15/16', 'E', '')]), m(3, [])] });
+    expect(bars(f, on)).toEqual(['| C | >D | >E |']);
   });
 
   it('leaves a bar with a push and no other chord as a repeat sign', () => {
