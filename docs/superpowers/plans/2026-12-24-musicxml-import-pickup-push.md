@@ -28,6 +28,7 @@
    - `late` = the chords of `m` with a root, at an offset greater than 0 and at or after `len − beat/2`. Exactly one, or nothing moves.
    - Nothing moves if `m`, as written today, has more slots than beats (its grid was split finer than the beat, so the chord sits on an exact slot).
    - If `next` has chords at offset 0 and any is a different chord, nothing moves (a passing chord stays on the last beat).
+   - A late chord that restates the chord sounding just before it in its own bar does not move (`[C@0, C@15/16]`, `[]` stays `| C | % |`). Added during the build, 2026-12-24.
    - Otherwise the chord leaves `m` and is written on `next`'s downbeat as a push (`>Dm7`); a same chord already on that downbeat is dropped.
 4. **Held chord name** (option `nameHeldChord`). A bar with no chord, after a chord has sounded, is written `%` today. With the option on, when the bar played just before it was written with more than one chord (tokens other than `/`, `-`, `%`; a `>` is ignored), it is written as the name of that bar's last chord. After a one-chord bar it stays `%`.
 
@@ -84,7 +85,7 @@
   - Bar 1 all notes from beat 1, no chords → `n === 1` (Review Focus line 4).
   - Bar 1 `{ soundFrom: 3.75, chords: [{ root: 'C' }] }` → `n === 1`.
   - Bar 1 all rests (`soundFrom: 4`) → `n === 1`.
-  - A one-bar file with `soundFrom: 3.75` → `n === 1`.
+  - A one-bar file with `soundFrom: 3.75` and no chord is refused with `noChords` before the pickup check (corrected during the build: the case as first written could not be reached).
   - `implicit: true` on bar 1 still gives bar 0 (existing behaviour; keep or add the case).
   - `musicXmlToBarstock.test.ts`: the first file above converts to a body whose first bar line is `| C | F | G | C |` (bars 2-5), with no `| - |` row before it.
 - [ ] **Step 2: Run** the two test files; the new cases fail.
