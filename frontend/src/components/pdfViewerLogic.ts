@@ -73,6 +73,28 @@ export function calculateOptimalScale(
   return Math.min(Math.max(fitScale, minScale), maxScale);
 }
 
+/** How far the scale may sit from the last fitted scale and still count as "at fit". */
+export const FIT_SCALE_TOLERANCE = 0.01;
+
+/**
+ * Whether a window resize re-fits the page. An orientation flip always does.
+ * A size change without a flip (browser zoom, a resized window, fullscreen)
+ * does only while the page is still at the scale the last fit set and no pinch
+ * is under way: a reader's own zoom survives it.
+ */
+export function shouldRefitOnResize(input: {
+  orientationChanged: boolean;
+  sizeChanged: boolean;
+  scale: number;
+  lastFitScale: number | null;
+  pinching: boolean;
+}): boolean {
+  if (input.orientationChanged) return true;
+  if (!input.sizeChanged || input.pinching) return false;
+  if (input.lastFitScale === null) return true;
+  return Math.abs(input.scale - input.lastFitScale) <= FIT_SCALE_TOLERANCE;
+}
+
 /** Compute the next page after navigation, with clamping */
 export function computeNextPage(
   current: number,
