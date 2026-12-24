@@ -421,6 +421,14 @@ describe('musicXmlToBarstock', () => {
     expect(out.barstock.startsWith('Title: From File Name\n')).toBe(true);
   });
 
+  it('takes the fallback title when the file is titled with a placeholder', () => {
+    const out = convert({ title: 'Untitled score', composer: 'Composer / arranger', bars: [{ chords: [{ root: 'C' }] }] }, 'From File Name');
+    expect(out.title).toBe('From File Name');
+    expect(out.composer).toBeNull();
+    expect(out.barstock).not.toContain('Untitled');
+    expect(out.barstock).not.toContain('Author:');
+  });
+
   it('writes a chord on the pickup bar as a comment line, in concert, with a note', () => {
     const out = convert({
       title: 'Pickup Chord',

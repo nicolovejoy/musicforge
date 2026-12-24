@@ -143,10 +143,20 @@ function firstLine(value: string): string | null {
   return null;
 }
 
-function creditOfType(root: Element, type: string): string | null {
+/** What an editor writes in a title or composer field nobody filled in: no title, compared trimmed and case aside. */
+export const PLACEHOLDER_TITLES = ['untitled score', 'title'];
+export const PLACEHOLDER_COMPOSERS = ['composer / arranger', 'composer'];
+
+/** The first line of `value`, or null when it is blank or one of `placeholders`. */
+function realLine(value: string, placeholders: string[]): string | null {
+  const line = firstLine(value);
+  return line && !placeholders.includes(line.toLowerCase()) ? line : null;
+}
+
+function creditOfType(root: Element, type: string, placeholders: string[]): string | null {
   for (const credit of kids(root, 'credit')) {
     if (kids(credit, 'credit-type').some((t) => text(t).toLowerCase() === type)) {
-      const words = firstLine(kids(credit, 'credit-words').map((w) => w.textContent ?? '').join('\n'));
+      const words = realLine(kids(credit, 'credit-words').map((w) => w.textContent ?? '').join('\n'), placeholders);
       if (words) return words;
     }
   }
@@ -155,16 +165,16 @@ function creditOfType(root: Element, type: string): string | null {
 
 function readTitle(root: Element): string | null {
   return (
-    firstLine(kid(kid(root, 'work'), 'work-title')?.textContent ?? '') ??
-    firstLine(kid(root, 'movement-title')?.textContent ?? '') ??
-    creditOfType(root, 'title')
+    realLine(kid(kid(root, 'work'), 'work-title')?.textContent ?? '', PLACEHOLDER_TITLES) ??
+    realLine(kid(root, 'movement-title')?.textContent ?? '', PLACEHOLDER_TITLES) ??
+    creditOfType(root, 'title', PLACEHOLDER_TITLES)
   );
 }
 
 function readComposer(root: Element): string | null {
   const creators = kids(kid(root, 'identification') ?? root, 'creator');
   const composer = creators.find((c) => (c.getAttribute('type') ?? '').toLowerCase() === 'composer');
-  return firstLine(composer?.textContent ?? '') ?? creditOfType(root, 'composer');
+  return realLine(composer?.textContent ?? '', PLACEHOLDER_COMPOSERS) ?? creditOfType(root, 'composer', PLACEHOLDER_COMPOSERS);
 }
 
 /** The most passes a repeat or an ending number is read as. */

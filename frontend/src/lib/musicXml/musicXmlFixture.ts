@@ -55,6 +55,9 @@ export interface FixtureBar {
 export interface FixtureScore {
   title?: string;
   composer?: string;
+  movementTitle?: string;
+  /** Page credits, each with its `credit-type` and its words. */
+  credits?: { type: string; words: string }[];
   fifths?: number;
   mode?: 'major' | 'minor';
   /** The first key signature is written with no `<mode>`. */
@@ -171,7 +174,9 @@ export function musicXmlFixture(score: FixtureScore): string {
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<${root} version="3.0">`,
     score.title === undefined ? '' : `<work><work-title>${score.title}</work-title></work>`,
+    score.movementTitle === undefined ? '' : `<movement-title>${score.movementTitle}</movement-title>`,
     score.composer ? `<identification><creator type="composer">${score.composer}</creator></identification>` : '',
+    ...(score.credits ?? []).map((c) => `<credit page="1"><credit-type>${c.type}</credit-type><credit-words>${c.words}</credit-words></credit>`),
     '<part-list><score-part id="P1"><part-name>Lead</part-name></score-part></part-list>',
     `<part id="P1">${measures.join('')}</part>`,
     `</${root}>`,

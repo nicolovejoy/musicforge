@@ -32,6 +32,44 @@ describe('readMusicXml', () => {
     expect(score.composer).toBe('A. Writer');
   });
 
+  describe('placeholder metadata', () => {
+    const bars = [{ chords: [{ root: 'C' }] }];
+
+    it('reads a placeholder work title as no title', () => {
+      expect(read({ title: 'Untitled score', bars }).title).toBeNull();
+      expect(read({ title: ' untitled SCORE ', bars }).title).toBeNull();
+      expect(read({ title: 'Title', bars }).title).toBeNull();
+    });
+
+    it('falls through a placeholder work title to the next source', () => {
+      expect(read({ title: 'Untitled score', movementTitle: 'Blue Fixture', bars }).title).toBe('Blue Fixture');
+      expect(read({ title: 'Untitled score', credits: [{ type: 'title', words: 'Credit Fixture' }], bars }).title).toBe('Credit Fixture');
+    });
+
+    it('compares the whole string only', () => {
+      expect(read({ title: 'Title Track', bars }).title).toBe('Title Track');
+    });
+
+    it('reads a placeholder title credit as no title', () => {
+      expect(read({ credits: [{ type: 'title', words: 'Untitled score' }], bars }).title).toBeNull();
+    });
+
+    it('reads a placeholder composer as no composer', () => {
+      expect(read({ composer: 'Composer / arranger', bars }).composer).toBeNull();
+      expect(read({ composer: 'Composer', bars }).composer).toBeNull();
+      expect(read({ composer: ' COMPOSER / Arranger ', bars }).composer).toBeNull();
+      expect(read({ composer: 'A. Composer', bars }).composer).toBe('A. Composer');
+    });
+
+    it('falls through a placeholder composer to the composer credit', () => {
+      expect(read({ composer: 'Composer / arranger', credits: [{ type: 'composer', words: 'Pat Fixture' }], bars }).composer).toBe('Pat Fixture');
+    });
+
+    it('reads a placeholder composer credit as no composer', () => {
+      expect(read({ credits: [{ type: 'composer', words: 'Composer' }], bars }).composer).toBeNull();
+    });
+  });
+
   it('reads key, time, tempo and the transposition of the part', () => {
     const score = read({ fifths: 2, mode: 'minor', time: [3, 4], tempo: 108, transpose: { chromatic: -2, diatonic: -1 }, bars: [{ chords: [{ root: 'B', kind: 'minor' }] }] });
     expect(score.fifths).toBe(2);
