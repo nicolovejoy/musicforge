@@ -695,3 +695,85 @@ describe.each(Object.entries(fixtures))('formToBarstock with lyrics on %s', (nam
     });
   }
 });
+
+describe('pushAcrossBar', () => {
+  const on = { lyrics: false, pushAcrossBar: true };
+  const off = { lyrics: false };
+  const bars = (f: CoreForm, options: { lyrics: boolean; pushAcrossBar?: boolean }) =>
+    formToBarstock(f, options).split('\n').filter(isBarsLine);
+
+  it('writes a chord near the end of a bar as a push on the next downbeat', () => {
+    const f = form({ measures: [m(1, [C('0'), h('7/16', 'A', 'm7'), h('15/16', 'D', 'm7')]), m(2, [h('1/2', 'G', '')])] });
+    expect(bars(f, on)).toEqual(['| C / >Am7 / | >Dm7 / G / |']);
+    expect(bars(f, off)).toEqual(['| C / >Am7 Dm7 | / / G / |']);
+  });
+
+  it('drops the same chord already on the next downbeat', () => {
+    const f = form({ measures: [m(1, [C('0'), h('7/16', 'G', ''), C('15/16')]), m(2, [C('0')])] });
+    expect(bars(f, on)).toEqual(['| C / >G / | >C |']);
+  });
+
+  it('keeps a passing chord when the next downbeat is a different chord', () => {
+    const f = form({ measures: [m(1, [C('0'), h('15/16', 'E', '')]), m(2, [h('0', 'F', '')])] });
+    expect(bars(f, on)).toEqual(bars(f, off));
+  });
+
+  it('writes the push on a next bar with no chords', () => {
+    const f = form({ measures: [m(1, [C('0'), h('7/8', 'E', '')]), m(2, [])] });
+    expect(bars(f, on)).toEqual(['| C | >E |']);
+  });
+
+  it('moves nothing when two chords are late in a bar', () => {
+    const f = form({ measures: [m(1, [C('0'), h('7/8', 'D', ''), h('15/16', 'E', '')]), m(2, [])] });
+    expect(bars(f, on)).toEqual(bars(f, off));
+  });
+
+  it('moves nothing from a bar split finer than the beat', () => {
+    const roots = [['0', 'C'], ['1/8', 'D'], ['1/4', 'E'], ['3/8', 'F'], ['7/8', 'G']] as const;
+    const f = form({ measures: [m(1, roots.map(([at, r]) => h(at, r, ''))), m(2, [C('0')])] });
+    const written = bars(f, off)[0].split('|')[1].trim().split(' ');
+    expect(written.length).toBeGreaterThan(4);
+    expect(bars(f, on)).toEqual(bars(f, off));
+  });
+
+  it('leaves a bar with a push and no other chord as a repeat sign', () => {
+    const f = form({ measures: [m(1, [C('0')]), m(2, [h('15/16', 'E', '')]), m(3, [])] });
+    expect(bars(f, on)).toEqual(['| C | % | >E |']);
+  });
+
+  it('works per played bar, so a repeated bar can differ between passes', () => {
+    const f = form({
+      measures: [m(1, [C('0'), h('1/2', 'A', 'm')]), m(2, [h('0', 'D', '')]), m(3, [h('0', 'G', ''), h('15/16', 'C', '')]), m(4, [h('0', 'F', '')])],
+      order: [1, 2, 3, 1, 2, 4],
+    });
+    expect(bars(f, on)).toEqual(['| C Am | D | G | >C / Am / |', '| D | F |']);
+    expect(f.measures[2].harmony).toHaveLength(2);
+    expect(f.measures[0].harmony).toHaveLength(2);
+  });
+
+  it('writes the push on the row after a section label', () => {
+    const f = form({
+      measures: [m(1, [C('0'), h('15/16', 'D', 'm7')]), m(2, [h('1/2', 'G', '')])],
+      sections: [{ measure: 2, names: ['B'] }],
+    });
+    const lines = formToBarstock(f, on).split('\n');
+    const label = lines.indexOf('[B]');
+    expect(label).toBeGreaterThan(-1);
+    expect(lines[label + 1]).toBe('| >Dm7 / G / |');
+  });
+
+  it('moves nothing from the last played bar', () => {
+    const f = form({ measures: [m(1, [C('0')]), m(2, [C('0'), h('15/16', 'E', '')])] });
+    expect(bars(f, on)).toEqual(bars(f, off));
+  });
+
+  it('never moves a no-chord', () => {
+    const f = form({ measures: [m(1, [C('0'), h('15/16', null, 'N.C.')]), m(2, [h('1/2', 'F', '')])] });
+    expect(bars(f, on)).toEqual(bars(f, off));
+  });
+
+  it('measures the end of a bar from its own length', () => {
+    const f = form({ measures: [{ ...m(1, [C('0'), h('11/16', 'E', '')]), len: '3/4' }, m(2, [])] });
+    expect(bars(f, on)).toEqual(['| C | >E |']);
+  });
+});
