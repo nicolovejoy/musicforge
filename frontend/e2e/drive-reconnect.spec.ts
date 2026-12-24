@@ -98,8 +98,8 @@ test.describe('Drive reconnect needed (#481)', () => {
   });
 
   // #727: New Draft opens the editor on an in-memory template and writes
-  // nothing. The block lands on the first real write (a title entry, flushed
-  // by Back), where the editor shows the same message and recovery.
+  // nothing. The block lands on the first real write (a title entry, made at
+  // once), where the editor shows the same message and recovery.
   const editor = (page: Page) => page.getByPlaceholder(/Title: My Song/);
   async function titleDraft(page: Page, title: string) {
     const text = await editor(page).inputValue();
@@ -114,9 +114,8 @@ test.describe('Drive reconnect needed (#481)', () => {
     await page.getByRole('button', { name: /New Draft/ }).first().click();
     await expect(editor(page)).toBeVisible();
     await expect(page.getByText("Can't reach Google Drive right now.", { exact: false })).toHaveCount(0);
-    // A title is the first write: refused, the text stays in the editor.
+    // A title is the first write, made at once: refused, the text stays in the editor.
     await titleDraft(page, 'Reconnect Tune');
-    await page.getByRole('button', { name: /Back/ }).click();
     await expect(page.getByText("Can't reach Google Drive right now.", { exact: false })).toBeVisible();
     await expect(editor(page)).toHaveValue(/Title: Reconnect Tune/);
 

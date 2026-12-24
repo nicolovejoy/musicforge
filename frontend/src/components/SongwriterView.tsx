@@ -5,7 +5,7 @@ import { useSongwriter } from '@/contexts/SongwriterContext';
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { useStorage } from '@/contexts/StorageContext';
 import { DuplicateTitleError } from '@/storage/chartStore';
-import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, showSaveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, showSaveControls, needsPublishConfirm, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
 import copy from '@/content/songforge.json';
 import { parseChart, transposeContent, validateChartChords } from '@/lib/chartParser';
 import { ChartPreview, KeyPicker, TEXT_SCALE_DEFAULT, TEXT_SCALE_MIN, TEXT_SCALE_MAX, SPACING_DEFAULT } from './chartRendering';
@@ -26,6 +26,7 @@ import { DRAFT_SAVE_COPY, createLazyDraftWriter, draftTouched, isUnsavedDraft, s
 import { canMoveToDrive } from '@/storage/driveReconnectLogic';
 import type { ConnectionStatus } from '@/storage/driveConnectionLogic';
 import { useConfirmDelete } from './useConfirmDelete';
+import { ConfirmDialog } from './ConfirmDialog';
 import { cursorPositionToLineNumber, sourceLineToChartLine } from './scrollSyncLogic';
 import { sameKey } from '@/utils/keyMode';
 import { hasTitleLine, titleFieldValue, writeTitle } from './songforgeTitleLogic';
@@ -413,10 +414,15 @@ function DraftEditor({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   // Set only by a save that succeeded; cleared by the next attempt and by any error. Lives in the editor, so closing it clears it.
   const [saveConfirmationText, setSaveConfirmationText] = useState<string | null>(null);
+  // The first publish to the catalog asks before it saves (needsPublishConfirm).
+  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   // #727: the first write of an unsaved draft can be refused (DraftCreationBlocked).
   const [saveNotice, setSaveNotice] = useState<DraftNotice | null>(null);
   const lastWrittenRef = useRef(draft.content);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The first write of a new draft goes out at once, once; if it fails, the
+  // retries ride the autosave delay like any other edit.
+  const firstWriteTriedRef = useRef(false);
   const contentRef = useRef(content);
   const draftIdRef = useRef(draft.id);
 
@@ -624,6 +630,26 @@ function DraftEditor({
     }
   }, [catalogSaving, draft, flushSave, user, needsEmailConfirmation, profile, storage, getWriter]);
 
+  // One autosave write of `newContent`: the persist, the status, the version
+  // snapshot. Run at once for a draft's first write, else after the delay.
+  const writeAutosave = useCallback(async (newContent: string) => {
+    // #727: still the template — nothing to write yet.
+    if (!getWriter().persisted && !draftTouched(newContent, lastWrittenRef.current)) return;
+    setSaveStatus('saving');
+    try {
+      await persist(newContent);
+      lastWrittenRef.current = newContent;
+      setSaveStatus(statusAfterWrite(newContent, contentRef.current));
+      setSaveNotice(null);
+      if (draftSourceRef.current === 'firestore' && Date.now() - lastVersionTimeRef.current > VERSION_THROTTLE_MS) {
+        createDraftVersion(draftIdRef.current, newContent).catch(console.error);
+        lastVersionTimeRef.current = Date.now();
+      }
+    } catch (err) {
+      reportSaveFailure(err);
+    }
+  }, [persist, reportSaveFailure, getWriter]);
+
   const handleChange = useCallback(
     (newContent: string) => {
       setContent(newContent);
@@ -632,26 +658,20 @@ function DraftEditor({
       setSaveStatus(statusAfterEdit(getWriter().persisted, draftTouched(newContent, lastWrittenRef.current)));
 
       if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(async () => {
+      // The first change that makes a new draft differ from its template writes
+      // it now, so where it goes (and the save button) is known without waiting.
+      if (!getWriter().persisted && !firstWriteTriedRef.current && draftTouched(newContent, lastWrittenRef.current)) {
+        firstWriteTriedRef.current = true;
         timerRef.current = null;
-        // #727: still the template — nothing to write yet.
-        if (!getWriter().persisted && !draftTouched(newContent, lastWrittenRef.current)) return;
-        setSaveStatus('saving');
-        try {
-          await persist(newContent);
-          lastWrittenRef.current = newContent;
-          setSaveStatus(statusAfterWrite(newContent, contentRef.current));
-          setSaveNotice(null);
-          if (draftSourceRef.current === 'firestore' && Date.now() - lastVersionTimeRef.current > VERSION_THROTTLE_MS) {
-            createDraftVersion(draftIdRef.current, newContent).catch(console.error);
-            lastVersionTimeRef.current = Date.now();
-          }
-        } catch (err) {
-          reportSaveFailure(err);
-        }
+        void writeAutosave(newContent);
+        return;
+      }
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        void writeAutosave(newContent);
       }, SAVE_DEBOUNCE_MS);
     },
-    [persist, reportSaveFailure, getWriter]
+    [writeAutosave, getWriter]
   );
 
   // Flush on unmount. The cleanup also runs whenever `persist` changes
@@ -877,9 +897,9 @@ function DraftEditor({
               <PiEyeFill className="shrink-0" /> {openChartLabel(draft.source)}
             </button>
           )}
-          {previewOnly && hasContent && (
+          {showSaveControls(draft, hasContent) && (
             <button
-              onClick={handleSaveToCatalog}
+              onClick={() => { if (needsPublishConfirm(draft)) setPublishConfirmOpen(true); else void handleSaveToCatalog(); }}
               disabled={!chart.title || catalogSaving}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs whitespace-nowrap bg-accent-strong hover:bg-accent-press disabled:bg-surface-raised disabled:text-ink-dim text-on-accent rounded-none transition-colors"
             >
@@ -889,8 +909,19 @@ function DraftEditor({
         </div>
       </div>
 
-      {showSaveWhereLine(draft, previewOnly, hasContent) && (
-        <p className="text-xs text-ink-dim -mt-2 mb-4 sm:text-right">{saveWhereLine(draft)}</p>
+      {showSaveControls(draft, hasContent) && (
+        <p className="text-sm text-ink-muted -mt-2 mb-4 sm:text-right">{saveWhereLine(draft)}</p>
+      )}
+
+      {publishConfirmOpen && (
+        <ConfirmDialog
+          title={copy.publishConfirm.title}
+          body={copy.publishConfirm.body}
+          confirmLabel={copy.publishConfirm.confirm}
+          cancelLabel={copy.publishConfirm.cancel}
+          onConfirm={() => { setPublishConfirmOpen(false); void handleSaveToCatalog(); }}
+          onClose={() => setPublishConfirmOpen(false)}
+        />
       )}
 
       {/* Always mounted, so a screen reader announces the text when it arrives;

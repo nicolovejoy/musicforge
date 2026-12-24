@@ -56,3 +56,13 @@ All of it lives in a new `frontend/src/content/songforge.json`. The four button 
 ## Tests
 
 Pure logic in `songwriterSaveLogic.ts` with unit tests; component tests at the mount site (`SongwriterView`). No new Playwright spec. Screenshots at 390 and 1280 wide of the preview with the where line and with the confirmation go to `~/.claude/state/musicforge-songforge-wording-2026-12-23/`.
+
+## 2026-12-24: save always visible
+
+Web only. Built after the 2026-12-23 smoke, in which the owner found it bad that Preview had to be pressed to save, that a double click on Preview landed on the save button standing where Preview had been, and that the where line was tiny grey text. Claude's picks, to confirm on the pull request. This replaces "showing the save button outside the preview" under "Not in this change", and "(`previewOnly && hasContent`)" under "Behaviour".
+
+1. **The save button and the where line show in the editor and in the preview, at every width**, whenever the chart has content and the draft has been written at least once (`showSaveControls`, one predicate for both). A never-written draft shows neither.
+2. **Nothing moves.** The right group of the toolbar keeps its order: status, version history, the Preview/Edit toggle, the Open chart / View in Catalog button, then the save button last, at the right end. Toggling Preview never puts the save button under the pointer.
+3. **The where line is readable**: `text-sm` and `text-ink-muted` (an approved body-text tier in `themeContrast.test.ts`), directly under the toolbar's right end.
+4. **The destination is known sooner.** For a never-written draft, the first change that makes the content differ from the template writes the draft at once, not after the 5-second autosave delay. Later edits keep the delay; if that first write fails, the next edit retries on the delay. Entering Preview still flushes.
+5. **The first publish to the catalog asks to confirm** (`needsPublishConfirm`: the draft's source is `firestore` and it is not yet saved). "Add to Catalog" opens a confirm: "Publish to the catalog?", "Everyone signed in to MusicForge can find it.", Publish and Cancel (copy in `songforge.json`, `publishConfirm`); only Publish saves. "Save to my charts", "Update my chart" and "Update in Catalog" save with no confirm.
