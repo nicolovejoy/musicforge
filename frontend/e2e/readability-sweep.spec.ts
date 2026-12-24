@@ -303,7 +303,7 @@ const SURFACES: Surface[] = [
     scope: main,
     // No key or tempo chips: only a Firestore draft carries those fields, and
     // the e2e seam gates Firestore off (Drive drafts are seeded instead).
-    expects: ['Song Forge', '(1)', 'Minor Draft', 'Published Song', 'Drive', 'In Catalog'],
+    expects: ['Song Forge', '(1)', 'Minor Draft', 'Published Song', 'Drive', 'In my charts'],
   },
   {
     name: '/settings',

@@ -5,7 +5,8 @@ import { useSongwriter } from '@/contexts/SongwriterContext';
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { useStorage } from '@/contexts/StorageContext';
 import { DuplicateTitleError } from '@/storage/chartStore';
-import { saveButtonLabel, existingChartIdForDraft } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, showSaveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
+import copy from '@/content/songforge.json';
 import { parseChart, transposeContent, validateChartChords } from '@/lib/chartParser';
 import { ChartPreview, KeyPicker, TEXT_SCALE_DEFAULT, TEXT_SCALE_MIN, TEXT_SCALE_MAX, SPACING_DEFAULT } from './chartRendering';
 import { api } from '@/services/api';
@@ -119,9 +120,9 @@ function DraftCard({
                 }}
                 className={`text-xs px-1.5 py-0.5 bg-live-tint text-accent-ink rounded-sm flex-shrink-0 ${onViewSong && draft.title ? 'hover:ring-1 hover:ring-live cursor-pointer' : ''}`}
               >
-                In Catalog
+                {savedBadgeLabel(draft.source)}
               </button>
-              {onUnpublish && draft.catalogTitle && (
+              {onUnpublish && canUnpublishRow(draft) && (
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -410,6 +411,8 @@ function DraftEditor({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(isUnsavedDraft(draft) ? 'none' : 'saved');
   const [catalogSaving, setCatalogSaving] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  // Set only by a save that succeeded; cleared by the next attempt and by any error. Lives in the editor, so closing it clears it.
+  const [saveConfirmationText, setSaveConfirmationText] = useState<string | null>(null);
   // #727: the first write of an unsaved draft can be refused (DraftCreationBlocked).
   const [saveNotice, setSaveNotice] = useState<DraftNotice | null>(null);
   const lastWrittenRef = useRef(draft.content);
@@ -553,8 +556,12 @@ function DraftEditor({
     const chart = parseChart(contentRef.current);
     if (!chart.title || catalogSaving) return;
 
+    // First save or update is what the draft was when the button was pressed.
+    const wasSaved = draft.catalogStatus === 'saved';
+
     setCatalogSaving(true);
     setCatalogError(null);
+    setSaveConfirmationText(null);
     try {
       await flushSave();
       // #727: the flush is the first write of an unsaved draft; if it was
@@ -575,6 +582,7 @@ function DraftEditor({
             const saved = await s.saveBarstockChart(chart.title, contentRef.current, existingId);
             await s.setDraftCatalogStatus(draftIdRef.current, 'saved', saved.id);
           });
+          setSaveConfirmationText(saveConfirmation('drive', wasSaved, false));
         } catch (err) {
           // DuplicateTitleError carries a friendly message ("You already have
           // a chart called X"); everything else from the Drive path is a raw
@@ -596,9 +604,19 @@ function DraftEditor({
       // #1099: an account still asked to confirm its email files the song in
       // an unshared "My Compositions"; the rules refuse it a band's.
       const groupId = resolveActiveGroupId(profile?.lastUsedGroupId, profile?.groups ?? []);
-      if (user?.uid && groupId) {
-        upsertMyCompositions(chart.title, user.uid, groupId, chart.key || 'C', needsEmailConfirmation !== true).catch(console.error);
+      const filedInSetlist = !!user?.uid && !!groupId;
+      // The confirmation names the setlist only when the filing resolved. A
+      // failure is logged and never turns the catalog save into an error.
+      let filedOk = false;
+      if (filedInSetlist) {
+        try {
+          await upsertMyCompositions(chart.title, user.uid, groupId, chart.key || 'C', needsEmailConfirmation !== true);
+          filedOk = true;
+        } catch (err) {
+          console.error(err);
+        }
       }
+      setSaveConfirmationText(saveConfirmation('firestore', wasSaved, filedOk));
       setCatalogSaving(false);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : 'Save failed');
@@ -609,6 +627,8 @@ function DraftEditor({
   const handleChange = useCallback(
     (newContent: string) => {
       setContent(newContent);
+      // The confirmation describes the text that was saved; an edit ends that.
+      setSaveConfirmationText(null);
       setSaveStatus(statusAfterEdit(getWriter().persisted, draftTouched(newContent, lastWrittenRef.current)));
 
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -813,14 +833,14 @@ function DraftEditor({
       />
 
       {/* Toolbar */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-start sm:items-center justify-between gap-3 mb-4">
         <button
           onClick={() => previewOnly ? setPreviewOnly(false) : void handleBack()}
-          className="flex items-center gap-2 text-ink-muted hover:text-ink-strong transition-colors"
+          className="flex items-center gap-2 shrink-0 whitespace-nowrap text-ink-muted hover:text-ink-strong transition-colors"
         >
           <PiArrowLeftBold /> {previewOnly ? 'Edit' : 'Back'}
         </button>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 min-w-0">
           <span className={`text-xs whitespace-nowrap ${status?.tone === 'accent' ? 'text-accent' : 'text-ink-faint'}`} role="status">
             {status?.text ?? ''}
           </span>
@@ -837,8 +857,13 @@ function DraftEditor({
             </button>
           )}
           <button
-            onClick={() => setPreviewOnly(!previewOnly)}
-            className="flex items-center gap-1.5 px-2 py-1 text-xs text-ink-dim hover:text-ink-hover transition-colors"
+            onClick={() => {
+              // Entering the preview writes a new draft's first save, so its real
+              // destination is known before the where line and the button name it.
+              if (!previewOnly) void flushSave();
+              setPreviewOnly(!previewOnly);
+            }}
+            className="flex items-center gap-1.5 px-2 py-1 text-xs whitespace-nowrap text-ink-dim hover:text-ink-hover transition-colors"
             title={previewOnly ? 'Show editor' : 'Preview only'}
           >
             {previewOnly ? <PiPencilSimpleFill /> : <PiEyeFill />}
@@ -847,21 +872,36 @@ function DraftEditor({
           {hasContent && draft.catalogStatus === 'saved' && onViewSong && chart.title && (
             <button
               onClick={() => { flushSave().finally(() => onViewSong(chart.title)); }}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-accent hover:text-accent-press border border-forge-500/30 hover:bg-accent-tint rounded-none transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs whitespace-nowrap text-accent hover:text-accent-press border border-forge-500/30 hover:bg-accent-tint rounded-none transition-colors"
             >
-              <PiEyeFill /> View in Catalog
+              <PiEyeFill className="shrink-0" /> {openChartLabel(draft.source)}
             </button>
           )}
           {previewOnly && hasContent && (
             <button
               onClick={handleSaveToCatalog}
               disabled={!chart.title || catalogSaving}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-accent-strong hover:bg-accent-press disabled:bg-surface-raised disabled:text-ink-dim text-on-accent rounded-none transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs whitespace-nowrap bg-accent-strong hover:bg-accent-press disabled:bg-surface-raised disabled:text-ink-dim text-on-accent rounded-none transition-colors"
             >
-              <PiBookOpenFill /> {saveButtonLabel(draft, catalogSaving)}
+              <PiBookOpenFill className="shrink-0" /> {saveButtonLabel(draft, catalogSaving)}
             </button>
           )}
         </div>
+      </div>
+
+      {showSaveWhereLine(draft, previewOnly, hasContent) && (
+        <p className="text-xs text-ink-dim -mt-2 mb-4 sm:text-right">{saveWhereLine(draft)}</p>
+      )}
+
+      {/* Always mounted, so a screen reader announces the text when it arrives;
+          empty, it has no padding, border or margin. */}
+      <div role="status">
+        {saveConfirmationText && (
+          <div className="mb-4 p-3 bg-live-tint border border-live-line text-ink-strong text-sm flex items-center justify-between gap-3">
+            <span>{saveConfirmationText}</span>
+            <button onClick={() => setSaveConfirmationText(null)} aria-label={copy.confirmation.dismiss} className="text-ink-muted hover:text-ink-strong shrink-0"><PiXBold size={14} /></button>
+          </div>
+        )}
       </div>
 
       {catalogError && (

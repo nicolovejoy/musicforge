@@ -121,7 +121,7 @@ const SITES: Site[] = [
     ink: 'hover:text-accent-press',
   },
   {
-    name: 'SongForge: "In Catalog", on its card',
+    name: 'SongForge: the saved badge ("In my charts" or "In Catalog"), on its card',
     classes: 'bg-live-tint text-accent-ink',
     from: () => source('src/components/SongwriterView.tsx'),
     grounds: [['bg-surface', 'bg-live-tint']],
