@@ -101,9 +101,12 @@ function placeOnGrid(chords: BarChord[], unit: Frac, count: number): { onSlot: (
   return { onSlot, left };
 }
 
-/** The last chord of a bar written with more than one, without its push sign; null for any other bar. */
+/** The last chord of a bar written with more than one, without its push sign. Null for any
+ *  other bar, and for a bar that ends on a no chord: the stop carries on into the next bar. */
 function lastChordOfSeveral(slots: string[]): string | null {
-  const chords = slots.filter((s) => s !== '/' && s !== '-' && s !== '%');
+  const written = slots.filter((s) => s !== '/');
+  if (written[written.length - 1] === '-') return null;
+  const chords = written.filter((s) => s !== '-' && s !== '%');
   return chords.length > 1 ? chords[chords.length - 1].replace(/^>/, '') : null;
 }
 
@@ -167,7 +170,9 @@ interface Occurrence { measure: FormMeasure; push: FormHarmony | null }
  *  a bar's one chord in its last half beat (not on its downbeat) moves to the next
  *  played bar's downbeat as a push; the pickup is neither a source nor a target. A bar
  *  whose slots are finer than its beat, a bar with two such chords, and a next bar whose
- *  downbeat holds another chord keep theirs; the same chord on that downbeat is dropped. */
+ *  downbeat holds another chord keep theirs; a late chord that restates the one sounding
+ *  before it in its bar (the chord pushed onto the bar, if it is first) stays; the same
+ *  chord on that downbeat is dropped. */
 function playedBars(form: CoreForm, byNumber: Map<number, FormMeasure>, pushAcrossBar: boolean): Occurrence[] {
   const played: Occurrence[] = form.order.map((n) => {
     const measure = byNumber.get(n) ?? { n, harmony: [], lyrics: {} };
@@ -197,7 +202,8 @@ function playedBars(form: CoreForm, byNumber: Map<number, FormMeasure>, pushAcro
       .map((h, index) => ({ h, index, at: parseFrac(h.at) ?? ZERO }))
       .sort((a, b) => cmp(a.at, b.at) || a.index - b.index);
     const position = before.findIndex((x) => x.h === tied);
-    if (position > 0 && chordToken(before[position - 1].h) === chordToken(tied)) continue;
+    const sounding = position > 0 ? chordToken(before[position - 1].h) : push ? chordToken(push) : null;
+    if (sounding === chordToken(tied)) continue;
     const downbeat = next.measure.harmony.filter((h) => cmp(parseFrac(h.at) ?? ZERO, ZERO) === 0);
     if (downbeat.some((h) => chordToken(h) !== chordToken(tied))) continue;
     measure.harmony = measure.harmony.filter((h) => h !== tied);
@@ -379,7 +385,7 @@ export function formToBarstock(form: CoreForm, options: FormProjectionOptions): 
       }
       pickup = null;
     }
-    const heldName = options.nameHeldChord && barBefore ? lastChordOfSeveral(barBefore.slots) : null;
+    const heldName = options.nameHeldChord === true && barBefore ? lastChordOfSeveral(barBefore.slots) : null;
     const bar = placeBar(measure, form.time, chordBefore, push, heldName);
     barBefore = bar;
     row.push({ n, bar, words: slotWords(bar, wordsOf(measure, verse)) });

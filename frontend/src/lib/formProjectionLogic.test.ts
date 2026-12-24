@@ -747,6 +747,11 @@ describe('pushAcrossBar', () => {
     expect(bars(f, on)).toEqual(['| C | >D | >E |']);
   });
 
+  it('keeps a late chord that restates the chord pushed onto its bar', () => {
+    const f = form({ measures: [m(1, [C('0'), h('15/16', 'G', '')]), m(2, [h('0', 'G', ''), h('15/16', 'G', '')]), m(3, [])] });
+    expect(bars(f, on)).toEqual(['| C | >G | % |']);
+  });
+
   it('leaves a bar with a push and no other chord as a repeat sign', () => {
     const f = form({ measures: [m(1, [C('0')]), m(2, [h('15/16', 'E', '')]), m(3, [])] });
     expect(bars(f, on)).toEqual(['| C | % | >E |']);
@@ -848,5 +853,21 @@ describe('nameHeldChord', () => {
     expect(formToBarstock(f, { lyrics: false, pushAcrossBar: true, nameHeldChord: true }).split('\n').filter(isBarsLine)).toEqual([
       '| C Am | Am | >E |',
     ]);
+  });
+
+  it('keeps the repeat sign after a bar that ends on a no chord', () => {
+    const f = form({ measures: [m(1, [C('0'), Am('1/2'), h('3/4', null, 'N.C.')]), m(2, [])] });
+    expect(bars(f, on)).toEqual(bars(f, off));
+    expect(bars(f, on)).toEqual(['| C / Am - | % |']);
+  });
+
+  it('writes a bar with no chord after a pickup by the existing rule', () => {
+    const f = form({
+      pickup: '1/4',
+      measures: [{ n: 0, len: '1/4', harmony: [G('0'), Am('1/8')], lyrics: {} }, m(1, [])],
+      order: [0, 1],
+    });
+    expect(bars(f, on)).toEqual(['| % |']);
+    expect(bars(f, on)).toEqual(bars(f, off));
   });
 });
