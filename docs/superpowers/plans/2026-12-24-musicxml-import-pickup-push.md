@@ -30,7 +30,7 @@
    - If `next` has chords at offset 0 and any is a different chord, nothing moves (a passing chord stays on the last beat).
    - A late chord that restates the chord sounding just before it in its own bar does not move (`[C@0, C@15/16]`, `[]` stays `| C | % |`). Added during the build, 2026-12-24.
    - Otherwise the chord leaves `m` and is written on `next`'s downbeat as a push (`>Dm7`); a same chord already on that downbeat is dropped.
-4. **Held chord name** (option `nameHeldChord`). A bar with no chord, after a chord has sounded, is written `%` today. With the option on, when the bar played just before it was written with more than one chord (tokens other than `/`, `-`, `%`; a `>` is ignored), it is written as the name of that bar's last chord. After a one-chord bar it stays `%`.
+4. **Held chord name** (option `nameHeldChord`). A bar with no chord, after a chord has sounded, is written `%` today. With the option on, when the bar played just before it was written with more than one chord (tokens other than `/`, `-`, `%`; a `>` is ignored), it is written as the name of that bar's last chord. After a one-chord bar it stays `%`. After a bar that ends on a no chord (`-`) it stays `%` too (added by the final review, 2026-12-24).
 
 ## Review Focus
 
