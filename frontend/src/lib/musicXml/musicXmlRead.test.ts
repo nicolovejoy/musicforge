@@ -179,6 +179,9 @@ describe('readMusicXml', () => {
 
     it('is bar 1 in a one-bar file', () => {
       expect(read({ bars: [{ soundFrom: 3.75, chords: [{ root: 'C' }] }] }).measures[0].n).toBe(1);
+      // With no chord the file is refused before the pickup is looked at: a one-bar file always
+      // has its chord in bar 1, so the harmony rule alone keeps it at 1.
+      expect(parse(musicXmlFixture({ bars: [{ soundFrom: 3.75 }] }))).toEqual({ ok: false, reason: 'noChords' });
     });
 
     it('takes the beat from the time signature', () => {

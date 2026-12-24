@@ -471,6 +471,15 @@ describe('musicXmlToBarstock', () => {
     expect(out.barstock).not.toContain('| - |');
   });
 
+  it('writes the word on a full-bar pickup before the first caret, as it writes an implicit pickup\'s', () => {
+    const after = [{ chords: [{ root: 'C' }], lyrics: { v1: ['one'] } }, { chords: [{ root: 'F' }] }];
+    const full = convert({ title: 'Pickup Word', bars: [{ soundFrom: 3, lyrics: { v1: ['', '', '', 'la'] } }, ...after] });
+    const implicit = convert({ title: 'Pickup Word', bars: [{ implicit: true, quarters: 1, lyrics: { v1: ['la'] } }, ...after] });
+    const lines = full.barstock.split('\n');
+    expect(lines.some((l) => /^la\s*\^\s*one/.test(l))).toBe(true);
+    expect(full.barstock).toBe(implicit.barstock);
+  });
+
   it('notes a third verse under a repeat played twice', () => {
     const out = convert({
       title: 'Three Verses',
