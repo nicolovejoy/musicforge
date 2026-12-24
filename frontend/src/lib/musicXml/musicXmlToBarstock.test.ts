@@ -686,6 +686,48 @@ describe('musicXmlToBarstock', () => {
     });
   });
 
+  it('writes a pickup, anticipations and a held chord of a bar of several chords end to end', () => {
+    const two = (a: string, ak: string | undefined, b: string, bk?: string, bd?: [number, number][]) => ({
+      chords: [{ root: a, kind: ak }, { root: b, kind: bk, degrees: bd, beat: 2 }],
+    });
+    const out = convert({
+      title: 'Push Tune',
+      bars: [
+        { soundFrom: 3.75 },
+        { forward: true, ...two('C', undefined, 'A', 'minor') },
+        two('D', 'minor', 'G'),
+        two('C', undefined, 'A', 'minor'),
+        two('D', 'minor', 'G', 'dominant'),
+        two('C', 'dominant', 'C', 'augmented', [[7, 0]]),
+        two('F', undefined, 'F', 'minor-sixth'),
+        {
+          endingStart: ['1'],
+          chords: [{ root: 'C' }, { root: 'A', kind: 'minor-seventh', beat: 1.75 }, { root: 'D', kind: 'minor-seventh', beat: 3.75 }],
+        },
+        { chords: [{ root: 'G', beat: 2 }], endingStop: '1', backward: true },
+        {
+          endingStart: ['2'],
+          chords: [{ root: 'C' }, { root: 'G', beat: 1.75 }, { root: 'C', beat: 3.75 }],
+        },
+        { endingStop: '2' },
+      ],
+    });
+    expect(out.barstock.split('\n').slice(4)).toEqual([
+      '| C Am | Dm G | C Am | Dm G7 |',
+      '| C7 C7#5 | F Fm6 | C / >Am7 / | >Dm7 / G / |',
+      '| C Am | Dm G | C Am | Dm G7 |',
+      '| C7 C7#5 | F Fm6 | C / >G / | >C |',
+    ]);
+  });
+
+  it('names the held chord on an empty bar after a bar of several chords, and keeps the repeat sign after one chord', () => {
+    const out = convert({
+      title: 'Held Tune',
+      bars: [{ chords: [{ root: 'C' }, { root: 'A', kind: 'minor', beat: 2 }] }, {}, {}, { chords: [{ root: 'F' }] }, {}],
+    });
+    expect(out.barstock.split('\n').slice(4)).toEqual(['| C Am | Am | % | F |', '| % |']);
+  });
+
   it('writes a chart the BarStock parser reads back: headers, sections and bars', () => {
     const out = convert({
       title: 'Round Trip',

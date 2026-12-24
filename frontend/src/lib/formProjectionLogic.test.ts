@@ -788,3 +788,65 @@ describe('pushAcrossBar', () => {
     expect(bars(f, on)).toEqual(['| C | >E |']);
   });
 });
+
+describe('nameHeldChord', () => {
+  const on = { lyrics: false, nameHeldChord: true };
+  const off = { lyrics: false };
+  const bars = (f: CoreForm, options: { lyrics: boolean; nameHeldChord?: boolean }) =>
+    formToBarstock(f, options).split('\n').filter(isBarsLine);
+  const Am = (at: string) => h(at, 'A', 'm');
+  const G = (at: string) => h(at, 'G', '');
+
+  it('names the last chord of a bar of several chords on a bar with none', () => {
+    const f = form({ measures: [m(1, [C('0'), Am('1/2')]), m(2, [])] });
+    expect(bars(f, on)).toEqual(['| C Am | Am |']);
+    expect(bars(f, off)).toEqual(['| C Am | % |']);
+  });
+
+  it('writes a repeat sign again once the named chord has been written', () => {
+    const f = form({ measures: [m(1, [C('0'), Am('1/2')]), m(2, []), m(3, [])] });
+    expect(bars(f, on)).toEqual(['| C Am | Am | % |']);
+  });
+
+  it('keeps the repeat sign after a bar of one chord', () => {
+    const f = form({ measures: [m(1, [C('0')]), m(2, [])] });
+    expect(bars(f, on)).toEqual(['| C | % |']);
+  });
+
+  it('names the chord of a four-slot bar, whatever its slots hold', () => {
+    const f = form({ measures: [m(1, [C('0'), G('3/4')]), m(2, [])] });
+    expect(bars(f, on)).toEqual(['| C / / G | G |']);
+  });
+
+  it('ignores the push sign on the chord it names', () => {
+    const f = form({ measures: [m(1, [C('0'), h('7/16', 'A', 'm7')]), m(2, [])] });
+    expect(bars(f, on)).toEqual(['| C / >Am7 / | Am7 |']);
+  });
+
+  it('writes a bar with no chord before any chord has sounded as a no chord', () => {
+    const f = form({ measures: [m(1, []), m(2, [C('0'), Am('1/2')])] });
+    expect(bars(f, on)).toEqual(['| - | C Am |']);
+  });
+
+  it('takes the bar played just before, which a repeat can make a different bar', () => {
+    const f = form({
+      measures: [m(1, [C('0'), Am('1/2')]), m(2, []), m(3, [G('0')])],
+      order: [1, 2, 3, 2],
+    });
+    expect(bars(f, on)).toEqual(['| C Am | Am | G | % |']);
+  });
+
+  it('names the last chord of a bar that holds a pushed chord and another', () => {
+    const f = form({ measures: [m(1, [C('0'), h('15/16', 'E', '')]), m(2, [h('1/2', 'G', '')]), m(3, [])] });
+    expect(formToBarstock(f, { lyrics: false, pushAcrossBar: true, nameHeldChord: true }).split('\n').filter(isBarsLine)).toEqual([
+      '| C | >E / G / | G |',
+    ]);
+  });
+
+  it('names the chord for a bar that gave its late chord away, not for the bar that took it', () => {
+    const f = form({ measures: [m(1, [C('0'), Am('1/2')]), m(2, [h('15/16', 'E', '')]), m(3, [])] });
+    expect(formToBarstock(f, { lyrics: false, pushAcrossBar: true, nameHeldChord: true }).split('\n').filter(isBarsLine)).toEqual([
+      '| C Am | Am | >E |',
+    ]);
+  });
+});
