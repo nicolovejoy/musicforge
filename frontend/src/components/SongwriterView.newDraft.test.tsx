@@ -169,6 +169,53 @@ describe('SongwriterView + New Draft (#481)', () => {
     }
   });
 
+  // Seen on prod 12-25: keystrokes typed while the first write is in flight
+  // set the autosave timer; when the create lands the parent re-renders, and
+  // the editor's unmount flush ran on that re-render, killing the timer and
+  // writing with no status. "Draft saved" never showed.
+  it('keystrokes during the in-flight first write still end on Draft saved after the autosave delay', async () => {
+    vi.useFakeTimers();
+    try {
+      let release: (id: string) => void = () => {};
+      songwriter.createDraft = vi.fn(() => new Promise<string>((r) => { release = r; }));
+      render(<BrowserRouter><SongwriterView /></BrowserRouter>);
+      fireEvent.click(newDraft());
+      const template = editor().value;
+      type(template.replace('Title:', 'Title: S'));
+      type(template.replace('Title:', 'Title: Sm'));
+      const last = template.replace('Title:', 'Title: Smo');
+      type(last);
+      await act(async () => { release('new-1'); await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
+      expect(songwriter.updateContent).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(songwriter.updateContent).toHaveBeenCalledTimes(1);
+      expect(songwriter.updateContent).toHaveBeenCalledWith('new-1', last);
+      expect(screen.getByText('Draft saved')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a pending edit is still written when the editor really unmounts', async () => {
+    vi.useFakeTimers();
+    try {
+      render(<BrowserRouter><SongwriterView /></BrowserRouter>);
+      fireEvent.click(newDraft());
+      const template = editor().value;
+      type(template.replace('Title:', 'Title: Gone'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(songwriter.createDraft).toHaveBeenCalledTimes(1);
+      const pending = template.replace('Title:', 'Title: Gone Away');
+      type(pending);
+      expect(songwriter.updateContent).not.toHaveBeenCalled();
+      cleanup();
+      expect(songwriter.updateContent).toHaveBeenCalledWith('new-1', pending);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reverting to the opening content after a write, then Back, writes the revert', async () => {
     vi.useFakeTimers();
     try {
