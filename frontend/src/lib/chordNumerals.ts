@@ -10,7 +10,9 @@
  * - a minor key is numbered from its stated tonic along its own natural minor
  *   scale (in A minor Am7 is Im7, C7 is III7, Bb7 is bII7); a major key along
  *   the major scale (in G, F is bVII and C#dim is #IVdim);
- * - minor stays a suffix (VIm), never lower case;
+ * - minor stays a suffix (VIm), never lower case by default; 2026-12-24: a
+ *   reader's personal setting draws minor, diminished and half-diminished
+ *   roots in lower case, suffix kept (iim7, viidim, viim7♭5);
  * - a chart with no key in its header stays in letters;
  * - a chart that changes key partway is numbered from its header key throughout.
  *
@@ -38,6 +40,12 @@ export interface NumeralKey {
 }
 
 type ChordParts = ReturnType<typeof prettyChord>;
+
+/** Display options for the numeral forms. */
+export interface NumeralOptions {
+  /** Draw minor, diminished and half-diminished chords with a lower-case numeral (iim7). Default off. */
+  lowercaseMinor?: boolean;
+}
 
 const LETTERS = 'CDEFGAB';
 /** Pitch class of each natural letter, C to B. */
@@ -121,12 +129,30 @@ function isChordSymbol(parts: ChordParts): boolean {
 }
 
 /**
+ * Whether a chord quality (the text after the root, as prettyChord returns it)
+ * is minor, diminished or half-diminished, so its numeral is drawn lower case.
+ * First match wins: major words (maj, Maj, M, ma + digit or end) are not;
+ * madd, min, mi, m and - are minor; dim, °, ø and o + digit or end are
+ * diminished; anything else (empty, 7, sus4, aug, +, add9, alt) is not.
+ */
+export function isLowercaseQuality(quality: string): boolean {
+  if (/^(maj|Maj|M)/.test(quality) || /^ma(\d|$)/.test(quality)) return false;
+  if (/^(madd|min|mi|m|-)/.test(quality)) return true;
+  return /^(dim|°|ø)/.test(quality) || /^o(\d|$)/.test(quality);
+}
+
+/** 'bVII' as 'bvii': the numeral letters lower case, the accidentals as they are. */
+function lowercaseNumeral(root: string): string {
+  return root.replace(/[IV]+$/, (n) => n.toLowerCase());
+}
+
+/**
  * A chord as the page draws it with numerals: prettyChord's parts with the
  * root (and a slash bass) replaced by a numeral of `key`, accidentals as ♭
  * and ♯. Anything that is not a chord (N.C., %, a beat slash, a word) comes
  * back exactly as prettyChord draws it in letters.
  */
-export function numeralChordDisplay(chord: string, key: NumeralKey): ChordParts {
+export function numeralChordDisplay(chord: string, key: NumeralKey, opts: NumeralOptions = {}): ChordParts {
   const parts = prettyChord(chord);
   if (!isChordSymbol(parts)) return parts;
   const root = numeralForNote(parts.root, key);
@@ -137,7 +163,8 @@ export function numeralChordDisplay(chord: string, key: NumeralKey): ChordParts 
     if (bassNumeral === null) return parts;
     bass = prettyAccidentals(bassNumeral);
   }
-  return { root: prettyAccidentals(root), quality: parts.quality, bass };
+  const drawn = opts.lowercaseMinor && isLowercaseQuality(parts.quality) ? lowercaseNumeral(root) : root;
+  return { root: prettyAccidentals(drawn), quality: parts.quality, bass };
 }
 
 /**
@@ -145,8 +172,8 @@ export function numeralChordDisplay(chord: string, key: NumeralKey): ChordParts 
  * 'bII7', 'G/B' in G is 'I/III'); a token that is not a chord comes back as
  * written. The plain-text twin of numeralChordDisplay, built from it.
  */
-export function chordToNumeral(chord: string, key: NumeralKey): string {
-  const parts = numeralChordDisplay(chord, key);
+export function chordToNumeral(chord: string, key: NumeralKey, opts?: NumeralOptions): string {
+  const parts = numeralChordDisplay(chord, key, opts);
   if (!isChordSymbol(prettyChord(chord))) return chord;
   const text = parts.root + parts.quality + (parts.bass !== undefined ? `/${parts.bass}` : '');
   return foldAccidentals(text);
@@ -155,9 +182,10 @@ export function chordToNumeral(chord: string, key: NumeralKey): string {
 /**
  * A numeral root split into its leading accidental and the numeral ('♭VII'
  * is ['♭', 'VII']), so the page can draw the accidental at the smaller size a
- * letter root's accidental gets; null for anything that is not a numeral.
+ * letter root's accidental gets; null for anything that is not a numeral
+ * (upper case or all lower case; mixed case is not one).
  */
 export function splitNumeralRoot(root: string): [string, string] | null {
-  const match = root.match(/^([♭♯]{0,2})(I{1,3}|IV|VI{0,2})$/);
+  const match = root.match(/^([♭♯]{0,2})(I{1,3}|IV|VI{0,2}|i{1,3}|iv|vi{0,2})$/);
   return match ? [match[1], match[2]] : null;
 }
