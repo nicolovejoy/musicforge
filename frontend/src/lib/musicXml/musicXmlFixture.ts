@@ -10,7 +10,7 @@ export interface FixtureChord {
   bass?: string;
   /** The content of `<inversion>`: 1 for first inversion; a string to write one that is no number. */
   inversion?: number | string;
-  /** Quarter notes from the bar's start. */
+  /** Quarter notes from the bar's start, in steps of 0.25 (a bar with a beat that is no multiple of 0.5 is written in sixteenths). */
   beat?: number;
   /** A chord written as a scale number (`<numeral>`) in place of a root. */
   numeral?: string;
@@ -39,6 +39,8 @@ export interface FixtureBar {
   time?: [number, number];
   /** Quarter notes in the bar when it is short (a pickup). */
   quarters?: number;
+  /** Quarter notes from the bar's start: everything before it is written as rests, everything from it on as notes. */
+  soundFrom?: number;
   implicit?: boolean;
   sound?: string;
   /** A key signature that starts on this bar (not the first). */
@@ -55,6 +57,9 @@ export interface FixtureBar {
 export interface FixtureScore {
   title?: string;
   composer?: string;
+  movementTitle?: string;
+  /** Page credits, each with its `credit-type` and its words. */
+  credits?: { type: string; words: string }[];
   fifths?: number;
   mode?: 'major' | 'minor';
   /** The first key signature is written with no `<mode>`. */
@@ -66,7 +71,9 @@ export interface FixtureScore {
   root?: 'score-partwise' | 'score-timewise';
 }
 
-const DIVISIONS = 2;
+/** A bar needs sixteenth notes when a chord or its first sounding note sits off the half beat. */
+const needsSixteenths = (bar: FixtureBar) =>
+  !Number.isInteger((bar.soundFrom ?? 0) * 2) || (bar.chords ?? []).some((c) => !Number.isInteger((c.beat ?? 0) * 2));
 
 function pitch(tag: 'root' | 'bass', name: string): string {
   const alter = name.endsWith('#') ? 1 : name.endsWith('b') && name.length > 1 ? -1 : 0;
@@ -105,6 +112,8 @@ function lyric(verse: string, syllable: string, previous: string | undefined): s
 
 export function musicXmlFixture(score: FixtureScore): string {
   const time = score.time ?? [4, 4];
+  // Divisions per quarter note: 2 writes an eighth as 1; 4 is for a score with a bar in sixteenths.
+  const divisions = score.bars.some(needsSixteenths) ? 4 : 2;
   let current = time;
   const measures = score.bars.map((bar, index) => {
     if (bar.time) current = bar.time;
@@ -117,7 +126,7 @@ export function musicXmlFixture(score: FixtureScore): string {
     }
     if (index === 0 || bar.time || bar.transpose || bar.fifths !== undefined) {
       out.push('<attributes>');
-      if (index === 0) out.push(`<divisions>${DIVISIONS}</divisions>`);
+      if (index === 0) out.push(`<divisions>${divisions}</divisions>`);
       if (index === 0 || bar.fifths !== undefined) {
         const mode = (index === 0 ? score.mode : bar.mode ?? score.mode) ?? 'major';
         const noMode = index === 0 ? score.noMode : bar.noMode;
@@ -140,22 +149,30 @@ export function musicXmlFixture(score: FixtureScore): string {
     if (bar.words) out.push(`<direction><direction-type><words>${bar.words}</words></direction-type></direction>`);
     if (bar.sound) out.push(`<direction><direction-type><words>jump</words></direction-type><sound ${bar.sound}="yes"/></direction>`);
 
-    // One eighth note per half beat, so a chord can sit on any half beat.
+    // One note per half beat (per quarter of a beat in a bar that needs it), so a chord can sit on any of them.
     const chords = bar.chords ?? [];
-    const eighths = Math.round(quarters * 2);
+    const perQuarter = needsSixteenths(bar) ? 4 : 2;
+    const slots = Math.round(quarters * perQuarter);
+    const soundFrom = Math.round((bar.soundFrom ?? 0) * perQuarter);
+    const type = perQuarter === 4 ? '16th' : 'eighth';
+    const duration = divisions / perQuarter;
     const verses = Object.entries(bar.lyrics ?? {});
     const mid = bar.midTranspose;
-    for (let e = 0; e < eighths; e += 1) {
-      if (mid && Math.round(mid.beat * 2) === e) {
+    for (let e = 0; e < slots; e += 1) {
+      if (mid && Math.round(mid.beat * perQuarter) === e) {
         const d = mid.diatonic === undefined ? '' : `<diatonic>${mid.diatonic}</diatonic>`;
         out.push(`<attributes><transpose>${d}<chromatic>${mid.chromatic}</chromatic></transpose></attributes>`);
       }
-      for (const c of chords) if (Math.round((c.beat ?? 0) * 2) === e) out.push(harmony(c));
+      for (const c of chords) if (Math.round((c.beat ?? 0) * perQuarter) === e) out.push(harmony(c));
+      if (e < soundFrom) {
+        out.push(`<note><rest/><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`);
+        continue;
+      }
       const words =
-        e % 2 === 0
-          ? verses.map(([verse, list]) => (list[e / 2] ? lyric(verse, list[e / 2], list[e / 2 - 1]) : '')).join('')
+        e % perQuarter === 0
+          ? verses.map(([verse, list]) => (list[e / perQuarter] ? lyric(verse, list[e / perQuarter], list[e / perQuarter - 1]) : '')).join('')
           : '';
-      out.push(`<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type>${words}</note>`);
+      out.push(`<note><pitch><step>C</step><octave>4</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type>${words}</note>`);
     }
     if (bar.backward || bar.endingStop) {
       const ending = bar.endingStop ? `<ending number="${bar.endingStop}" type="stop"/>` : '';
@@ -171,7 +188,9 @@ export function musicXmlFixture(score: FixtureScore): string {
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<${root} version="3.0">`,
     score.title === undefined ? '' : `<work><work-title>${score.title}</work-title></work>`,
+    score.movementTitle === undefined ? '' : `<movement-title>${score.movementTitle}</movement-title>`,
     score.composer ? `<identification><creator type="composer">${score.composer}</creator></identification>` : '',
+    ...(score.credits ?? []).map((c) => `<credit page="1"><credit-type>${c.type}</credit-type><credit-words>${c.words}</credit-words></credit>`),
     '<part-list><score-part id="P1"><part-name>Lead</part-name></score-part></part-list>',
     `<part id="P1">${measures.join('')}</part>`,
     `</${root}>`,

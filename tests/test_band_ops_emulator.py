@@ -5,17 +5,48 @@ commit failure must be exercised by Firestore itself. CI runs this separately
 from the client rules suites, which reset their own fixtures.
 """
 import os
+import time
 import unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 from uuid import uuid4
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, local
 
 from google.auth.credentials import AnonymousCredentials
 from google.cloud import firestore
-from google.api_core.exceptions import NotFound
+from google.api_core.exceptions import Aborted, NotFound
 
 import band_ops
+
+# Two transactions that read the same band and member docs and then both write
+# one of them deadlock at commit. Production Firestore settles that at once and
+# keeps a retried transaction's place in line, which is why the SDK retries an
+# aborted commit with no backoff. The emulator does neither: it waits out a
+# fixed 2 s lock timeout, usually aborts both sides, and gives the retry no
+# priority, so the two retries start together and deadlock again, up to the
+# SDK's five attempts (CI 12-16; 14 of 50 local runs). The concurrent tests
+# below let one side wait this long after an abort, standing in for the
+# priority the emulator lacks, so the other side's retry runs alone.
+YIELD_AFTER_ABORT_SECONDS = 0.5
+
+
+@contextmanager
+def one_side_yields_after_abort():
+    """Patch commit so a thread that set `role.yields` waits after an abort."""
+    role = local()
+    original = firestore.Transaction._commit
+
+    def commit(transaction, *args, **kwargs):
+        try:
+            return original(transaction, *args, **kwargs)
+        except Aborted:
+            if getattr(role, 'yields', False):
+                time.sleep(YIELD_AFTER_ABORT_SECONDS)
+            raise
+
+    with patch.object(firestore.Transaction, '_commit', commit):
+        yield role
 
 
 class BandOpsEmulatorTests(unittest.TestCase):
@@ -250,42 +281,48 @@ class BandOpsEmulatorTests(unittest.TestCase):
         self._assert_owner_reachable(ref, owner)
 
     def test_concurrent_leave_and_transfer_keep_owner_reachable(self):
-        for _ in range(5):
+        # The yielding side alternates, so when the emulator aborts both, either
+        # order can win.
+        for i in range(5):
             ref, owner = self._race_band()
             start = Barrier(2)
 
-            def run(operation, *args):
-                start.wait(timeout=10)
-                try:
-                    return operation(self.db, ref.id, *args)
-                except band_ops.BandOpError as error:
-                    self.assertEqual(error.status, 400)
-                    return None
+            with one_side_yields_after_abort() as role:
+                def run(operation, yields, *args):
+                    role.yields = yields
+                    start.wait(timeout=10)
+                    try:
+                        return operation(self.db, ref.id, *args)
+                    except band_ops.BandOpError as error:
+                        self.assertEqual(error.status, 400)
+                        return None
 
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                leave = pool.submit(run, band_ops.leave_band, self.uid)
-                transfer = pool.submit(run, band_ops.transfer_ownership, owner, self.uid)
-                results = [leave.result(timeout=30), transfer.result(timeout=30)]
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    leave = pool.submit(run, band_ops.leave_band, i % 2 == 1, self.uid)
+                    transfer = pool.submit(run, band_ops.transfer_ownership, i % 2 == 0, owner, self.uid)
+                    results = [leave.result(timeout=30), transfer.result(timeout=30)]
             self.assertEqual(sum(result is not None for result in results), 1)
             self._assert_owner_reachable(ref, owner)
 
     def test_concurrent_evict_and_transfer_keep_owner_reachable(self):
-        for _ in range(5):
+        for i in range(5):
             ref, owner = self._race_band()
             start = Barrier(2)
 
-            def run(operation, *args):
-                start.wait(timeout=10)
-                try:
-                    return operation(self.db, ref.id, *args)
-                except band_ops.BandOpError as error:
-                    self.assertIn(error.status, (400, 403))
-                    return None
+            with one_side_yields_after_abort() as role:
+                def run(operation, yields, *args):
+                    role.yields = yields
+                    start.wait(timeout=10)
+                    try:
+                        return operation(self.db, ref.id, *args)
+                    except band_ops.BandOpError as error:
+                        self.assertIn(error.status, (400, 403))
+                        return None
 
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                evict = pool.submit(run, band_ops.evict_member, owner, self.uid)
-                transfer = pool.submit(run, band_ops.transfer_ownership, owner, self.uid)
-                results = [evict.result(timeout=30), transfer.result(timeout=30)]
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    evict = pool.submit(run, band_ops.evict_member, i % 2 == 1, owner, self.uid)
+                    transfer = pool.submit(run, band_ops.transfer_ownership, i % 2 == 0, owner, self.uid)
+                    results = [evict.result(timeout=30), transfer.result(timeout=30)]
             self.assertEqual(sum(result is not None for result in results), 1)
             self._assert_owner_reachable(ref, owner)
 

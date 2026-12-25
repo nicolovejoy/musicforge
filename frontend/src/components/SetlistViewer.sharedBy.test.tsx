@@ -2,7 +2,7 @@
 //
 // #886: a non-owner sees who owns the setlist and which account they are.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import type { Setlist } from '@/types/setlist';
 import type { Instrument } from '@/types/catalog';
 
@@ -64,12 +64,16 @@ afterEach(() => {
   cleanup();
 });
 
+// The line renders at once with a fallback owner ("another MusicForge user");
+// the owner's name lands after getUserDisplayNames resolves, in a render React
+// commits on its own scheduler outside act. findByRole('status') resolves on the
+// first render, so reading its text then can see the fallback. Wait on the text.
 describe('SetlistViewer shared-by line (#886)', () => {
   it('tells a non-owner who owns it and who they are', async () => {
     renderAs({ uid: 'u1', displayName: 'Nico' });
-    expect((await screen.findByRole('status')).textContent).toContain(
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(
       "Shared by Eric. You're signed in as Nico, so this setlist is read-only here.",
-    );
+    ));
   });
 
   it('falls back to the email when there is no display name', async () => {
@@ -82,9 +86,9 @@ describe('SetlistViewer shared-by line (#886)', () => {
   it('names the reader by the profile name when the account has no auth display name', async () => {
     profileState.profile = { displayName: 'Pat Example' };
     renderAs({ uid: 'u1', displayName: null, email: 'pat@example.com' });
-    expect((await screen.findByRole('status')).textContent).toContain(
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(
       "Shared by Eric. You're signed in as Pat Example, so this setlist is read-only here.",
-    );
+    ));
     expect(screen.queryByText(/pat@example\.com/)).toBeNull();
   });
 

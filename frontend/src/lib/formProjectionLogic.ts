@@ -6,7 +6,13 @@
 import { lilyToChartKey } from '@/components/chartRendering';
 import type { CoreForm, FormHarmony, FormMeasure, FormSyllable } from './coreForm';
 
-export interface FormProjectionOptions { lyrics: boolean }
+export interface FormProjectionOptions {
+  lyrics: boolean;
+  /** A chord that sounds in the last half beat of a bar is written as a push on the next played bar's downbeat. */
+  pushAcrossBar?: boolean;
+  /** A bar with no chord, after a bar written with several chords, is written as the name of that bar's last chord, not `%`. */
+  nameHeldChord?: boolean;
+}
 
 /** An exact fraction of a whole note. */
 interface Frac { n: number; d: number }
@@ -95,19 +101,39 @@ function placeOnGrid(chords: BarChord[], unit: Frac, count: number): { onSlot: (
   return { onSlot, left };
 }
 
-function placeBar(measure: FormMeasure, time: string | null, chordBefore: boolean): PlacedBar {
-  if (measure.harmony.length === 0) return { slots: [chordBefore ? '%' : '-'], starts: [ZERO], hidden: [] };
+/** The last chord of a bar written with more than one, without its push sign. Null for any
+ *  other bar, and for a bar that ends on a no chord: the stop carries on into the next bar. */
+function lastChordOfSeveral(slots: string[]): string | null {
+  const written = slots.filter((s) => s !== '/');
+  if (written[written.length - 1] === '-') return null;
+  const chords = written.filter((s) => s !== '-' && s !== '%');
+  return chords.length > 1 ? chords[chords.length - 1].replace(/^>/, '') : null;
+}
+
+/** `push`: a chord the bar before tied over the bar line, written on slot 0 as a push.
+ *  `heldName`: the chord to name on a bar with none, in place of `%`. */
+function placeBar(
+  measure: FormMeasure,
+  time: string | null,
+  chordBefore: boolean,
+  push: FormHarmony | null = null,
+  heldName: string | null = null,
+): PlacedBar {
+  if (measure.harmony.length === 0 && !push) {
+    return { slots: [chordBefore ? (heldName ?? '%') : '-'], starts: [ZERO], hidden: [] };
+  }
 
   const { beat, bar } = meter(time);
   const length = parseFrac(measure.len) ?? bar;
 
   // A chord that restates the one sounding before it in the bar is no new chord.
-  const chords: BarChord[] = [];
+  const chords: BarChord[] = push ? [{ token: `>${chordToken(push)}`, at: ZERO, nc: false }] : [];
+  const nameOf = (token: string) => token.replace(/^>/, '');
   for (const { h, at } of measure.harmony
     .map((h, i) => ({ h, i, at: parseFrac(h.at) ?? ZERO }))
     .sort((a, b) => cmp(a.at, b.at) || a.i - b.i)) {
     const token = chordToken(h);
-    if (chords.length > 0 && chords[chords.length - 1].token === token) continue;
+    if (chords.length > 0 && nameOf(chords[chords.length - 1].token) === token) continue;
     chords.push({ token, at, nc: h.root === null });
   }
 
@@ -135,6 +161,56 @@ function placeBar(measure: FormMeasure, time: string | null, chordBefore: boolea
     return { slots: [slots[0], slots[count / 2]], starts: [ZERO, mul(unit, count / 2)], hidden };
   }
   return { slots, starts: slots.map((_, i) => mul(unit, i)), hidden };
+}
+
+/** One played bar: the measure as written, and the chord the bar before pushed onto it. */
+interface Occurrence { measure: FormMeasure; push: FormHarmony | null }
+
+/** The played bars, a copy each so `form.measures` is never changed. With `pushAcrossBar`,
+ *  a bar's one chord in its last half beat (not on its downbeat) moves to the next
+ *  played bar's downbeat as a push; the pickup is neither a source nor a target. A bar
+ *  whose slots are finer than its beat, a bar with two such chords, and a next bar whose
+ *  downbeat holds another chord keep theirs; a late chord that restates the one sounding
+ *  before it in its bar (the chord pushed onto the bar, if it is first) stays; the same
+ *  chord on that downbeat is dropped. */
+function playedBars(form: CoreForm, byNumber: Map<number, FormMeasure>, pushAcrossBar: boolean): Occurrence[] {
+  const played: Occurrence[] = form.order.map((n) => {
+    const measure = byNumber.get(n) ?? { n, harmony: [], lyrics: {} };
+    return { measure: { ...measure, harmony: [...measure.harmony] }, push: null };
+  });
+  if (!pushAcrossBar) return played;
+
+  const { beat, bar } = meter(form.time);
+  for (let i = 0; i < played.length; i += 1) {
+    const { measure, push } = played[i];
+    if (measure.n === 0) continue;
+    const next = played.slice(i + 1).find((o) => o.measure.n !== 0);
+    if (!next) continue;
+
+    const length = parseFrac(measure.len) ?? bar;
+    const edge = sub(length, frac(beat.n, beat.d * 2));
+    const late = measure.harmony.filter((h) => {
+      const at = parseFrac(h.at) ?? ZERO;
+      return h.root !== null && cmp(at, ZERO) > 0 && cmp(at, edge) >= 0;
+    });
+    if (late.length !== 1) continue;
+    if (placeBar(measure, form.time, true, push).slots.length > floorDiv(length, beat)) continue;
+
+    const tied = late[0];
+    // A chord that restates the one sounding before it in its bar is no new chord: it stays.
+    const before = measure.harmony
+      .map((h, index) => ({ h, index, at: parseFrac(h.at) ?? ZERO }))
+      .sort((a, b) => cmp(a.at, b.at) || a.index - b.index);
+    const position = before.findIndex((x) => x.h === tied);
+    const sounding = position > 0 ? chordToken(before[position - 1].h) : push ? chordToken(push) : null;
+    if (sounding === chordToken(tied)) continue;
+    const downbeat = next.measure.harmony.filter((h) => cmp(parseFrac(h.at) ?? ZERO, ZERO) === 0);
+    if (downbeat.some((h) => chordToken(h) !== chordToken(tied))) continue;
+    measure.harmony = measure.harmony.filter((h) => h !== tied);
+    next.measure.harmony = next.measure.harmony.filter((h) => !downbeat.includes(h));
+    next.push = tied;
+  }
+  return played;
 }
 
 export function barSlots(measure: FormMeasure, time: string | null, chordBefore: boolean): string[] {
@@ -276,12 +352,15 @@ export function formToBarstock(form: CoreForm, options: FormProjectionOptions): 
   };
 
   let chordBefore = false;
+  /** The bar played just before, as written. */
+  let barBefore: PlacedBar | null = null;
   // A pickup takes the pass of the bar after it, so its words wait for that bar.
   let pickup: FormMeasure | null = null;
-  for (const n of form.order) {
+  const played = playedBars(form, byNumber, options.pushAcrossBar === true);
+  for (const [i, n] of form.order.entries()) {
     const k = (met.get(n) ?? 0) + 1;
     met.set(n, k);
-    const measure = byNumber.get(n) ?? { n, harmony: [], lyrics: {} };
+    const { measure, push } = played[i];
     if (n === 0) {
       if (measure.harmony.length > 0) chordBefore = true;
       pickup = measure;
@@ -306,9 +385,11 @@ export function formToBarstock(form: CoreForm, options: FormProjectionOptions): 
       }
       pickup = null;
     }
-    const bar = placeBar(measure, form.time, chordBefore);
+    const heldName = options.nameHeldChord === true && barBefore ? lastChordOfSeveral(barBefore.slots) : null;
+    const bar = placeBar(measure, form.time, chordBefore, push, heldName);
+    barBefore = bar;
     row.push({ n, bar, words: slotWords(bar, wordsOf(measure, verse)) });
-    if (measure.harmony.length > 0) chordBefore = true;
+    if (measure.harmony.length > 0 || push) chordBefore = true;
     if (row.length === 4) flush();
   }
   flush();

@@ -1,10 +1,10 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, keyboardAction, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap } from './toolbarVisibilityLogic';
-import { broadcastPagesPerView, chartTapAction, pdfPagesPerView, splitLayout } from './viewerSplitLogic';
+import { broadcastPagesPerView, chartTapAction, pdfPagesPerView, splitLayout, type SplitSurface } from './viewerSplitLogic';
 import { useViewerChrome } from '@/hooks/useViewerChrome';
 import { usePageCountToast } from '@/hooks/usePageCountToast';
 import { PageCountToast } from './PageCountToast';
@@ -393,11 +393,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // monitor), one page turned at a time otherwise (an iPad). Otherwise the
   // panel floats as before. Both surfaces dock; one is open at a time
   // (openViewerSurface). The region's width is what the scale fits to.
-  const { split, panelWidth, chartWidth } = splitLayout(
-    viewportWidth,
-    viewportHeight,
-    showMetronomeOverlay ? 'metronome' : showChartOptionsModal ? 'chart-options' : null,
-  );
+  const dockSurface: SplitSurface | null = showMetronomeOverlay ? 'metronome' : showChartOptionsModal ? 'chart-options' : null;
+  const { split, panelWidth, chartWidth } = splitLayout(viewportWidth, viewportHeight, dockSurface);
   const pagesPerView = pdfPagesPerView(isLandscape, split, chartWidth, viewportHeight);
   // #883: "Page 1 of N" when a chart (or a re-render of it, a key change say)
   // opens with more pages than are on screen (#1021: every such open).
@@ -407,9 +404,18 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     visiblePages: pagesPerView,
     page: currentPage,
   });
-  // Read by handlers whose closures are built once (resize).
-  const splitRef = useRef({ split, chartWidth });
-  splitRef.current = { split, chartWidth };
+  // Read by handlers whose closures are built once (resize). The layout is
+  // worked out from the window at the moment of the call, not from the last
+  // render: a resize handler can run before React has re-rendered.
+  const dockSurfaceRef = useRef(dockSurface);
+  dockSurfaceRef.current = dockSurface;
+  // The scale, the scale the last fit set, the window size it was set for, and
+  // whether two fingers are down. A resize re-fits only a page still at its fit.
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
+  const lastFitScaleRef = useRef<number | null>(null);
+  const lastSizeRef = useRef({ w: window.innerWidth, h: window.innerHeight });
+  const pinchingRef = useRef(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
@@ -426,6 +432,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     }, 200);
   }, []);
   const [lastPinchDistance, setLastPinchDistance] = useState<number | null>(null);
+  pinchingRef.current = lastPinchDistance !== null;
 
   const containerRef = useRef<HTMLDivElement>(null);
   // Element fullscreen, shared with BarstockViewer: this root goes fullscreen;
@@ -449,9 +456,19 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // whole window, or the part left of a docked panel.
   const calculateOptimalScale = () => {
     const isLandscapeNow = window.innerWidth > window.innerHeight;
-    const { split: splitNow, chartWidth: regionWidth } = splitRef.current;
+    const { split: splitNow, chartWidth: regionWidth } = splitLayout(window.innerWidth, window.innerHeight, dockSurfaceRef.current);
     const twoPages = pdfPagesPerView(isLandscapeNow, splitNow, regionWidth, window.innerHeight) === 2;
     return calcScale(splitNow ? regionWidth : window.innerWidth, window.innerHeight, twoPages);
+  };
+
+  // Every fit goes through here, so the resize handler can tell a page still at
+  // its fit from one the reader pinched.
+  const fitScale = () => {
+    const fitted = calculateOptimalScale();
+    lastFitScaleRef.current = fitted;
+    scaleRef.current = fitted;
+    setScale(fitted);
+    return fitted;
   };
 
   // Reset PDF viewer state when URL changes (key/octave/song change)
@@ -521,18 +538,26 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     startPreview: metronome.startPreview,
   });
 
-  // Update scale on orientation change
+  // Re-fit the page when the viewport changes: a rotation always, and a size
+  // change without one (browser zoom, a resized window, fullscreen) while the
+  // page is still at its fit, so the top is not cut off inside the chart box.
   useEffect(() => {
     const handleResize = () => {
       const wasLandscape = isLandscape;
       const nowLandscape = window.innerWidth > window.innerHeight;
       setIsLandscape(nowLandscape);
-      
-      // Recalculate scale when orientation changes
-      if (wasLandscape !== nowLandscape) {
-        const newScale = calculateOptimalScale();
-        setScale(newScale);
-        console.log('[PDFViewer] Orientation changed, new scale:', newScale);
+
+      const last = lastSizeRef.current;
+      const sizeChanged = last.w !== window.innerWidth || last.h !== window.innerHeight;
+      lastSizeRef.current = { w: window.innerWidth, h: window.innerHeight };
+      if (shouldRefitOnResize({
+        orientationChanged: wasLandscape !== nowLandscape,
+        sizeChanged,
+        scale: scaleRef.current,
+        lastFitScale: lastFitScaleRef.current,
+        pinching: pinchingRef.current,
+      })) {
+        fitScale();
       }
     };
 
@@ -543,7 +568,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
     };
-  }, [isLandscape]);
+  }, [isLandscape]); // eslint-disable-line react-hooks/exhaustive-deps -- fitScale reads refs only
 
   // #657: keep a full page pair across rotation. Landscape shows currentPage and
   // currentPage+1, so on the last page of a chart it would show that page alone;
@@ -589,7 +614,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     const prev = prevSplitRef.current;
     if (prev.split === split && prev.pagesPerView === pagesPerView) return;
     prevSplitRef.current = { split, pagesPerView };
-    if (numPages > 0) setScale(calculateOptimalScale());
+    if (numPages > 0) fitScale();
   }, [split, pagesPerView]); // eslint-disable-line react-hooks/exhaustive-deps -- numPages and the scale helper are read at the moment the split changes
 
   // Keep the screen awake while a chart is up (shared with the barstock
@@ -783,8 +808,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     reportPdfLoadOk(pdfUrl);
     
     // Calculate and set optimal scale when PDF loads
-    const optimalScale = calculateOptimalScale();
-    setScale(optimalScale);
+    const optimalScale = fitScale();
     
     console.log('[PDFViewer] PDF loaded successfully, pages:', numPages, 'scale:', optimalScale);
   }

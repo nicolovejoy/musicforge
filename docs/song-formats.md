@@ -37,7 +37,7 @@ Numbered sections are useful for jazz forms where the same changes repeat with d
 
 ### Bar lines
 
-Chords between pipes. Multiple chords per bar are space-separated. `%` repeats the previous chord. `-` indicates no chord.
+Chords between pipes. Multiple chords per bar are space-separated. `%` repeats the chord sounding at the end of the bar before; an imported chart names that chord instead when the bar before has several chords and does not end on a no chord. `-` indicates no chord.
 
 ```
 | Bb7 | Eb7 | Bb7 | Bb7 |
@@ -152,7 +152,7 @@ Coffee and the blues, that's all I need
 | `\| C \|` | One chord per bar |
 | `\| C Am \|` | Two chords in one bar |
 | `\| C / / G \|` | Beat-level division |
-| `%` | Repeat previous chord |
+| `%` | Repeats the chord sounding at the end of the bar before; an imported chart names that chord instead when the bar before has several chords and does not end on a no chord |
 | `-` | Silence |
 | `/` | Repeat previous chord (one beat) |
 | `^` before chord | Stop (choke) |

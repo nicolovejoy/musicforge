@@ -267,7 +267,7 @@ export function musicXmlToBarstock(score: ReadScore, fallbackTitle = ''): Import
   };
 
   // The projection writes Title, Key, Tempo and Time, a blank line, then the bars.
-  const lines = formToBarstock(coreForm, { lyrics: true }).split('\n');
+  const lines = formToBarstock(coreForm, { lyrics: true, pushAcrossBar: true, nameHeldChord: true }).split('\n');
   const blank = lines.indexOf('');
   const head = lines.slice(0, blank < 0 ? lines.length : blank);
   const body = blank < 0 ? [] : lines.slice(blank + 1);

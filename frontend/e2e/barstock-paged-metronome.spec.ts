@@ -6,6 +6,11 @@ import { NAV_HIDE_MS } from '../src/components/pdfViewerLogic';
  * dot across songbook rows, the page turns by itself, a tap arms the start
  * and the song loops to page 1. Hermetic: API traffic is mocked. One-measure
  * rows at 240 bpm in 4/4 advance the dot one row per second.
+ *
+ * Sound: this spec runs the real metronome. Launch the browser with
+ * `--mute-audio` (set for the chromium project in playwright.config.ts); a
+ * headless browser is not silent. A script that drives this outside the
+ * Playwright config (CDP smoke, MCP browser) must pass the flag itself.
  */
 
 const PORTRAIT = { width: 768, height: 1024 };

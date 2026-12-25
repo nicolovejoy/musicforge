@@ -345,7 +345,12 @@ describe('ImportPdfsDialog', () => {
     await waitFor(() => expect(screen.getByText('3 of 3 saved.')).toBeTruthy());
     expect(upload).toHaveBeenCalledTimes(3);
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    // The dialog takes its new close handler in an effect after the render that shows "3 of 3 saved.", and waitFor can
+    // see that text before the effect runs (a busy machine, CI). Escape is pressed until the finished view takes it.
+    await waitFor(() => {
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(onClose).toHaveBeenCalled();
+    });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

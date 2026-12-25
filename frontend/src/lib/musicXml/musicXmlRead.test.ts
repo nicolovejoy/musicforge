@@ -32,6 +32,44 @@ describe('readMusicXml', () => {
     expect(score.composer).toBe('A. Writer');
   });
 
+  describe('placeholder metadata', () => {
+    const bars = [{ chords: [{ root: 'C' }] }];
+
+    it('reads a placeholder work title as no title', () => {
+      expect(read({ title: 'Untitled score', bars }).title).toBeNull();
+      expect(read({ title: ' untitled SCORE ', bars }).title).toBeNull();
+      expect(read({ title: 'Title', bars }).title).toBeNull();
+    });
+
+    it('falls through a placeholder work title to the next source', () => {
+      expect(read({ title: 'Untitled score', movementTitle: 'Blue Fixture', bars }).title).toBe('Blue Fixture');
+      expect(read({ title: 'Untitled score', credits: [{ type: 'title', words: 'Credit Fixture' }], bars }).title).toBe('Credit Fixture');
+    });
+
+    it('compares the whole string only', () => {
+      expect(read({ title: 'Title Track', bars }).title).toBe('Title Track');
+    });
+
+    it('reads a placeholder title credit as no title', () => {
+      expect(read({ credits: [{ type: 'title', words: 'Untitled score' }], bars }).title).toBeNull();
+    });
+
+    it('reads a placeholder composer as no composer', () => {
+      expect(read({ composer: 'Composer / arranger', bars }).composer).toBeNull();
+      expect(read({ composer: 'Composer', bars }).composer).toBeNull();
+      expect(read({ composer: ' COMPOSER / Arranger ', bars }).composer).toBeNull();
+      expect(read({ composer: 'A. Composer', bars }).composer).toBe('A. Composer');
+    });
+
+    it('falls through a placeholder composer to the composer credit', () => {
+      expect(read({ composer: 'Composer / arranger', credits: [{ type: 'composer', words: 'Pat Fixture' }], bars }).composer).toBe('Pat Fixture');
+    });
+
+    it('reads a placeholder composer credit as no composer', () => {
+      expect(read({ credits: [{ type: 'composer', words: 'Composer' }], bars }).composer).toBeNull();
+    });
+  });
+
   it('reads key, time, tempo and the transposition of the part', () => {
     const score = read({ fifths: 2, mode: 'minor', time: [3, 4], tempo: 108, transpose: { chromatic: -2, diatonic: -1 }, bars: [{ chords: [{ root: 'B', kind: 'minor' }] }] });
     expect(score.fifths).toBe(2);
@@ -109,6 +147,58 @@ describe('readMusicXml', () => {
     expect(bars.map((b) => b.n)).toEqual([0, 1]);
     expect(bars[0].len).toBe('1/4');
     expect(bars[1].len).toBeNull();
+  });
+
+  describe('a pickup written as a full bar', () => {
+    const rest = [{ chords: [{ root: 'C' }] }, { chords: [{ root: 'F' }] }, { chords: [{ root: 'G' }] }, { chords: [{ root: 'C' }] }];
+    const numbers = (first: FixtureScore['bars'][number], more = rest) => read({ bars: [first, ...more] }).measures.map((b) => b.n);
+
+    it('is bar 0 when every note sounds in the last beat', () => {
+      expect(numbers({ soundFrom: 3.75 })).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('is bar 0 when the first note starts exactly one beat before the end', () => {
+      expect(numbers({ soundFrom: 3 })).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('is bar 1 when a note starts earlier than the last beat', () => {
+      expect(numbers({ soundFrom: 2.5 })[0]).toBe(1);
+    });
+
+    it('is bar 1 when notes sound from the first beat', () => {
+      expect(numbers({})[0]).toBe(1);
+    });
+
+    it('is bar 1 when the bar has a chord', () => {
+      expect(numbers({ soundFrom: 3.75, chords: [{ root: 'C' }] })[0]).toBe(1);
+    });
+
+    it('is bar 1 when the bar is all rests', () => {
+      expect(numbers({ soundFrom: 4 })[0]).toBe(1);
+    });
+
+    it('is bar 1 in a one-bar file', () => {
+      expect(read({ bars: [{ soundFrom: 3.75, chords: [{ root: 'C' }] }] }).measures[0].n).toBe(1);
+      // With no chord the file is refused before the pickup is looked at: a one-bar file always
+      // has its chord in bar 1, so the harmony rule alone keeps it at 1.
+      expect(parse(musicXmlFixture({ bars: [{ soundFrom: 3.75 }] }))).toEqual({ ok: false, reason: 'noChords' });
+    });
+
+    it('takes the beat from the time signature', () => {
+      const six = { time: [6, 8] as [number, number] };
+      expect(numbers({ ...six, soundFrom: 2.5 })[0]).toBe(0);
+      expect(numbers({ ...six, soundFrom: 2 })[0]).toBe(1);
+    });
+
+    it('is written in sixteenths for a chord off the half beat, and the chord keeps its place', () => {
+      const bars = read({ bars: [{ chords: [{ root: 'C' }, { root: 'F', beat: 3.75 }] }, {}] }).measures;
+      expect(bars[0].harmonies.map((h) => h.at)).toEqual(['0', '15/16']);
+      expect(bars[0].len).toBeNull();
+    });
+
+    it('is bar 0 with implicit set, whatever the notes are', () => {
+      expect(numbers({ implicit: true, quarters: 1 })).toEqual([0, 1, 2, 3, 4]);
+    });
   });
 
   it('marks a change of time and a jump', () => {

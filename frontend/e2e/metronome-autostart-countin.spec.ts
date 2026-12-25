@@ -11,6 +11,11 @@ import { test, expect, type Page } from '@playwright/test';
  * prod smoke walks for a user with the pref enabled. These tests pin that:
  *  - a stored countInBars still counts in (dots overlay, red dot withheld), and
  *  - the zero-ceremony start with countInBars=0 stays untouched.
+ *
+ * Sound: this spec runs the real metronome. Launch the browser with
+ * `--mute-audio` (set for the chromium project in playwright.config.ts); a
+ * headless browser is not silent. A script that drives this outside the
+ * Playwright config (CDP smoke, MCP browser) must pass the flag itself.
  */
 
 const CHART = `Title: Dot Runner

@@ -34,7 +34,14 @@ export default defineConfig({
     // Chrome (shared convention, 2026-10-15). CI has no Edge: bundled Chromium.
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], ...(process.env.CI ? {} : { channel: 'msedge' }) },
+      // --mute-audio: a headless browser still plays sound. The metronome specs
+      // click through the Mac's speakers without it (heard 2026-12-24). Any
+      // browser a test or smoke launches gets this flag.
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(process.env.CI ? {} : { channel: 'msedge' }),
+        launchOptions: { args: ['--mute-audio'] },
+      },
     },
     // #856: WebKit runs only on demand (`PW_WEBKIT=1 … --project=webkit
     // --workers=2`), locally, for the BarStock raster spike and the BarStock

@@ -421,6 +421,14 @@ describe('musicXmlToBarstock', () => {
     expect(out.barstock.startsWith('Title: From File Name\n')).toBe(true);
   });
 
+  it('takes the fallback title when the file is titled with a placeholder', () => {
+    const out = convert({ title: 'Untitled score', composer: 'Composer / arranger', bars: [{ chords: [{ root: 'C' }] }] }, 'From File Name');
+    expect(out.title).toBe('From File Name');
+    expect(out.composer).toBeNull();
+    expect(out.barstock).not.toContain('Untitled');
+    expect(out.barstock).not.toContain('Author:');
+  });
+
   it('writes a chord on the pickup bar as a comment line, in concert, with a note', () => {
     const out = convert({
       title: 'Pickup Chord',
@@ -452,6 +460,24 @@ describe('musicXmlToBarstock', () => {
     const out = convert({ title: 'Pickup Mark', bars: [{ implicit: true, quarters: 1, rehearsal: 'A' }, { chords: [{ root: 'C' }] }, { chords: [{ root: 'F' }] }] });
     expect(out.barstock.split('\n').slice(4)).toEqual(['[A]', '| C | F |']);
     expect(out.notes).toEqual([]);
+  });
+
+  it('reads a pickup written as a full bar as the pickup: no empty row, bars counted from the next', () => {
+    const out = convert({
+      title: 'Full Bar Pickup',
+      bars: [{ soundFrom: 3.75 }, { chords: [{ root: 'C' }] }, { chords: [{ root: 'F' }] }, { chords: [{ root: 'G' }] }, { chords: [{ root: 'C' }] }],
+    });
+    expect(out.barstock.split('\n').slice(4)).toEqual(['| C | F | G | C |']);
+    expect(out.barstock).not.toContain('| - |');
+  });
+
+  it('writes the word on a full-bar pickup before the first caret, as it writes an implicit pickup\'s', () => {
+    const after = [{ chords: [{ root: 'C' }], lyrics: { v1: ['one'] } }, { chords: [{ root: 'F' }] }];
+    const full = convert({ title: 'Pickup Word', bars: [{ soundFrom: 3, lyrics: { v1: ['', '', '', 'la'] } }, ...after] });
+    const implicit = convert({ title: 'Pickup Word', bars: [{ implicit: true, quarters: 1, lyrics: { v1: ['la'] } }, ...after] });
+    const lines = full.barstock.split('\n');
+    expect(lines.some((l) => /^la\s*\^\s*one/.test(l))).toBe(true);
+    expect(full.barstock).toBe(implicit.barstock);
   });
 
   it('notes a third verse under a repeat played twice', () => {
@@ -658,6 +684,48 @@ describe('musicXmlToBarstock', () => {
       const chart = parseChartTs(out.barstock);
       expect(JSON.stringify(chart.sections)).toContain('Eb');
     });
+  });
+
+  it('writes a pickup, anticipations and a held chord of a bar of several chords end to end', () => {
+    const two = (a: string, ak: string | undefined, b: string, bk?: string, bd?: [number, number][]) => ({
+      chords: [{ root: a, kind: ak }, { root: b, kind: bk, degrees: bd, beat: 2 }],
+    });
+    const out = convert({
+      title: 'Push Tune',
+      bars: [
+        { soundFrom: 3.75 },
+        { forward: true, ...two('C', undefined, 'A', 'minor') },
+        two('D', 'minor', 'G'),
+        two('C', undefined, 'A', 'minor'),
+        two('D', 'minor', 'G', 'dominant'),
+        two('C', 'dominant', 'C', 'augmented', [[7, 0]]),
+        two('F', undefined, 'F', 'minor-sixth'),
+        {
+          endingStart: ['1'],
+          chords: [{ root: 'C' }, { root: 'A', kind: 'minor-seventh', beat: 1.75 }, { root: 'D', kind: 'minor-seventh', beat: 3.75 }],
+        },
+        { chords: [{ root: 'G', beat: 2 }], endingStop: '1', backward: true },
+        {
+          endingStart: ['2'],
+          chords: [{ root: 'C' }, { root: 'G', beat: 1.75 }, { root: 'C', beat: 3.75 }],
+        },
+        { endingStop: '2' },
+      ],
+    });
+    expect(out.barstock.split('\n').slice(4)).toEqual([
+      '| C Am | Dm G | C Am | Dm G7 |',
+      '| C7 C7#5 | F Fm6 | C / >Am7 / | >Dm7 / G / |',
+      '| C Am | Dm G | C Am | Dm G7 |',
+      '| C7 C7#5 | F Fm6 | C / >G / | >C |',
+    ]);
+  });
+
+  it('names the held chord on an empty bar after a bar of several chords, and keeps the repeat sign after one chord', () => {
+    const out = convert({
+      title: 'Held Tune',
+      bars: [{ chords: [{ root: 'C' }, { root: 'A', kind: 'minor', beat: 2 }] }, {}, {}, { chords: [{ root: 'F' }] }, {}],
+    });
+    expect(out.barstock.split('\n').slice(4)).toEqual(['| C Am | Am | % | F |', '| % |']);
   });
 
   it('writes a chart the BarStock parser reads back: headers, sections and bars', () => {
