@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+//
+// Browser Back from the SongForge editor (Tom's feedback T5): opening the
+// editor adds one history entry marked { songforgeEditor: true }; the address
+// stays /songforge; browser Back does what the in-app Back does.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
+import { BrowserRouter } from 'react-router-dom';
+import type { SongwriterDraft } from '@/types/songwriter';
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+class MockResizeObserver { observe() {} unobserve() {} disconnect() {} }
+beforeEach(() => { vi.stubGlobal('ResizeObserver', MockResizeObserver); });
+
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+
+const auth = vi.hoisted(() => ({ user: { uid: 'u', email: 'owner@example.com' } as { uid: string; email: string } | null }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('@/contexts/UserProfileContext', () => ({ useUserProfile: () => ({ profile: { displayName: 'Nico' } }) }));
+
+const storage = vi.hoisted(() => ({
+  status: 'connected' as string, remembered: true as boolean | null, reconnectNeeded: false,
+  version: 0, error: null as string | null,
+  restore: vi.fn(async () => false), connect: vi.fn(async () => {}), disconnect: vi.fn(), store: null as unknown, mutate: vi.fn(),
+}));
+vi.mock('@/contexts/StorageContext', () => ({ useStorage: () => storage }));
+
+vi.mock('@/services/api', () => ({ api: { saveToCatalog: vi.fn(), unpublishSong: vi.fn() } }));
+vi.mock('@/services/songwriterFirestoreService', () => ({
+  updateDraftCatalogStatus: vi.fn(async () => {}), updateDraftDisplayKey: vi.fn(async () => {}),
+  createDraftVersion: vi.fn(async () => {}), subscribeToDraftVersions: vi.fn(() => () => {}), restoreDraftVersion: vi.fn(async () => {}),
+}));
+vi.mock('@/services/setlistFirestoreService', () => ({ upsertMyCompositions: vi.fn() }));
+
+const songwriter = vi.hoisted(() => ({
+  drafts: [] as SongwriterDraft[], loading: false,
+  createDraft: vi.fn(async () => 'new-1'), deleteDraft: vi.fn(), updateContent: vi.fn(async () => {}),
+  sourceOf: vi.fn(() => 'firestore' as const),
+  moveDraftToDrive: vi.fn(async () => ({ id: 'drv-9', duplicateLeftBehind: false })),
+}));
+vi.mock('@/contexts/SongwriterContext', () => ({ useSongwriter: () => songwriter }));
+
+import { DRAFT_SAVE_COPY } from './lazyDraftLogic';
+import { SongwriterView } from './SongwriterView';
+
+function firestoreDraft(over: Partial<SongwriterDraft> = {}): SongwriterDraft {
+  return {
+    id: 'fs-1', ownerId: 'u', title: 'Firestore Tune', source: 'firestore',
+    content: 'Title: Firestore Tune\nKey: C\nTempo: 120\nTime: 4/4\n\n[1]\n| C | G |',
+    catalogStatus: 'draft', createdAt: new Date('2026-09-01T00:00:00Z'), updatedAt: new Date('2026-09-01T00:00:00Z'), ...over,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  songwriter.drafts = [firestoreDraft()];
+  songwriter.createDraft = vi.fn(async () => 'new-1');
+  songwriter.updateContent = vi.fn(async () => {});
+  storage.restore.mockReset().mockResolvedValue(false);
+  // Earlier tests may have gone back; a push now drops any forward entries and
+  // puts us at the end, so the length counts below are exact.
+  window.history.pushState(null, '', '/songforge');
+  window.history.replaceState(null, '', '/songforge');
+  storage.status = 'connected';
+  storage.remembered = true;
+  storage.error = null;
+  auth.user = { uid: 'u', email: 'owner@example.com' };
+});
+
+const editor = () => screen.getByPlaceholderText(/Title: My Song/) as HTMLTextAreaElement;
+const mark = () => (window.history.state as { usr?: unknown } | null)?.usr;
+const browserBack = async () => { await act(async () => { window.history.back(); }); };
+const renderView = () => render(<BrowserRouter><SongwriterView /></BrowserRouter>);
+
+describe('SongwriterView + browser Back', () => {
+  it('opening a stored draft adds one marked history entry and keeps the address', async () => {
+    renderView();
+    const before = window.history.length;
+    fireEvent.click(screen.getByText('Firestore Tune'));
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    expect(window.history.length).toBe(before + 1);
+    expect(window.location.pathname).toBe('/songforge');
+    expect(window.location.search).toBe('');
+  });
+
+  it('browser Back from the editor saves the edit and shows the drafts list', async () => {
+    renderView();
+    fireEvent.click(screen.getByText('Firestore Tune'));
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    const edited = `${editor().value}\n| F |`;
+    fireEvent.change(editor(), { target: { value: edited } });
+    await browserBack();
+    await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
+    expect(songwriter.updateContent).toHaveBeenCalledWith('fs-1', edited);
+    expect(screen.getByText('Firestore Tune')).toBeTruthy();
+    expect(window.location.pathname).toBe('/songforge');
+    expect(mark()).not.toEqual({ songforgeEditor: true });
+  });
+
+  it('in-app Back shows the drafts list and removes the editor mark', async () => {
+    renderView();
+    fireEvent.click(screen.getByText('Firestore Tune'));
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
+    await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
+    await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
+    expect(window.location.pathname).toBe('/songforge');
+  });
+
+  it('browser Back while a save is in flight closes the editor once', async () => {
+    let finish!: () => void;
+    songwriter.updateContent.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const goSpy = vi.spyOn(window.history, 'go');
+    renderView();
+    fireEvent.click(screen.getByText('Firestore Tune'));
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    fireEvent.change(editor(), { target: { value: `${editor().value}\n| F |` } });
+    // In-app Back starts the save, then the browser Back arrives mid-save.
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
+    await browserBack();
+    // The browser Back has landed (the entry's mark is gone) while the save is still pending.
+    await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
+    await act(async () => { finish(); });
+    await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
+    expect(songwriter.updateContent).toHaveBeenCalledTimes(1);
+    // The browser Back already took the step back: the app pops nothing of its own.
+    expect(goSpy).not.toHaveBeenCalled();
+    expect(mark()).not.toEqual({ songforgeEditor: true });
+  });
+
+  it('a refused browser Back keeps the editor, shows the notice and puts the entry back', async () => {
+    songwriter.createDraft = vi.fn(async () => { throw new Error('network down'); });
+    renderView();
+    fireEvent.click(screen.getAllByRole('button', { name: /New Draft/ })[0]);
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    fireEvent.change(editor(), { target: { value: editor().value.replace('Title:', 'Title: Flaky') } });
+    expect(await screen.findByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeTruthy();
+    await browserBack();
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    expect(editor().value).toMatch(/Title: Flaky/);
+    expect(screen.getByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeTruthy();
+    expect(window.location.pathname).toBe('/songforge');
+  });
+
+  it('a marked entry with no editor open is cleared and shows the drafts list', async () => {
+    window.history.replaceState({ usr: { songforgeEditor: true }, key: 'k', idx: 0 }, '', '/songforge');
+    renderView();
+    await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
+    expect(screen.getByText('Firestore Tune')).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull();
+  });
+
+  it('?draft=Title opens the editor with exactly one new entry and no draft param', async () => {
+    window.history.replaceState(null, '', '/songforge?draft=Firestore%20Tune');
+    const before = window.history.length;
+    renderView();
+    await waitFor(() => expect(screen.getByPlaceholderText(/Title: My Song/)).toBeTruthy());
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    expect(window.location.search).toBe('');
+    expect(window.history.length).toBe(before + 1);
+  });
+});
