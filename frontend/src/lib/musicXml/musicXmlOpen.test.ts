@@ -137,6 +137,12 @@ describe('importMusicXml', () => {
     expect(result.ok && result.score.title).toBe('My Tune');
   });
 
+  it('titles a file with a placeholder title after its file name', () => {
+    const xml = musicXmlFixture({ title: 'Untitled score', bars: [{ chords: [{ root: 'C' }] }] });
+    const result = importMusicXml(strToU8(xml), 'My Tune.musicxml');
+    expect(result.ok && result.score.title).toBe('My Tune');
+  });
+
   it('passes the reader failures through typed', () => {
     const timewise = musicXmlFixture({ root: 'score-timewise', bars: [{ chords: [{ root: 'C' }] }] });
     expect(importMusicXml(strToU8(timewise), 't.xml')).toEqual({ ok: false, reason: 'timewise' });
