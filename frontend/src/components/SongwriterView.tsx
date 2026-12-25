@@ -674,9 +674,13 @@ function DraftEditor({
     [writeAutosave, getWriter]
   );
 
-  // Flush on unmount. The cleanup also runs whenever `persist` changes
-  // identity, so the timer ref must be cleared here: a cleared-but-still-set
-  // ref would fire a write from every later cleanup (#727 review).
+  // Flush on unmount only. `persist` changes identity with the parent's
+  // `onPersisted` (a new draft's first write re-renders the parent), so it is
+  // read through a ref: a cleanup keyed on it ran on that re-render, killed
+  // the pending autosave and wrote with no status, and "Draft saved" never
+  // showed. `getWriter` and `touched` are stable.
+  const persistRef = useRef(persist);
+  useEffect(() => { persistRef.current = persist; }, [persist]);
   useEffect(() => {
     return () => {
       if (timerRef.current) {
@@ -685,10 +689,10 @@ function DraftEditor({
         // Fire-and-forget save on unmount. #727: an untouched unsaved draft
         // writes nothing.
         if (!getWriter().persisted && !touched()) return;
-        persist(contentRef.current).catch(console.error);
+        persistRef.current(contentRef.current).catch(console.error);
       }
     };
-  }, [persist, getWriter, touched]);
+  }, [getWriter, touched]);
 
   // Sync metronome tempo from chart header (only when not playing)
   const chart = parseChart(content);
