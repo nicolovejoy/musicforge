@@ -21,6 +21,13 @@ export const CHART_VIEWING_COPY = {
     summaryOn: 'Written pitch',
     summaryOff: 'Concert pitch',
   },
+  /** The lower-case numerals row (Notation, after written pitch). */
+  lowercaseMinorNumerals: {
+    /** Row label; also the switch's accessible name. */
+    label: 'Lowercase numerals for minor chords',
+    subline:
+      'When a chart shows chords as numerals, minor and diminished chords read iim7 and viidim. Major chords stay uppercase.',
+  },
   /** #987: the Layout row reuses CHART_LAYOUT_COPY for its label and levels;
    *  only the Settings-page summary segments live here. Spacious has none. */
   layoutSummary: {

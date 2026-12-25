@@ -13,6 +13,7 @@ import {
   setChartLayout as setChartLayoutService,
   setHideLyricsPreference as setHideLyricsPreferenceService,
   setBarstockWrittenPitch as setBarstockWrittenPitchService,
+  setBarstockLowercaseMinorNumerals as setBarstockLowercaseMinorNumeralsService,
   setListenService as setListenServiceService,
   setMetronomePreviewItem as setMetronomePreviewItemService,
   setMailingListItem as setMailingListItemService,
@@ -60,6 +61,10 @@ interface UserProfileContextType {
    *  the viewer still needs a transposing instrument and a chart with a Key: header. */
   barstockWrittenPitch: boolean;
   setBarstockWrittenPitch: (enabled: boolean) => Promise<void>;
+  /** Minor, diminished and half-diminished chords drawn with lower-case numerals
+   *  (iim7) wherever a chord chart shows numerals. Default OFF; personal. */
+  lowercaseMinorNumerals: boolean;
+  setLowercaseMinorNumerals: (enabled: boolean) => Promise<void>;
   listenService: ListenService;
   setListenService: (service: ListenService) => Promise<void>;
   /** Sparse stored prefs; resolve with `resolveMetronomePreviewPrefs`. */
@@ -243,6 +248,15 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
     await setBarstockWrittenPitchService(user.uid, enabled);
   }, [user]);
 
+  // Lower-case numerals for minor chords: an absent field reads false.
+  // Personal, never on a rendition, a setlist item or a Groove Sync message.
+  const lowercaseMinorNumerals = profile?.barstockLowercaseMinorNumerals ?? false;
+
+  const setLowercaseMinorNumerals = useCallback(async (enabled: boolean) => {
+    if (!user) throw new Error('Must be signed in to set lowercase numerals');
+    await setBarstockLowercaseMinorNumeralsService(user.uid, enabled);
+  }, [user]);
+
   // #328: Listen button target. Stored prefs may hold a retired id — guard
   // so a stale value falls back to the default instead of a dead URL.
   const listenService: ListenService = isListenService(profile?.listenService)
@@ -359,6 +373,8 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
     setHideLyricsPreference,
     barstockWrittenPitch,
     setBarstockWrittenPitch,
+    lowercaseMinorNumerals,
+    setLowercaseMinorNumerals,
     listenService,
     setListenService,
     metronomePreview,
@@ -394,6 +410,8 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
     setHideLyricsPreference,
     barstockWrittenPitch,
     setBarstockWrittenPitch,
+    lowercaseMinorNumerals,
+    setLowercaseMinorNumerals,
     listenService,
     setListenService,
     metronomePreview,

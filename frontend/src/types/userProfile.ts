@@ -68,6 +68,7 @@ export interface UserProfile {
   chartLayout?: 'compact' | 'extraCompact'; // how tightly a LilyPond chart is laid out (#987); absent = Spacious
   hideLyrics?: boolean;        // draw LilyPond charts without lyrics (#987); absent = off
   barstockWrittenPitch?: boolean; // BarStock chords drawn in the player's written pitch (#197); absent = ON (the one pref that defaults on)
+  barstockLowercaseMinorNumerals?: boolean; // minor, diminished and half-diminished chords drawn in lower-case numerals (iim7); absent = off. Personal, never in a rendition
   // printLayout (#258, #753) was removed by #772: a stored value is ignored.
   listenService?: ListenService; // Listen button target (#328); unset = YouTube
   mailingLists?: MailingListPrefs;           // per-list subscribe state (sparse; unset = list default, off: email is opt-in) (#398)
@@ -98,6 +99,7 @@ export interface UserProfileData {
   chartLayout?: 'compact' | 'extraCompact'; // how tightly a LilyPond chart is laid out (#987); absent = Spacious
   hideLyrics?: boolean;        // draw LilyPond charts without lyrics (#987); absent = off
   barstockWrittenPitch?: boolean; // BarStock chords drawn in the player's written pitch (#197); absent = ON (the one pref that defaults on)
+  barstockLowercaseMinorNumerals?: boolean;
   // printLayout (#258, #753) was removed by #772: a stored value is ignored.
   listenService?: ListenService; // Listen button target (#328); unset = YouTube
   mailingLists?: MailingListPrefs;           // per-list subscribe state (sparse; unset = list default, off: email is opt-in) (#398)

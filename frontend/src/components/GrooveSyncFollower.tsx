@@ -168,7 +168,7 @@ export function GrooveSyncFollower({
     keyChangeNotification,
     octaveChangeNotification,
   } = useGrooveSync();
-  const { profile, barstockWrittenPitch, getBarstockDefaults } = useUserProfile();
+  const { profile, barstockWrittenPitch, lowercaseMinorNumerals, getBarstockDefaults } = useUserProfile();
   const { user } = useAuth();
   const mirror = useScoreMirror();
 
@@ -449,9 +449,10 @@ export function GrooveSyncFollower({
           formatKey,
           ...(followerWrittenKeyActive ? { concertKey: barstockKeys.viewKey } : {}),
           chordNames: followerChordNames,
+          lowercaseMinorNumerals,
         })
       : null),
-    [barstockChart, barstockChartSong, barstockKeys, followerViewKey, followerWrittenKeyActive, followedTempo, followedTimeSig, followerChordNames],
+    [barstockChart, barstockChartSong, barstockKeys, followerViewKey, followerWrittenKeyActive, followedTempo, followedTimeSig, followerChordNames, lowercaseMinorNumerals],
   );
   // The catalog's edit time in the page footer, as the viewer shows it (App
   // passes none for the chords view).
