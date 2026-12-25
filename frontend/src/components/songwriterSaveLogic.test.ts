@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, showSaveWhereLine, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
+import { saveButtonLabel, existingChartIdForDraft, saveWhereLine, showSaveControls, needsPublishConfirm, saveConfirmation, openChartLabel, savedBadgeLabel, canUnpublishRow } from './songwriterSaveLogic';
 import copy from '@/content/songforge.json';
 
 describe('saveWhereLine', () => {
@@ -13,16 +13,28 @@ describe('saveWhereLine', () => {
   });
 });
 
-describe('showSaveWhereLine', () => {
-  it('shows in the preview of a draft that has a file and some content', () => {
-    expect(showSaveWhereLine({ id: 'd-1' }, true, true)).toBe(true);
+describe('showSaveControls', () => {
+  it('shows the save button and the where line for a draft that has a file and some content', () => {
+    expect(showSaveControls({ id: 'd-1' }, true)).toBe(true);
   });
   it('is hidden for a draft with no file yet, whose destination is not chosen', () => {
-    expect(showSaveWhereLine({ id: '' }, true, true)).toBe(false);
+    expect(showSaveControls({ id: '' }, true)).toBe(false);
   });
-  it('is hidden outside the preview and with no content', () => {
-    expect(showSaveWhereLine({ id: 'd-1' }, false, true)).toBe(false);
-    expect(showSaveWhereLine({ id: 'd-1' }, true, false)).toBe(false);
+  it('is hidden with no content', () => {
+    expect(showSaveControls({ id: 'd-1' }, false)).toBe(false);
+  });
+});
+
+describe('needsPublishConfirm', () => {
+  it('asks before the first publish of a MusicForge draft to the catalog', () => {
+    expect(needsPublishConfirm({ source: 'firestore', catalogStatus: 'draft' })).toBe(true);
+  });
+  it('does not ask for an update of a published chart', () => {
+    expect(needsPublishConfirm({ source: 'firestore', catalogStatus: 'saved' })).toBe(false);
+  });
+  it('does not ask for a Drive save, first or update', () => {
+    expect(needsPublishConfirm({ source: 'drive', catalogStatus: 'draft' })).toBe(false);
+    expect(needsPublishConfirm({ source: 'drive', catalogStatus: 'saved' })).toBe(false);
   });
 });
 

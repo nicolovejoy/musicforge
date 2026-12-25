@@ -24,7 +24,7 @@ MusicForge is a web app: browse and play charts (PDF viewer), build setlists, wr
 
 - **Bytes live with the user, pointers live with us.** Charts stay in each holder's Drive and never touch our server; setlists and bands are in Firestore. A setlist has one owner and is shared read-only: others copy, or the owner transfers. No shared Drive folders. Sharing a user-held chart is a bundle file sent by hand. `docs/user-held-data.md`, `docs/decisions.md` 2026-09-17.
 - **Song identity = title string** everywhere, under review; the code is mostly songID-first with title fallback.
-- **Firestore `publishedSongs` is the runtime source of truth for all songs.** catalog.db is a build artifact synced to it. SongForge publishes there (Edit -> Preview -> Publish).
+- **Firestore `publishedSongs` is the runtime source of truth for all songs.** catalog.db is a build artifact synced to it. SongForge publishes there (Edit -> Publish; the first publish asks to confirm).
 - **Four song formats** (`format_registry.py`): `standard` (LilyPond, Eric's repo), `custom` (LilyPond, user-authored), `barstock`, `pdf-upload` (a PDF in the user's Drive).
 - **The PDF viewer and the BarStock viewer share UX patterns.** A plan that touches one considers the other.
 - **Chrome over a chart stays translucent.** Fix a contrast failure in the foreground (label, border, ring), never by deepening the backdrop. Exceptions: drop-down menus off a viewer toolbar and the open song note card are near-opaque (`VIEWER_MENU_SURFACE`); `bg-chrome` surfaces never sit over a chart.

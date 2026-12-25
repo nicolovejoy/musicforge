@@ -75,30 +75,43 @@ function open(draft: SongwriterDraft, onViewSong?: (t: string) => void) {
 }
 const preview = () => fireEvent.click(screen.getByTitle('Preview only'));
 const press = async (name: RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
+// A first publish to the catalog asks first; the confirm button is what saves.
+const publishFirst = async () => { await press(/Add to Catalog/); await press(/^Publish$/); };
 
 describe('the where line', () => {
-  it('shows for a MusicForge draft in the preview, not in the split edit view', () => {
+  it('shows for a MusicForge draft in the editor and in the preview alike', () => {
     open(draftOf());
-    expect(screen.queryByText(copy.whereLine.catalog.first)).toBeNull();
+    expect(screen.getByText(copy.whereLine.catalog.first)).toBeTruthy();
     preview();
     expect(screen.getByText(copy.whereLine.catalog.first)).toBeTruthy();
     fireEvent.click(screen.getByTitle('Show editor'));
+    expect(screen.getByText(copy.whereLine.catalog.first)).toBeTruthy();
+  });
+
+  it('is body-sized muted text, not small dim print', () => {
+    open(draftOf());
+    const line = screen.getByText(copy.whereLine.catalog.first);
+    expect(line.classList.contains('text-sm')).toBe(true);
+    expect(line.classList.contains('text-ink-muted')).toBe(true);
+    expect(line.classList.contains('text-xs')).toBe(false);
+    expect(line.classList.contains('text-ink-dim')).toBe(false);
+  });
+
+  it('is hidden when the chart has no content', () => {
+    open(draftOf({ content: 'Title: New Tune\nKey: F\nTempo: 120\nTime: 4/4\n' }));
     expect(screen.queryByText(copy.whereLine.catalog.first)).toBeNull();
   });
 
   it('shows the Drive wording for a Drive draft, and the update wording once saved', () => {
     open(draftOf({ source: 'drive' }));
-    preview();
     expect(screen.getByText(copy.whereLine.drive.first)).toBeTruthy();
     cleanup();
     open(draftOf({ source: 'drive', catalogStatus: 'saved' }));
-    preview();
     expect(screen.getByText(copy.whereLine.drive.update)).toBeTruthy();
   });
 
   it('is plain text, not a status region', () => {
     open(draftOf());
-    preview();
     expect(screen.getByText(copy.whereLine.catalog.first).closest('[role]')).toBeNull();
   });
 });
@@ -130,11 +143,91 @@ describe('the where line on a new draft', () => {
   });
 });
 
+describe('the save button', () => {
+  it('is in the editor without Preview, and stays through a Preview toggle', () => {
+    open(draftOf());
+    expect(screen.getByRole('button', { name: /Add to Catalog/ })).toBeTruthy();
+    preview();
+    expect(screen.getByRole('button', { name: /Add to Catalog/ })).toBeTruthy();
+    fireEvent.click(screen.getByTitle('Show editor'));
+    expect(screen.getByRole('button', { name: /Add to Catalog/ })).toBeTruthy();
+  });
+
+  it('is the last control of the toolbar, after the Preview toggle, so a double click on Preview never lands on it', () => {
+    open(draftOf({ catalogStatus: 'saved', catalogTitle: 'New Tune' }), vi.fn());
+    const after = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const toggle = screen.getByTitle('Preview only');
+    const save = screen.getByRole('button', { name: /Update in Catalog/ });
+    const openChart = screen.getByRole('button', { name: /View in Catalog/ });
+    expect(toggle).not.toBe(save);
+    expect(after(toggle, openChart)).toBe(true);
+    expect(after(openChart, save)).toBe(true);
+    fireEvent.click(toggle);
+    const toggleAfter = screen.getByTitle('Show editor');
+    const saveAfter = screen.getByRole('button', { name: /Update in Catalog/ });
+    expect(toggleAfter).not.toBe(saveAfter);
+    expect(after(toggleAfter, saveAfter)).toBe(true);
+    expect(saveAfter.nextElementSibling).toBeNull();
+  });
+
+  it('is absent when the chart has no content', () => {
+    open(draftOf({ content: 'Title: New Tune\nKey: F\nTempo: 120\nTime: 4/4\n' }));
+    expect(screen.queryByRole('button', { name: /Add to Catalog/ })).toBeNull();
+  });
+});
+
+describe('the publish confirm', () => {
+  const dialogTitle = () => screen.queryByText(copy.publishConfirm.title);
+
+  it('opens on the first catalog publish and saves nothing until Publish', async () => {
+    open(draftOf());
+    await press(/Add to Catalog/);
+    expect(dialogTitle()).toBeTruthy();
+    expect(screen.getByText(copy.publishConfirm.body)).toBeTruthy();
+    expect(screen.getByRole('button', { name: copy.publishConfirm.cancel })).toBeTruthy();
+    expect(api.saveToCatalog).not.toHaveBeenCalled();
+    await press(/^Publish$/);
+    await waitFor(() => expect(api.saveToCatalog).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(dialogTitle()).toBeNull());
+    await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
+  });
+
+  it('Cancel closes it and saves nothing', async () => {
+    open(draftOf());
+    await press(/Add to Catalog/);
+    await press(/^Cancel$/);
+    expect(dialogTitle()).toBeNull();
+    expect(api.saveToCatalog).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Added to the catalog/)).toBeNull();
+  });
+
+  it('is not asked for a Drive save', async () => {
+    open(draftOf({ source: 'drive' }));
+    await press(/Save to my charts/);
+    expect(dialogTitle()).toBeNull();
+    await waitFor(() => expect(driveStore.saveBarstockChart).toHaveBeenCalled());
+  });
+
+  it('is not asked for a Drive update', async () => {
+    open(draftOf({ source: 'drive', catalogStatus: 'saved' }));
+    await press(/Update my chart/);
+    expect(dialogTitle()).toBeNull();
+    await waitFor(() => expect(driveStore.saveBarstockChart).toHaveBeenCalled());
+  });
+
+  it('is not asked for an update in the catalog', async () => {
+    open(draftOf({ catalogStatus: 'saved', catalogTitle: 'New Tune' }));
+    await press(/Update in Catalog/);
+    expect(dialogTitle()).toBeNull();
+    await waitFor(() => expect(api.saveToCatalog).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe('the confirmation', () => {
   it('after a first catalog save by an account with a band, names My Compositions', async () => {
     open(draftOf());
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
     expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist).closest('[role="status"]')).not.toBeNull();
   });
@@ -143,7 +236,7 @@ describe('the confirmation', () => {
     profile.value = { displayName: 'Nico', groups: [] };
     open(draftOf());
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.first)).toBeTruthy());
     expect(screen.queryByText(/My Compositions/)).toBeNull();
   });
@@ -167,7 +260,7 @@ describe('the confirmation', () => {
     api.saveToCatalog.mockRejectedValueOnce(new Error('boom'));
     open(draftOf());
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText('boom')).toBeTruthy());
     expect(screen.queryByText(/Added to the catalog/)).toBeNull();
   });
@@ -186,7 +279,7 @@ describe('the confirmation', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     open(draftOf());
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.first)).toBeTruthy());
     expect(screen.queryByText(/My Compositions/)).toBeNull();
     expect(screen.queryByText('rules')).toBeNull();
@@ -196,7 +289,7 @@ describe('the confirmation', () => {
   it('is removed by the next edit, since the text is no longer what was published', async () => {
     open(draftOf());
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
     fireEvent.click(screen.getByTitle('Show editor'));
     expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy();
@@ -210,7 +303,7 @@ describe('the confirmation', () => {
     preview();
     const empty = screen.getAllByRole('status').filter((el) => el.textContent === '' && el.children.length === 0);
     expect(empty).toHaveLength(1);
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
     expect(empty[0].isConnected).toBe(true);
     expect(empty[0].textContent).toContain(copy.confirmation.catalog.firstWithSetlist);
@@ -221,7 +314,7 @@ describe('the confirmation', () => {
   it('is removed by Dismiss', async () => {
     open(draftOf());
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(copy.confirmation.catalog.firstWithSetlist)).toBeNull();
@@ -230,7 +323,7 @@ describe('the confirmation', () => {
   it('is gone when the editor is closed and opened again', async () => {
     open(draftOf());
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
     fireEvent.click(screen.getByTitle('Show editor'));
     await press(/Back/);
@@ -284,7 +377,7 @@ describe('the confirmation, edge cases', () => {
     const view = render(<BrowserRouter><SongwriterView /></BrowserRouter>);
     fireEvent.click(screen.getByText('New Tune'));
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     // The draft list now reports the draft as saved while the save is still in flight.
     songwriter.drafts = [draftOf({ catalogStatus: 'saved', catalogTitle: 'New Tune' })];
     view.rerender(<BrowserRouter><SongwriterView /></BrowserRouter>);
@@ -293,16 +386,15 @@ describe('the confirmation, edge cases', () => {
     expect(screen.queryByText(copy.confirmation.catalog.update)).toBeNull();
   });
 
-  it('shows no confirmation when the save is refused because the draft could not be saved yet', async () => {
+  it('offers no save while the first write has failed, and shows no confirmation', async () => {
     songwriter.drafts = [];
     songwriter.createDraft.mockRejectedValueOnce(new Error('network down'));
     render(<BrowserRouter><SongwriterView /></BrowserRouter>);
     fireEvent.click(screen.getAllByRole('button', { name: /New Draft/ })[0]);
     const box = screen.getByPlaceholderText(/Title: My Song/) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: box.value.replace('Title:', 'Title: Refused') } });
-    preview();
-    await press(/Add to Catalog/);
-    await waitFor(() => expect(screen.getByText('The draft could not be saved yet, so it cannot be published.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Could not save the draft/)).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /Add to Catalog|Save to my charts/ })).toBeNull();
     expect(api.saveToCatalog).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: copy.confirmation.dismiss })).toBeNull();
     expect(screen.queryByText(/Added to the catalog/)).toBeNull();
@@ -311,10 +403,10 @@ describe('the confirmation, edge cases', () => {
   it('a successful save followed by a failing one clears the confirmation and shows the error', async () => {
     open(draftOf());
     preview();
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText(copy.confirmation.catalog.firstWithSetlist)).toBeTruthy());
     api.saveToCatalog.mockRejectedValueOnce(new Error('boom'));
-    await press(/Add to Catalog/);
+    await publishFirst();
     await waitFor(() => expect(screen.getByText('boom')).toBeTruthy());
     expect(screen.queryByText(copy.confirmation.catalog.firstWithSetlist)).toBeNull();
   });

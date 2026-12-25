@@ -114,18 +114,18 @@ describe('SongwriterView + New Draft (#481)', () => {
     expect(screen.getByText(/No drafts yet/)).toBeTruthy();
   });
 
-  it('a title entry creates the file on Back (flush), with the typed content', async () => {
+  it('a title entry creates the file at once, with the typed content', async () => {
     render(<BrowserRouter><SongwriterView /></BrowserRouter>);
     fireEvent.click(newDraft());
     const titled = editor().value.replace('Title:', 'Title: Smoke 727');
     type(titled);
-    expect(songwriter.createDraft).not.toHaveBeenCalled();
+    expect(songwriter.createDraft).toHaveBeenCalledWith(titled);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
-    await waitFor(() => expect(songwriter.createDraft).toHaveBeenCalledWith(titled));
+    expect(songwriter.createDraft).toHaveBeenCalledTimes(1);
     expect(songwriter.updateContent).not.toHaveBeenCalled();
   });
 
-  it('the first content change creates the file after the autosave delay; later changes update it', async () => {
+  it('the first content change creates the file at once, without the autosave delay; later changes update it after it', async () => {
     vi.useFakeTimers();
     try {
       render(<BrowserRouter><SongwriterView /></BrowserRouter>);
@@ -133,10 +133,8 @@ describe('SongwriterView + New Draft (#481)', () => {
       expect(screen.queryByText('Draft saved')).toBeNull();
       const edited = `${editor().value}| G |\n`;
       type(edited);
-      expect(songwriter.createDraft).not.toHaveBeenCalled();
-      expect(screen.queryByText('Draft saved')).toBeNull();
-      expect(screen.getByText('Unsaved changes')).toBeTruthy();
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(songwriter.createDraft).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       expect(songwriter.createDraft).toHaveBeenCalledTimes(1);
       expect(songwriter.createDraft).toHaveBeenCalledWith(edited);
       expect(screen.getByText('Draft saved')).toBeTruthy();
@@ -161,7 +159,6 @@ describe('SongwriterView + New Draft (#481)', () => {
       fireEvent.click(newDraft());
       const edited = `${editor().value}| G |\n`;
       type(edited);
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
       expect(screen.getByText('Saving…')).toBeTruthy();
       type(`${edited}| D |\n`);
       await act(async () => { release('new-1'); await Promise.resolve(); });
@@ -179,7 +176,7 @@ describe('SongwriterView + New Draft (#481)', () => {
       fireEvent.click(newDraft());
       const template = editor().value;
       type(`${template}| G |\n`);
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       expect(songwriter.createDraft).toHaveBeenCalledTimes(1);
       type(template);
       expect(screen.getByText('Unsaved changes')).toBeTruthy();
@@ -195,7 +192,6 @@ describe('SongwriterView + New Draft (#481)', () => {
     render(<BrowserRouter><SongwriterView /></BrowserRouter>);
     fireEvent.click(newDraft());
     type(editor().value.replace('Title:', 'Title: Blocked'));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
     expect(await screen.findByText(/Can't reach Google Drive right now/)).toBeTruthy();
     // Still in the editor, nothing created: the draft stays in memory.
     expect(editor().value).toMatch(/Title: Blocked/);
@@ -210,7 +206,6 @@ describe('SongwriterView + New Draft (#481)', () => {
     render(<BrowserRouter><SongwriterView /></BrowserRouter>);
     fireEvent.click(newDraft());
     type(editor().value.replace('Title:', 'Title: Flaky'));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
     expect(await screen.findByText(/Could not save the draft/)).toBeTruthy();
     expect(editor().value).toMatch(/Title: Flaky/);
     // The raw error never reaches the user.
@@ -243,7 +238,6 @@ describe('SongwriterView + New Draft (#481)', () => {
     render(<BrowserRouter><SongwriterView /></BrowserRouter>);
     fireEvent.click(newDraft());
     type(editor().value.replace('Title:', 'Title: Blocked'));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
     fireEvent.click(await screen.findByRole('button', { name: 'Reconnect Google Drive' }));
     expect(storage.connect).toHaveBeenCalledOnce();
     expect(songwriter.createDraft).toHaveBeenCalledOnce();
@@ -256,7 +250,6 @@ describe('SongwriterView + New Draft (#481)', () => {
     render(<BrowserRouter><SongwriterView /></BrowserRouter>);
     fireEvent.click(newDraft());
     type(editor().value.replace('Title:', 'Title: Blocked'));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
     await screen.findByText(/Can't reach Google Drive/);
     fireEvent.click(await screen.findByRole('button', { name: 'Reconnect Google Drive' }));
     expect(storage.connect).toHaveBeenCalledOnce();
@@ -267,7 +260,6 @@ describe('SongwriterView + New Draft (#481)', () => {
     render(<BrowserRouter><SongwriterView /></BrowserRouter>);
     fireEvent.click(newDraft());
     type(editor().value.replace('Title:', 'Title: Blocked'));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
     await waitFor(() => expect(songwriter.createDraft).toHaveBeenCalledOnce());
     expect(screen.queryByRole('button', { name: 'Reconnect Google Drive' })).toBeNull();
     expect(storage.connect).not.toHaveBeenCalled();
@@ -281,7 +273,6 @@ describe('SongwriterView + New Draft (#481)', () => {
     expect(songwriter.createDraft).not.toHaveBeenCalled();
     fireEvent.click(newDraft());
     type(editor().value.replace('Title:', 'Title: Decide'));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
     await waitFor(() => expect(songwriter.createDraft).toHaveBeenCalledTimes(1));
     expect(storage.restore).not.toHaveBeenCalled();
     expect(storage.connect).not.toHaveBeenCalled();
@@ -293,10 +284,9 @@ describe('SongwriterView + New Draft (#481)', () => {
     expect(screen.queryByTitle('Version history')).toBeNull();
     const titled = editor().value.replace('Title:', 'Title: Kept Open');
     type(titled);
-    // Save to the catalog flushes the save first: that is the first write.
-    await act(async () => { fireEvent.click(screen.getByTitle('Preview only')); });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add to Catalog/ })); });
+    // The first change wrote the file at once; the editor stays open on it.
     await waitFor(() => expect(songwriter.createDraft).toHaveBeenCalledWith(titled));
+    await act(async () => { fireEvent.click(screen.getByTitle('Preview only')); });
     expect(screen.getByTitle('Show editor')).toBeTruthy();
   });
 

@@ -14,11 +14,19 @@ export function saveWhereLine(draft: Pick<SongwriterDraft, 'source' | 'catalogSt
   return draft.catalogStatus === 'saved' ? lines.update : lines.first;
 }
 
-// A new draft carries a placeholder source until its first write chooses the
-// destination (draftDestination.ts), so the line would name a place the chart
-// is not going yet.
-export function showSaveWhereLine(draft: Pick<SongwriterDraft, 'id'>, previewOnly: boolean, hasContent: boolean): boolean {
-  return previewOnly && hasContent && !isUnsavedDraft(draft);
+// One predicate drives both the save button and the line under the toolbar,
+// in the editor and the preview alike. A new draft carries a placeholder source
+// until its first write chooses the destination (draftDestination.ts), so
+// neither may name a place the chart is not going yet.
+export function showSaveControls(draft: Pick<SongwriterDraft, 'id'>, hasContent: boolean): boolean {
+  return hasContent && !isUnsavedDraft(draft);
+}
+
+// The first publish to the catalog is seen by everyone signed in, so it asks.
+// A Drive save is the author's alone, and an update re-publishes what is
+// already there.
+export function needsPublishConfirm(draft: Pick<SongwriterDraft, 'source' | 'catalogStatus'>): boolean {
+  return draft.source === 'firestore' && draft.catalogStatus !== 'saved';
 }
 
 export function saveConfirmation(source: SongwriterDraft['source'], wasSaved: boolean, filedInSetlist: boolean): string {

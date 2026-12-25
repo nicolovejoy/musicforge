@@ -65,6 +65,7 @@ async function publish() {
   fireEvent.click(screen.getByText('New Tune'));
   fireEvent.click(screen.getByTitle('Preview only'));
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add to Catalog/ })); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Publish$/ })); });
   await waitFor(() => expect(api.saveToCatalog).toHaveBeenCalled());
 }
 

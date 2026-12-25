@@ -25,6 +25,12 @@
     },
     "dismiss": "Dismiss"
   },
+  "publishConfirm": {
+    "title": "Publish to the catalog?",
+    "body": "Everyone signed in to MusicForge can find it.",
+    "confirm": "Publish",
+    "cancel": "Cancel"
+  },
   "status": { "saved": "Draft saved" },
   "listBadge": { "drive": "In my charts", "catalog": "In Catalog" },
   "openButton": { "drive": "Open chart", "catalog": "View in Catalog" }
