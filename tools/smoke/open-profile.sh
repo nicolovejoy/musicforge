@@ -5,6 +5,7 @@
 #   SMOKE_PROFILE names a folder under ~/Library/Application Support/musicforge-smoke-profiles/.
 #   The profiles and their accounts are listed in the private ops notes, not here.
 #   SMOKE_CDP_PORT (default 9333).
+# Always --mute-audio: headless or not, the metronome would play on the Mac's speakers.
 if [ -z "$SMOKE_PROFILE" ]; then
   echo "Set SMOKE_PROFILE to the name of a smoke profile folder." >&2
   exit 1
@@ -16,5 +17,5 @@ if [ ! -d "$PROFILE" ]; then
   exit 1
 fi
 exec "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" \
-  --user-data-dir="$PROFILE" --remote-debugging-port="$PORT" --no-first-run \
+  --user-data-dir="$PROFILE" --remote-debugging-port="$PORT" --no-first-run --mute-audio \
   --window-size=834,1194 "${1:-https://www.musicforge.org/}"
