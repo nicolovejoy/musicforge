@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { PiPlusBold, PiArrowLeftBold, PiPencilSimpleFill, PiCopyBold, PiCheckBold, PiEyeFill, PiBookOpenFill, PiPlayFill, PiPauseFill, PiClockFill, PiArrowCounterClockwiseBold, PiXBold, PiCaretDownBold, PiCaretRightBold, PiMagnifyingGlassPlusBold, PiMagnifyingGlassMinusBold } from 'react-icons/pi';
 import { useSongwriter } from '@/contexts/SongwriterContext';
 import { useUserProfile } from '@/contexts/UserProfileContext';
@@ -22,6 +22,7 @@ import { formatRelativeDate, firstBarPreview } from './songwriterHelpers';
 import { DraftDeleteButton } from './DraftDeleteButton';
 import { DRIVE_TRASH_LINK_LABEL, deletedNotice, deletePlan, isGoneFromCatalog } from './draftDeleteCopyLogic';
 import { DraftCreationBlocked } from '@/storage/draftDestination';
+import { EDITOR_ENTRY_STATE, editorHistoryStep, hasEditorEntry, needsLeavePrompt } from './songwriterEditorHistoryLogic';
 import { DRAFT_SAVE_COPY, createLazyDraftWriter, draftTouched, isUnsavedDraft, saveStatusDisplay, statusAfterEdit, statusAfterWrite, unsavedDraft, type LazyDraftWriter, type SaveStatus } from './lazyDraftLogic';
 import { canMoveToDrive } from '@/storage/driveReconnectLogic';
 import type { ConnectionStatus } from '@/storage/driveConnectionLogic';
@@ -391,6 +392,7 @@ function ChartHeader({
 function DraftEditor({
   draft,
   onBack,
+  backRef,
   onPersisted,
   onViewSong,
 }: {
@@ -398,6 +400,9 @@ function DraftEditor({
    *  first write; the parent swaps in the stored draft once it exists. */
   draft: SongwriterDraft;
   onBack: () => void;
+  /** The parent's handle on this editor's Back: browser Back calls it, and it
+   *  resolves true when the editor closed, false when it stayed. */
+  backRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
   /** #727: the first write created the draft's file; `id` is its id and
    *  `source` where it lives. */
   onPersisted?: (id: string, source: SongwriterDraft['source']) => void;
@@ -433,6 +438,17 @@ function DraftEditor({
   const updateContentRef = useRef(updateContent);
   useEffect(() => { createDraftRef.current = createDraft; }, [createDraft]);
   useEffect(() => { updateContentRef.current = updateContent; }, [updateContent]);
+  // Closing or reloading the tab with text not yet written raises the browser's own prompt.
+  const leavePrompt = needsLeavePrompt(saveStatus);
+  useEffect(() => {
+    if (!leavePrompt) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [leavePrompt]);
   // Built on first use, never in render (the writer and the ops close over refs).
   const initialDraftIdRef = useRef<string | null>(isUnsavedDraft(draft) ? null : draft.id);
   const writerRef = useRef<LazyDraftWriter | null>(null);
@@ -552,11 +568,28 @@ function DraftEditor({
 
   // #727: Back on an unsaved draft whose first write was refused must not
   // leave the editor with the user's text unsaved — stay, with the notice.
-  const handleBack = useCallback(async () => {
-    await flushSave();
-    if (!getWriter().persisted && touched()) return;
-    onBack();
+  // A second Back (Escape, the button, browser Back) during a save shares the
+  // first one's outcome, so the editor closes once.
+  const backInFlightRef = useRef<Promise<boolean> | null>(null);
+  const handleBack = useCallback((): Promise<boolean> => {
+    if (backInFlightRef.current) return backInFlightRef.current;
+    const run = (async () => {
+      await flushSave();
+      if (!getWriter().persisted && touched()) return false;
+      onBack();
+      return true;
+    })();
+    backInFlightRef.current = run;
+    const clear = () => { if (backInFlightRef.current === run) backInFlightRef.current = null; };
+    run.then(clear, clear);
+    return run;
   }, [flushSave, onBack, getWriter, touched]);
+
+  useEffect(() => {
+    if (!backRef) return;
+    backRef.current = handleBack;
+    return () => { if (backRef.current === handleBack) backRef.current = null; };
+  }, [backRef, handleBack]);
 
   const handleSaveToCatalog = useCallback(async () => {
     const chart = parseChart(contentRef.current);
@@ -1143,6 +1176,9 @@ export function SongwriterView({ onEditingChange, onViewSong }: { onEditingChang
   const newDraftSeq = useRef(0);
   const [deleteNotice, setDeleteNotice] = useState<DraftNotice | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const editorBackRef = useRef<(() => Promise<boolean>) | null>(null);
   // #484 smoke: ids whose "Move to Drive" is currently in flight — the
   // button disables and reads "Moving…" for that id so a second tap can't
   // run the move twice.
@@ -1167,6 +1203,47 @@ export function SongwriterView({ onEditingChange, onViewSong }: { onEditingChang
   useEffect(() => {
     onEditingChange?.(isEditing);
   }, [isEditing, onEditingChange]);
+
+  // Browser Back from the editor (songwriterEditorHistoryLogic): opening the
+  // editor adds one marked history entry at the same address; losing the mark
+  // under an open editor is a browser Back and closes it like the in-app Back.
+  const marked = hasEditorEntry(location.state);
+  const prevEditingRef = useRef(isEditing);
+  const prevMarkedRef = useRef(marked);
+  const closingRef = useRef(false);
+  // A late failed save must not push the entry back once the view has gone.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  useEffect(() => {
+    const step = editorHistoryStep({ editing: isEditing, wasEditing: prevEditingRef.current, marked, wasMarked: prevMarkedRef.current });
+    prevEditingRef.current = isEditing;
+    prevMarkedRef.current = marked;
+    const pushEntry = () => navigate({ pathname: location.pathname, search: '' }, { state: EDITOR_ENTRY_STATE });
+    if (step === 'push') pushEntry();
+    else if (step === 'pop') navigate(-1);
+    else if (step === 'clear') navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+    else if (step === 'request-close') {
+      if (closingRef.current) return;
+      closingRef.current = true;
+      void (async () => {
+        try {
+          // No editor is rendered (its draft is gone): nothing can refuse, so close.
+          let left = true;
+          if (editorBackRef.current) left = await editorBackRef.current();
+          else { setActiveDraftId(null); setNewDraft(null); }
+          // The editor stayed (a refused Back): put its entry back, unless the view is gone.
+          if (!left && mountedRef.current) pushEntry();
+        } catch (err) {
+          console.error('Browser Back from the editor failed:', err);
+        } finally {
+          closingRef.current = false;
+        }
+      })();
+    }
+  }, [isEditing, marked, location.pathname, location.search, navigate]);
 
   const activeDraft = activeDraftId ? drafts.find((d) => d.id === activeDraftId) : null;
 
@@ -1276,6 +1353,7 @@ export function SongwriterView({ onEditingChange, onViewSong }: { onEditingChang
         key={`new-${newDraft.seq}`}
         draft={activeDraft ?? newDraft.draft}
         onBack={closeEditor}
+        backRef={editorBackRef}
         onPersisted={(id, source) => {
           setNewDraft((cur) => cur && { ...cur, draft: { ...cur.draft, id, source } });
           setActiveDraftId(id);
@@ -1291,6 +1369,7 @@ export function SongwriterView({ onEditingChange, onViewSong }: { onEditingChang
         key={activeDraft.id}
         draft={activeDraft}
         onBack={closeEditor}
+        backRef={editorBackRef}
         onViewSong={onViewSong}
       />
     );
