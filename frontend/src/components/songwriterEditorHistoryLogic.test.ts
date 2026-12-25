@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { editorHistoryStep, hasEditorEntry, EDITOR_ENTRY_STATE } from './songwriterEditorHistoryLogic';
+import { editorHistoryStep, hasEditorEntry, needsLeavePrompt, EDITOR_ENTRY_STATE } from './songwriterEditorHistoryLogic';
+import type { SaveStatus } from './lazyDraftLogic';
 
 const s = (editing: boolean, wasEditing: boolean, marked: boolean, wasMarked: boolean) =>
   editorHistoryStep({ editing, wasEditing, marked, wasMarked });
@@ -23,4 +24,11 @@ describe('songwriterEditorHistoryLogic', () => {
   it('a marked entry with no editor is cleared', () => expect(s(false, false, true, true)).toBe('clear'));
   it('a marked entry reached by Forward is cleared', () => expect(s(false, false, true, false)).toBe('clear'));
   it('the plain drafts list does nothing', () => expect(s(false, false, false, false)).toBe('none'));
+
+  it('needsLeavePrompt is true only while text is not yet written', () => {
+    const every: Record<SaveStatus, boolean> = { none: false, unsaved: true, saving: true, saved: false };
+    for (const status of Object.keys(every) as SaveStatus[]) {
+      expect(needsLeavePrompt(status), status).toBe(every[status]);
+    }
+  });
 });

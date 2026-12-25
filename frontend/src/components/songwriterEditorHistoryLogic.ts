@@ -1,6 +1,7 @@
 // Browser Back from the SongForge editor. Opening the editor adds one history
 // entry marked in location.state; this decides what to do when the editor or
 // the mark changes. The address stays /songforge. Wiring is in SongwriterView.
+import type { SaveStatus } from './lazyDraftLogic';
 
 /** The mark an editor's history entry carries in react-router's location.state. */
 export const EDITOR_ENTRY_STATE = { songforgeEditor: true } as const;
@@ -30,4 +31,9 @@ export function editorHistoryStep(a: {
   }
   if (wasEditing) return marked ? 'pop' : 'none';
   return marked ? 'clear' : 'none';
+}
+
+/** Closing or reloading the tab loses text that is typed but not yet written. */
+export function needsLeavePrompt(status: SaveStatus): boolean {
+  return status === 'unsaved' || status === 'saving';
 }

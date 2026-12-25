@@ -22,7 +22,7 @@ import { formatRelativeDate, firstBarPreview } from './songwriterHelpers';
 import { DraftDeleteButton } from './DraftDeleteButton';
 import { DRIVE_TRASH_LINK_LABEL, deletedNotice, deletePlan, isGoneFromCatalog } from './draftDeleteCopyLogic';
 import { DraftCreationBlocked } from '@/storage/draftDestination';
-import { EDITOR_ENTRY_STATE, editorHistoryStep, hasEditorEntry } from './songwriterEditorHistoryLogic';
+import { EDITOR_ENTRY_STATE, editorHistoryStep, hasEditorEntry, needsLeavePrompt } from './songwriterEditorHistoryLogic';
 import { DRAFT_SAVE_COPY, createLazyDraftWriter, draftTouched, isUnsavedDraft, saveStatusDisplay, statusAfterEdit, statusAfterWrite, unsavedDraft, type LazyDraftWriter, type SaveStatus } from './lazyDraftLogic';
 import { canMoveToDrive } from '@/storage/driveReconnectLogic';
 import type { ConnectionStatus } from '@/storage/driveConnectionLogic';
@@ -438,6 +438,17 @@ function DraftEditor({
   const updateContentRef = useRef(updateContent);
   useEffect(() => { createDraftRef.current = createDraft; }, [createDraft]);
   useEffect(() => { updateContentRef.current = updateContent; }, [updateContent]);
+  // Closing or reloading the tab with text not yet written raises the browser's own prompt.
+  const leavePrompt = needsLeavePrompt(saveStatus);
+  useEffect(() => {
+    if (!leavePrompt) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [leavePrompt]);
   // Built on first use, never in render (the writer and the ops close over refs).
   const initialDraftIdRef = useRef<string | null>(isUnsavedDraft(draft) ? null : draft.id);
   const writerRef = useRef<LazyDraftWriter | null>(null);

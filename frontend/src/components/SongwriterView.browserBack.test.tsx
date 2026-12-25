@@ -4,6 +4,7 @@
 // editor adds one history entry marked { songforgeEditor: true }; the address
 // stays /songforge; browser Back does what the in-app Back does.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { StrictMode } from 'react';
 import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import type { SongwriterDraft } from '@/types/songwriter';
@@ -98,7 +99,18 @@ describe('SongwriterView + browser Back', () => {
     expect(mark()).not.toEqual({ songforgeEditor: true });
   });
 
-  it('in-app Back shows the drafts list and removes the editor mark', async () => {
+  it('opening a stored draft under StrictMode still adds exactly one entry', async () => {
+    render(<StrictMode><BrowserRouter><SongwriterView /></BrowserRouter></StrictMode>);
+    const before = window.history.length;
+    fireEvent.click(screen.getByText('Firestore Tune'));
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  it('in-app Back shows the drafts list and pops the editor entry', async () => {
+    // Two entries: Home, then /songforge. In-app Back must step back one (pop), not clear in place.
+    window.history.pushState(null, '', '/');
+    window.history.pushState(null, '', '/songforge');
     renderView();
     fireEvent.click(screen.getByText('Firestore Tune'));
     await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
@@ -106,6 +118,9 @@ describe('SongwriterView + browser Back', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
     await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
     expect(window.location.pathname).toBe('/songforge');
+    // The editor's entry is gone: one more Back lands on Home, not on a leftover /songforge entry.
+    await browserBack();
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
   });
 
   it('browser Back while a save is in flight closes the editor once', async () => {
@@ -149,6 +164,40 @@ describe('SongwriterView + browser Back', () => {
     await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
     expect(screen.getByText('Firestore Tune')).toBeTruthy();
     expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull();
+  });
+
+  describe('closing the tab', () => {
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event;
+    };
+
+    it('asks before leaving while an edit is not yet written', async () => {
+      songwriter.updateContent.mockImplementation(() => new Promise<void>(() => {}));
+      renderView();
+      fireEvent.click(screen.getByText('Firestore Tune'));
+      await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+      fireEvent.change(editor(), { target: { value: `${editor().value}\n| F |` } });
+      expect(unload().defaultPrevented).toBe(true);
+    });
+
+    it('does not ask for an open draft with nothing unwritten', async () => {
+      renderView();
+      fireEvent.click(screen.getByText('Firestore Tune'));
+      await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+      expect(unload().defaultPrevented).toBe(false);
+    });
+
+    it('does not ask after the editor has closed', async () => {
+      renderView();
+      fireEvent.click(screen.getByText('Firestore Tune'));
+      await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+      fireEvent.change(editor(), { target: { value: `${editor().value}\n| F |` } });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); });
+      await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
+      expect(unload().defaultPrevented).toBe(false);
+    });
   });
 
   it('?draft=Title opens the editor with exactly one new entry and no draft param', async () => {
