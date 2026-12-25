@@ -158,6 +158,42 @@ describe('SongwriterView + browser Back', () => {
     expect(window.location.pathname).toBe('/songforge');
   });
 
+  it('browser Back with the open draft gone closes instead of trapping the user', async () => {
+    window.history.pushState(null, '', '/');
+    window.history.pushState(null, '', '/songforge');
+    const view = renderView();
+    fireEvent.click(screen.getByText('Firestore Tune'));
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    // The draft is deleted elsewhere: the list shows, but the view still counts as editing.
+    songwriter.drafts = [firestoreDraft({ id: 'fs-2', title: 'Other Tune' })];
+    view.rerender(<BrowserRouter><SongwriterView /></BrowserRouter>);
+    await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
+    await browserBack();
+    await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
+    expect(screen.getByText('Other Tune')).toBeTruthy();
+    expect(window.location.pathname).toBe('/songforge');
+    // One more Back leaves /songforge.
+    await browserBack();
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+  });
+
+  it('a save that fails after the view has unmounted does not pull the user back', async () => {
+    let fail!: (err: Error) => void;
+    songwriter.createDraft = vi.fn(() => new Promise<string>((_, reject) => { fail = reject; }));
+    const view = renderView();
+    fireEvent.click(screen.getAllByRole('button', { name: /New Draft/ })[0]);
+    await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+    fireEvent.change(editor(), { target: { value: editor().value.replace('Title:', 'Title: Hung') } });
+    await browserBack();
+    // The Back has landed; the close waits on the hung first write.
+    await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
+    view.unmount();
+    const lengthBefore = window.history.length;
+    await act(async () => { fail(new Error('network down')); });
+    expect(mark()).not.toEqual({ songforgeEditor: true });
+    expect(window.history.length).toBe(lengthBefore);
+  });
+
   it('a marked entry with no editor open is cleared and shows the drafts list', async () => {
     window.history.replaceState({ usr: { songforgeEditor: true }, key: 'k', idx: 0 }, '', '/songforge');
     renderView();

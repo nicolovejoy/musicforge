@@ -1207,6 +1207,12 @@ export function SongwriterView({ onEditingChange, onViewSong }: { onEditingChang
   const prevEditingRef = useRef(isEditing);
   const prevMarkedRef = useRef(marked);
   const closingRef = useRef(false);
+  // A late failed save must not push the entry back once the view has gone.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   useEffect(() => {
     const step = editorHistoryStep({ editing: isEditing, wasEditing: prevEditingRef.current, marked, wasMarked: prevMarkedRef.current });
     prevEditingRef.current = isEditing;
@@ -1220,9 +1226,14 @@ export function SongwriterView({ onEditingChange, onViewSong }: { onEditingChang
       closingRef.current = true;
       void (async () => {
         try {
-          const left = editorBackRef.current ? await editorBackRef.current() : false;
-          // The editor stayed (a refused Back): put its entry back.
-          if (!left) pushEntry();
+          // No editor is rendered (its draft is gone): nothing can refuse, so close.
+          let left = true;
+          if (editorBackRef.current) left = await editorBackRef.current();
+          else { setActiveDraftId(null); setNewDraft(null); }
+          // The editor stayed (a refused Back): put its entry back, unless the view is gone.
+          if (!left && mountedRef.current) pushEntry();
+        } catch (err) {
+          console.error('Browser Back from the editor failed:', err);
         } finally {
           closingRef.current = false;
         }
