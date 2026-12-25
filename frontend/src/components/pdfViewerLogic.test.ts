@@ -17,6 +17,8 @@ import {
   songPagesActions,
   docPageOf,
   showsEditSongsRow,
+  shouldRefitOnResize,
+  FIT_SCALE_TOLERANCE,
 } from './pdfViewerLogic';
 
 // ============================================================================
@@ -705,5 +707,41 @@ describe('showsEditSongsRow', () => {
 
   it('is not offered without a handler', () => {
     expect(showsEditSongsRow(false, undefined, 6)).toBe(false);
+  });
+});
+
+// Browser zoom and a window resize change the viewport without flipping the
+// orientation. The page re-fits then, unless the reader has pinched it.
+describe('shouldRefitOnResize', () => {
+  const base = { orientationChanged: false, sizeChanged: true, scale: 1.2, lastFitScale: 1.2 as number | null, pinching: false };
+
+  it('an orientation flip re-fits whatever the rest, even mid-pinch or zoomed in', () => {
+    expect(shouldRefitOnResize({ ...base, orientationChanged: true, sizeChanged: false, scale: 3, pinching: true })).toBe(true);
+  });
+
+  it('nothing changed: no re-fit', () => {
+    expect(shouldRefitOnResize({ ...base, sizeChanged: false })).toBe(false);
+  });
+
+  it('a size change at the fitted scale re-fits', () => {
+    expect(shouldRefitOnResize(base)).toBe(true);
+  });
+
+  it('a scale inside the tolerance of the fit counts as at fit', () => {
+    expect(FIT_SCALE_TOLERANCE).toBe(0.01);
+    expect(shouldRefitOnResize({ ...base, scale: 1.205 })).toBe(true);
+    expect(shouldRefitOnResize({ ...base, scale: 1.2 + FIT_SCALE_TOLERANCE * 2 })).toBe(false);
+  });
+
+  it('a pinched zoom is kept through a size change', () => {
+    expect(shouldRefitOnResize({ ...base, scale: 2 })).toBe(false);
+  });
+
+  it('a pinch in progress is kept through a size change', () => {
+    expect(shouldRefitOnResize({ ...base, pinching: true })).toBe(false);
+  });
+
+  it('nothing fitted yet: re-fit', () => {
+    expect(shouldRefitOnResize({ ...base, lastFitScale: null })).toBe(true);
   });
 });
