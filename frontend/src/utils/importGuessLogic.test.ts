@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import copy from '@/content/pdfDetails.json';
 import {
+  copyMarkOfFileName,
   guessFromFileName,
   guessFromProperties,
   looksUntitled,
@@ -103,6 +104,39 @@ describe('guessFromFileName', () => {
     ])('%s', (fileName, expected) => {
       expect(guessFromFileName(fileName)).toEqual(expected);
     });
+  });
+});
+
+describe('copyMarkOfFileName', () => {
+  it.each([
+    ['Gig Book (1).pdf', '(1)'],
+    ['Gig Book (2).pdf', '(2)'],
+    ['Gig Book(12).PDF', '(12)'],
+    ['Gig_Book_(1).pdf', '(1)'],
+    ['Gig Book - Copy.pdf', '- Copy'],
+    ['Gig Book - copy (2).pdf', '- copy (2)'],
+    ['Gig Book copy (2).pdf', '(2)'],
+    // The title keeps these words itself, so nothing is left out of it.
+    ['Gig Book copy.pdf', null],
+    ['Copy of Gig Book.pdf', null],
+    // Not copy marks: a year, a volume, a number with no brackets, a mark that is not at the end, a name that is only one.
+    ['Gig Book (2019).pdf', null],
+    ['Gig Book (Vol 2).pdf', null],
+    ['Gig Book (123).pdf', null],
+    ['Gig Book 2.pdf', null],
+    ['Gig Book (1) - Bb.pdf', null],
+    ['(1).pdf', null],
+    ['Gig Book.pdf', null],
+  ])('%s', (fileName, mark) => {
+    expect(copyMarkOfFileName(fileName)).toBe(mark);
+  });
+
+  it('the title guess is what it was for names with digits in brackets', () => {
+    expect(guessFromFileName('Gig Book (1).pdf')).toEqual({ title: 'Gig Book' });
+    expect(guessFromFileName('Gig Book (2019).pdf')).toEqual({ title: 'Gig Book' });
+    expect(guessFromFileName('Gig Book (Vol 2).pdf')).toEqual({ title: 'Gig Book' });
+    expect(guessFromFileName('Gig Book - Copy.pdf')).toEqual({ title: 'Gig Book' });
+    expect(guessFromFileName('Gig Book copy.pdf')).toEqual({ title: 'Gig Book copy' });
   });
 });
 
