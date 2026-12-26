@@ -527,7 +527,9 @@ describe('ImportPdfsDialog: the kept setlist lines follow the new file once it i
 
   it('is not asked for a row that had no older PDF removed', async () => {
     renderDialog({ books: [] });
-    await waitFor(() => expect(leaveOutButton()).not.toBeNull());
+    // With no held PDF the row is in from the first render, while its file is still being read, and Import is off
+    // until the read lands. "Leave this file out" showing says nothing of the read: wait for Import itself.
+    await waitFor(() => expect(importButton(1).disabled).toBe(false));
     fireEvent.click(importButton(1));
     await doneButton();
     expect(await storage.store.listCollections()).toHaveLength(2);
