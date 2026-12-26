@@ -326,7 +326,13 @@ export function keyboardAction(key: string, ctx: KeyboardContext): KeyboardResul
   }
 
   switch (key) {
+    // Ruled 2026-12-26: PageUp and ArrowUp are ArrowLeft, PageDown and
+    // ArrowDown are ArrowRight, so a page-turner pedal in page-key or up/down
+    // mode turns pages. They share every guard above; a none result leaves the
+    // key to the browser (a text field, a menu or modal that scrolls).
     case 'ArrowLeft':
+    case 'ArrowUp':
+    case 'PageUp':
       if (ctx.currentPage > 1) {
         return { action: 'prev-page', page: computeNextPage(ctx.currentPage, ctx.numPages, pagesPerView, 'backward') };
       } else if (ctx.hasSetlistNav && ctx.setlistIndex > 0) {
@@ -335,6 +341,8 @@ export function keyboardAction(key: string, ctx: KeyboardContext): KeyboardResul
       return { action: 'none' };
 
     case 'ArrowRight':
+    case 'ArrowDown':
+    case 'PageDown':
       if (ctx.currentPage + pagesPerView <= ctx.numPages) {
         return { action: 'next-page', page: computeNextPage(ctx.currentPage, ctx.numPages, pagesPerView, 'forward') };
       } else if (ctx.hasSetlistNav && ctx.setlistIndex < ctx.setlistTotal - 1) {
