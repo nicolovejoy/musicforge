@@ -88,13 +88,20 @@ describe('the where line', () => {
     expect(screen.getByText(copy.whereLine.catalog.first)).toBeTruthy();
   });
 
-  it('is body-sized muted text, not small dim print', () => {
-    open(draftOf());
-    const line = screen.getByText(copy.whereLine.catalog.first);
-    expect(line.classList.contains('text-sm')).toBe(true);
-    expect(line.classList.contains('text-ink-muted')).toBe(true);
-    expect(line.classList.contains('text-xs')).toBe(false);
-    expect(line.classList.contains('text-ink-dim')).toBe(false);
+  // Ruled 2026-12-26: body size (16 px) in normal ink, every variant of the line.
+  it.each([
+    ['a first catalog publish', {}, copy.whereLine.catalog.first],
+    ['a catalog update', { catalogStatus: 'saved' as const }, copy.whereLine.catalog.update],
+    ['a first Drive save', { source: 'drive' as const }, copy.whereLine.drive.first],
+    ['a Drive update', { source: 'drive' as const, catalogStatus: 'saved' as const }, copy.whereLine.drive.update],
+  ])('is body-sized text in normal ink for %s', (_name, overrides, text) => {
+    open(draftOf(overrides));
+    const line = screen.getByText(text);
+    expect(line.classList.contains('text-base')).toBe(true);
+    expect(line.classList.contains('text-ink')).toBe(true);
+    for (const small of ['text-sm', 'text-xs', 'text-ink-muted', 'text-ink-dim']) {
+      expect(line.classList.contains(small)).toBe(false);
+    }
   });
 
   it('is hidden when the chart has no content', () => {
