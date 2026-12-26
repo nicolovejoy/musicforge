@@ -65,6 +65,23 @@ describe('SongList arrow-key navigation (#269)', () => {
     expect(onOpenSong).toHaveBeenCalledWith(song('Body and Soul'));
   });
 
+  it('stands down while a chart is open over the list, and keeps its highlight', () => {
+    const onOpenSong = vi.fn();
+    const { rerender } = render(
+      <SongList songs={SONGS} searchQuery="" instrument={PIANO} onOpenSong={onOpenSong} />
+    );
+    fireEvent.keyDown(window, { key: 'ArrowDown' }); // -> Autumn Leaves
+
+    rerender(<SongList songs={SONGS} searchQuery="" instrument={PIANO} onOpenSong={onOpenSong} chartOpen />);
+    const down = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    window.dispatchEvent(down);
+    fireEvent.keyDown(window, { key: 'Enter' });
+
+    expect(down.defaultPrevented).toBe(false);
+    expect(highlightedCard()?.textContent).toContain('Autumn Leaves');
+    expect(onOpenSong).not.toHaveBeenCalled();
+  });
+
   it('Escape clears the highlight', () => {
     render(
       <SongList songs={SONGS} searchQuery="" instrument={PIANO} onOpenSong={vi.fn()} />

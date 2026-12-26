@@ -866,7 +866,7 @@ export function BarstockViewer({
 
   // Keyboard shortcuts. Decisions live in pdfViewerLogic.keyboardAction (the
   // same ladder the PDF viewer uses); this shell only executes them.
-  // Left/Right turn pages and fall through to the neighbouring setlist song
+  // Left/Right, Up/Down and PageUp/PageDown turn pages and fall through to the neighbouring setlist song
   // at the edges. `f` toggles fullscreen, and Escape leaves fullscreen before
   // it closes the chart.
   //

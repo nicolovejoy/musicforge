@@ -641,6 +641,82 @@ describe('isViewerCovered (#830)', () => {
   });
 });
 
+// Ruled 2026-12-26: a Bluetooth page-turner pedal in page-key or up/down mode
+// sends these keys. Each one is its arrow twin in every state: same action,
+// same guards, so the callers' preventDefault follows the same rule.
+describe.each([
+  ['PageDown', 'ArrowRight'],
+  ['ArrowDown', 'ArrowRight'],
+  ['PageUp', 'ArrowLeft'],
+  ['ArrowUp', 'ArrowLeft'],
+])('keyboardAction — %s is %s (page-turner pedal)', (key, twin) => {
+  const forward = twin === 'ArrowRight';
+  const setlist = { hasSetlistNav: true, setlistIndex: 2, setlistTotal: 5 };
+
+  it('turns one page in the middle of a chart', () => {
+    expect(keyboardAction(key, { ...baseCtx, currentPage: 3, numPages: 10 }))
+      .toEqual(forward ? { action: 'next-page', page: 4 } : { action: 'prev-page', page: 2 });
+  });
+
+  it('steps two pages when two are showing, one when a docked panel leaves one', () => {
+    expect(keyboardAction(key, { ...baseCtx, currentPage: 5, numPages: 10, isLandscape: true }))
+      .toEqual(forward ? { action: 'next-page', page: 7 } : { action: 'prev-page', page: 3 });
+    expect(keyboardAction(key, { ...baseCtx, currentPage: 5, numPages: 10, isLandscape: true, pagesPerView: 1 }))
+      .toEqual(forward ? { action: 'next-page', page: 6 } : { action: 'prev-page', page: 4 });
+  });
+
+  it('does nothing at the edge of a chart opened alone', () => {
+    expect(keyboardAction(key, { ...baseCtx, currentPage: forward ? 10 : 1, numPages: 10 }))
+      .toEqual({ action: 'none' });
+  });
+
+  it('goes to the neighbouring song at the edge of a chart in a setlist', () => {
+    expect(keyboardAction(key, { ...baseCtx, ...setlist, currentPage: forward ? 10 : 1, numPages: 10 }))
+      .toEqual({ action: forward ? 'next-song' : 'prev-song' });
+  });
+
+  it('does nothing at the edge of the first or last song of a setlist', () => {
+    expect(keyboardAction(key, {
+      ...baseCtx, ...setlist, setlistIndex: forward ? 4 : 0, currentPage: forward ? 10 : 1, numPages: 10,
+    })).toEqual({ action: 'none' });
+  });
+
+  it('is left to the browser while a text field or select is focused', () => {
+    expect(keyboardAction(key, { ...baseCtx, textEntryFocused: true })).toEqual({ action: 'none' });
+  });
+
+  it('is left to the browser while a modal or menu is open', () => {
+    expect(keyboardAction(key, { ...baseCtx, modalOpen: true })).toEqual({ action: 'none' });
+    expect(keyboardAction(key, { ...baseCtx, modalOpen: true, spaceClosesSurface: true })).toEqual({ action: 'none' });
+  });
+
+  it('does nothing under the Groove Sync follower view', () => {
+    expect(keyboardAction(key, { ...baseCtx, covered: true })).toEqual({ action: 'none' });
+    expect(keyboardAction(key, { ...baseCtx, covered: true, modalOpen: true })).toEqual({ action: 'none' });
+  });
+
+  it('is the browser\'s with Cmd, Ctrl or Alt held', () => {
+    expect(keyboardAction(key, { ...baseCtx, commandModifier: true })).toEqual({ action: 'none' });
+  });
+
+  it('still turns the page under the metronome panel and from a Tab-focused button', () => {
+    expect(keyboardAction(key, { ...baseCtx, showMetronomeOverlay: true }).action).toBe(forward ? 'next-page' : 'prev-page');
+    expect(keyboardAction(key, { ...baseCtx, controlFocusedByKeyboard: true }).action).toBe(forward ? 'next-page' : 'prev-page');
+  });
+
+  it.each([
+    ['middle', { currentPage: 3 }],
+    ['first page', { currentPage: 1 }],
+    ['last page', { currentPage: 10 }],
+    ['two-up', { currentPage: 5, isLandscape: true }],
+    ['in a setlist, first page', { ...setlist, currentPage: 1 }],
+    ['in a setlist, last page', { ...setlist, currentPage: 10 }],
+  ])('answers as its arrow does: %s', (_name, over) => {
+    const ctx = { ...baseCtx, numPages: 10, ...over };
+    expect(keyboardAction(key, ctx)).toEqual(keyboardAction(twin, ctx));
+  });
+});
+
 describe('keyboardAction when covered (#830)', () => {
   it.each(['Escape', ' ', 'ArrowRight', 'ArrowLeft', 'f'])('%j does nothing', (key) => {
     expect(keyboardAction(key, { ...baseCtx, covered: true }).action).toBe('none');

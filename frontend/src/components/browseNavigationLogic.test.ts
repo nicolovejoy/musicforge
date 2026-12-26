@@ -153,4 +153,19 @@ describe('getBrowseNavAction', () => {
     expect(getBrowseNavAction('Enter', plain, 2, 5, false, list)).toEqual({ type: 'open' });
     expect(getBrowseNavAction('Enter', document.body, 2, 5, false, list)).toEqual({ type: 'open' });
   });
+
+  // A chart (or the Groove Sync follower view) is up over Home: its viewer owns
+  // the keys. Up/Down turn pages there since 2026-12-26, so Browse stands down.
+  it('does nothing while a chart is open', () => {
+    expect(getBrowseNavAction('ArrowDown', null, 1, 5, false, null, true)).toBeNull();
+    expect(getBrowseNavAction('ArrowUp', null, 1, 5, false, null, true)).toBeNull();
+    expect(getBrowseNavAction('Enter', null, 2, 5, false, null, true)).toBeNull();
+    expect(getBrowseNavAction('Escape', null, 2, 5, false, null, true)).toBeNull();
+    expect(getBrowseNavAction('ArrowDown', document.body, null, 5, false, null, true)).toBeNull();
+  });
+
+  it('acts as before with no chart open', () => {
+    expect(getBrowseNavAction('ArrowDown', null, 1, 5, false, null, false)).toEqual({ type: 'move', index: 2 });
+    expect(getBrowseNavAction('Enter', null, 2, 5, false, null, false)).toEqual({ type: 'open' });
+  });
 });
