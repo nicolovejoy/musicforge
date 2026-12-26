@@ -285,6 +285,10 @@ export interface BuildPrintChartOptions {
    *  every view key; a chart with no usable `Key:` header stays in letters.
    *  Absent: letters. */
   chordNames?: ChordNames;
+  /** 2026-12-24: the reader's personal setting. With numerals, minor, diminished
+   *  and half-diminished chords draw a lower-case numeral (iim7). No effect in
+   *  letters. Absent: upper case. */
+  lowercaseMinorNumerals?: boolean;
 }
 
 /**
@@ -300,7 +304,7 @@ export function buildPrintChart(chart: ParsedChart, opts: BuildPrintChartOptions
   // transposer spells a chromatic root in the new key).
   const numeralKey = opts.chordNames === 'numerals' ? parseNumeralKey(chart.key) : null;
   const chordCell: ChordCellFn = numeralKey
-    ? (chord) => numeralChordDisplay(chord, numeralKey)
+    ? (chord) => numeralChordDisplay(chord, numeralKey, { lowercaseMinor: opts.lowercaseMinorNumerals })
     : (chord) => prettyChord(shouldTranspose ? transposeChord(chord, fromKey, activeKey) : chord);
 
   // One running measure counter across every section, never reset — matches

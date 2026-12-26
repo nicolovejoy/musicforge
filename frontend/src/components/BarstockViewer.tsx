@@ -223,7 +223,7 @@ export function BarstockViewer({
   // ownership check (the file is the holder's own), so ownerId gates nothing
   // here; `derived` still does (#267).
   const canDelete = !!onDelete && !derived;
-  const { profile, metronomeAutoStart, getBarstockDefaults, setBarstockDefaults, setChordNames, listenService, metronomePreview, barstockWrittenPitch, loading: profileLoading } = useUserProfile();
+  const { profile, metronomeAutoStart, getBarstockDefaults, setBarstockDefaults, setChordNames, listenService, metronomePreview, barstockWrittenPitch, lowercaseMinorNumerals, loading: profileLoading } = useUserProfile();
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
   const controlPlacement = floatingControlPlacement(viewportWidth, viewportHeight);
@@ -413,8 +413,9 @@ export function BarstockViewer({
       title: songTitle, composer, viewKey: displayKey, defaultKey: chartDefaultKey, tempoBpm, timeSignature, formatKey,
       ...(writtenKeyActive ? { concertKey: viewKey } : {}),
       chordNames,
+      lowercaseMinorNumerals,
     }),
-    [chart, songTitle, composer, viewKey, displayKey, writtenKeyActive, chartDefaultKey, tempoBpm, timeSignature, chordNames],
+    [chart, songTitle, composer, viewKey, displayKey, writtenKeyActive, chartDefaultKey, tempoBpm, timeSignature, chordNames, lowercaseMinorNumerals],
   );
   // chartOpenWatch.ts reports an open that draws nothing. The paged body has
   // drawn once its layout is in.

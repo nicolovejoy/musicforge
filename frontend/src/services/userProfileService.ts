@@ -55,6 +55,7 @@ function toUserProfile(data: UserProfileData): UserProfile {
     chartLayout: decodeChartLayout(data.chartLayout),
     hideLyrics: typeof data.hideLyrics === 'boolean' ? data.hideLyrics : undefined,
     barstockWrittenPitch: data.barstockWrittenPitch,
+    barstockLowercaseMinorNumerals: data.barstockLowercaseMinorNumerals,
     listenService: data.listenService,
     mailingLists: data.mailingLists,
     lastImportedRelease: decodeLastImportedRelease(data.lastImportedRelease),
@@ -241,6 +242,19 @@ export async function setBarstockWrittenPitch(
   const docRef = doc(db, 'users', uid);
   await updateDoc(docRef, {
     barstockWrittenPitch: enabled,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+// Lower-case numerals for minor chords. Default off, so `true` is the stored
+// value that changes anything. Personal: never in a rendition.
+export async function setBarstockLowercaseMinorNumerals(
+  uid: string,
+  enabled: boolean
+): Promise<void> {
+  const docRef = doc(db, 'users', uid);
+  await updateDoc(docRef, {
+    barstockLowercaseMinorNumerals: enabled,
     updatedAt: serverTimestamp(),
   });
 }

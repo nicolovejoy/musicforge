@@ -19,6 +19,7 @@ const profile = vi.hoisted(() => ({
   barstockChordNames: undefined as Record<string, 'numerals'> | undefined,
   setChordNames: vi.fn<(ref: unknown, choice: unknown) => Promise<void>>(async () => {}),
   setBarstockDefaults: vi.fn(async () => {}),
+  lowercaseMinorNumerals: false,
 }));
 
 vi.mock('@/contexts/UserProfileContext', () => ({
@@ -36,6 +37,7 @@ vi.mock('@/contexts/UserProfileContext', () => ({
     multiMeasureChords: false,
     setMultiMeasureChords: vi.fn(async () => {}),
     barstockWrittenPitch: true,
+    lowercaseMinorNumerals: profile.lowercaseMinorNumerals,
   }),
 }));
 
@@ -108,6 +110,7 @@ function setViewport(w: number, h: number) {
 
 beforeEach(() => {
   profile.barstockChordNames = undefined;
+  profile.lowercaseMinorNumerals = false;
   profile.setChordNames.mockClear();
   profile.setBarstockDefaults.mockClear();
   grooveSync.shareSong.mockClear();
@@ -276,5 +279,30 @@ describe('BarstockViewer Chords row (#1074)', () => {
     fireEvent.click(printButton);
     await waitFor(() => expect(raster.fn).toHaveBeenCalledTimes(1));
     expect(raster.printedChords).toEqual(['Im7', 'III7', 'VImaj7', 'V7♯9', '♭II7', 'IIm7♭5', 'V7']);
+  });
+});
+
+// Tom's T4: the personal "Lowercase numerals for minor chords" switch reaches
+// the page through useUserProfile(), and only where a chart shows numerals.
+describe('BarstockViewer lowercase numerals for minor chords', () => {
+  const IN_C = 'Title: Sunny\nKey: C\n\n[A]\n| Dm7 | G7 | Cmaj7 | Bdim | Bm7b5 E7 |\n';
+
+  it('switch on, chart in numerals: minor, diminished and half-diminished read lower case', () => {
+    profile.lowercaseMinorNumerals = true;
+    profile.barstockChordNames = { [SONG_ID]: 'numerals' };
+    renderChart({ chartContent: IN_C, defaultKey: 'C' });
+    expect(pageChords()).toEqual(['iim7', 'V7', 'Imaj7', 'viidim', 'viim7♭5', 'III7']);
+  });
+
+  it('switch off: the same chart keeps its upper-case numerals', () => {
+    profile.barstockChordNames = { [SONG_ID]: 'numerals' };
+    renderChart({ chartContent: IN_C, defaultKey: 'C' });
+    expect(pageChords()).toEqual(['IIm7', 'V7', 'Imaj7', 'VIIdim', 'VIIm7♭5', 'III7']);
+  });
+
+  it('switch on, chart in letters: nothing changes', () => {
+    profile.lowercaseMinorNumerals = true;
+    renderChart({ chartContent: IN_C, defaultKey: 'C' });
+    expect(pageChords()).toEqual(['Dm7', 'G7', 'Cmaj7', 'Bdim', 'Bm7♭5', 'E7']);
   });
 });

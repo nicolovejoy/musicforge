@@ -329,6 +329,20 @@ describe('buildPrintChart: chord numerals (#1074)', () => {
     expect(chords('Key: C\n\n[A]\n| C | G7 |\n[B]\n| D | A7 |\n', { viewKey: 'C', defaultKey: 'C', chordNames: 'numerals' }))
       .toEqual(['I', 'V7', 'II', 'VI7']);
   });
+
+  describe('lowercaseMinorNumerals (2026-12-24)', () => {
+    const src = 'Key: C\n\n[A]\n| Dm7 G7 |\n';
+    const over = { viewKey: 'C', defaultKey: 'C' };
+    it('lower-cases a minor numeral and keeps the dominant upper case', () => {
+      expect(chords(src, { ...over, chordNames: 'numerals', lowercaseMinorNumerals: true })).toEqual(['iim7', 'V7']);
+    });
+    it('is upper case without the option', () => {
+      expect(chords(src, { ...over, chordNames: 'numerals' })).toEqual(['IIm7', 'V7']);
+    });
+    it('changes nothing in letters', () => {
+      expect(chords(src, { ...over, chordNames: 'letters', lowercaseMinorNumerals: true })).toEqual(['Dm7', 'G7']);
+    });
+  });
 });
 
 describe('splitRowIntoMeasures (#1087)', () => {

@@ -7,6 +7,7 @@ const setPrintNoteNames = vi.fn();
 const setMultiMeasureChords = vi.fn();
 const setListenService = vi.fn();
 const setBarstockWrittenPitch = vi.fn();
+const setLowercaseMinorNumerals = vi.fn();
 const setChartLayout = vi.fn();
 const setHideLyricsPreference = vi.fn();
 let chartLayout = 'spacious';
@@ -14,12 +15,15 @@ let hideLyricsPreference = false;
 // #197: the written-pitch row shows only for a transposing instrument.
 let instrument = 'piano';
 let barstockWrittenPitch = true;
+let lowercaseMinorNumerals = false;
 let noProfile = false;
 vi.mock('@/contexts/UserProfileContext', () => ({
   useUserProfile: () => ({
     profile: noProfile ? null : { instrument, displayName: 'Nico' },
     barstockWrittenPitch,
     setBarstockWrittenPitch,
+    lowercaseMinorNumerals,
+    setLowercaseMinorNumerals,
     printNoteNames: false,
     setPrintNoteNames,
     multiMeasureChords: false,
@@ -41,10 +45,12 @@ describe('ChartOptionsSheet', () => {
     setMultiMeasureChords.mockClear();
     setListenService.mockClear();
     setBarstockWrittenPitch.mockClear();
+    setLowercaseMinorNumerals.mockClear();
     setChartLayout.mockClear();
     setHideLyricsPreference.mockClear();
     instrument = 'piano';
     barstockWrittenPitch = true;
+    lowercaseMinorNumerals = false;
     chartLayout = 'spacious';
     hideLyricsPreference = false;
   });
@@ -158,6 +164,49 @@ describe('ChartOptionsSheet', () => {
       expect(toggle.getAttribute('aria-checked')).toBe('false');
       fireEvent.click(toggle);
       expect(setBarstockWrittenPitch).toHaveBeenCalledWith(true);
+    });
+  });
+
+  // Tom's T4: minor, diminished and half-diminished numerals in lower case, a
+  // personal switch, off by default, shown for every instrument.
+  describe('lowercase numerals row', () => {
+    const ROW = 'Lowercase numerals for minor chords';
+
+    it('shows for a Piano profile, off, with its sub-line', () => {
+      render(<ChartOptionsSheet onClose={() => {}} />);
+      const toggle = screen.getByRole('switch', { name: ROW });
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+      expect(screen.getByText(
+        'When a chart shows chords as numerals, minor and diminished chords read iim7 and viidim. Major chords stay uppercase.',
+      )).toBeTruthy();
+    });
+
+    it('shows for a Trumpet profile too', () => {
+      instrument = 'trumpet';
+      render(<ChartOptionsSheet onClose={() => {}} />);
+      expect(screen.getByRole('switch', { name: ROW })).toBeTruthy();
+    });
+
+    it('sits directly after the written-pitch row, inside Notation', () => {
+      instrument = 'trumpet';
+      render(<ChartOptionsSheet onClose={() => {}} />);
+      const switches = screen.getAllByRole('switch').map(s => s.getAttribute('aria-label'));
+      expect(switches.indexOf(ROW)).toBe(switches.indexOf('Show chord charts in my instrument\'s key') + 1);
+    });
+
+    it('turning it on calls setLowercaseMinorNumerals(true)', () => {
+      render(<ChartOptionsSheet onClose={() => {}} />);
+      fireEvent.click(screen.getByRole('switch', { name: ROW }));
+      expect(setLowercaseMinorNumerals).toHaveBeenCalledWith(true);
+    });
+
+    it('turning it back off calls setLowercaseMinorNumerals(false)', () => {
+      lowercaseMinorNumerals = true;
+      render(<ChartOptionsSheet onClose={() => {}} />);
+      const toggle = screen.getByRole('switch', { name: ROW });
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(toggle);
+      expect(setLowercaseMinorNumerals).toHaveBeenCalledWith(false);
     });
   });
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   chordToNumeral,
+  isLowercaseQuality,
   numeralChordDisplay,
   numeralForNote,
   parseNumeralKey,
@@ -230,5 +231,54 @@ describe('splitNumeralRoot', () => {
     expect(splitNumeralRoot('C')).toBeNull();
     expect(splitNumeralRoot('N.C.')).toBeNull();
     expect(splitNumeralRoot('')).toBeNull();
+  });
+});
+
+describe('lower-case numerals for minor chords (2026-12-24)', () => {
+  const C = parseNumeralKey('C')!;
+  const Am = parseNumeralKey('Am')!;
+  const low = { lowercaseMinor: true };
+
+  it.each([
+    ['', false], ['7', false], ['maj7', false], ['Maj7', false], ['M7', false], ['ma7', false], ['ma', false],
+    ['sus4', false], ['aug', false], ['+', false], ['add9', false], ['alt', false], ['6', false],
+    ['m', true], ['m7', true], ['mi7', true], ['min7', true], ['-7', true], ['mMaj7', true], ['m7♭5', true], ['madd9', true],
+    ['dim', true], ['dim7', true], ['o', true], ['o7', true], ['°7', true], ['ø7', true],
+  ])('isLowercaseQuality(%j) is %s', (q, want) => expect(isLowercaseQuality(q)).toBe(want));
+
+  it('lower-cases the root of a minor chord and keeps the suffix', () => {
+    expect(numeralChordDisplay('Dm7', C, low)).toEqual({ root: 'ii', quality: 'm7', bass: undefined });
+    expect(numeralChordDisplay('Bdim', C, low).root).toBe('vii');
+    expect(numeralChordDisplay('Bm7b5', C, low)).toEqual({ root: 'vii', quality: 'm7♭5', bass: undefined });
+    expect(numeralChordDisplay('Bbm', C, low).root).toBe('♭vii');
+    expect(numeralChordDisplay('Am7', Am, low).root).toBe('i');
+  });
+  it('keeps other chords upper case', () => {
+    expect(numeralChordDisplay('G7', C, low).root).toBe('V');
+    expect(numeralChordDisplay('Cmaj7', C, low).root).toBe('I');
+    expect(numeralChordDisplay('C7', Am, low).root).toBe('III');
+  });
+  it('keeps a slash bass upper case', () => {
+    expect(numeralChordDisplay('Dm7/G', C, low)).toEqual({ root: 'ii', quality: 'm7', bass: 'V' });
+  });
+  it('is unchanged without the option', () => {
+    expect(numeralChordDisplay('Dm7', C).root).toBe('II');
+    expect(numeralChordDisplay('Dm7', C, { lowercaseMinor: false }).root).toBe('II');
+  });
+  it('never lower-cases a word that is not a chord', () => {
+    for (const w of ['Coda', 'Fine', 'N.C.', '%', '/']) expect(numeralChordDisplay(w, C, low)).toEqual(numeralChordDisplay(w, C));
+  });
+  it('chordToNumeral follows the option', () => {
+    expect(chordToNumeral('Dm7', C, low)).toBe('iim7');
+    expect(chordToNumeral('Bbm', C, low)).toBe('bviim');
+    expect(chordToNumeral('Dm7/G', C, low)).toBe('iim7/V');
+    expect(chordToNumeral('Dm7', C)).toBe('IIm7');
+  });
+  it('splitNumeralRoot accepts a lower-case numeral', () => {
+    expect(splitNumeralRoot('♭vii')).toEqual(['♭', 'vii']);
+    expect(splitNumeralRoot('ii')).toEqual(['', 'ii']);
+    expect(splitNumeralRoot('iv')).toEqual(['', 'iv']);
+    expect(splitNumeralRoot('Ii')).toBeNull();
+    expect(splitNumeralRoot('♭VII')).toEqual(['♭', 'VII']);
   });
 });

@@ -25,6 +25,7 @@ export function ChartOptionsSheet({ onClose }: { onClose: () => void }) {
     printNoteNames, setPrintNoteNames,
     multiMeasureChords, setMultiMeasureChords,
     barstockWrittenPitch, setBarstockWrittenPitch,
+    lowercaseMinorNumerals, setLowercaseMinorNumerals,
     listenService, setListenService,
     chartLayout, setChartLayout,
     hideLyricsPreference, setHideLyricsPreference,
@@ -92,6 +93,20 @@ export function ChartOptionsSheet({ onClose }: { onClose: () => void }) {
           />
         </label>
       )}
+
+      <label className="flex items-center justify-between gap-4 p-4 bg-surface rounded-none border-2 border-line cursor-pointer select-none">
+        <span>
+          <span className="block text-sm text-ink-hover">{CHART_VIEWING_COPY.lowercaseMinorNumerals.label}</span>
+          <span className="block text-xs text-ink-muted mt-1">
+            {CHART_VIEWING_COPY.lowercaseMinorNumerals.subline}
+          </span>
+        </span>
+        <ToggleSwitch
+          checked={lowercaseMinorNumerals}
+          onChange={setLowercaseMinorNumerals}
+          ariaLabel={CHART_VIEWING_COPY.lowercaseMinorNumerals.label}
+        />
+      </label>
 
       {/* #987: the player's own layout and lyrics defaults for LilyPond
           charts. Like every row here they never enter a ChartRendition; the
