@@ -2,7 +2,8 @@
  * What a BarStock Print puts in the print surface (#786, Nico 2026-10-19):
  * the sheet the paged viewer draws (`songbookLayout.tsx`), laid out fresh for
  * US Letter rather than the screen's pages scaled down. The paper turns the
- * window's way (`printOrientation`), the viewer's type-size rules apply (the
+ * window's way on a touch tablet and stays portrait on a PC
+ * (`printOrientation`, ruled 2026-12-26), the viewer's type-size rules apply (the
  * fit ladder), and the reader's "Your view" settings carry over: barline style
  * and text size. One way to see a chart, on screen and on paper: the Modern
  * minimal print layout is gone (this reverses #772).

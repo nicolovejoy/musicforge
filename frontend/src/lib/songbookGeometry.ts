@@ -111,13 +111,21 @@ export function printGeometry(orientation: PrintOrientation): SongbookGeometry {
 }
 
 /**
- * Which way the paper turns (#786): the window's way. A window wider than it
- * is tall prints landscape; a tall or square one prints portrait. The phone
- * layout (one narrow column) always prints portrait: a phone held sideways is
- * no reason to print a landscape sheet.
+ * Which way the paper turns (#786; ruled 2026-12-26). Landscape only on a touch
+ * tablet (`coarsePointer`: the primary pointer is coarse) in a window wider
+ * than it is tall: the tablet prints the way it is held. A PC (mouse or
+ * trackpad primary) always prints portrait, whatever the window: Chrome on
+ * Windows lets the sheet's `size` win over its Portrait choice, so a wide
+ * window left a PC with sideways paper. The phone layout (one narrow column)
+ * always prints portrait too.
  */
-export function printOrientation(viewportW: number, viewportH: number, phone: boolean): PrintOrientation {
-  return !phone && viewportW > viewportH ? 'landscape' : 'portrait';
+export function printOrientation(
+  viewportW: number,
+  viewportH: number,
+  phone: boolean,
+  coarsePointer: boolean,
+): PrintOrientation {
+  return !phone && coarsePointer && viewportW > viewportH ? 'landscape' : 'portrait';
 }
 
 // --- Phone page (#728) -------------------------------------------------------

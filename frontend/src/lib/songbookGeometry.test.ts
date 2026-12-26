@@ -352,15 +352,23 @@ describe('print page (#786)', () => {
     expect(columnWidth(g, 1)).toBeGreaterThanOrEqual(columnWidth(LETTER_GEOMETRY, 1) * 0.85);
   });
 
-  it('orientation follows the window: wide prints landscape, tall or square prints portrait', () => {
-    expect(printOrientation(1366, 1024, false)).toBe('landscape');
-    expect(printOrientation(1024, 1366, false)).toBe('portrait');
-    expect(printOrientation(1000, 1000, false)).toBe('portrait');
+  it('a coarse pointer (a touch tablet) turns the paper the window\'s way: wide landscape, tall or square portrait', () => {
+    expect(printOrientation(1366, 1024, false, true)).toBe('landscape');
+    expect(printOrientation(1024, 1366, false, true)).toBe('portrait');
+    expect(printOrientation(1000, 1000, false, true)).toBe('portrait');
   });
 
-  it('the phone layout always prints portrait, in either orientation', () => {
-    expect(printOrientation(844, 390, true)).toBe('portrait');
-    expect(printOrientation(390, 844, true)).toBe('portrait');
+  it('a fine pointer (a PC) always prints portrait, wide window or tall', () => {
+    expect(printOrientation(1920, 1080, false, false)).toBe('portrait');
+    expect(printOrientation(1366, 1024, false, false)).toBe('portrait');
+    expect(printOrientation(1024, 1366, false, false)).toBe('portrait');
+  });
+
+  it('the phone layout always prints portrait, in either orientation, with either pointer', () => {
+    expect(printOrientation(844, 390, true, true)).toBe('portrait');
+    expect(printOrientation(390, 844, true, true)).toBe('portrait');
+    expect(printOrientation(844, 390, true, false)).toBe('portrait');
+    expect(printOrientation(390, 844, true, false)).toBe('portrait');
   });
 });
 
