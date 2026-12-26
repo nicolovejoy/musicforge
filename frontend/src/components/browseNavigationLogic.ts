@@ -28,7 +28,9 @@ export function computeNextHighlightIndex(current: number | null, direction: 1 |
  *  #981: with Cmd, Ctrl or Alt held (`commandModifier`) the key belongs to the
  *  browser (Cmd-Down scrolls to the bottom, Alt-Left goes back), so it is a no-op.
  *  #1019: only while focus is on the page itself (null, body, html) or inside
- *  `listRoot`; a focused control elsewhere on the page (a Home card, a toggle) keeps its keys. */
+ *  `listRoot`; a focused control elsewhere on the page (a Home card, a toggle) keeps its keys.
+ *  `chartOpen`: a chart or the Groove Sync follower view is up over the list, and the keys are
+ *  its viewer's (Up/Down turn pages there, ruled 2026-12-26), so one press never does two things. */
 export function getBrowseNavAction(
   key: string,
   activeElement: Element | null,
@@ -36,8 +38,9 @@ export function getBrowseNavAction(
   count: number,
   commandModifier = false,
   listRoot: Element | null = null,
+  chartOpen = false,
 ): BrowseNavAction | null {
-  if (commandModifier || count === 0 || isTextEntryElement(activeElement)) return null;
+  if (chartOpen || commandModifier || count === 0 || isTextEntryElement(activeElement)) return null;
   if (activeElement) {
     const doc = activeElement.ownerDocument;
     const onPage = activeElement === doc.body || activeElement === doc.documentElement;

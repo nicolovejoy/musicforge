@@ -16,11 +16,14 @@ interface SongListProps {
    *  key for a key-chip tap. Replaces the old onOpenPdfUrl/onOpenBarstock
    *  pair so Browse can't grow a second copy of that resolution. */
   onOpenSong: (song: SongSummary, explicitKey?: string) => Promise<unknown>;
+  /** A chart or the Groove Sync follower view is up over the list: the arrow
+   *  keys, Enter and Escape are its viewer's, so the list's stand down. */
+  chartOpen?: boolean;
 }
 
 // memo: Home hosts this list, and App re-renders on every tick of unrelated state; the list
 // draws hundreds of rows and should draw again only when its own props change.
-export const SongList = memo(function SongList({ songs, searchQuery, instrument, onOpenSong }: SongListProps) {
+export const SongList = memo(function SongList({ songs, searchQuery, instrument, onOpenSong, chartOpen = false }: SongListProps) {
   // One card per song (chart import Phase 3): a tap opens the preferred version (`pick`, the one ranking
   // rule, which Home's Enter and New setlist share), and "N versions" opens the chooser for the rest.
   const groups = useMemo(() => groupSongs(songs), [songs]);
@@ -43,7 +46,7 @@ export const SongList = memo(function SongList({ songs, searchQuery, instrument,
     function handleKeyDown(e: KeyboardEvent) {
       // While the chooser is open, the arrow keys and Enter are its own.
       if (versionsOf !== null) return;
-      const action = getBrowseNavAction(e.key, document.activeElement, highlightedIndex, groups.length, hasCommandModifier(e), listRootRef.current);
+      const action = getBrowseNavAction(e.key, document.activeElement, highlightedIndex, groups.length, hasCommandModifier(e), listRootRef.current, chartOpen);
       if (!action) return;
 
       e.preventDefault();
@@ -63,7 +66,7 @@ export const SongList = memo(function SongList({ songs, searchQuery, instrument,
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [highlightedIndex, groups.length, versionsOf]);
+  }, [highlightedIndex, groups.length, versionsOf, chartOpen]);
 
   if (songs.length === 0) {
     return (

@@ -45,6 +45,8 @@ export interface CatalogSectionProps {
    *  the New setlist offer follows the list. HomePage passes it with the launcher hidden under 1024 px.
    *  Default false. */
   resultsOnly?: boolean;
+  /** A chart or the Groove Sync follower view is up over Home: the list's arrow keys, Enter and Escape stand down. */
+  chartOpen?: boolean;
 }
 
 // The fixed nav's bottom edge (TopNav: h-14 + border-b + the safe-area inset), written once. The pinned
@@ -75,6 +77,7 @@ export function CatalogSection({
   onOpenSong,
   layout,
   resultsOnly = false,
+  chartOpen = false,
 }: CatalogSectionProps) {
   const songListRef = useRef<HTMLDivElement>(null);
   // The list, the New setlist offer and the rail follow the query `songs` was filtered by.
@@ -169,6 +172,7 @@ export function CatalogSection({
               searchQuery={shown}
               instrument={instrument}
               onOpenSong={onOpenSong}
+              chartOpen={chartOpen}
             />
           </div>
 

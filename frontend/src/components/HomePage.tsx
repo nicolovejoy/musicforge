@@ -547,6 +547,7 @@ export function HomePage({
             onOpenSong={paneOpenSong}
             layout={wide ? 'pane' : 'section'}
             resultsOnly={launcherHidden}
+            chartOpen={chartOpen}
           />
         )}
       </section>
