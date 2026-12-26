@@ -38,7 +38,6 @@ function overlay(props: { open: boolean; initialQuery?: string; onClose?: () => 
       initialQuery={props.initialQuery}
       onClose={props.onClose ?? (() => {})}
       context="setlist"
-      draftTitles={[]}
       onAction={vi.fn()}
       setlistItems={[]}
       canWriteSetlist

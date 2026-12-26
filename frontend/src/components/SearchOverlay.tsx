@@ -26,7 +26,6 @@ interface SearchOverlayProps {
   open: boolean;
   onClose: () => void;
   context: SearchContext;
-  draftTitles: string[];
   onAction: (action: SearchAction, catalogIndex: number, songTitle: string) => void;
   onSpin?: (pool: SongSummary[]) => void;
   /** The setlist's items, by the chart each names; null outside a setlist. */
@@ -38,7 +37,7 @@ interface SearchOverlayProps {
 }
 
 export function SearchOverlay({
-  catalog, open, onClose, context, draftTitles, onAction, onSpin, setlistItems,
+  catalog, open, onClose, context, onAction, onSpin, setlistItems,
   canWriteSetlist = false, initialQuery = '',
 }: SearchOverlayProps) {
   const uid = useAuth().user?.uid ?? null;
@@ -138,11 +137,11 @@ export function SearchOverlay({
 
   const handlePrimaryClick = useCallback((result: SearchResult, inSetlist: boolean) => {
     if (notSaved(result.song)) return;
-    const actions = getActions(context, result.song.title, draftTitles, inSetlist, canWriteSetlist);
+    const actions = getActions(context, inSetlist, canWriteSetlist);
     const primary = actions.find((a) => a.primary) || actions[0];
     onAction(primary, result.catalogIndex, result.song.title);
     handleClose();
-  }, [context, draftTitles, canWriteSetlist, onAction, handleClose, notSaved]);
+  }, [context, canWriteSetlist, onAction, handleClose, notSaved]);
 
   const handleActionClick = useCallback((action: SearchAction, result: SearchResult) => {
     if (notSaved(result.song)) return;
@@ -217,7 +216,7 @@ export function SearchOverlay({
               </div>
             ) : (
               rows.map(({ result, inSetlist }, index) => {
-                const actions = getActions(context, result.song.title, draftTitles, inSetlist, canWriteSetlist);
+                const actions = getActions(context, inSetlist, canWriteSetlist);
                 const secondary = actions.filter((a) => !a.primary);
                 // #42: catalog matches sit below the setlist's own, dimmed, so
                 // the two are never mistaken for each other.

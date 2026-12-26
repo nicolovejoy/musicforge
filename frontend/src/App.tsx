@@ -458,9 +458,7 @@ function App() {
     // that failed with nothing cached. `browseState` above makes that call.
   } = useSongBrowser(catalog);
 
-  // Songwriter drafts (for search context)
   const { drafts } = useSongwriter();
-  const draftTitles = drafts.map((d) => d.title);
 
   // Search context
   const setlistIdMatch = location.pathname.match(/^\/setlist\/(.+)/);
@@ -1257,10 +1255,8 @@ function App() {
         setSearchToast(result.message);
         window.setTimeout(() => setSearchToast(null), 2500);
       }
-    } else if (action.type === 'edit-draft') {
-      navigate(`/songforge?draft=${encodeURIComponent(songTitle)}`);
     }
-  }, [songViewer, activeSetlistId, currentSetlistSearchAccess.canWrite, navigate, catalog]);
+  }, [songViewer, activeSetlistId, currentSetlistSearchAccess.canWrite, catalog]);
 
   useGlobalShortcuts({
     onFind: () => search.openSearch(),
@@ -1962,7 +1958,6 @@ function App() {
         initialQuery={search.initialQuery}
         onClose={search.closeSearch}
         context={searchContext}
-        draftTitles={draftTitles}
         onAction={handleSearchAction}
         onSpin={spinFromPool}
         setlistItems={currentSetlistItems}
