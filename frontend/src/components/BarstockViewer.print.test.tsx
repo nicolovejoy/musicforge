@@ -38,6 +38,18 @@ const setWidth = (w: number) => {
   Object.defineProperty(window, 'innerWidth', { value: w, configurable: true, writable: true });
 };
 
+/** Stub `matchMedia`: `(pointer: coarse)` is true on a touch tablet, false on a PC; any other query is false. */
+const stubPointer = (coarse: boolean) => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: coarse && query === '(pointer: coarse)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  }));
+};
+
 vi.mock('@/contexts/UserProfileContext', () => ({
   useUserProfile: () => ({
     metronomeAutoStart: false,
@@ -131,6 +143,7 @@ afterEach(() => {
 describe('BarstockViewer Print (#753)', () => {
   it('one tap: draws the songbook sheet to images and calls the frame\'s print once, no preview, no tab', async () => {
     setWidth(1440);
+    stubPointer(true);
     renderChart();
     expect(surface()).toBeNull();
     fireEvent.click(rowPrint()!);
@@ -138,13 +151,24 @@ describe('BarstockViewer Print (#753)', () => {
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     expect(raster.fn).toHaveBeenCalledTimes(1);
     expect(surface()!.querySelectorAll('.print-surface-page img').length).toBeGreaterThan(0);
-    // #786: a window wider than tall prints a landscape sheet.
+    // #786: a touch tablet in a window wider than tall prints a landscape sheet.
     expect(surface()!.innerHTML).toContain('size: letter landscape');
     expect(document.body.classList.contains(PRINT_SURFACE_BODY_CLASS)).toBe(false);
     expect(topPrint).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     expect(screen.queryByRole('heading', { name: /Print preview/ })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Print layout' })).toBeNull();
+  });
+
+  it('a PC (fine pointer) in a wide window prints portrait', async () => {
+    setWidth(1440);
+    stubPointer(false);
+    renderChart();
+    fireEvent.click(rowPrint()!);
+
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(surface()!.querySelectorAll('.print-surface-page img').length).toBeGreaterThan(0);
+    expect(surface()!.innerHTML).not.toContain('landscape');
   });
 
   it('the ⋯ row prints the same way at a narrow phone width (320, where Print folds)', async () => {

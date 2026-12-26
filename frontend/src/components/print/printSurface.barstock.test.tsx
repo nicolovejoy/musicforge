@@ -88,6 +88,18 @@ beforeEach(() => {
 
 const topSurface = () => document.querySelector('[data-testid="print-surface"]');
 
+/** Stub `matchMedia`: `(pointer: coarse)` is true on a touch tablet, false on a PC; any other query is false. */
+const stubPointer = (coarse: boolean) => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: coarse && query === '(pointer: coarse)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  }));
+};
+
 const originalWidth = window.innerWidth;
 const originalHeight = window.innerHeight;
 const setWindow = (w: number, h: number) => {
@@ -144,8 +156,9 @@ describe('BarStock print surface (#753)', () => {
     expect(frameSurface()).not.toBeNull();
   });
 
-  it('a landscape window lays out a landscape sheet and prints its images on landscape paper', async () => {
+  it('a touch tablet in a landscape window lays out a landscape sheet and prints its images on landscape paper', async () => {
     setWindow(1440, 900);
+    stubPointer(true);
     render(<Harness />);
     act(() => { trigger!(); });
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
@@ -154,6 +167,19 @@ describe('BarStock print surface (#753)', () => {
     const pages = frameSurface()!.querySelectorAll('.print-surface-page');
     expect(pages.length).toBeGreaterThan(0);
     for (const p of Array.from(pages)) expect(p.classList.contains(PRINT_SURFACE_PAGE_LANDSCAPE_CLASS)).toBe(true);
+  });
+
+  it('a PC (fine pointer) in a wide window lays out a portrait sheet and prints it on portrait paper', async () => {
+    setWindow(1440, 900);
+    stubPointer(false);
+    render(<Harness />);
+    act(() => { trigger!(); });
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(drawn[0].hostWidth).toBe('720px');
+    expect(frameSurface()!.innerHTML).not.toContain('landscape');
+    const pages = frameSurface()!.querySelectorAll('.print-surface-page');
+    expect(pages.length).toBeGreaterThan(0);
+    for (const p of Array.from(pages)) expect(p.classList.contains(PRINT_SURFACE_PAGE_LANDSCAPE_CLASS)).toBe(false);
   });
 
   it('shows "Preparing…" while the pages are drawn, ignores a second press, then clears', async () => {

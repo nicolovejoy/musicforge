@@ -110,7 +110,7 @@ export function useBarstockPrint({ chart, title, updatedAt, barlineStyle = 'full
   barlineStyle?: BarlineStyle;
   /** The reader's "Your view" text size step; it carries into the print (#786). */
   textStep?: number;
-  /** The viewer is in its phone layout: the print is portrait whatever the window (#786). */
+  /** The viewer is in its phone layout: the print is portrait whatever the window or pointer (#786). */
   phone?: boolean;
 }): UseBarstockPrint {
   const { surface, print, release, adoptBrowserPrint } = usePrintSurface();
@@ -120,7 +120,8 @@ export function useBarstockPrint({ chart, title, updatedAt, barlineStyle = 'full
   /** True from the tap until print() is called: a browser print then takes over. */
   const drawingRef = useRef(false);
 
-  // The paper turns the window's way, read when the print starts (#786).
+  // The paper turns the window's way on a touch tablet only; a PC prints
+  // portrait. Read when the print starts (#786, ruled 2026-12-26).
   // `withTitle`: the browser-started print's sheet titles the document; the
   // hidden host's does not (the printed images do, PrintImagePages' title).
   const sheet = useCallback(
@@ -136,8 +137,14 @@ export function useBarstockPrint({ chart, title, updatedAt, barlineStyle = 'full
     ),
     [chart, title, updatedAt, barlineStyle, textStep],
   );
+  // No `matchMedia` (an old browser, jsdom) counts as a PC: portrait.
   const orientationNow = useCallback(
-    () => printOrientation(window.innerWidth, window.innerHeight, phone),
+    () => printOrientation(
+      window.innerWidth,
+      window.innerHeight,
+      phone,
+      window.matchMedia?.('(pointer: coarse)').matches ?? false,
+    ),
     [phone],
   );
 

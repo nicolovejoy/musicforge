@@ -50,7 +50,7 @@ const printDoc = (page: Page) => page.frameLocator('iframe.print-frame');
 const TMP_DIR = join(dirname(fileURLToPath(import.meta.url)), '_tmp');
 
 type Size = { width: number; height: number };
-/** A desktop window wider than tall: prints landscape (#786). */
+/** A window wider than tall. On a touch tablet it prints landscape (#786); a PC always prints portrait (2026-12-26). */
 const LANDSCAPE: Size = { width: 1280, height: 800 };
 /** A window taller than wide (not the phone layout): prints portrait. */
 const PORTRAIT: Size = { width: 820, height: 1180 };
@@ -79,9 +79,37 @@ interface DrawnPage {
   wholeSections: boolean;
 }
 
-/** Opens `song` in the BarStock viewer with `window.print` stubbed, at `size`, with `profile` overrides. */
-async function openSong(page: Page, song: CatalogSong, opts: { size?: Size; profile?: Record<string, unknown> } = {}) {
-  await page.setViewportSize(opts.size ?? LANDSCAPE);
+/** The primary pointer: `coarse` is a touch tablet, `fine` a PC (mouse or trackpad). */
+type Pointer = 'coarse' | 'fine';
+
+type OpenOpts = { size?: Size; profile?: Record<string, unknown>; pointer?: Pointer };
+
+/**
+ * Opens `song` in the BarStock viewer with `window.print` stubbed, at `size`,
+ * with `profile` overrides. A window wider than tall opens as a touch tablet
+ * (coarse pointer) unless `pointer` says otherwise: a landscape print is the
+ * tablet's (2026-12-26). The desktop Chromium here has a fine pointer. A
+ * context with `hasTouch: true` makes it coarse (checked on Edge), but that
+ * is per context; this init script answers `(pointer: coarse)` as true for
+ * one page, so the file's other tests keep a PC context.
+ */
+async function openSong(page: Page, song: CatalogSong, opts: OpenOpts = {}) {
+  const size = opts.size ?? LANDSCAPE;
+  await page.setViewportSize(size);
+  const pointer: Pointer = opts.pointer ?? (size.width > size.height ? 'coarse' : 'fine');
+  if (pointer === 'coarse') {
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (query: string) => {
+        if (query.replace(/\s+/g, '') !== '(pointer:coarse)') return real(query);
+        return {
+          matches: true, media: query, onchange: null,
+          addEventListener: () => {}, removeEventListener: () => {},
+          addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+        } as MediaQueryList;
+      };
+    });
+  }
   if (opts.profile) {
     await page.addInitScript((p) => {
       if (window === window.top) localStorage.setItem('e2e-profile-overrides', JSON.stringify(p));
@@ -180,7 +208,7 @@ async function openSong(page: Page, song: CatalogSong, opts: { size?: Size; prof
  * Opens `song`, taps Print once, waits for the one print() call: the page
  * images are drawn and in the frame by then. Returns the sheets as drawn.
  */
-async function printSong(page: Page, song: CatalogSong, opts: { size?: Size; profile?: Record<string, unknown> } = {}): Promise<DrawnPage[]> {
+async function printSong(page: Page, song: CatalogSong, opts: OpenOpts = {}): Promise<DrawnPage[]> {
   await openSong(page, song, opts);
 
   // The viewer toolbar auto-hides and ignores real clicks when faded; dispatch it.
@@ -265,7 +293,7 @@ function expectImagesMatch(images: { w: number; h: number }[], drawn: DrawnPage[
 const isChromium = (page: Page) => page.context().browser()?.browserType().name() === 'chromium';
 
 test.describe('The songbook sheet, laid out for letter paper, printed as page images (#786, #856)', () => {
-  test('a landscape window prints a landscape sheet: the viewer\'s header, three columns, 10 x 7.5in pages, white paper, no app', async ({ page, browser }) => {
+  test('a touch tablet in a landscape window prints a landscape sheet: the viewer\'s header, three columns, 10 x 7.5in pages, white paper, no app', async ({ page, browser }) => {
     const drawn = await printSong(page, PRINT_SONG, { size: LANDSCAPE });
 
     // The viewer's header: the title and the Key / tempo / time meta.
@@ -294,6 +322,17 @@ test.describe('The songbook sheet, laid out for letter paper, printed as page im
     if (isChromium(page)) {
       const sheets = await printedSheets(browser, page);
       expect(sheets).toEqual({ count: drawn.length, landscape: true });
+    }
+  });
+
+  test('a PC in a landscape window prints a portrait sheet: two columns, 7.5 x 10in pages, no landscape rule (2026-12-26)', async ({ page, browser }) => {
+    const drawn = await printSong(page, PRINT_SONG, { size: LANDSCAPE, pointer: 'fine' });
+    expect(drawn[0].columns).toBe('2');
+    for (const d of drawn) expect({ w: d.w, h: d.h }).toEqual({ w: 720, h: 960 });
+    expectImagesMatch(await printedImages(page), drawn, 'portrait');
+    expect(await pageRules(page)).not.toContain('landscape');
+    if (isChromium(page)) {
+      expect(await printedSheets(browser, page)).toEqual({ count: drawn.length, landscape: false });
     }
   });
 
