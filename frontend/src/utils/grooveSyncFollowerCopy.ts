@@ -1,11 +1,11 @@
 // Reader-facing strings for the Groove Sync follower (#683). The repo has no
 // copy module, so they live here, beside the follower's logic, not inline in
-// GrooveSyncFollower.tsx. "Get this chart from" is the setlist row's wording
-// for a chart the reader does not hold.
+// GrooveSyncFollower.tsx. The line under `notHeld` that says where a chart
+// comes from is the setlist row's wording: `followerMissingLine`
+// (missingChartLogic.ts), text in content/missingChart.json.
 
 export const FOLLOWER_COPY = {
   notHeld: "You don't have this chart",
-  getFrom: (publisher: string) => `Get this chart from ${publisher}`,
   differs: "Your copy differs from the leader's",
   checking: 'Checking your library…',
   following: (leaderName: string) => `Following ${leaderName}`,

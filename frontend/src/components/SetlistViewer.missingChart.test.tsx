@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import type { Setlist } from '@/types/setlist';
 import type { Instrument, SongSummary } from '@/types/catalog';
+import { ReaderPublisherContext } from '@/contexts/ReaderPublisherContext';
 
 const h = vi.hoisted(() => ({ setlist: null as unknown, generatePDF: vi.fn(), getCachedKeys: vi.fn() }));
 
@@ -280,5 +281,62 @@ describe('SetlistViewer row for a chart nobody holds', () => {
     expect(onOpenPdfUrl).not.toHaveBeenCalled();
     expect(onOpenBarstock).not.toHaveBeenCalled();
     expect(window.alert).not.toHaveBeenCalled();
+  });
+
+  // The publisher of the row's chart is the one reading, and the chart is
+  // gone from their library: the row never tells them to get it from themselves.
+  describe('a row whose chart its own publisher no longer holds', () => {
+    const ownGone = (ownerId: string) => ({
+      ...(h.setlist as Setlist),
+      ownerId,
+      items: [{ id: 'i-1', songTitle: 'All of Me', chartId: 'nico/all-of-me', songID: 'drv:deleted-file', position: 0, notes: null, rendition: { title: 'All of Me', concertKey: 'c', octaveOffset: 0 } }],
+    } as Setlist);
+    const renderAs = (readerPublisher: string | null, onOpenBarstock = vi.fn()) => render(
+      <ReaderPublisherContext.Provider value={readerPublisher}>
+        <SetlistViewer
+          setlist={h.setlist as Setlist}
+          instrument={piano}
+          catalog={[otherSong]}
+          driveListed
+          providers={undefined}
+          onOpenPdfUrl={vi.fn()}
+          onOpenBarstock={onOpenBarstock}
+          onSetlistNav={vi.fn()}
+          onBack={vi.fn()}
+          songViewerOpen={false}
+        />
+      </ReaderPublisherContext.Provider>,
+    );
+
+    it('the setlist owner who published it: the chart is gone, remove the line or import it again; never their own name, and the tap does nothing', async () => {
+      h.setlist = ownGone('nico');
+      const onOpenBarstock = vi.fn();
+      renderAs('nico', onOpenBarstock);
+
+      expect(screen.getByText('You no longer have this chart. Remove this line, or import the chart again.')).toBeTruthy();
+      expect(screen.queryByText(/Get this chart from/)).toBeNull();
+      fireEvent.click(screen.getByText('All of Me'));
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(onOpenBarstock).not.toHaveBeenCalled();
+      expect(h.generatePDF).not.toHaveBeenCalled();
+      expect(window.alert).not.toHaveBeenCalled();
+    });
+
+    it('the publisher reading someone else\'s setlist cannot remove the line: only the import', () => {
+      h.setlist = ownGone('someone-else');
+      renderAs('nico');
+
+      expect(screen.getByText('You no longer have this chart. Import it again to open this line.')).toBeTruthy();
+      expect(screen.queryByText(/Get this chart from/)).toBeNull();
+    });
+
+    it('any other reader still sees "Get this chart from" with the publisher\'s name', () => {
+      h.setlist = ownGone('someone-else');
+      renderAs('eric');
+
+      expect(screen.getByText('Get this chart from nico')).toBeTruthy();
+      expect(screen.queryByText(/You no longer have this chart/)).toBeNull();
+    });
   });
 });

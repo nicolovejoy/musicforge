@@ -1,0 +1,8 @@
+{
+  "getFrom": "Get this chart from {publisher}",
+  "ownGone": {
+    "canRemoveLine": "You no longer have this chart. Remove this line, or import the chart again.",
+    "readOnly": "You no longer have this chart. Import it again to open this line.",
+    "follower": "Import it again to follow along"
+  }
+}

@@ -55,6 +55,7 @@ import {
   nextFollowerLoad,
 } from '@/utils/followerLoadLogic';
 import { FOLLOWER_COPY } from '@/utils/grooveSyncFollowerCopy';
+import { followerMissingLine } from '@/utils/missingChartLogic';
 import { endConfirmNames } from '@/utils/grooveSyncSessionEndLogic';
 import { EndForEveryoneControl } from './EndForEveryoneControl';
 import { useCoreForm } from '@/hooks/useCoreForm';
@@ -1299,7 +1300,7 @@ export function GrooveSyncFollower({
             <p className="text-ink-faint mb-4">{FOLLOWER_COPY.following(followingSession.leaderName)}</p>
             <p className="text-ink-dim text-lg">{FOLLOWER_COPY.notHeld}</p>
             {followerChart.publisher && (
-              <p className="text-ink-faint">{FOLLOWER_COPY.getFrom(followerChart.publisher)}</p>
+              <p className="text-ink-faint">{followerMissingLine(followerChart.publisher, publisher)}</p>
             )}
           </div>
         )}

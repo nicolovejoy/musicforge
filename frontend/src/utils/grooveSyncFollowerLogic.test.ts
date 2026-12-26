@@ -401,7 +401,6 @@ describe('followerShelfReady', () => {
 describe('FOLLOWER_COPY', () => {
   it.each([
     [FOLLOWER_COPY.notHeld, "You don't have this chart"],
-    [FOLLOWER_COPY.getFrom('neonscribe'), 'Get this chart from neonscribe'],
     [FOLLOWER_COPY.differs, "Your copy differs from the leader's"],
     [FOLLOWER_COPY.checking, 'Checking your library…'],
     [FOLLOWER_COPY.following('Eric'), 'Following Eric'],
