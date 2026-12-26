@@ -50,7 +50,7 @@
  * count follows what is drawn, not the arithmetic.
  */
 import { useLayoutEffect, useMemo, useRef, useState, Fragment, type CSSProperties, type ReactNode } from 'react';
-import { songbookBeatOffsetEm, splitRowIntoMeasures, type PrintCell, type PrintChart, type PrintRow, type PrintChordDisplay } from '@/lib/printChartModel';
+import { CHORD_MARK_GLYPH, songbookBeatOffsetEm, splitRowIntoMeasures, type PrintCell, type PrintChart, type PrintRow, type PrintChordDisplay } from '@/lib/printChartModel';
 import { paginateBlocks, wholeSectionEnds, type PaginationBlock } from '@/lib/printPagination';
 import { chooseSongbookFit, keepSectionsWhole, SONGBOOK_SCALE_LADDER, SONGBOOK_SECTION_BREAK_TOLERANCE } from '@/lib/songbookFit';
 import {
@@ -198,6 +198,18 @@ function sbChordNode(chord: PrintChordDisplay): ReactNode {
   return chord.bass ? sbSlashChord(upper, chord.bass) : upper;
 }
 
+/** A cell's chord with its mark (push, stop, hold) before it, inside the
+ *  chord's own box, so every pass that measures a chord measures the mark. */
+function sbMarkedChord(cell: PrintCell): ReactNode {
+  if (!cell.chord) return null;
+  return (
+    <>
+      {cell.annotation && <span className="sb-mark" data-mark={cell.annotation}>{CHORD_MARK_GLYPH[cell.annotation]}</span>}
+      {sbChordNode(cell.chord)}
+    </>
+  );
+}
+
 /** Whether `next` continues the previous cell's word: no space before it and
  *  a letter first (#746). Undefined (the row's last cell) never joins. */
 function joinsNext(next: { text: string; noLeadingSpace?: boolean } | undefined): boolean {
@@ -273,7 +285,7 @@ function SongbookLine({ row, showBarlines, interaction, square, squeeze, barsPer
       {!first && ' '}
       {showBarlines && cell.barBefore && <span className="sb-bar" aria-hidden="true" />}
       <span className="sb-cell">
-        {cell.chord && <span className="sb-chord sb-chord-static">{sbChordNode(cell.chord)}</span>}
+        {cell.chord && <span className="sb-chord sb-chord-static">{sbMarkedChord(cell)}</span>}
       </span>
     </Fragment>
   ) : (
@@ -286,7 +298,7 @@ function SongbookLine({ row, showBarlines, interaction, square, squeeze, barsPer
           measuring passes render it too (same showBarlines value). */}
       {showBarlines && cell.barBefore && <span className="sb-bar" aria-hidden="true" />}
       <span className={cell.text ? 'sb-cell' : 'sb-cell sb-cell-chord-only'}>
-        {cell.chord && <span className="sb-chord">{sbChordNode(cell.chord)}</span>}
+        {cell.chord && <span className="sb-chord">{sbMarkedChord(cell)}</span>}
         {/* A cell with no chord and no lyric can't happen. A chord with
             no lyric under it (mid-row like Monday's "^ ^to yourself",
             or trailing like "^going ^") gets sb-cell-chord-only: the
@@ -345,7 +357,7 @@ function SongbookLine({ row, showBarlines, interaction, square, squeeze, barsPer
       <span className="sb-square-beats" data-beats={bar.filter(c => c.chord).length}>
         {bar.map((cell, j) => cell.chord && (
           <span key={j} className="sb-cell">
-            <span className="sb-chord sb-chord-static">{sbChordNode(cell.chord)}</span>
+            <span className="sb-chord sb-chord-static">{sbMarkedChord(cell)}</span>
           </span>
         ))}
       </span>

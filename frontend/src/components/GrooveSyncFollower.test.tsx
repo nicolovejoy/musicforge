@@ -1585,6 +1585,14 @@ describe('GrooveSyncFollower paged BarStock sheet (#824)', () => {
     expect(scale(mine.container)).toBeGreaterThan(plainScale);
   });
 
+  it('draws a chord\'s push mark, as the BarStock viewer does', () => {
+    setSession(makeBarstockSession());
+    const pushed = { ...barstockCatalogSong, chart_content: 'Title: Blue Bossa\nKey: C\n\n[Verse]\n| C | >Em7 |\nSome ^lyrics here\n' } as SongSummary;
+    const { container } = renderFollower([pushed]);
+    expect(Array.from(container.querySelectorAll('.sbv-page .sb-chord')).map(x => x.textContent)).toEqual(['C', '>Em7']);
+    expect(container.querySelector('.sbv-page .sb-mark')?.textContent).toBe('>');
+  });
+
   it('#1074: reads the reader\'s own Chords choice for the song; the session carries none', () => {
     setSession(makeBarstockSession());
     const chords = (c: HTMLElement) => Array.from(c.querySelectorAll('.sbv-page .sb-chord')).map(x => x.textContent);

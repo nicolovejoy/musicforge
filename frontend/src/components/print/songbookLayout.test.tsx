@@ -576,6 +576,47 @@ describe('a word split by a caret reads as one word (#746)', () => {
 });
 
 
+describe('chord marks: push, stop and hold are drawn before their chord', () => {
+  const MARKED = `Title: Marks
+Key: C
+
+[A]
+| C >Em7 | ^F *G |
+One ^two ^three ^four
+
+[B]
+| >Em7 | C |
+`;
+  /** [mark, whole chord text] of every chord on the drawn sheets. */
+  function drawn(container: HTMLElement): [string | null, string | null][] {
+    return Array.from(container.querySelectorAll('.test-page .sb-chord'))
+      .map(c => [c.querySelector('.sb-mark')?.textContent ?? null, c.textContent]);
+  }
+  const EXPECTED = [
+    [null, 'C'], ['>', '>Em7'], ['^', '^F'], ['\u25C7', '\u25C7G'],
+    ['>', '>Em7'], [null, 'C'],
+  ];
+
+  it('the page and the print sheet (rows with words and chords-only rows)', () => {
+    const { container } = render(<Harness chart={build(MARKED)} />);
+    expect(drawn(container)).toEqual(EXPECTED);
+    expect(container.querySelector('.test-page .sb-mark')?.getAttribute('data-mark')).toBe('push');
+  });
+
+  it('the chords view (square rows)', () => {
+    const { container } = render(<Harness chart={build(MARKED)} squareRows={{ barsPerRow: 4, columns: 1 }} />);
+    expect(drawn(container)).toEqual(EXPECTED);
+  });
+
+  it('the mark is the first thing in its chord, so the measuring passes size the bar with it', () => {
+    const { container } = render(<Harness chart={build(MARKED)} />);
+    const marks = Array.from(container.querySelectorAll('.sb-mark'));
+    // Drawn sheets and hidden measurers alike.
+    expect(marks.length).toBeGreaterThan(4);
+    for (const m of marks) expect(m.parentElement?.firstElementChild).toBe(m);
+  });
+});
+
 /**
  * #1087: square rows are opt-in (`squareRows`), and only the chords view sets
  * it. Without it the sheet's markup, the hidden measuring passes included, is

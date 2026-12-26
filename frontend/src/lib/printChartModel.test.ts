@@ -369,3 +369,44 @@ describe('splitRowIntoMeasures (#1087)', () => {
     expect(splitRowIntoMeasures(rows[0].cells).map(g => g.length)).toEqual([2, 1, 2, 1]);
   });
 });
+
+describe('buildPrintChart: chord marks (push, stop, hold)', () => {
+  const MARKED = `Title: Marks
+Key: C
+
+[A]
+| C >Em7 | ^F *G |
+One ^two ^three ^four
+
+[B]
+| >Em7 | C |
+`;
+
+  function lineCells(label: string): PrintCell[] {
+    const chart = buildPrintChart(parseChart(MARKED), {
+      title: 'Marks', composer: null, viewKey: 'C', defaultKey: 'C', tempoBpm: null, timeSignature: null, formatKey,
+    });
+    const row = chart.sections.find(s => s.label === label)!.rows[0];
+    if (row.kind !== 'line') throw new Error('expected a line row');
+    return row.cells.filter(c => c.chord);
+  }
+
+  it('a row with words keeps each chord\'s mark, and the chord itself is unmarked text', () => {
+    const cells = lineCells('A');
+    expect(cells.map(c => c.annotation)).toEqual([undefined, 'push', 'stop', 'hold']);
+    expect(cells[1].chord).toEqual({ root: 'E', quality: 'm7' });
+  });
+
+  it('a chords-only row keeps the mark too', () => {
+    expect(lineCells('B').map(c => c.annotation)).toEqual(['push', undefined]);
+  });
+
+  it('the mark survives a key change and numerals', () => {
+    const base = { title: 'Marks', composer: null, defaultKey: 'C', tempoBpm: null, timeSignature: null, formatKey };
+    for (const opts of [{ ...base, viewKey: 'D' }, { ...base, viewKey: 'C', chordNames: 'numerals' as const }]) {
+      const row = buildPrintChart(parseChart(MARKED), opts).sections[1].rows[0];
+      if (row.kind !== 'line') throw new Error('expected a line row');
+      expect(row.cells[0].annotation).toBe('push');
+    }
+  });
+});
