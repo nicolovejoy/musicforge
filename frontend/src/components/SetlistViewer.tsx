@@ -45,6 +45,7 @@ import { allowedParamsForSong } from '@/utils/paramGate';
 import { personalRenderParamsFrom } from '@/utils/personalRenderParams';
 import { buildInitialStatus, buildBatches, computePrefetchWindow, itemFetchSignature, withItemTempo, rowChartVersion, pdfCacheRequestKey, selectCacheableSongIndices, isWindowPrefetchable, offlineCacheLabel, offlineCacheIsSaved, offlineCacheDetail, offlineUnavailableNotice, offlineRetryIndices, summarizeOfflineCache, IDLE_OFFLINE_STATE, type OfflineCacheState, type ExpectedCacheEntry, type ChartProviders } from './setlistPrefetch';
 import { reconcileRowKey, routeNotSaved, routeRow, rowKeyLabel, rowSpins, standInOf, type RowKeyEntry, type StandInContext } from './setlistRowLogic';
+import { missingRowLine } from '@/utils/missingChartLogic';
 import { usePreferredVersion } from '@/hooks/usePreferredVersion';
 import { standInRowLine, standInRowOpenKey, type StandIn } from '@/utils/standInLogic';
 import { getServiceWorkerStatus, subscribeServiceWorkerStatus } from '@/services/serviceWorkerStatus';
@@ -2206,6 +2207,10 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
                 const rowNotHere = rowRoute.route === 'missing' || (rowRoute.route === 'refuse' && rowRoute.reason === 'not-held') || rowNotSaved;
                 // The reader's own chart of the song opens in place of the
                 // row's (chart import Phase 3, Part B); a hash match says nothing.
+                // Who to get a missing chart from; its own publisher is told it is gone, never their own name.
+                const rowMissingLine = rowRoute.route === 'missing'
+                  ? missingRowLine(rowRoute.publisher, { readerPublisher, canRemoveLine: isOwner && !bookBound })
+                  : null;
                 const rowStandIn = standInOf(rowRoute);
                 const rowStandInLine = rowStandIn && !rowNotSaved ? standInRowLine(rowStandIn, effectiveItemKey(item, rowCatalogEntry), item.pdfKey) : null;
                 // Tempo and time signature are the chart that opens: a stand-in's
@@ -2242,9 +2247,9 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
                             {index + 1}
                           </span>
                           <span className="flex-auto min-w-0 text-ink-strong font-medium">{item.songTitle}</span>
-                          {rowRoute.route === 'missing' && (
-                            <span className="shrink-0 whitespace-nowrap text-ink-muted text-sm">
-                              Get this chart from {rowRoute.publisher}
+                          {rowMissingLine && (
+                            <span className={rowMissingLine.own ? 'min-w-0 text-ink-muted text-sm' : 'shrink-0 whitespace-nowrap text-ink-muted text-sm'}>
+                              {rowMissingLine.text}
                             </span>
                           )}
                           {rowRoute.route === 'refuse' && rowRoute.reason === 'not-held' && (

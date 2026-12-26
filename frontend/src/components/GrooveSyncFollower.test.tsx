@@ -1714,6 +1714,25 @@ describe('GrooveSyncFollower resolves by reference (#683)', () => {
     expect(songOpens()).toHaveLength(0);
   });
 
+  it('not held, and the follower is the chart\'s own publisher: told to import it again, never to get it from themselves', async () => {
+    setSession(makeSession({
+      currentSong: {
+        title: 'Ghost Tune', concertKey: 'c', source: 'standard', octaveOffset: 0, currentPage: 0, pageCount: 2,
+        chartId: 'nico/ghost-tune', userHeld: true,
+      },
+    }));
+    const { getByTestId } = render(
+      <ReaderPublisherContext.Provider value="nico">
+        <GrooveSyncFollower catalog={[hostedBlueBossaLy, driveBlueBossa]} shelfReady />
+      </ReaderPublisherContext.Provider>,
+    );
+    const panel = getByTestId('follower-not-held');
+    expect(panel.textContent).toContain("You don't have this chart");
+    expect(panel.textContent).toContain('Import it again to follow along');
+    expect(panel.textContent).not.toContain('Get this chart from');
+    await act(async () => {});
+  });
+
   it('not held, with no id: the same panel without "Get this chart from", when no chart of the song is on the shelf', async () => {
     const addHistoryEntry = vi.fn();
     setSession(userHeldBarstock({ chartId: undefined }));
