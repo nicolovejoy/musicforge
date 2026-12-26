@@ -370,7 +370,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
           })}
           olderBook={{
             onRemove: onRemoveBook ? (id, book) => { void removeOlder(id, book); } : null,
-            onKeepBoth: (id) => dispatch({ type: 'KEEP_BOTH', id }),
+            onKeepBoth: (id) => dispatch({ type: 'KEEP_BOTH', id, books }),
             removing: removingBook,
             failure: removeFailure,
           }}

@@ -22,6 +22,7 @@ import { PDF_UPLOAD_MAX_BYTES } from '@/storage/driveTypes';
 import { formatKey, isCollectionEntry, isWrittenFor, type SongSummary, type WrittenFor } from '@/types/catalog';
 import { isDriveSongId } from '@/types/chartRef';
 import {
+  copyMarkOfFileName,
   guessFromFileName,
   guessFromProperties,
   looksUntitled,
@@ -243,7 +244,7 @@ export interface ReviewRow {
    *  A PDF row of any kind is held back (ruled 2026-12-22): turning it into one chart does not free it. */
   outForBook: boolean;
   /** True once the person pressed "Keep both anyway" on a row that only looks like a held PDF (KEEP_BOTH). It never
-   *  frees an exact title. */
+   *  frees an exact title: a row asked for its file name's copy mark (copyMarkOf) is given that mark on its title. */
   keepBoth: boolean;
   invalid: InvalidReason | null;
   /** A score row once read: what importMusicXml made of the file. Null for a PDF, or before the read. */
@@ -284,8 +285,10 @@ export type ReviewAction =
   | { type: 'EDIT'; id: string; field: DraftField; value: string }
   | { type: 'SKIP'; id: string }
   | { type: 'INCLUDE'; id: string }
-  /** "Keep both anyway" on a row that only looks like a held PDF: the row is in and the question is not asked again. */
-  | { type: 'KEEP_BOTH'; id: string }
+  /** "Keep both anyway" on a row that only looks like a held PDF: the row is in and the question is not asked again.
+   *  `books` are the held PDFs with many songs: a row whose title is a held one's but for its file name's copy mark
+   *  (copyMarkOf) takes the mark on its title, as if typed ("Gig Book (1)"), so the two never share a title. */
+  | { type: 'KEEP_BOTH'; id: string; books?: readonly HeldBook[] }
   /** "Remove the older one" finished on row `id`: that row is in, and so is every other row that was left out for a
    *  held PDF and now has none. `books` are the held PDFs with many songs that remain. */
   | { type: 'BOOK_REMOVED'; id: string; books: readonly HeldBook[] }
@@ -471,15 +474,29 @@ function includedSongTitles(row: ReviewRow): string[] | undefined {
   return row.collection!.entries.filter((e) => e.included && e.title.trim() !== '').map((e) => e.title);
 }
 
+/**
+ * The copy mark of a row's file name ("(1)", "- Copy": copyMarkOfFileName) while it still counts: the row's title is
+ * the file name's own guess, which left the mark out. It no longer counts once the person typed a title, or when the
+ * title is the PDF's properties' Title or differs from the file name's: such a file is truly titled that.
+ */
+export function copyMarkOf(row: ReviewRow): string | null {
+  if (row.kind !== 'pdf' || row.edited.includes('title') || row.marks.title?.source === 'properties') return null;
+  const mark = copyMarkOfFileName(row.fileName);
+  if (mark === null) return null;
+  return chartTitleKey(guessFromFileName(row.fileName).title) === chartTitleKey(row.draft.title) ? mark : null;
+}
+
 /** What holds a PDF row back: `olderBookHeld`, a held PDF of its exact title (blocks until it is removed), or
- *  `looksLikeBook`, a held PDF it only looks like (a copy mark on the title, most of its songs), which "Keep both
- *  anyway" answers. */
+ *  `looksLikeBook`, a held PDF it only looks like (a copy mark on the title or on the file name, most of its songs),
+ *  which "Keep both anyway" answers. A file named "Gig Book (1).pdf" is titled "Gig Book" and still only looks like a
+ *  held Gig Book: the mark its title left out makes it a copy, not a newer file (copyMarkOf). */
 export type BookHold =
   | { kind: 'olderBookHeld'; book: HeldBook; asChart?: true }
   | { kind: 'looksLikeBook'; book: HeldBook };
 
 export function bookHoldOf(row: ReviewRow, books: readonly HeldBook[]): BookHold | undefined {
   const older = olderBookOf(row, books);
+  if (older && !row.keepBoth && copyMarkOf(row) !== null) return { kind: 'looksLikeBook', book: older };
   if (older) return { kind: 'olderBookHeld', book: older, ...(isCollectionRow(row) ? {} : { asChart: true as const }) };
   if (row.kind !== 'pdf' || row.read !== 'done' || row.keepBoth) return undefined;
   const songTitles = includedSongTitles(row);
@@ -714,10 +731,23 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       if (!current.skipped || current.invalid !== null) return state;
       next = { ...current, skipped: false, outForTitle: false, outForBook: false };
       break;
-    case 'KEEP_BOTH':
+    case 'KEEP_BOTH': {
       if (current.kind !== 'pdf' || current.invalid !== null) return state;
       next = { ...current, keepBoth: true, skipped: false, outForTitle: false, outForBook: false };
+      // Kept beside a held PDF of its very title: the file name's copy mark goes back on, as a typed title.
+      const mark = copyMarkOf(current);
+      if (mark !== null && olderBookOf(current, action.books ?? [])) {
+        const marks = { ...current.marks };
+        delete marks.title;
+        next = {
+          ...next,
+          draft: { ...current.draft, title: `${current.draft.title.trim()} ${mark}` },
+          marks,
+          edited: [...current.edited, 'title'],
+        };
+      }
       break;
+    }
     case 'ENTRY_EDIT':
     case 'ENTRY_SKIP':
     case 'ENTRY_INCLUDE': {

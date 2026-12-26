@@ -59,6 +59,8 @@ const sameBytes = (a: string | null | undefined, b: string | null | undefined): 
  * The held PDF with many songs a new file looks like without being it: not the same bytes, not the same title (the
  * title rule is `findOlderBook`), but a title that differs only by a copy mark, or most of the same songs (the bar and
  * the floor above). A held PDF with no song keys is never matched by songs.
+ * A copy mark that only the file name carries ("Gig Book (1).pdf", titled "Gig Book") is the import list's to see:
+ * `copyMarkOf` in importReviewLogic.
  */
 export function findLookalikeBook(books: readonly HeldBook[], file: IncomingPdf): HeldBook | undefined {
   const fileKey = chartTitleKey(file.title);

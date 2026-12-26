@@ -218,6 +218,23 @@ export function guessFromFileName(fileName: string): FileNameGuess {
   };
 }
 
+const DASH_COPY_MARK_RE = /\s+([-–—]\s+copy(?:\s*\(\d{1,2}\))?)$/i;
+const NUMBER_COPY_MARK_RE = /\s*(\(\d{1,2}\))$/;
+
+/**
+ * The copy mark a file name ends in that `guessFromFileName` leaves out of the title: "(1)" to "(99)" as a browser or
+ * Windows numbers a second download, or Windows' "- Copy" and "- Copy (2)". As written, for a title that has to tell
+ * the copy apart ("Gig Book (1)"). Null for a name with none, for one that is only the mark, and for marks the title
+ * keeps itself ("Gig Book copy", "Copy of Gig Book"). A year "(2019)", "(Vol 2)" and a mark before other words
+ * ("Wave (1) - Bb") are not copy marks. The title guess is not changed by any of this.
+ */
+export function copyMarkOfFileName(fileName: string): string | null {
+  const name = fileName.replace(/\.pdf$/i, '').replace(/_/g, ' ').trim();
+  const m = DASH_COPY_MARK_RE.exec(name) ?? NUMBER_COPY_MARK_RE.exec(name);
+  if (!m || name.slice(0, m.index).trim() === '') return null;
+  return m[1].replace(/\s+/g, ' ');
+}
+
 /**
  * A name that says nothing: scan0042, IMG_1234, Document1, Untitled, page 3, or no letters. Also a layout program's
  * default document name, which QuarkXPress leaves in a PDF's Title: "Layout 1 (Page 1)".

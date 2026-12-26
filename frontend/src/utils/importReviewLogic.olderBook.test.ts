@@ -4,6 +4,7 @@
 // lets it in; a second file of one title in the batch is the same as the first.
 import { describe, expect, it } from 'vitest';
 import {
+  combineGuesses,
   importItemsOf,
   initialReview,
   isBlockingNote,
@@ -452,5 +453,108 @@ describe('"Remove the older one" on one row frees every row that only that PDF h
     expect(state.rows.map((r) => r.skipped)).toEqual([false, true]);
     expect(notesFor(state, 'row-1', []).map((n) => n.kind)).toEqual(['sameAsRow']);
     expect(importItemsOf(state, rowNotes(state, [], EMPTY, [], [])).map((i) => i.rowId)).toEqual(['row-0']);
+  });
+});
+
+// A file whose name ends in a copy mark the title guess leaves out ("Gig Book (1).pdf" is titled "Gig Book") is a near
+// copy of the held Gig Book, not a newer file of it: it asks, and "Keep both anyway" puts the mark back on its title.
+describe('a file name that ends in a copy mark, against a held PDF of the title without it', () => {
+  /** The row as the import list reads the file: its title is what the file name alone gives (no properties' Title). */
+  const readFile = (fileName: string, extra: Partial<Extract<ReviewAction, { type: 'READ' }>> = {}): ReviewState => {
+    const title = combineGuesses({ fileName, info: {}, page: null, catalog: new Map() }).title!;
+    return read(initialReview([pdf(fileName)], 'C'), { outline: OUTLINE, guess: { title }, fileTitle: title, ...extra });
+  };
+  const kinds = (state: ReviewState, books: readonly HeldBook[] = BOOKS) => notesOf(state, books).map((n) => n.kind);
+  const keepBoth = (state: ReviewState, books: readonly HeldBook[] = BOOKS) =>
+    reviewReducer(state, { type: 'KEEP_BOTH', id: 'row-0', books });
+
+  it.each(['Gig Book (1).pdf', 'Gig Book (2).pdf', 'Gig Book copy.pdf', 'Gig Book - Copy.pdf', 'Gig Book - Copy (2).pdf'])(
+    '%s reaches the near-copy question',
+    (fileName) => {
+      const state = readFile(fileName);
+      expect(row(state)).toMatchObject({ skipped: true, outForBook: true });
+      const notes = notesOf(state);
+      expect(notes).toEqual([{ kind: 'looksLikeBook', book: OLDER }]);
+      expect(noteLine(notes[0])).toBe(
+        'This looks like Gig Book, which you already have with 246 songs. Remove the older one to import this one.',
+      );
+    },
+  );
+
+  it('a file truly titled Gig Book is still held back by the exact-title rule', () => {
+    expect(kinds(readFile('Gig Book.pdf'))).toEqual(['olderBookHeld']);
+  });
+
+  it.each(['Gig Book (2019).pdf', 'Gig Book (Vol 2).pdf'])(
+    '%s carries no copy mark: titled Gig Book as before, so the exact-title rule holds it back',
+    (fileName) => {
+      const state = readFile(fileName);
+      expect(row(state).draft.title).toBe('Gig Book');
+      expect(kinds(state)).toEqual(['olderBookHeld']);
+      expect(kinds(keepBoth(state))).toEqual(['olderBookHeld']);
+    },
+  );
+
+  it('the row keeps the title without the mark while the question stands', () => {
+    expect(row(readFile('Gig Book (1).pdf')).draft.title).toBe('Gig Book');
+  });
+
+  it.each([
+    ['Gig Book (1).pdf', 'Gig Book (1)'],
+    ['Gig Book (2).pdf', 'Gig Book (2)'],
+    ['Gig Book - Copy.pdf', 'Gig Book - Copy'],
+    ['Gig Book - Copy (2).pdf', 'Gig Book - Copy (2)'],
+    ['Gig Book copy.pdf', 'Gig Book copy'],
+  ])('Keep both on %s titles the kept file "%s", and it imports', (fileName, title) => {
+    const state = keepBoth(readFile(fileName));
+    expect(row(state)).toMatchObject({ skipped: false, outForBook: false, keepBoth: true });
+    expect(row(state).draft.title).toBe(title);
+    const notes = rowNotes(state, [], EMPTY, [], BOOKS);
+    expect(notes.get('row-0')).toEqual([]);
+    expect(importItemsOf(state, notes).map((i) => i.title)).toEqual([title]);
+  });
+
+  it('the title Keep both gave stays when the songs are marked afterwards', () => {
+    const state = mark(keepBoth(readFile('Gig Book (1).pdf')));
+    expect(row(state).draft.title).toBe('Gig Book (1)');
+    expect(kinds(state)).toEqual([]);
+  });
+
+  it('Keep both adds no mark when no held PDF has the title without it', () => {
+    const other: HeldBook = { ...OLDER, title: 'Gig Book copy' };
+    const state = readFile('Gig Book (1).pdf', { books: [other] });
+    expect(kinds(state, [other])).toEqual(['looksLikeBook']);
+    expect(row(keepBoth(state, [other])).draft.title).toBe('Gig Book');
+  });
+
+  it('a one-chart row asks too', () => {
+    const state = readFile('Gig Book (1).pdf', { outline: null });
+    expect(row(state).collection).toBeNull();
+    expect(kinds(state)).toEqual(['looksLikeBook']);
+    expect(row(keepBoth(state)).draft.title).toBe('Gig Book (1)');
+  });
+
+  it("the properties' Title decides: a file whose own Title is Gig Book is a newer Gig Book, whatever its name", () => {
+    const title = { value: 'Gig Book', source: 'properties' as const };
+    expect(kinds(readFile('Gig Book (1).pdf', { guess: { title }, fileTitle: title }))).toEqual(['olderBookHeld']);
+  });
+
+  it('a title typed to Gig Book is exact, and one typed to something else is free', () => {
+    let state = readFile('Gig Book (1).pdf');
+    state = reviewReducer(state, { type: 'EDIT', id: 'row-0', field: 'title', value: 'Gig Book' });
+    expect(kinds(state)).toEqual(['olderBookHeld']);
+    state = reviewReducer(state, { type: 'EDIT', id: 'row-0', field: 'title', value: 'Tuesday Book' });
+    expect(kinds(state)).toEqual([]);
+  });
+
+  it('"Remove the older one" leaves the title without the mark', () => {
+    const state = reviewReducer(readFile('Gig Book (1).pdf'), { type: 'BOOK_REMOVED', id: 'row-0', books: [] });
+    expect(row(state)).toMatchObject({ skipped: false, outForBook: false });
+    expect(row(state).draft.title).toBe('Gig Book');
+    expect(kinds(state, [])).toEqual([]);
+  });
+
+  it('the same bytes are no near copy', () => {
+    expect(kinds(readFile('Gig Book (1).pdf', { sha256: OLD_SHA }))).toEqual([]);
   });
 });
