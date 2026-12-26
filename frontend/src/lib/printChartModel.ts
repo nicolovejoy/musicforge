@@ -6,7 +6,7 @@
  * interactive ChartPreview uses (chartParser.ts / chordLyricAlign.ts) so
  * print output can never drift from what's on screen.
  */
-import type { ParsedChart, ChartLine, Measure } from '@/types/songwriter';
+import type { ParsedChart, ChartLine, Measure, Annotation } from '@/types/songwriter';
 import { prettyChord, transposeChord } from './chartParser';
 import { alignLyricToSlots } from './chordLyricAlign';
 import { toMeasures } from '@/components/chartRendering';
@@ -19,10 +19,20 @@ export interface PrintChordDisplay {
   bass?: string;
 }
 
+/** The glyph drawn before a marked chord, the same three the SongForge
+ *  preview draws (chartRendering.tsx, SlotChordContent): a stop "^", a push
+ *  ">", a hold "\u25C7". However the hold was typed (three prefixes parse to
+ *  it), it is drawn as the one diamond. */
+export const CHORD_MARK_GLYPH: Record<Annotation, string> = { stop: '^', push: '>', hold: '\u25C7' };
+
 export interface PrintCell {
   /** null when this cell is a lyric fragment with no chord above it (the
    *  "leading" text before a caret-aligned lyric's first chord). */
   chord: PrintChordDisplay | null;
+  /** The slot's mark as written before its chord (">Em7" is a push): drawn
+   *  before the chord, never part of `chord`, so a key change or numerals
+   *  leave it alone. Absent on an unmarked chord and on a cell with no chord. */
+  annotation?: Annotation;
   /** '' for a chord with no lyric under it (trailing chord-only cell, or a
    *  whole instrumental line — see PrintRow.instrumentalOnly). */
   text: string;
@@ -183,6 +193,7 @@ function chordLyricRow(measures: Measure[], lyric: string, chordCell: ChordCellF
       const dots = slots[slotIdx]?.dots ?? 0;
       cells.push({
         chord: chordCell(slot.chord),
+        ...(slot.annotation && { annotation: slot.annotation }),
         text: fragment,
         noLeadingSpace,
         dots,
@@ -241,6 +252,7 @@ function chordOnlyRow(measures: Measure[], chordCell: ChordCellFn, measureStart:
     for (const [slotIdxInMeasure, slot] of measure.slots.entries()) {
       cells.push({
         chord: chordCell(slot.chord),
+        ...(slot.annotation && { annotation: slot.annotation }),
         text: '',
         barBefore: measureIdx > 0 && slotIdxInMeasure === 0,
       });

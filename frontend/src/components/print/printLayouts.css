@@ -275,6 +275,15 @@
   margin: 0 -0.04em;
   transform: translateY(0.06em) rotate(24deg);
 }
+/* A chord's mark (push ">", stop "^", hold diamond), before the chord and
+   smaller, as the SongForge preview draws it: read with the chord, plainly
+   not one of its letters. */
+.sb-mark {
+  font-size: 0.7em;
+  font-weight: 400;
+  margin-right: 0.08em;
+  color: rgba(23, 19, 15, 0.7);
+}
 /* A held beat ("/" alone in a slot): a light stroke, plainly not a chord. */
 .sb-beat-slash {
   font-weight: 400;
