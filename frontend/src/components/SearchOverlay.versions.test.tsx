@@ -37,7 +37,6 @@ function renderOverlay(catalog: unknown[], over?: { context?: 'setlist' | 'brows
       initialQuery="wave"
       onClose={() => {}}
       context={over?.context ?? 'browse'}
-      draftTitles={[]}
       onAction={over?.onAction ?? vi.fn()}
       setlistItems={over?.setlistItems ?? null}
       canWriteSetlist

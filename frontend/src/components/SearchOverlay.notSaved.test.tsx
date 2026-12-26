@@ -35,7 +35,6 @@ async function mount(source: DriveListingSource, context: 'browse' | 'setlist' =
           initialQuery="wave"
           onClose={() => {}}
           context={context}
-          draftTitles={[]}
           onAction={onAction}
           setlistItems={context === 'setlist' ? [] : null}
           canWriteSetlist

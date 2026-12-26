@@ -44,7 +44,6 @@ function renderOverlay(over?: {
       open
       onClose={() => {}}
       context={over?.context ?? 'setlist'}
-      draftTitles={[]}
       onAction={onAction}
       setlistItems={over?.setlistItems ?? null}
       canWriteSetlist={over?.canWriteSetlist ?? true}
@@ -155,7 +154,6 @@ describe('SearchOverlay — setlist fall-through (#42)', () => {
         open
         onClose={() => {}}
         context="setlist"
-        draftTitles={[]}
         onAction={vi.fn()}
         setlistItems={[{ songTitle: 'Autumn Serenade' }]}
       />,
@@ -175,7 +173,6 @@ describe('SearchOverlay — setlist fall-through (#42)', () => {
         open
         onClose={() => {}}
         context="setlist"
-        draftTitles={[]}
         onAction={onAction}
         setlistItems={[{ songTitle: '‘Deed I Do' }]}
       />,

@@ -10,8 +10,8 @@ export interface FormProjectionOptions {
   lyrics: boolean;
   /** A chord that sounds in the last half beat of a bar is written as a push on the next played bar's downbeat. */
   pushAcrossBar?: boolean;
-  /** A bar with no chord says what sounds, not `%`: after a bar written with several chords, the name of that bar's
-   *  last chord; after a bar that ends on a no chord, `-` (so does every bar with no chord after it, until a chord). */
+  /** A bar with no chord, after a bar written with several chords, is written as the name of that bar's last chord,
+   *  not `%`. (After a bar that ends on a no chord it is `-` with or without this option.) */
   nameHeldChord?: boolean;
 }
 
@@ -393,8 +393,10 @@ export function formToBarstock(form: CoreForm, options: FormProjectionOptions): 
       pickup = null;
     }
     // After a no-chord ending a bar with no chord is `-`, and so ends on a no chord itself: a run of them is all `-`.
-    const heldName = options.nameHeldChord === true && barBefore
-      ? (endsOnNoChord(barBefore.slots) ? '-' : lastChordOfSeveral(barBefore.slots))
+    // For every caller (the chords view of a catalog chart too, ruled 2026-12-26); naming a held chord is the import's.
+    const heldName = !barBefore ? null
+      : endsOnNoChord(barBefore.slots) ? '-'
+      : options.nameHeldChord === true ? lastChordOfSeveral(barBefore.slots)
       : null;
     const bar = placeBar(measure, form.time, chordBefore, push, heldName);
     barBefore = bar;

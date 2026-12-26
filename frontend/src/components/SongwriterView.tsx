@@ -1184,7 +1184,7 @@ export function SongwriterView({ onEditingChange, onViewSong }: { onEditingChang
   // run the move twice.
   const [movingDraftIds, setMovingDraftIds] = useState<Set<string>>(new Set());
 
-  // Open draft from ?draft= query param (e.g. from search "Edit" action)
+  // Open draft from ?draft= query param (an address typed or kept; nothing in the app links to it)
   const draftParam = searchParams.get('draft');
   useEffect(() => {
     if (!draftParam || loading || drafts.length === 0) return;

@@ -859,28 +859,32 @@ describe('nameHeldChord', () => {
   it('writes a bar with no chord after a bar that ends on a no chord as a no chord', () => {
     const f = form({ measures: [m(1, [G('0'), h('1/2', null, 'N.C.')]), m(2, [])] });
     expect(bars(f, on)).toEqual(['| G - | - |']);
-    expect(bars(f, off)).toEqual(['| G - | % |']);
+    // Ruled 2026-12-26, later the same day: the chords view of a catalog chart (no `nameHeldChord`) writes it too.
+    expect(bars(f, off)).toEqual(['| G - | - |']);
   });
 
   it('writes a no chord after a bar of several chords that ends on a no chord', () => {
     const f = form({ measures: [m(1, [C('0'), Am('1/2'), h('3/4', null, 'N.C.')]), m(2, [])] });
     expect(bars(f, on)).toEqual(['| C / Am - | - |']);
-    expect(bars(f, off)).toEqual(['| C / Am - | % |']);
+    expect(bars(f, off)).toEqual(['| C / Am - | - |']);
   });
 
   it('writes a no chord on every bar with no chord in a run after a no-chord ending, until a chord sounds', () => {
     const f = form({ measures: [m(1, [G('0'), h('1/2', null, 'N.C.')]), m(2, []), m(3, []), m(4, []), m(5, [C('0')]), m(6, [])] });
     expect(bars(f, on)).toEqual(['| G - | - | - | - |', '| C | % |']);
+    expect(bars(f, off)).toEqual(['| G - | - | - | - |', '| C | % |']);
   });
 
   it('writes a no chord after a bar that is all no chord', () => {
     const f = form({ measures: [m(1, [G('0')]), m(2, [NC]), m(3, [])] });
     expect(bars(f, on)).toEqual(['| G | - | - |']);
+    expect(bars(f, off)).toEqual(['| G | - | - |']);
   });
 
   it('keeps the repeat sign after a bar that has a no chord and ends on a sounding chord', () => {
     const f = form({ measures: [m(1, [NC, G('1/2')]), m(2, [])] });
     expect(bars(f, on)).toEqual(['| - G | % |']);
+    expect(bars(f, off)).toEqual(['| - G | % |']);
   });
 
   it('keeps the repeat sign for a late chord that only restates the chord before it', () => {

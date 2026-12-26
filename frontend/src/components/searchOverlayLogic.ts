@@ -4,10 +4,10 @@ import { foldForMatch, normalizeForSearch } from '@/utils/textNormalize';
 import { CATALOG_ADDRESS } from '@/utils/catalogAddress';
 import { driveFileIdOf, pageRangeOfSongId, plainEntrySongId, type RowPointer } from '@/types/chartRef';
 
-export type SearchContext = 'browse' | 'setlist' | 'songforge' | 'other';
+export type SearchContext = 'browse' | 'setlist' | 'other';
 
 export interface SearchAction {
-  type: 'open' | 'add-to-setlist' | 'edit-draft';
+  type: 'open' | 'add-to-setlist';
   label: string;
   primary: boolean;
 }
@@ -126,11 +126,11 @@ export async function performSetlistSearchAdd(input: {
   }
 }
 
-/** Determine the search context from the current route. */
+/** Determine the search context from the current route. SongForge is `other`: the search cannot be opened there
+ *  (the `f` key is off on it) and an opening does not ride a route change (useSearchOpening), so it has no actions of its own. */
 export function getSearchContext(pathname: string, activeSetlistId: string | null): SearchContext {
   if (pathname === '/' || pathname === CATALOG_ADDRESS || pathname.startsWith('/song/')) return 'browse';
   if (pathname.startsWith('/setlist/') && activeSetlistId) return 'setlist';
-  if (pathname.startsWith('/songforge')) return 'songforge';
   return 'other';
 }
 
@@ -163,8 +163,6 @@ export function searchOpening(query?: unknown): SearchOpening {
  *  false so callers outside a setlist need not pass it. */
 export function getActions(
   context: SearchContext,
-  songTitle: string,
-  draftTitles: string[],
   inSetlist: boolean = false,
   canWriteSetlist: boolean = false,
 ): SearchAction[] {
@@ -176,18 +174,6 @@ export function getActions(
       { type: 'add-to-setlist', label: 'Add', primary: true },
       { type: 'open', label: 'Open', primary: false },
     ];
-  }
-
-  if (context === 'songforge') {
-    const match = draftTitles.some(
-      (t) => t.toLowerCase() === songTitle.toLowerCase(),
-    );
-    if (match) {
-      return [
-        { type: 'edit-draft', label: 'Edit', primary: true },
-        { type: 'open', label: 'Open', primary: false },
-      ];
-    }
   }
 
   return [{ type: 'open', label: 'Open', primary: true }];

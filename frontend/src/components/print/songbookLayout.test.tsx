@@ -608,6 +608,26 @@ One ^two ^three ^four
     expect(drawn(container)).toEqual(EXPECTED);
   });
 
+  // Ruled 2026-12-26: the outline diamond is too faint at 70% ink. Read from the CSS; nothing is painted here.
+  it('the hold mark is the colour of its chord at the size of the other marks; push and stop stay at 70% ink', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/components/print/printLayouts.css'), 'utf8');
+    const declarations = (selector: string) => {
+      const at = css.indexOf(`\n${selector} {`);
+      if (at < 0) throw new Error(`printLayouts.css has no rule for ${selector}`);
+      return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at)).replace(/\s+/g, ' ').trim();
+    };
+    expect(declarations('.sb-mark')).toContain('font-size: 0.7em;');
+    expect(declarations('.sb-mark')).toContain('color: rgba(23, 19, 15, 0.7);');
+    expect(declarations('.sb-mark[data-mark="hold"]')).toBe('color: inherit;');
+
+    const { container } = render(<Harness chart={build(MARKED)} />);
+    const byGlyph = (glyph: string) => Array.from(container.querySelectorAll('.test-page .sb-mark'))
+      .filter(m => m.textContent === glyph).map(m => m.getAttribute('data-mark'));
+    expect(new Set(byGlyph('\u25C7'))).toEqual(new Set(['hold']));
+    expect(new Set(byGlyph('>'))).toEqual(new Set(['push']));
+    expect(new Set(byGlyph('^'))).toEqual(new Set(['stop']));
+  });
+
   it('the mark is the first thing in its chord, so the measuring passes size the bar with it', () => {
     const { container } = render(<Harness chart={build(MARKED)} />);
     const marks = Array.from(container.querySelectorAll('.sb-mark'));

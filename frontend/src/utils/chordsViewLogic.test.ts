@@ -48,6 +48,26 @@ describe('chordsViewChart', () => {
     expect(chart.sourceSongId).toBe('song-1');
     expect(chart.warnings).toEqual([]);
   });
+  // Ruled 2026-12-26: `%` after a no-chord ending could be read as the chord again.
+  it('writes a bar with no chord after a bar that ends on a no chord as a no chord', () => {
+    const stop: CoreForm = {
+      ...form,
+      pickup: null,
+      sections: [],
+      form: [],
+      verses: [],
+      measures: [
+        { n: 1, harmony: [{ at: '0', root: 'G', kind: 'major', text: '' }, { at: '1/2', root: null, kind: 'none', text: 'N.C.' }], lyrics: {} },
+        { n: 2, harmony: [], lyrics: {} },
+        { n: 3, harmony: [{ at: '0', root: 'C', kind: 'major', text: '' }], lyrics: {} },
+        { n: 4, harmony: [], lyrics: {} },
+      ],
+      order: [1, 2, 3, 4],
+    };
+    const text = chordsViewChart(stop, {}, { lyrics: false }).chartContent;
+    expect(text.split('\n')).toContain('| G - | - | C | % |');
+    expect(chordsViewContent(stop, barstockViewer, stop.coreSha256, { lyrics: false })).toBe(text);
+  });
   it('takes null for a sheet with no composer or songID', () => {
     const chart = chordsViewChart(form, {}, OPTIONS);
     expect(chart.composer).toBeNull();

@@ -100,7 +100,8 @@ function SlotChordContent({ chord, annotation, displayChord, onFixChord }: {
     <div className="font-mono font-semibold text-[0.75em] text-chart-chord whitespace-nowrap mb-px min-h-[1.1em] print:text-black">
       {annotation === 'stop' && <span className="text-[0.7em] text-amber-500 mr-px print:text-gray-700">^</span>}
       {annotation === 'push' && <span className="text-[0.7em] text-amber-500 mr-px print:text-gray-700">{'>'}</span>}
-      {annotation === 'hold' && <span className="text-[0.7em] text-amber-500 mr-px print:text-gray-700">{'\u25C7'}</span>}
+      {/* The hold diamond is an outline, too faint in a lighter ink: no colour of its own, so it is the chord's (ruled 2026-12-26). */}
+      {annotation === 'hold' && <span className="text-[0.7em] mr-px">{'\u25C7'}</span>}
       {isSlash
         ? <span className="text-chart-slash print:text-gray-700">/</span>
         : <PrettyChordSpan displayed={displayChord(chord)} />

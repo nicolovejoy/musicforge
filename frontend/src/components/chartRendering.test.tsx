@@ -9,7 +9,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/react';
-import { ChordLyricPair, lilyToChartKey, KeyPicker } from './chartRendering';
+import { BarsLine, ChordLyricPair, lilyToChartKey, KeyPicker } from './chartRendering';
 
 const identity = (c: string) => c;
 
@@ -155,5 +155,36 @@ describe('KeyPicker (SongForge authoring)', () => {
     );
     const ebButton = screen.getAllByRole('button').find(b => b.textContent === 'Ebm')!;
     expect(ebButton.className).toContain('outline-accent-strong');
+  });
+});
+
+// Ruled 2026-12-26: the outline diamond is too faint in a lighter ink, so the hold mark takes its chord's own
+// colour (it sets none, on screen or in print); push and stop keep theirs. All three stay 70% of the chord's size.
+describe('chord marks in the SongForge preview', () => {
+  const mark = (container: HTMLElement, glyph: string) => {
+    const found = Array.from(container.querySelectorAll('span')).filter(el => el.textContent === glyph && el.children.length === 0);
+    expect(found).toHaveLength(1);
+    return found[0];
+  };
+  const coloured = (el: Element) => el.className.split(/\s+/).filter(c => /(^|:)text-(?!\[)/.test(c));
+
+  it('draws the hold mark in the colour of its chord, in a bars line and over words', () => {
+    const measures = [{ slots: [{ chord: 'C', annotation: 'push' as const }, { chord: 'F', annotation: 'stop' as const }, { chord: 'G', annotation: 'hold' as const }] }];
+    for (const node of [
+      <BarsLine measures={measures} displayChord={identity} />,
+      <ChordLyricPair measures={measures} lyric="^one ^two ^three" displayChord={identity} />,
+    ]) {
+      const { container, unmount } = render(node);
+      const hold = mark(container, '\u25C7');
+      expect(coloured(hold)).toEqual([]);
+      expect(hold.className).toContain('text-[0.7em]');
+      expect(hold.parentElement?.className).toContain('text-chart-chord');
+      expect(hold.parentElement?.className).toContain('print:text-black');
+      for (const glyph of ['>', '^']) {
+        expect(coloured(mark(container, glyph))).toEqual(['text-amber-500', 'print:text-gray-700']);
+        expect(mark(container, glyph).className).toContain('text-[0.7em]');
+      }
+      unmount();
+    }
   });
 });

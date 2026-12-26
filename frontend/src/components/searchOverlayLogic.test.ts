@@ -57,8 +57,9 @@ describe('getSearchContext', () => {
     expect(getSearchContext('/setlist/abc', null)).toBe('other');
   });
 
-  it('/songforge → songforge', () => {
-    expect(getSearchContext('/songforge', null)).toBe('songforge');
+  // The search cannot be open on SongForge (the `f` key is off there, and an opening closes on a route change).
+  it('/songforge → other', () => {
+    expect(getSearchContext('/songforge', null)).toBe('other');
   });
 
   it('/settings → other', () => {
@@ -74,12 +75,12 @@ describe('getSearchContext', () => {
 
 describe('getActions', () => {
   it('browse: single open action, primary', () => {
-    const actions = getActions('browse', 'Autumn Leaves', []);
+    const actions = getActions('browse');
     expect(actions).toEqual([{ type: 'open', label: 'Open', primary: true }]);
   });
 
   it('owned setlist: add-to-setlist primary, open secondary', () => {
-    const actions = getActions('setlist', 'Autumn Leaves', [], false, true);
+    const actions = getActions('setlist', false, true);
     expect(actions).toEqual([
       { type: 'add-to-setlist', label: 'Add', primary: true },
       { type: 'open', label: 'Open', primary: false },
@@ -87,48 +88,29 @@ describe('getActions', () => {
   });
 
   it('reader or unknown setlist ownership: open is the only action', () => {
-    expect(getActions('setlist', 'Autumn Leaves', [], false, false)).toEqual([
+    expect(getActions('setlist', false, false)).toEqual([
       { type: 'open', label: 'Open', primary: true },
     ]);
-    expect(getActions('setlist', 'Autumn Leaves', [])).toEqual([
+    expect(getActions('setlist')).toEqual([
       { type: 'open', label: 'Open', primary: true },
     ]);
-  });
-
-  it('songforge + matching draft: edit-draft primary, open secondary', () => {
-    const actions = getActions('songforge', 'My Song', ['My Song', 'Other']);
-    expect(actions).toEqual([
-      { type: 'edit-draft', label: 'Edit', primary: true },
-      { type: 'open', label: 'Open', primary: false },
-    ]);
-  });
-
-  it('songforge + no match: open only', () => {
-    const actions = getActions('songforge', 'Autumn Leaves', ['My Song']);
-    expect(actions).toEqual([{ type: 'open', label: 'Open', primary: true }]);
   });
 
   it('other: open only', () => {
-    const actions = getActions('other', 'Autumn Leaves', []);
+    const actions = getActions('other');
     expect(actions).toEqual([{ type: 'open', label: 'Open', primary: true }]);
-  });
-
-  it('draft match is case-insensitive', () => {
-    const actions = getActions('songforge', 'my song', ['My Song']);
-    expect(actions[0].type).toBe('edit-draft');
   });
 
   // #42
   it('setlist + already on the setlist: open only, never a second Add', () => {
-    const actions = getActions('setlist', 'Autumn Leaves', [], true);
+    const actions = getActions('setlist', true);
     expect(actions).toEqual([{ type: 'open', label: 'Open', primary: true }]);
   });
 
   it('inSetlist is ignored outside setlist context', () => {
-    expect(getActions('browse', 'Autumn Leaves', [], true)).toEqual([
+    expect(getActions('browse', true)).toEqual([
       { type: 'open', label: 'Open', primary: true },
     ]);
-    expect(getActions('songforge', 'My Song', ['My Song'], true)[0].type).toBe('edit-draft');
   });
 });
 

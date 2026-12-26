@@ -32,7 +32,6 @@ describe('SearchOverlay: two uploaded PDFs with one title', () => {
         initialQuery="wave"
         onClose={() => {}}
         context="browse"
-        draftTitles={[]}
         onAction={onAction}
       />,
     );
