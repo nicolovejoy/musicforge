@@ -947,7 +947,7 @@ function DraftEditor({
       </div>
 
       {showSaveControls(draft, hasContent) && (
-        <p className="text-sm text-ink-muted -mt-2 mb-4 sm:text-right">{saveWhereLine(draft)}</p>
+        <p className="text-base text-ink -mt-2 mb-4 sm:text-right">{saveWhereLine(draft)}</p>
       )}
 
       {publishConfirmOpen && (

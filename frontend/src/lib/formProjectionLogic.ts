@@ -10,7 +10,8 @@ export interface FormProjectionOptions {
   lyrics: boolean;
   /** A chord that sounds in the last half beat of a bar is written as a push on the next played bar's downbeat. */
   pushAcrossBar?: boolean;
-  /** A bar with no chord, after a bar written with several chords, is written as the name of that bar's last chord, not `%`. */
+  /** A bar with no chord says what sounds, not `%`: after a bar written with several chords, the name of that bar's
+   *  last chord; after a bar that ends on a no chord, `-` (so does every bar with no chord after it, until a chord). */
   nameHeldChord?: boolean;
 }
 
@@ -105,13 +106,19 @@ function placeOnGrid(chords: BarChord[], unit: Frac, count: number): { onSlot: (
  *  other bar, and for a bar that ends on a no chord: the stop carries on into the next bar. */
 function lastChordOfSeveral(slots: string[]): string | null {
   const written = slots.filter((s) => s !== '/');
-  if (written[written.length - 1] === '-') return null;
+  if (endsOnNoChord(slots)) return null;
   const chords = written.filter((s) => s !== '-' && s !== '%');
   return chords.length > 1 ? chords[chords.length - 1].replace(/^>/, '') : null;
 }
 
+/** Whether a bar as written ends on a no chord: nothing sounds over its bar line. */
+function endsOnNoChord(slots: string[]): boolean {
+  const written = slots.filter((s) => s !== '/');
+  return written[written.length - 1] === '-';
+}
+
 /** `push`: a chord the bar before tied over the bar line, written on slot 0 as a push.
- *  `heldName`: the chord to name on a bar with none, in place of `%`. */
+ *  `heldName`: what to write on a bar with no chord, in place of `%`: a chord's name, or `-`. */
 function placeBar(
   measure: FormMeasure,
   time: string | null,
@@ -385,7 +392,10 @@ export function formToBarstock(form: CoreForm, options: FormProjectionOptions): 
       }
       pickup = null;
     }
-    const heldName = options.nameHeldChord === true && barBefore ? lastChordOfSeveral(barBefore.slots) : null;
+    // After a no-chord ending a bar with no chord is `-`, and so ends on a no chord itself: a run of them is all `-`.
+    const heldName = options.nameHeldChord === true && barBefore
+      ? (endsOnNoChord(barBefore.slots) ? '-' : lastChordOfSeveral(barBefore.slots))
+      : null;
     const bar = placeBar(measure, form.time, chordBefore, push, heldName);
     barBefore = bar;
     row.push({ n, bar, words: slotWords(bar, wordsOf(measure, verse)) });
