@@ -284,6 +284,11 @@
   margin-right: 0.08em;
   color: rgba(23, 19, 15, 0.7);
 }
+/* The hold diamond is an outline, too faint in the lighter ink: it takes the
+   chord's own colour (ruled 2026-12-26). Push and stop stay lighter. */
+.sb-mark[data-mark="hold"] {
+  color: inherit;
+}
 /* A held beat ("/" alone in a slot): a light stroke, plainly not a chord. */
 .sb-beat-slash {
   font-weight: 400;

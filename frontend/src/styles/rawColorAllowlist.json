@@ -6,7 +6,7 @@
   "frontend/src/components/BarstockViewer.tsx": 3,
   "frontend/src/components/chartOptions/ChartOptionsFrame.tsx": 3,
   "frontend/src/components/ChartOptionsModal.tsx": 1,
-  "frontend/src/components/chartRendering.tsx": 16,
+  "frontend/src/components/chartRendering.tsx": 14,
   "frontend/src/components/ConfirmDialog.tsx": 1,
   "frontend/src/components/CountInOverlay.tsx": 2,
   "frontend/src/components/EndForEveryoneControl.tsx": 1,
