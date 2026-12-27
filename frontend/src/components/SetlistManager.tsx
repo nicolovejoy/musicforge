@@ -361,10 +361,7 @@ export function SetlistManager({ onSelectSetlist, shelf, shelfReady }: SetlistMa
                   </h2>
                   <div>
             {lists.map((setlist) => (
-              <Row
-                key={setlist.id}
-                className="gap-4"
-              >
+              <Row key={setlist.id}>
                 {renaming?.id === setlist.id ? (
                   <div className="flex-1 flex items-center gap-2">
                     <input
@@ -397,14 +394,14 @@ export function SetlistManager({ onSelectSetlist, shelf, shelfReady }: SetlistMa
                     <button
                       type="button"
                       onClick={() => onSelectSetlist(setlist)}
-                      className="flex-1 text-left"
+                      className="min-w-0 flex-1 text-left"
                     >
-                      <div className="text-ink-strong font-medium">{setlist.name}</div>
-                      <div className="text-ink-dim text-sm flex items-center gap-2">
-                        <span>Updated {setlist.updatedAt.toLocaleDateString()}</span>
+                      <div className="truncate text-ink-strong font-medium" title={setlist.name}>{setlist.name}</div>
+                      <div className="text-ink-dim text-sm flex min-w-0 items-center gap-2">
+                        <span className="shrink-0 whitespace-nowrap">Updated {setlist.updatedAt.toLocaleDateString()}</span>
                         {firstSharedGroup(setlist) && groupNameMap.has(firstSharedGroup(setlist)!) && (
-                          <Badge tone="accent" className="h-7 text-xs">
-                            Shared with {groupNameMap.get(firstSharedGroup(setlist)!)}
+                          <Badge tone="accent" className="h-7 min-w-0 text-xs">
+                            <span className="min-w-0 truncate">Shared with {groupNameMap.get(firstSharedGroup(setlist)!)}</span>
                           </Badge>
                         )}
                       </div>
