@@ -8,7 +8,7 @@
  * store had refused. Type a note, have the write rejected, page to the next
  * song and back, and the sentence is gone with no error and nothing to retry.
  *
- * iOS never had it, because `AutosaveQueue` holds failures in a per-target map
+ * The retired iOS app never had it, because `AutosaveQueue` holds failures in a per-target map
  * owned by the modifier rather than by the sheet. This is that map: keyed
  * identically (`setlistId/itemId`), same lifetime intent (the app session — a
  * safety net, not durable storage), same rule that newer text supersedes a held

@@ -6,7 +6,7 @@ import { execSync } from 'child_process'
 
 // Web build id (#547 telemetry gap, 2026-09-16): a rehearsal blackout on
 // 09-14 left an hour of telemetry with neither uid nor name, and no way to
-// tell which web build sent it — the iOS app already stamps its build in the
+// tell which web build sent it — the retired iOS app stamped its build in the
 // user agent (MusicForge/<n>), web sent nothing. `<sha7>@<UTC minute>` is
 // short (~24 chars, well under the 40-char field cap), stable for the life
 // of one deploy (baked in at build time via `define`, same as __BUILD_TIME__

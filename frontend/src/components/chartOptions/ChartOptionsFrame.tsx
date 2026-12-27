@@ -21,7 +21,7 @@ interface ChartOptionsFrameProps {
  * ChartOptionsModal.
  *
  * #301: clicking the backdrop dismisses, same as the barstock viewer's key
- * picker and iOS light-dismiss. Every change is already applied, so an
+ * picker (light-dismiss). Every change is already applied, so an
  * outside click just closes — nothing is discarded. While a re-render is in
  * flight, dismissal is suppressed (matching the disabled close button) so a
  * failure still has somewhere to surface. Clicks inside the panel stop
@@ -75,7 +75,7 @@ export function ChartOptionsFrame({ songTitle, isGenerating, error, onClose, doc
           : 'bg-panel rounded-none border-2 border-line-strong p-6 max-w-xl w-full max-h-full overflow-y-auto'}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header — iOS parity: the song title is the headline (in landscape
+        {/* Header: the song title is the headline (in landscape
             2-up two songs can be on screen; the sheet must say which one).
             It stays at the top while the controls scroll, so the X is always
             in reach on a phone. */}

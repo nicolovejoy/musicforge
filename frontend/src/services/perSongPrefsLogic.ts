@@ -16,13 +16,13 @@
  * Firestore writes live in perSongPrefs.ts (kept separate so this module is
  * testable without Firebase). preferredOctaveOffsets is decoded read-only for
  * #462 (below) but still outside ASPECTS: it already has per-entry writes +
- * songID-first keying on iOS (#219/#220, OctavePreferenceKeying.swift) — that
+ * songID-first keying in the retired iOS app (#219/#220, OctavePreferenceKeying.swift) — that
  * store deletes the stale title entry outright rather than dual-writing, and
  * web has no per-entry write path here, so this phase doesn't take on that
  * migration.
  *
  * Wire contract fixtures: tests/fixtures/per-song-prefs-contract.json
- * (shared with iOS PerSongPrefsContractTests).
+ * (once shared with the retired iOS PerSongPrefsContractTests).
  */
 
 import { normalizeKeyToApi } from '@/utils/keyConvert';
@@ -124,7 +124,7 @@ const METRONOME_FIELD_CHECKS: Record<string, (v: unknown) => boolean> = {
 
 /**
  * An entry is valid when it is a plain object with at least one known field of
- * the right type (mirrors iOS SongMetronomeSettings(from:)). The object passes
+ * the right type (as the retired iOS app's SongMetronomeSettings(from:) did). The object passes
  * through unchanged so unknown/future fields survive a read-write cycle.
  */
 function decodeMetronomeEntry(raw: unknown): SongMetronomeSettings | undefined {
@@ -136,7 +136,7 @@ function decodeMetronomeEntry(raw: unknown): SongMetronomeSettings | undefined {
 const BARSTOCK_FIELD_CHECKS: Record<string, (v: unknown) => boolean> = {
   textScale: (v) => typeof v === 'number',
   spacing: (v) => typeof v === 'number',
-  vSpacing: (v) => typeof v === 'number', // iOS-only field; must survive web reads
+  vSpacing: (v) => typeof v === 'number', // a field the retired iOS app wrote; must survive reads
   showBarlines: (v) => typeof v === 'boolean',
   pageTextStep: (v) => typeof v === 'number',
   barlineStyle: isBarlineStyle,
@@ -232,7 +232,7 @@ function decodeNumber(raw: unknown): number | undefined {
   return typeof raw === 'number' ? raw : undefined;
 }
 
-/** #462: entry-tolerant read so the reset-charts gate/list sees iOS's octave
+/** #462: entry-tolerant read so the reset-charts gate/list sees the retired iOS app's octave
  * overrides. Not in ASPECTS (module doc above) — web has no per-entry write
  * path here and this phase doesn't take on that migration; read-only. */
 export function decodeOctaveOffsetsMap(raw: unknown): Record<string, number> | undefined {

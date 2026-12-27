@@ -1,12 +1,12 @@
 # MusicForge
 
-Web music stand app with auto-transposition and real-time sync. It runs in the browser (desktop and iPad Safari); the iOS app is retired.
+Web music stand app with auto-transposition and real-time sync. It runs in the browser (desktop and iPad Safari). The old iOS app was retired 2026-11-12.
 
 **Source charts:** [neonscribe/lilypond-lead-sheets](https://github.com/neonscribe/lilypond-lead-sheets)
 
 ## Live URLs
 
-- **Web:** https://musicforge.org
+- **App:** https://musicforge.org
 - **API:** https://musicforge.fly.dev
 
 ## Features
@@ -29,8 +29,8 @@ Web music stand app with auto-transposition and real-time sync. It runs in the b
 
 ```bash
 python3 app.py               # Backend: localhost:5001
-cd frontend && npm install   # Web: install dependencies
-cd frontend && npm run dev   # Web: localhost:5180
+cd frontend && npm install   # frontend: install dependencies
+cd frontend && npm run dev   # frontend: localhost:5180
 ```
 
 ## Firebase Admin Credentials

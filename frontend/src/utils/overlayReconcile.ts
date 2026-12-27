@@ -16,7 +16,7 @@
 //     #190 2026-06-18.)
 //
 // Pure + unwired in Phase 2b; Phase 2c calls it on catalog refresh / book
-// projection. MUST stay in lockstep with iOS `OverlayReconcile.swift`.
+// projection. Ported from the retired iOS app's `OverlayReconcile.swift`.
 
 /** The Edition values an Overlay can override. Extend as aspects are modeled. */
 export interface EditionSnapshot {

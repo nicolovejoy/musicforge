@@ -90,8 +90,8 @@ TITLE_RENAME_MAP = {
 # Apostrophe look-alikes folded to the straight apostrophe U+0027 the catalog
 # stores (#251): curly quotes from iPad smart-quote substitution, backtick,
 # prime, the modifier-letter apostrophe, and acute accent. Keep identical to
-# QUOTE_FOLD_MAP in app.py and the fold tables in textNormalize.ts /
-# SortKeyUtils.swift — update all four together.
+# QUOTE_FOLD_MAP in app.py and the fold table in textNormalize.ts —
+# update all three together.
 QUOTE_FOLD_MAP = str.maketrans({
     '‘': "'",  # LEFT SINGLE QUOTATION MARK
     '’': "'",  # RIGHT SINGLE QUOTATION MARK

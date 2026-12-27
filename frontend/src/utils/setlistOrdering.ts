@@ -14,7 +14,7 @@ export interface OrderedSetlistEntry {
 }
 
 /**
- * Full normalized sort key for a title — mirrors the iOS A-Z sort and the
+ * Full normalized sort key for a title — mirrors the retired iOS app's A-Z sort and the
  * `sortLetter` grouping helper: drop a single leading parenthetical, then a
  * leading article, strip diacritics, lowercase.
  * "The Sun Rises Every Day" → "sun rises every day"; "(Je Suis) Seul ce Soir"

@@ -15,7 +15,7 @@
  * READ-ONLY: editing stays in the note panel.
  *
  * It carries both tiers, the band's note for this setlist item above the
- * reader's own; on web only the band tier is wired (see the `mine` prop).
+ * reader's own; only the band tier is wired (see the `mine` prop).
  *
  * The mark and the card take the toolbar pill's ember ink and border colour
  * (`.viewer-pill-ink`) on the pill's and the menus' white surfaces, so they

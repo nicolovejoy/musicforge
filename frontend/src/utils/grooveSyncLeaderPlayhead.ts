@@ -27,7 +27,7 @@ export interface LeaderPlayheadInputs {
   originMeasure: number;
   /** Count-in beats still to click before the song's real beat 1 — 0 once
    *  counted in, or immediately if there's no count-in configured (both
-   *  platforms pass the live remaining count: iOS from MetronomeEngine, web
+   *  callers pass the live remaining count: the retired iOS app from MetronomeEngine, web
    *  from metronomeReducer since #261). When > 0
    *  at a broadcast, `originAt` is projected to `now + remaining beats` so
    *  followers can render a count-in countdown — `computeCurrentMeasure`'s

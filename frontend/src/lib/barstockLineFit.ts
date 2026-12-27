@@ -5,8 +5,8 @@
  * font uniformly (floor 0.6x), then clip a few trailing letters, and only
  * wrap as a last resort.
  *
- * Port of iOS BarstockLineFit.swift, generalized to per-slot widths (web
- * slots vary with the spacing blend; iOS slots are uniform). Widths are
+ * Port of the retired iOS app's BarstockLineFit.swift, generalized to per-slot widths (slots
+ * vary with the spacing blend; the iOS slots were uniform). Widths are
  * measured by the caller at the line's NOMINAL lyric font; the returned
  * scale multiplies that font.
  */

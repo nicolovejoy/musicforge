@@ -8,12 +8,12 @@ import {
   renditionToGenerateParams,
 } from './chartRendition';
 
-// Cross-platform fixtures. Source of truth is documented at
+// Shared fixtures. Source of truth is documented at
 // `tests/fixtures/render-variant-legacy.json`. Both this test file and
-// `MusicForge/MusicForgeTests/ChartRenditionTests.swift` mirror the same
-// canonical outputs inline (matching the existing GrooveSyncContractTests
-// pattern on iOS). If you change a fixture here, update the JSON file and
-// the Swift test too.
+// the retired iOS app's `ChartRenditionTests.swift` mirrored the same
+// canonical outputs inline (matching the GrooveSyncContractTests
+// pattern). If you change a fixture here, update the JSON file too.
+//
 
 interface SetlistItemFixture {
   name: string;
@@ -364,7 +364,7 @@ describe('decodeFromHistoryEntryIos', () => {
       params: { useSimpleChords: true, whatClef: 'alto' },
     });
     // whatClef is reserved → falls out of options. Phase 1 doesn't surface it
-    // through the iOS decoder yet; that's a Phase 3 concern.
+    // through the legacy-history decoder yet; that's a Phase 3 concern.
     expect(v.options).toEqual({ useSimpleChords: true });
   });
 });

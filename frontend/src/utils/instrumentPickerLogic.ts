@@ -26,7 +26,7 @@ export interface PickerState {
 
 export const SAVE_ERROR_MESSAGE = "Couldn't save instrument. Try again.";
 /** Distinct copy for a save that never confirmed — offline persistence
- *  (Firestore's persistentLocalCache / iOS's default persistence) means an
+ *  (Firestore's persistentLocalCache) means an
  *  offline write can hang indefinitely with no error, so a timeout is a
  *  different situation from a server-confirmed failure (#357 review). */
 export const TIMEOUT_ERROR_MESSAGE = "Couldn't confirm the save. Check your connection.";

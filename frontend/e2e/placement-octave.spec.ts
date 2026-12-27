@@ -138,7 +138,7 @@ test('#301: backdrop click dismisses the modal, inside clicks do not', async ({ 
   await expect(modal).toBeVisible();
   await expect(modal.getByText('Updating...')).toHaveCount(0);
   // A click on the backdrop itself — top-left corner, well outside the
-  // centered max-w-md panel — dismisses, like iOS light-dismiss.
+  // centered max-w-md panel — dismisses (light-dismiss).
   await modal.click({ position: { x: 8, y: 8 } });
   await expect(modal).not.toBeVisible();
 });

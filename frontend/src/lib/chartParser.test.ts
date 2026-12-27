@@ -652,5 +652,5 @@ describe('parseSlot (annotations)', () => {
   });
 });
 
-// Cross-platform fixtures live in tests/fixtures/chart-parser-fixtures.json
-// for Swift parity. Key cases are covered inline above.
+// Shared fixtures live in tests/fixtures/chart-parser-fixtures.json
+// (once also read by the retired Swift tests). Key cases are covered inline above.

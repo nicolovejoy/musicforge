@@ -4,7 +4,7 @@ import { render, cleanup } from '@testing-library/react';
 import { PrettyChordSpan } from './chartRendering';
 
 // Chord qualities all render one shape — root span + whole quality in a
-// single <sup> — matching iOS PrettyChordView. Guards against the web-only
+// single <sup> — as in the retired iOS app's PrettyChordView. Guards against the old
 // minor split regression ("Dmin" -> inline "m" + superscript "in").
 describe('PrettyChordSpan quality shape', () => {
   afterEach(cleanup);

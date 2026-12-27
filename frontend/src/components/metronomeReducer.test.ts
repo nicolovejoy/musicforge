@@ -305,7 +305,7 @@ describe('SET_COUNT_IN_BARS', () => {
 
 // ============================================================================
 // #261 — count-in sourcing: global setting only, no per-song/rendition
-// override (mirrors iOS MetronomeStore.loadFromSong). SONG_CHANGED and
+// override (as in the retired iOS app's MetronomeStore.loadFromSong). SONG_CHANGED and
 // LOAD_SONG_TEMPO must never touch countInBars, and countInBars=0 must behave
 // exactly like web's pre-#261 behavior (no count-in, ever).
 // ============================================================================
@@ -349,7 +349,7 @@ describe('countInBars sourcing (#261)', () => {
   });
 
   it('overlay auto-dismiss fires at count-in START, not completion: isPlaying flips true on the very first START dispatch regardless of countInBars', () => {
-    // Mirrors iOS MetronomeOverlayDismissLogic: isPlaying is true the instant
+    // Ported from the retired iOS app's MetronomeOverlayDismissLogic: isPlaying is true the instant
     // START is dispatched (count-in beat 1), never delayed until count-in ends.
     const withCountIn = createInitialState({ countInBars: 2 });
     const result = dispatch(withCountIn, { type: 'START' });
@@ -445,8 +445,8 @@ describe('BEAT', () => {
 // ============================================================================
 // totalBeatsPlayed / countInBars / songBeatsPlayed / songMeasure (#186 A2)
 //
-// Mirrors MusicForgeTests/MetronomeEngineCountInTests.swift fixture-for-fixture
-// so the web ball/auto-scroll math agrees with iOS's bouncing ball.
+// Ported from the retired iOS app's MetronomeEngineCountInTests.swift, fixture-for-fixture
+// so the ball/auto-scroll math agrees with the retired iOS app's bouncing ball.
 // ============================================================================
 
 describe('countInBeats', () => {
@@ -504,7 +504,7 @@ describe('countInBeatsRemaining', () => {
   });
 });
 
-// #261: drives the count-in dot row's illumination — mirrors iOS
+// #261: drives the count-in dot row's illumination — ported from the retired iOS app's
 // MetronomeEngine.currentCountInBeat fixture-for-fixture.
 describe('currentCountInBeat', () => {
   it('is -1 before any beat has sounded (totalBeatsPlayed=0)', () => {
@@ -536,7 +536,7 @@ describe('currentCountInBeat', () => {
     expect(currentCountInBeat(state)).toBe(-1);
   });
 
-  // Documents a genuine (and intentional, iOS-shared) edge: isCountingIn uses
+  // Documents a genuine (and intentional, carried over from the retired iOS app) edge: isCountingIn uses
   // `<` while currentCountInBeat's upper guard uses `<=`, so at the exact beat
   // where totalBeatsPlayed reaches countInBeats, isCountingIn has ALREADY
   // flipped false even though currentCountInBeat still resolves to the final

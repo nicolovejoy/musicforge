@@ -1,5 +1,5 @@
-// Mirrors MusicForgeTests/BarstockLineFitTests.swift (#129 fit ladder) so the
-// two ports keep identical semantics, plus web-specific per-slot-width cases.
+// Ported from the retired iOS app's BarstockLineFitTests.swift (#129 fit ladder) so
+// the semantics stay identical, plus per-slot-width cases.
 import { describe, it, expect } from 'vitest';
 import { fitLyricLine } from './barstockLineFit';
 

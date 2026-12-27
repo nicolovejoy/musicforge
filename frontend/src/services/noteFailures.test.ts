@@ -22,8 +22,8 @@ import {
  * holding text the store refused". These are that predicate's rules.
  *
  * The contract rows are driven from the SAME fixture section
- * `MusicForgeTests/NoteFailureLedgerTests` reads, because the two platforms draw
- * the same mark and a silent disagreement about WHEN would be a warning that
+ * `NoteFailureLedgerTests` of the retired iOS app read, because both apps drew
+ * the same mark and a silent disagreement about WHEN would have been a warning that
  * appears on the iPad and not the laptop for the same unsaved note.
  */
 

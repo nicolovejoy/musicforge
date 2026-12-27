@@ -1,8 +1,8 @@
-// #397: the two clients disagreed on how to SPELL a written key — iOS indexed
+// #397: the two clients disagreed on how to SPELL a written key — the retired iOS app indexed
 // a flat-side table, web a sharp-side one, so concert B on a Bb horn read Db
 // on iOS and C# on web. The backend already had the right rule; this is the
 // port. The fixture block is the same one test_key_form_contracts.py and
-// MusicForgeTests/KeyFormContractTests.swift read.
+// the retired iOS KeyFormContractTests.swift read.
 import { describe, it, expect } from 'vitest';
 import contract from '../../../tests/fixtures/key-form-contracts.json';
 import { writtenKey, transposeRoot, writtenChartKey } from './writtenKey';

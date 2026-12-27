@@ -89,7 +89,7 @@ if (USE_EMULATOR) {
   console.info('🔧 Firebase → local emulators (project demo-musicforge); prod data untouched');
 }
 
-// Firebase Analytics (GA4) — cross-platform usage with the iOS app in one console.
+// Firebase Analytics (GA4) — usage in the Firebase console.
 // Only inits with a real measurementId (absent in e2e and on Vercel until
 // VITE_FIREBASE_MEASUREMENT_ID is set); isSupported() guards browsers/contexts
 // where Analytics can't run. Failure is non-fatal — never block app boot on it.

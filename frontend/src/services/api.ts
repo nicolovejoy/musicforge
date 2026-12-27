@@ -24,7 +24,7 @@ export function getPersonalRenderParams(): Record<string, string | boolean> {
 
 /**
  * Get headers with Firebase auth token if user is signed in.
- * Returns plain headers if not authenticated (for iOS compatibility).
+ * Returns plain headers if not authenticated.
  * `forceRefresh` asks Firebase for a new token instead of the one it holds.
  */
 export async function getAuthHeaders(forceRefresh = false): Promise<HeadersInit> {

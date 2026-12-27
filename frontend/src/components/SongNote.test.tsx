@@ -665,7 +665,7 @@ describe('SongNote — a failed write is not silent (review finding)', () => {
 describe('SongNote — autosave replaces commit-on-blur (#288)', () => {
   /**
    * Nico, 2026-08-09: "auto save is kind of everywhere now; having to manually
-   * save seems a little bit unusual." Typing IS saving on both platforms now.
+   * save seems a little bit unusual." Typing IS saving.
    * These specs use fake timers because the debounce is the feature.
    */
   function store(note: string) {
@@ -922,7 +922,7 @@ describe('SongNote — opening an editor never queues a write (#288 hazard 2)', 
 
     // MUTATION GUARD: route the re-seed through `schedule` instead of `seed`
     // (or drop the scheduler's equality check) and the seeded text is written
-    // back — the iOS-found clobber of a newer remote note.
+    // back — the clobber (found on iOS) of a newer remote note.
     expect(setNote).not.toHaveBeenCalled();
     expect((screen.getByLabelText('My note about this song') as HTMLTextAreaElement).value).toBe('capo 3');
   });

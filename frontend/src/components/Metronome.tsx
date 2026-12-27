@@ -95,7 +95,7 @@ export interface MetronomeState {
    *  or -1 when not mid-count-in. Drives the count-in dot row (#261). */
   currentCountInBeat: number;
   /** Bars counted in before the song starts. Global setting only — no per-song
-   *  override, mirrors iOS (#261). */
+   *  override (#261). */
   countInBars: number;
   bpm: number;
   timeSignature: TimeSignature;
@@ -182,7 +182,7 @@ export function useMetronome(options: UseMetronomeOptions = {}): MetronomeState 
       volume: loadSetting('volume', 0.8),
       visualIntensity: loadSetting('visualIntensity', 'moderate'),
       // #261: default 0 (off) — preserves today's zero-ceremony start for
-      // existing users; a global setting, not a per-song one (matches iOS).
+      // existing users; a global setting, not a per-song one.
       countInBars: loadSetting('countInBars', 0),
     })
   );
@@ -660,7 +660,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             label="Visual"
           />
 
-          {/* Count-In (#261) — global setting, not per-song, matches iOS
+          {/* Count-In (#261) — global setting, not per-song, as in the retired iOS app's
               MetronomeSettingsView. 0 = off (song starts immediately). */}
           <div className="mb-4">
             <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">

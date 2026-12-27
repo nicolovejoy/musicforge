@@ -68,9 +68,9 @@ Ruled 2026-10-05: no opaque ids. Ids stay readable; when registry cards arrive t
 
 ## Build stages (draft)
 
-1. **Rows and the resolver (Web).** A setlist row carries one reference. One resolver turns a reference into a holding or "not held". What each form can do is declared in one place. Existing rows keep working. This fixes the bug that started this: a setlist built by hand cannot export a bundle. **Built 2026-10-05 on `feat/chart-ref-stage-1`** (`ChartRef` in `types/chartRef.ts`, `Holding` and `resolveChart` in `utils/chartHolding.ts`, the capability table in `types/songFormat.ts`, `rowPointer` in `utils/chartRowPointer.ts`); the prod done-test is still to run.
-2. **Catalog names (Backend + Web).** Every hosted chart gets its `publisher/song-id` name; old catalog ids stay valid as aliases. **Built 2026-10-08 on `feat/chart-ref-stage-2`** (`chart_ids.py`, `catalog/chart_ids.json`, `tools/seed_chart_ids.py`, `build_catalog.py --chart-ids`, `update-catalog.yml`, web `bundle.ts` / `bundleImport.ts` / `chartHolding.ts`).
-3. **The other pointers (Web).** History, Groove Sync (#683), per-song prefs and gig notes use the same reference. **Groove Sync built 2026-10-11 on `feat/groove-sync-chart-ref`** (#683; design `docs/superpowers/specs/2026-10-11-groove-sync-chart-ref-design.md`): the session's song carries `chartId`, `version` and `userHeld`, every chart can be shared, each follower resolves the id on their own shelf through `resolveChart` and opens their own copy or is told "You don't have this chart" (`utils/grooveSyncFollowerLogic.ts`, `docs/GROOVE_SYNC.md` "Chart reference"). History, per-song prefs and gig notes are the rest of stage 3.
+1. **Rows and the resolver.** A setlist row carries one reference. One resolver turns a reference into a holding or "not held". What each form can do is declared in one place. Existing rows keep working. This fixes the bug that started this: a setlist built by hand cannot export a bundle. **Built 2026-10-05 on `feat/chart-ref-stage-1`** (`ChartRef` in `types/chartRef.ts`, `Holding` and `resolveChart` in `utils/chartHolding.ts`, the capability table in `types/songFormat.ts`, `rowPointer` in `utils/chartRowPointer.ts`); the prod done-test is still to run.
+2. **Catalog names.** Every hosted chart gets its `publisher/song-id` name; old catalog ids stay valid as aliases. **Built 2026-10-08 on `feat/chart-ref-stage-2`** (`chart_ids.py`, `catalog/chart_ids.json`, `tools/seed_chart_ids.py`, `build_catalog.py --chart-ids`, `update-catalog.yml`, web `bundle.ts` / `bundleImport.ts` / `chartHolding.ts`).
+3. **The other pointers.** History, Groove Sync (#683), per-song prefs and gig notes use the same reference. **Groove Sync built 2026-10-11 on `feat/groove-sync-chart-ref`** (#683; design `docs/superpowers/specs/2026-10-11-groove-sync-chart-ref-design.md`): the session's song carries `chartId`, `version` and `userHeld`, every chart can be shared, each follower resolves the id on their own shelf through `resolveChart` and opens their own copy or is told "You don't have this chart" (`utils/grooveSyncFollowerLogic.ts`, `docs/GROOVE_SYNC.md` "Chart reference"). History, per-song prefs and gig notes are the rest of stage 3.
 4. **Renderings.** A PDF made from a score carries its render recipe.
 5. **Registry cards for charts we do not host.** Stale-copy detection (#681). Waits on the visibility answer above.
 6. **A route to a copy.** In-app transfer between two people (#555).
@@ -81,7 +81,7 @@ Stages 1 and 2 are built. Stage 3 has its Groove Sync part built (#683); History
 
 ## Stage 1 (built)
 
-Start with a short design, then a task plan, then build by SDD. Web only.
+Start with a short design, then a task plan, then build by SDD.
 
 Rulings to make first (recommendations will be brought):
 

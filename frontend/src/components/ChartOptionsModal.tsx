@@ -313,8 +313,8 @@ export function ChartOptionsModal({
     choiceValues,
   });
 
-  // Key tap: apply + close in one click, like the barstock picker and the iOS
-  // sheet. The re-render continues in the background via the hook; a failure
+  // Key tap: apply + close in one click, like the barstock picker.
+  // The re-render continues in the background via the hook; a failure
   // there logs (and holds the viewer on the old chart) rather than reopening.
   //
   // #302: the close comes FIRST and is unconditional — a key tap is the user's
@@ -589,7 +589,7 @@ export function ChartOptionsModal({
             )}
           </div>
         ) : (
-          // Key Selection — one click applies and closes (iOS/barstock parity)
+          // Key Selection — one click applies and closes (as in the barstock picker)
           <div className="mb-6">
             <label className="block text-sm text-ink-muted mb-2">
               {transposition === 'C' ? 'Key' : 'Concert Key'}
@@ -620,7 +620,7 @@ export function ChartOptionsModal({
             Eric's wrappers. Applies immediately; options a sibling preset sets
             go back to their defaults, options no preset mentions stay as the
             user set them (#1054). Placed after the octave
-            control to match the iOS sheet order. */}
+            control. */}
         {!barstock && presets && presets.length > 0 && (
           <div className="mb-6">
             <label className="block text-xs text-ink-dim mb-1.5 uppercase tracking-wide">

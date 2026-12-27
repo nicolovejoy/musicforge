@@ -128,7 +128,7 @@ class TestWrittenKeyContract:
         cases = {(c['concert'], c['transposition']): c['written'] for c in CONTRACT['written']}
         # #33: Body and Soul is Db in the catalog and must not respell to C#.
         assert cases[('df', 'C')] == 'df'
-        # Concert B on a Bb horn reads C#, not Db (web's answer; iOS changes).
+        # Concert B on a Bb horn reads C#, not Db (web's answer).
         assert cases[('b', 'Bb')] == 'cs'
 
     def test_writtenMinor_is_client_only_and_deliberately_skipped(self):

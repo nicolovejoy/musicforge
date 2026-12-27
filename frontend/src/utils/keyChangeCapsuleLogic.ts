@@ -7,7 +7,7 @@ import { keyChipParts } from './keyChipLogic';
  * acknowledgement of WHICH key a fat finger landed on. Written key first
  * (what the player reads — same as the toolbar key chip), concert key in
  * parentheses; the parenthetical is dropped when the two are the same.
- * iOS mirror: MusicForge/Models/KeyChangeCapsuleLogic.swift.
+ * Ported from the retired iOS app's KeyChangeCapsuleLogic.swift.
  */
 export const KEY_CHANGE_CAPSULE_MS = 1000;
 
@@ -32,7 +32,7 @@ export const CHART_OPEN_CAPSULE_MS = 2000;
  * then the written key with the instrument named; the second half is
  * dropped when the two are the same (C instruments). Same key spelling
  * rule as the toolbar chip and the #389 capsule above.
- * iOS mirror (parity half of #452, not yet built): KeyChangeCapsuleLogic.swift.
+ * (The iOS half of #452 was never built; that app is retired.)
  */
 export function chartOpenCapsuleLabel(
   concertKey: string,

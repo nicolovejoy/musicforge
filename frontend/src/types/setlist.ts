@@ -134,7 +134,7 @@ export function resolveItemExtraParams(item: SetlistItem): Record<string, string
 /** Split a setlist item's non-reserved params into hydration props for
  *  ChartOptionsModal — `initialEnabledToggles` (keys with `true`) and
  *  `initialChoiceValues` (string-valued keys) and `initialExplicitOff` (keys with
- *  exactly `false`, #987). Mirrors how iOS builds its
+ *  exactly `false`, #987). Ported from how the retired iOS app built its
  *  paramsState snapshot from the same data. */
 export function resolveItemModalHydration(item: SetlistItem): {
   initialEnabledToggles?: Set<string>;

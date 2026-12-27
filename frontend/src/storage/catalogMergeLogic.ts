@@ -8,7 +8,7 @@ import { readHeaderField } from '@/lib/barstockHeaderLogic';
 
 /**
  * Full-title sort key mirroring the backend's `_sort_key_title` (app.py) and
- * the iOS `SortKeyUtils.swift`: fold quote look-alikes, strip diacritics,
+ * the retired iOS app's `SortKeyUtils.swift`: fold quote look-alikes, strip diacritics,
  * strip a leading parenthesized prefix, strip a leading article, lowercase.
  * `sortLetter` (textNormalize.ts) only exposes the first letter for the
  * alphabet sidebar — this is the same rule applied to the whole title so

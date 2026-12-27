@@ -2,17 +2,17 @@
 
 The canonical BarStock chart engine. One Rust implementation of chart parsing +
 model (and, later, transpose / key normalization / placement), compiled to every
-platform — WASM (web), an `xcframework` via uniffi (iOS), a wheel via pyo3
-(backend). Rendering stays native and per-platform.
+target — WASM (web) and a wheel via pyo3
+(backend). Rendering stays in each consumer.
 
 ## Why it exists
 
 MusicForge carried three hand-written BarStock parsers — TypeScript in the web
-frontend, `ChartParser.swift` on iOS, and a Python one in the backend. Three
+frontend, `ChartParser.swift` in the (since retired) iOS app, and a Python one in the backend. Three
 implementations of one format drift: a chart that parses one way in the browser
 parses another way on the iPad, and the bugs only surface as a rendering
 difference between two devices in the same room. This crate is the single
-implementation the three platforms bind to instead. MusicForge umbrella issue
+implementation the web frontend and the backend bind to instead. MusicForge umbrella issue
 #30 tracks the migration.
 
 The format itself is specified in [`docs/song-formats.md`](docs/song-formats.md).
@@ -24,16 +24,16 @@ The format itself is specified in [`docs/song-formats.md`](docs/song-formats.md)
 - **M2 — done, live.** wasm-bindgen → web. The frontend parses via WASM, with
   the TypeScript parser retained as a fallback.
 - **M3 — planned.** pyo3 → backend wheel.
-- **M4 — planned.** uniffi → iOS XCFramework.
+- **M4 — dropped.** It was the iOS binding; the iOS app was retired 2026-11-12.
 - **M5 — planned.** transpose.
 
 Each binding cuts over after a corpus diff against the parser it replaces.
 
 ## Consuming it
 
-Pinned git tag, no registries. Cargo, SwiftPM, and pip all take git
-dependencies natively, so a tag is enough to pin all three platforms to one
-engine version — and one tag cuts all the bindings, so the platforms cannot
+Pinned git tag, no registries. Cargo and pip both take git
+dependencies natively, so a tag is enough to pin both bindings to one
+engine version — and one tag cuts all the bindings, so they cannot
 silently sit on different versions.
 
 ```toml
@@ -41,7 +41,7 @@ silently sit on different versions.
 barstock-core = { git = "https://github.com/nicolovejoy/barstock-core", tag = "v0.1.0" }
 ```
 
-Registry publishing (crates.io, npm, PyPI) waits until M3, M4, and M5 stop
+Registry publishing (crates.io, npm, PyPI) waits until M3 and M5 stop
 moving the API. Adding registries later does not move the repo.
 
 ## Develop

@@ -243,10 +243,10 @@ describe('transposeOctave', () => {
   });
 });
 
-// Cross-platform contract fixtures (#259): both iOS (PlacementTests.swift) and
+// Contract fixtures (#259): the retired iOS app (PlacementTests.swift) and
 // web drive placementOctave from the SAME cases in
 // tests/fixtures/placement-contracts.json. If a case fails here, the same
-// scenario would disagree between web and iOS.
+// scenario would disagree between web and the old iOS app.
 describe('placement contract fixtures (shared cross-platform cases)', () => {
   for (const c of placementContracts.cases) {
     it(`${c.name}: ${c.description}`, () => {

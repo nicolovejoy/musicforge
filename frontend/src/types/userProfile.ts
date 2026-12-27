@@ -57,8 +57,8 @@ export interface UserProfile {
   instrument: string;
   displayName: string;
   preferredKeys?: Record<string, string>;
-  preferredLyricsLanguages?: Record<string, string>;  // songTitle -> language (sparse; historically iOS-written)
-  preferredOctaveOffsets?: Record<string, number>; // songTitle/songID -> octaveOffset; iOS-written, read-only on web (#462)
+  preferredLyricsLanguages?: Record<string, string>;  // songTitle -> language (sparse; historically written by the retired iOS app)
+  preferredOctaveOffsets?: Record<string, number>; // songTitle/songID -> octaveOffset; written by the retired iOS app, read-only (#462)
   groups?: string[];           // group IDs user belongs to
   lastUsedGroupId?: string;    // for default group selection
   metronomeAutoStart?: boolean;

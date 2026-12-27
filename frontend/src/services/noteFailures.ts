@@ -66,7 +66,7 @@ export interface NoteFailureQuery {
   /**
    * The stored value, for the supersession rule. `undefined` = "the caller
    * cannot say", which reads as never superseded — the same meaning
-   * `AutosaveQueue.Pending.baseline`'s nil has on iOS.
+   * `AutosaveQueue.Pending.baseline`'s nil had in the retired iOS app.
    */
   stored?: string;
 }

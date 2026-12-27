@@ -1,9 +1,9 @@
 /**
  * Groove Sync Contract Tests
  *
- * Validates that web SharedSong serialization matches the cross-platform contract.
- * Both iOS and web tests validate against the same fixture file.
- * If a test fails here, the same scenario would break cross-platform Groove Sync.
+ * Validates that web SharedSong serialization matches the shared contract.
+ * The retired iOS tests validated against the same fixture file.
+ * If a test fails here, the same scenario would break Groove Sync between devices.
  */
 
 import { describe, it, expect, vi } from 'vitest';
@@ -297,7 +297,7 @@ describe('Groove Sync Contract Tests', () => {
         concertKey: data.concertKey,
         source: (data.source as SharedSong['source']) ?? 'standard',
         octaveOffset: data.octaveOffset,
-        // Array params from iOS — web receives as-is from Firestore
+        // Array params from the retired iOS app — web receives as-is from Firestore
         // Web type is Record<string, string | boolean> but Firestore returns whatever was written
         params: data.params as unknown as Record<string, string | boolean>,
       };
@@ -323,10 +323,10 @@ describe('Groove Sync Contract Tests', () => {
     });
   });
 
-  // These document the web side of two intentional cross-platform asymmetries
-  // (the iOS side asserts the opposite in GrooveSyncFixtureContractTests.swift):
-  // web preserves the params map as-is from Firestore, while iOS drops false
-  // toggles and strips reserved keys on read. Same shared fixtures both sides.
+  // These document two intentional differences from the retired iOS app
+  // (its GrooveSyncFixtureContractTests.swift asserted the opposite):
+  // web preserves the params map as-is from Firestore, while the iOS app dropped false
+  // toggles and stripped reserved keys on read. Same shared fixtures.
   describe('web reads params as-is (cross-platform asymmetry)', () => {
     it('keeps a false toggle that iOS would drop', () => {
       const fixture = fixtures.falseToggleInParams;
@@ -339,15 +339,15 @@ describe('Groove Sync Contract Tests', () => {
     it('keeps a reserved key inside params that iOS would strip', () => {
       const fixture = fixtures.reservedKeyInParams;
       const params = fixture.params as Record<string, string | boolean>;
-      // alternateChords (a real choice) survives on both platforms…
+      // alternateChords (a real choice) survives…
       expect(params.alternateChords).toBe('gilevans');
-      // …but web (unlike iOS) does not strip the reserved lyricsLanguage key.
+      // …but web (unlike the retired iOS app) does not strip the reserved lyricsLanguage key.
       expect(params.lyricsLanguage).toBe('french');
     });
   });
 
-  // Leader liveness contract (#229): both platforms must agree that liveness =
-  // max(lastActivityAt, leader's participant heartbeat). The iOS side runs the
+  // Leader liveness contract (#229): liveness =
+  // max(lastActivityAt, leader's participant heartbeat). The retired iOS side ran the
   // same fixture cases in GrooveSyncLivenessTests.swift.
   describe('leader liveness (shared fixture cases)', () => {
     const liveness = contracts.liveness;
@@ -370,7 +370,7 @@ describe('Groove Sync Contract Tests', () => {
   });
 
   // Playhead contract (#186 A1): the leader's live playback origin, decoded
-  // tolerantly and derived identically on both platforms. The iOS side runs
+  // tolerantly and derived identically by every reader. The retired iOS side ran
   // the same fixture cases in GrooveSyncFixtureContractTests.swift.
   describe('playhead contract (shared fixture cases)', () => {
     describe('valid decode', () => {
@@ -417,7 +417,7 @@ describe('Groove Sync Contract Tests', () => {
     });
 
     // Follower-side count-in countdown (#260): the leader now broadcasts at
-    // count-in START with a future originAt. The iOS side runs the same
+    // count-in START with a future originAt. The retired iOS side ran the same
     // fixture cases in GrooveSyncFixtureContractTests.swift.
     describe('countInBeatsRemaining (shared fixture cases)', () => {
       const countInNow = new Date('2026-07-18T20:00:00.000Z');
@@ -437,13 +437,13 @@ describe('Groove Sync Contract Tests', () => {
     });
 
     // Leader-side originAt projection (regression coverage, #<followup>): a
-    // live two-device smoke (iPad leads with count-in, web follows) found the
+    // live two-device smoke (the retired iOS app leading with count-in, web following) found the
     // follower tracking a whole measure ahead of the leader despite tight
     // beat-phase alignment. Root cause was iOS-only (MetronomeEngine's
     // mandatory one-beat silent lead-in before the first click, #124, wasn't
     // folded into the leader's countInBeatsRemaining) — this shared formula
     // (leaderPlayhead's originAt projection) was already correct on both
-    // platforms. Pinned here so it never drifts. The iOS side runs the same
+    // platforms. Pinned here so it never drifts. The retired iOS side ran the same
     // fixture cases in GrooveSyncFixtureContractTests.swift via
     // GrooveSyncLeaderPlayhead.projectedOriginAt + Snapshot construction.
     describe('leader origin projection (shared fixture cases)', () => {
@@ -483,8 +483,8 @@ describe('Groove Sync Contract Tests', () => {
     // single leader-broadcast scenario sampled across the whole timeline —
     // during count-in, at the instant originAt arrives, and well into the
     // song — pinning computeCurrentMeasure and countInBeatsRemaining TOGETHER
-    // so the full transition is covered, not just isolated instants. The iOS
-    // side runs the same fixture in GrooveSyncFixtureContractTests.swift.
+    // so the full transition is covered, not just isolated instants. The retired iOS
+    // side ran the same fixture in GrooveSyncFixtureContractTests.swift.
     describe('follower timeline (shared fixture cases)', () => {
       const timelineNow = new Date('2026-07-18T20:00:00.000Z');
       const { scenario, samples } = playheadFixtures.followerTimeline;
@@ -526,8 +526,8 @@ describe('Groove Sync Contract Tests', () => {
     });
   });
 
-  // #272: the follower's render decision, pinned case-for-case against iOS
-  // (GrooveSyncFollowerRenderLogicTests reads these same cases).
+  // #272: the follower's render decision, pinned case-for-case against the retired iOS app
+  // (its GrooveSyncFollowerRenderLogicTests read these same cases).
   describe('follower chart resolution (shared fixture cases)', () => {
     for (const c of followerResolutionFixtures.cases) {
       it(c.name, () => {

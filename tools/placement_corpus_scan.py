@@ -46,7 +46,7 @@ from wrapper_presets import (  # noqa: E402
     to_catalog_preset,
 )
 
-# Mirrors ROOT_PITCH_CLASS in placement.ts / Placement.swift, one canonical
+# Mirrors ROOT_PITCH_CLASS in placement.ts, one canonical
 # spelling per pitch class (flats preferred, matching jazz-chart convention).
 TARGET_KEYS = ["c", "df", "d", "ef", "e", "f", "gf", "g", "af", "a", "bf", "b"]
 
@@ -155,7 +155,7 @@ def placement_octave(target_key, default_key, presets, *, exclude_singers, prefe
     if best["isDefault"]:
         return 0
 
-    # Math.round ties toward +Infinity (JS/Swift parity) — NOT Python's
+    # Math.round ties toward +Infinity (JS semantics) — NOT Python's
     # round-half-to-even, which would disagree at an exact tritone.
     anchor_ref = best["pitchClass"] + 12 * best["octave"]
     octave = math.floor((anchor_ref - target_pc) / 12 + 0.5)

@@ -14,7 +14,7 @@
  * meanwhile-written note survive.
  *
  * Cases are pinned in tests/fixtures/setlist-reorder-contract.json, which
- * MusicForgeTests/SetlistReorderContractTests.swift reads too.
+ * the retired iOS suite (SetlistReorderContractTests.swift) read too.
  */
 
 import type { SetlistItem } from '@/types/setlist';

@@ -140,8 +140,8 @@ service cloud.firestore {
          !('ownerId' in resource.data) ||
          resource.data.ownerId == request.auth.uid);
 
-      // Delete: the owner, or (legacy, no ownerId yet) an admin. The frozen iOS
-      // client still deletes sole-member bands directly; web uses the backend.
+      // Delete: the owner, or (legacy, no ownerId yet) an admin. Retired iOS
+      // builds may still delete sole-member bands directly; the app uses the backend.
       allow delete: if request.auth != null &&
         (isBandOwner(groupId) ||
          (!('ownerId' in resource.data) && isGroupAdmin(groupId)));

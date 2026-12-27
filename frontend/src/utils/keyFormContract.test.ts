@@ -1,10 +1,10 @@
 /**
- * Cross-platform key-form contract (#240 phase 1).
+ * Shared key-form contract (#240 phase 1).
  *
  * Drives tests/fixtures/key-form-contracts.json — the same fixture read by
- * MusicForge/MusicForgeTests/KeyFormContractTests.swift and
- * test_key_form_contracts.py. All three surfaces must agree on what a stored
- * key normalizes to, or a preference written on one platform reads as a
+ * the backend's
+ * test_key_form_contracts.py. Both surfaces must agree on what a stored
+ * key normalizes to, or a preference written by one reader reads as a
  * different key on another.
  *
  * The read-boundary block below asserts the tolerance where it actually has to
@@ -124,7 +124,7 @@ describe('read boundaries accept every stored form', () => {
 
 // --- Write boundaries (#275, phase 2) --------------------------------------
 // A picker offers one button per pitch; the mode belongs to the song. These
-// are the same cases MusicForgeTests/KeyFormContractTests.swift drives.
+// are the same cases the retired iOS KeyFormContractTests.swift drove.
 
 describe('modeCarrying fixture', () => {
   it('names the helper on both platforms', () => {

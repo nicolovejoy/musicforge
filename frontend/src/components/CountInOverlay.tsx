@@ -1,8 +1,8 @@
-// Web port of iOS BarstockChartView's CountInIndicatorRow illumination logic
+// Port of the retired iOS app's BarstockChartView CountInIndicatorRow illumination logic
 // (#261). Renders while the metronome is counting in: `countInBars` rows of
 // `beatsPerMeasure` dots, illuminating the beat that just sounded (green for
 // the downbeat, orange otherwise) with its beat number — same palette as
-// BeatIndicatorDots / the floating control's beat dots. Unlike iOS, this is
+// BeatIndicatorDots / the floating control's beat dots. Unlike that version, this is
 // display-only (no tap-to-choose-length interaction; web has no chart-line
 // layout to size a tap target against) and shows exactly `countInBars` rows
 // rather than a fixed 2-row grid with dead prefix dots.

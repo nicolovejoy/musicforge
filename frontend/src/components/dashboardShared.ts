@@ -35,7 +35,7 @@ export const DASHBOARD_COPY = {
   /** Groove Sync band cell when the `groups/{id}` doc no longer exists. */
   deletedBand: 'Deleted band',
   /** Tooltip on the Groove Sync "First song —" cell for an iPad-app lead:
-   *  the iOS groove_lead beacon never carried a songTitle (iOS is frozen). */
+   *  the iOS groove_lead beacon never carried a songTitle (the iOS app is retired). */
   firstSongNotSentByIpad: 'Not sent by the iPad app',
   /** The band-names lookup's failure note (`StreamError what=`). */
   bandNamesStream: 'Band names',

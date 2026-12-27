@@ -34,8 +34,8 @@
  * as independent code, so a regression in the production implementation's
  * regex/loop logic still shows up as a text/offset mismatch here.
  *
- * Corpus: the two real charts already used as the cross-platform barstock
- * fixture corpus (tests/fixtures/barstock/*.txt — core/tests/corpus.rs, iOS
+ * Corpus: the two real charts already used as the shared barstock
+ * fixture corpus (tests/fixtures/barstock/*.txt — core/tests/corpus.rs, the retired iOS app's
  * BarstockLineFitTests.swift) — "Monday Comes too Early" has real mid-word
  * carets in production content ("every-^one", "your^self"), not just a
  * synthetic test case — plus the real-length Every Morning fixture added

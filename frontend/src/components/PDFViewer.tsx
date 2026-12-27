@@ -202,7 +202,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // stale metadata.key and showed no capsule. Seeded from metadata.key and
   // resynced whenever it changes (song navigation, Groove Sync follow,
   // generation landing); updated eagerly on every pick, before the async
-  // onUpdateRendition call, mirroring iOS's `visibleChartViewKey`
+  // onUpdateRendition call, mirroring the retired iOS app's `visibleChartViewKey`
   // (PDFViewerView.swift:636), which has no such lag because its
   // `concertKey` is local view state updated synchronously.
   const lastAppliedKeyRef = useRef<string | null>(metadata?.key ?? null);
@@ -1537,13 +1537,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         )}
       </div>
 
-      {/* #299: Page indicator — iOS parity (PDFViewerView "(page 1 of 2)" /
+      {/* #299: Page indicator (as in the retired iOS app's PDFViewerView "(page 1 of 2)" /
           "(1 page)" footer). Persistent: does NOT ride the auto-hiding
           toolbar, and never intercepts input. Raised 36px off the bottom:
           SCALE_BOOST over-zooms the page past fit-to-height, so the paper's
           bottom margin (where LilyPond engraves the copyright line) sits at
           the viewport edge — bottom-1 landed the label mid-copyright. Styled
-          like iOS .caption2/.secondary, in the floating dark ink because the
+          like .caption2/.secondary, in the floating dark ink because the
           viewer surface is white paper, where the studio ink tokens vanish.
           (Was raw black/50, 3.97:1 on white; readability sweep, 2026-10-29.) */}
       {shouldShowPageIndicator(numPages, error !== null) && (

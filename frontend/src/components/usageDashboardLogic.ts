@@ -172,7 +172,7 @@ export interface ClientErrorDoc {
   /** Client-supplied UA (the beacon's `userAgent` is server-observed; this
    *  one is not, but it is all the report carries). */
   userAgent?: string;
-  /** Always 'web' as written by app.py; iOS never reported here. */
+  /** Always 'web' as written by app.py; the retired iOS app never reported here. */
   platform?: 'web' | 'ios';
   /** Server-verified uid, present only when the reporter was signed in. */
   uid?: string;
@@ -1140,7 +1140,7 @@ export interface GrooveSessionRow {
   /** The lead's bandCode (trimmed), kept for the band cell's tooltip. */
   bandCode?: string;
   /** `docPlatform(lead)` — an iPad-app lead never carries a songTitle (the
-   *  iOS groove_lead beacon has none, and iOS is frozen), so the table
+   *  retired iOS app's groove_lead beacon had none), so the table
    *  explains its empty First song cell (#547). */
   leadPlatform: 'web' | 'ios';
   /** songTitle on the groove_lead — the first song of the session. */

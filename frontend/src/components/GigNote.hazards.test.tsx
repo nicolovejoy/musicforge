@@ -8,8 +8,8 @@ import contract from '../../../tests/fixtures/gig-notes-contract.json';
 
 /**
  * The three hazard classes from tests/fixtures/gig-notes-contract.json,
- * driven against the REAL component — and driven from the same fixture the iOS
- * suite reads, so the two platforms are asserting the same sentences.
+ * driven against the REAL component — and driven from the shared fixture file
+ * (which the retired iOS suite also read).
  *
  * These are the classes that got #288 sent back twice: a write landing on the
  * wrong item after a page-through, a settlement surfacing on a song the reader
@@ -197,7 +197,7 @@ describe('GigNote — a refused write survives a page-through (#290 review 8)', 
   });
 
   it('newer typing supersedes a held failure', async () => {
-    // Mirrors AutosaveQueue.schedule on iOS: retrying the old text over what
+    // Ported from the retired iOS app's AutosaveQueue.schedule: retrying the old text over what
     // the reader has since written would be the loss.
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {

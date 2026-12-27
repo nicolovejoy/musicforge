@@ -222,7 +222,7 @@ export function detectChanges(
 /**
  * @deprecated Production code calls `encodeSharedSong` (types/renditionCodec.ts)
  * with the viewer's whole rendition. Kept as a thin adapter so the
- * cross-platform fixture tests (grooveSyncContract.test.ts) keep exercising
+ * shared fixture tests (grooveSyncContract.test.ts) keep exercising
  * the one real encoder with loose fields.
  */
 export function buildSharePayload(opts: {
@@ -511,9 +511,9 @@ const PDF_SOURCE: FollowerChartSource = { kind: 'pdf' };
 
 /**
  * Decide how a follower renders the leader's current song (#186 A3 + #272).
- * Pinned cross-platform by `tests/fixtures/groove-sync-contracts.json`
- * ("followerChartResolution") — iOS `GrooveSyncFollowerRenderLogic.chartSource`
- * must agree case for case.
+ * Pinned by `tests/fixtures/groove-sync-contracts.json`
+ * ("followerChartResolution") — the retired iOS app's `GrooveSyncFollowerRenderLogic.chartSource`
+ * agreed case for case.
  *
  * Native rendering requires the leader to have broadcast `barstock` AND a local
  * resolution that actually carries chart text; everything else falls back to

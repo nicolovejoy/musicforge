@@ -7,7 +7,7 @@ import { resolveCatalogEntry } from '@/utils/catalogResolve';
  * profile fields (perSongPrefs.resetEverything); seven of them are song-keyed
  * maps web decodes, and this builds one row per chart they touch so the user
  * can see the blast radius before confirming. `preferredOctaveOffsets` is
- * iOS-written and read-only on web (#462) — decoded via
+ * written by the retired iOS app and read-only (#462) — decoded via
  * perSongPrefsLogic.ts's `decodeOctaveOffsetsMap` and counted here like any
  * other swept aspect. `barstockDefaults` is global, not per chart, and is
  * named in the confirm text instead.

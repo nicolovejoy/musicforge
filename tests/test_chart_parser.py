@@ -427,7 +427,7 @@ class TestChordLyricPairMidWordCarets:
 
 # ---------------------------------------------------------------------------
 # render_chord_lyric_pair — #308: beat-marker dots (^. word) must render as
-# an indent, matching web/iOS, not as literal dot characters.
+# an indent, matching the web app, not as literal dot characters.
 # ---------------------------------------------------------------------------
 
 class TestBeatMarkerDotsRenderAsIndent:

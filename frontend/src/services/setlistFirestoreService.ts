@@ -48,7 +48,7 @@ export type { RenditionPatch };
 const COLLECTION = 'setlists';
 
 /** Build a canonical SetlistItem from a rendition. Rendition-only write — no
- *  legacy top-level mirrors (R-3c cutover; iOS reads rendition first).
+ *  legacy top-level mirrors (R-3c cutover; the retired iOS app read rendition first).
  *  The pointer fields arrive as a WrittenRowPointer, which only `rowPointer`
  *  (utils/chartRowPointer.ts) builds: every writer of rows goes through it. */
 function buildItem(args: {

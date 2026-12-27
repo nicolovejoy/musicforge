@@ -72,8 +72,8 @@ export interface SongAnnotation {
  * reversible: `%` first (making it the escape character), then `/`, then the
  * two structural cases.
  *
- * Reversible and mechanical on purpose — iOS must produce byte-identical IDs
- * for the same song or the two platforms write past each other.
+ * Reversible and mechanical on purpose — the retired iOS app produced byte-identical IDs
+ * for the same song, so old and new writers do not write past each other.
  */
 export function encodeAnnotationDocId(key: string): string {
   let id = key.replaceAll('%', '%25').replaceAll('/', '%2F');
@@ -157,7 +157,7 @@ export function resolveAnnotationText(
  * Tolerant decode of one stored document. A document missing `text`, or
  * carrying a non-string where text belongs, is skipped rather than crashing the
  * whole subscription — same discipline as the PerSongPrefs entry decoders.
- * Unknown fields pass through untouched so an iOS-written field survives a web
+ * Unknown fields pass through untouched so a field written by the retired iOS app survives a
  * read/write cycle... except `text`, which is normalized on the way in.
  */
 export function decodeAnnotation(raw: unknown, docId: string): SongAnnotation | undefined {
