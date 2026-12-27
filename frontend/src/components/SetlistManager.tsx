@@ -398,9 +398,9 @@ export function SetlistManager({ onSelectSetlist, shelf, shelfReady }: SetlistMa
                     >
                       <div className="truncate text-ink-strong font-medium" title={setlist.name}>{setlist.name}</div>
                       <div className="text-ink-dim text-sm flex min-w-0 items-center gap-2">
-                        <span className="shrink-0 whitespace-nowrap">Updated {setlist.updatedAt.toLocaleDateString()}</span>
+                        <span className="min-w-0 truncate">Updated {setlist.updatedAt.toLocaleDateString()}</span>
                         {firstSharedGroup(setlist) && groupNameMap.has(firstSharedGroup(setlist)!) && (
-                          <Badge tone="accent" className="h-7 min-w-0 text-xs">
+                          <Badge tone="accent" className="h-7 min-w-0 shrink-[999] text-xs">
                             <span className="min-w-0 truncate">Shared with {groupNameMap.get(firstSharedGroup(setlist)!)}</span>
                           </Badge>
                         )}

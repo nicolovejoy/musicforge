@@ -2,7 +2,8 @@
 //
 // A long setlist name on the Setlists page must not run into the row below:
 // the name is cut with an ellipsis (and carries its full text in a title),
-// the date stays whole, and the "Shared with" badge gives up its text first.
+// the date stays whole while it fits, and the "Shared with" badge gives up its
+// text first (the date is cut only when even a fully cut badge leaves no room).
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, screen, within } from '@testing-library/react';
 import { SetlistManager } from './SetlistManager';
@@ -64,11 +65,18 @@ describe('SetlistManager row overflow', () => {
     expect(button.classList.contains('min-w-0')).toBe(true);
   });
 
-  it('keeps the date on one line and whole', () => {
+  it('keeps the date on one line, cut only as a last resort', () => {
     const mine = setup();
     const date = mine.getByText(/^Updated /);
-    expect(date.classList.contains('whitespace-nowrap')).toBe(true);
-    expect(date.classList.contains('shrink-0')).toBe(true);
+    expect(date.classList.contains('truncate')).toBe(true);
+    expect(date.classList.contains('min-w-0')).toBe(true);
+    expect(date.classList.contains('shrink-0')).toBe(false);
+  });
+
+  it('makes the badge give way before the date does', () => {
+    const mine = setup();
+    const badge = mine.getByText(`Shared with ${GROUP}`).parentElement as HTMLElement;
+    expect(badge.classList.contains('shrink-[999]')).toBe(true);
   });
 
   it('cuts the badge text, not the badge', () => {
