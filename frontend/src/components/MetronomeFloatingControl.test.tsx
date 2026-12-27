@@ -257,6 +257,76 @@ describe('MetronomeFloatingControl (#710)', () => {
     expect(state.setBpm).toHaveBeenLastCalledWith(140);
   });
 
+  // The panel opens from the tap's click, not from pointer-up: opening on
+  // pointer-up unmounts the control before the browser sends the click, and on
+  // a touch screen that click then lands on whatever is under the finger.
+  it('a tap on the readout opens the panel from its click, once', () => {
+    const { state, onExpand } = mount();
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    fireEvent.pointerDown(r, { pointerId: 4, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerUp(r, { pointerId: 4, clientX: 100, clientY: 50 });
+    fireEvent.click(r);
+    expect(onExpand).toHaveBeenCalledTimes(1);
+    expect(state.setBpm).not.toHaveBeenCalled();
+  });
+
+  it('a pointer-up on the readout alone does not open the panel; the click does', () => {
+    const { onExpand } = mount();
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    fireEvent.pointerDown(r, { pointerId: 4, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerUp(r, { pointerId: 4, clientX: 100, clientY: 50 });
+    expect(onExpand).not.toHaveBeenCalled();
+  });
+
+  it('a tap followed by a second bare click opens the panel once in total', () => {
+    const { onExpand } = mount();
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    fireEvent.pointerDown(r, { pointerId: 4, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerUp(r, { pointerId: 4, clientX: 100, clientY: 50 });
+    fireEvent.click(r);
+    fireEvent.click(r);
+    expect(onExpand).toHaveBeenCalledTimes(1);
+  });
+
+  it('a drag on the readout changes the tempo and its click does not open the panel', () => {
+    const { state, onExpand } = mount();
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    fireEvent.pointerDown(r, { pointerId: 5, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerMove(r, { pointerId: 5, clientX: 140, clientY: 50 });
+    fireEvent.pointerUp(r, { pointerId: 5, clientX: 140, clientY: 50 });
+    fireEvent.click(r);
+    expect(state.setBpm).toHaveBeenLastCalledWith(130);
+    expect(onExpand).not.toHaveBeenCalled();
+  });
+
+  it('a cancelled press on the readout does not open the panel, even with a click after', () => {
+    const { onExpand } = mount();
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    fireEvent.pointerDown(r, { pointerId: 6, clientX: 100, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerCancel(r, { pointerId: 6 });
+    fireEvent.click(r);
+    expect(onExpand).not.toHaveBeenCalled();
+  });
+
+  it('an arrow key on the focused readout changes the tempo and does not open the panel', () => {
+    const { state, onExpand } = mount();
+    const r = readout();
+    r.focus();
+    fireEvent.keyDown(r, { key: 'ArrowRight' });
+    expect(state.adjustBpm).toHaveBeenLastCalledWith(1);
+    expect(onExpand).not.toHaveBeenCalled();
+  });
+
   it('ruling 2: over a sheet the pill carries the chrome wash and the dark floating ink', () => {
     mount({}, 'sheet');
     const classes = control().className.split(/\s+/);

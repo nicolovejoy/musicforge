@@ -45,6 +45,7 @@ import {
 import {
   METRONOME_CONTROL_COPY,
   bpmFromDrag,
+  isReadoutTap,
   bpmStepForKey,
   floatingControlSurface,
   type FloatingControlGround,
@@ -816,6 +817,7 @@ const BEAT_DOT: Record<FloatingControlSize, string> = { regular: 'w-1.5 h-1.5', 
 interface ReadoutDrag {
   pointerId: number;
   startX: number;
+  startY: number;
   startBpm: number;
   /** The last tempo this drag sent, so a move that lands on the same whole
    *  step sends nothing (the hook's debounce then writes once per settle). */
@@ -842,6 +844,11 @@ interface ReadoutDrag {
  */
 export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regular' }: FloatingControlProps) {
   const dragRef = useRef<ReadoutDrag | null>(null);
+  /** Set at pointer-up when the press was a tap; the click that follows reads
+   *  and clears it. Opening the panel from pointer-up would unmount this
+   *  control before the browser sends that click, and on a touch screen the
+   *  click would then land on whatever is under the finger. */
+  const tapRef = useRef(false);
   const { setBpm, adjustBpm } = state;
   const button = CONTROL_BUTTON[size];
   const icon = CONTROL_ICON_PX[size];
@@ -850,7 +857,14 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
 
   const onReadoutPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || dragRef.current) return; // a second finger does not restart the drag
-    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startBpm: state.bpm, lastBpm: state.bpm };
+    tapRef.current = false;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startBpm: state.bpm,
+      lastBpm: state.bpm,
+    };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onReadoutPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -864,6 +878,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
   const endReadoutDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
+    const isUp = e.type === 'pointerup';
     dragRef.current = null;
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -875,6 +890,16 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
     // nothing to show why; so a pointer interaction gives focus back. A Tab
     // arrival never comes through here, so keyboard focus is untouched.
     e.currentTarget.blur();
+    // A tap on the number opens the panel, as the caret does, but from the
+    // click that follows (onReadoutClick). A cancelled pointer and a drag
+    // never mark a tap.
+    tapRef.current =
+      isUp && isReadoutTap(e.clientX - drag.startX, e.clientY - drag.startY, drag.lastBpm !== drag.startBpm);
+  };
+  const onReadoutClick = () => {
+    if (!tapRef.current) return;
+    tapRef.current = false;
+    onExpand();
   };
   const onReadoutKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const step = bpmStepForKey(e.key, e.shiftKey);
@@ -913,6 +938,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
         onPointerMove={onReadoutPointerMove}
         onPointerUp={endReadoutDrag}
         onPointerCancel={endReadoutDrag}
+        onClick={onReadoutClick}
         onKeyDown={onReadoutKeyDown}
         className={READOUT[size]}
       >
