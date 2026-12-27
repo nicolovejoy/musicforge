@@ -3,6 +3,7 @@ import {
   COLLECTION_MIN_ENTRIES,
   entriesFromOutline,
   holdsManySongs,
+  isContentsBookmark,
   rangesFromStarts,
   splitBookmarkKey,
   type OutlineNode,
@@ -46,6 +47,36 @@ describe('entriesFromOutline', () => {
   });
   it('gives no entries for an empty outline', () => {
     expect(entriesFromOutline([], 5)).toEqual({ entries: [], dropped: 0 });
+  });
+});
+
+describe('contents bookmarks', () => {
+  it('isContentsBookmark matches the whole title, any case', () => {
+    expect(isContentsBookmark('Table of Contents')).toBe(true);
+    expect(isContentsBookmark('contents')).toBe(true);
+    expect(isContentsBookmark('INDEX')).toBe(true);
+    expect(isContentsBookmark('Index of Love')).toBe(false);
+    expect(isContentsBookmark('Contents Under Pressure')).toBe(false);
+    expect(isContentsBookmark('')).toBe(false);
+  });
+  it('makes no entry but still ends the song before it', () => {
+    expect(entriesFromOutline([leaf('A', 1), leaf('Index', 5)], 6))
+      .toEqual({ dropped: 0, entries: [{ title: 'A', first: 1, last: 4, pageKey: '' }] });
+  });
+  it('matches after whitespace collapse and trim', () => {
+    expect(entriesFromOutline([leaf('A', 1), leaf('  table   of\tcontents ', 3)], 6).entries)
+      .toEqual([{ title: 'A', first: 1, last: 2, pageKey: '' }]);
+  });
+  it('leaves out one with no page, and does not count it as dropped', () => {
+    expect(entriesFromOutline([leaf('Contents', null), leaf('A', 1), leaf('Contents', 99)], 6))
+      .toEqual({ dropped: 0, entries: [{ title: 'A', first: 1, last: 6, pageKey: '' }] });
+  });
+  it('a title that merely contains the word is a song', () => {
+    expect(entriesFromOutline([leaf('Index of Love', 1), leaf('Contents Under Pressure', 2)], 3).entries.map((e) => e.title))
+      .toEqual(['Index of Love', 'Contents Under Pressure']);
+  });
+  it('a contents bookmark and one song is not a collection', () => {
+    expect(holdsManySongs([leaf('Table of Contents', 1), leaf('One', 2)], 4)).toBe(false);
   });
 });
 
