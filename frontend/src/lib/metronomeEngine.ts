@@ -361,11 +361,12 @@ export class MetronomeEngine {
     this.startScheduler();
   }
 
-  /** Features plan 2026-09-25: resume a suspended AudioContext (iOS Safari
-   *  keeps it suspended until a gesture) without touching the scheduler or
-   *  the measure. For the tap-play hand-off from a preview, where start()
-   *  returns early because the engine is already running. Call it from the
-   *  user's tap. No-op before the first start(). */
+  /** Features plan 2026-09-25: resume an AudioContext that is neither running
+   *  nor closed (iOS Safari keeps it suspended until a gesture, and reports
+   *  `interrupted` after a call, Siri, a lock or an app switch) without
+   *  touching the scheduler or the measure. For the tap-play hand-off from a
+   *  preview, where start() returns early because the engine is already
+   *  running. Call it from the user's tap. No-op before the first start(). */
   resume(): void {
     if (this.ctx && contextNeedsResume(this.ctx.state)) {
       this.requestResume(this.ctx);
