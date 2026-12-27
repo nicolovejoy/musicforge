@@ -45,6 +45,7 @@ import {
 import {
   METRONOME_CONTROL_COPY,
   bpmFromDrag,
+  isReadoutTap,
   bpmStepForKey,
   floatingControlSurface,
   type FloatingControlGround,
@@ -816,6 +817,7 @@ const BEAT_DOT: Record<FloatingControlSize, string> = { regular: 'w-1.5 h-1.5', 
 interface ReadoutDrag {
   pointerId: number;
   startX: number;
+  startY: number;
   startBpm: number;
   /** The last tempo this drag sent, so a move that lands on the same whole
    *  step sends nothing (the hook's debounce then writes once per settle). */
@@ -850,7 +852,13 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
 
   const onReadoutPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || dragRef.current) return; // a second finger does not restart the drag
-    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startBpm: state.bpm, lastBpm: state.bpm };
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startBpm: state.bpm,
+      lastBpm: state.bpm,
+    };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onReadoutPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -863,6 +871,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
   };
   const endReadoutDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
+    const isUp = e.type === 'pointerup';
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
     try {
@@ -875,6 +884,11 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
     // nothing to show why; so a pointer interaction gives focus back. A Tab
     // arrival never comes through here, so keyboard focus is untouched.
     e.currentTarget.blur();
+    // A tap on the number opens the panel, as the caret does. A cancelled
+    // pointer and a drag never do.
+    if (isUp && isReadoutTap(e.clientX - drag.startX, e.clientY - drag.startY, drag.lastBpm !== drag.startBpm)) {
+      onExpand();
+    }
   };
   const onReadoutKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const step = bpmStepForKey(e.key, e.shiftKey);

@@ -34,6 +34,14 @@ export function bpmFromDrag(startBpm: number, dx: number): number {
   return clampBpm(startBpm + Math.trunc(dx / BPM_DRAG_PX_PER_STEP));
 }
 
+/** Whether a press on the readout was a tap: the tempo did not change during
+ *  it and the pointer ended less than one drag step (`BPM_DRAG_PX_PER_STEP`)
+ *  from where it went down, on both axes. A tap opens the metronome panel; a
+ *  drag only sets the tempo. */
+export function isReadoutTap(dx: number, dy: number, bpmChanged: boolean): boolean {
+  return !bpmChanged && Math.abs(dx) < BPM_DRAG_PX_PER_STEP && Math.abs(dy) < BPM_DRAG_PX_PER_STEP;
+}
+
 /** The BPM delta an arrow key on the focused readout asks for: ±1, ±10 with
  *  Shift; null for any other key (left to the viewer's own key router). */
 export function bpmStepForKey(key: string, shift: boolean): number | null {

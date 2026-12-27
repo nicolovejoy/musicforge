@@ -10,6 +10,7 @@ import {
   METRONOME_CONTROL_COPY,
   bpmFromDrag,
   bpmStepForKey,
+  isReadoutTap,
   floatingControlInset,
   floatingControlPlacement,
   floatingControlSize,
@@ -17,6 +18,25 @@ import {
   pagedBandPx,
   pagedControlGround,
 } from './metronomeControlLogic';
+
+describe('isReadoutTap', () => {
+  it('is a tap when the tempo did not change and the pointer stayed under one step on both axes', () => {
+    expect(isReadoutTap(0, 0, false)).toBe(true);
+    expect(isReadoutTap(3, 3, false)).toBe(true);
+    expect(isReadoutTap(-3, -3, false)).toBe(true);
+  });
+
+  it('is not a tap at one step of travel on either axis', () => {
+    expect(isReadoutTap(4, 0, false)).toBe(false);
+    expect(isReadoutTap(0, 4, false)).toBe(false);
+    expect(isReadoutTap(-4, 0, false)).toBe(false);
+    expect(isReadoutTap(0, -4, false)).toBe(false);
+  });
+
+  it('is not a tap when the tempo changed during the press', () => {
+    expect(isReadoutTap(0, 0, true)).toBe(false);
+  });
+});
 
 describe('bpmFromDrag (#710 ruling 3)', () => {
   it('one BPM per step of horizontal travel, to the right', () => {
