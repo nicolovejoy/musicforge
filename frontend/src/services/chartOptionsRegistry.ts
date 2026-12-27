@@ -19,7 +19,7 @@ const ENDPOINT = `${BACKEND_URL}/api/v2/chart-options-registry`;
 // Fallback fixture. Mirrors the option/choice naming from Eric's
 // post-overhaul schema (see memory/project_eric_chart_options_overhaul.md).
 // Exported for chartOptionsRegistry.contract.test.ts, which pins this against
-// tests/fixtures/chart-param-contracts.json (shared with the backend and iOS
+// tests/fixtures/chart-param-contracts.json (shared with the backend and the retired iOS
 // suites). Not part of the module's runtime API.
 export const FALLBACK: ChartOptionsRegistry = {
   options: [

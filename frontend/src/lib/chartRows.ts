@@ -12,13 +12,13 @@
  * deliberately does not replace `data-line-num` — the playhead ball,
  * tap-to-jump and auto-scroll keep it.
  *
- * `computeChartRows` is a pure mirror of two walks that must stay identical:
+ * `computeChartRows` is a pure mirror of the render walk, which it must stay identical to:
  *   - web  — `renderLines` / `renderPairs` / the section-header test in
  *            `components/chartRendering.tsx` (which stamp `data-row-num`)
- *   - iOS  — `BarstockRenderItems.compute` (MusicForge/Utils)
+ *   (the retired iOS app had a second walk, `BarstockRenderItems.compute`)
  * The drift guard is the `rowNumbering` block of
- * `tests/fixtures/groove-sync-contracts.json`, driven by both platforms'
- * suites: chart source in, expected row kinds out.
+ * `tests/fixtures/groove-sync-contracts.json`, driven by the
+ * suite: chart source in, expected row kinds out.
  *
  * One caveat on what those tests actually exercise: web's PRODUCTION parser is
  * the vendored Rust core (`parseChart` = `parseChartCore(...) ?? parseChartTs(...)`,
@@ -46,7 +46,7 @@ export interface ChartRow {
 
 /** A section header renders only when its name carries a letter — "[1]" and an
  *  unnamed leading section draw nothing, and an invisible row must not consume
- *  an ordinal. Same test both platforms. */
+ *  an ordinal. Same test as the render walk. */
 function hasHeader(name: string): boolean {
   return /[a-zA-Z]/.test(name);
 }

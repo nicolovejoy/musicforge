@@ -1,5 +1,5 @@
 /**
- * keyMode — the write half of #240 (issue #275). Cross-platform cases live in
+ * keyMode — the write half of #240 (issue #275). Shared cases live in
  * tests/fixtures/key-form-contracts.json (`modeCarrying`) and are driven by
  * keyFormContract.test.ts; this file covers the edges that are web-only or
  * too fiddly to express in the fixture.

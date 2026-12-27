@@ -1,7 +1,7 @@
 /**
  * Autosave scheduling for SongNote (#288) — pure, framework-free.
  *
- * Typing IS saving: there is no Save button on either platform. The two things
+ * Typing IS saving: there is no Save button. The two things
  * that makes hard are both about TIME, which is why they live here rather than
  * inside a component:
  *
@@ -26,7 +26,7 @@
  */
 
 /**
- * How long typing must pause before a write goes out. Matches the iOS leg —
+ * How long typing must pause before a write goes out. Same as the retired iOS app's window —
  * long enough that a normal sentence is one write, short enough that closing
  * the laptop a second after typing has already saved.
  */

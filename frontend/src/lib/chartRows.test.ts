@@ -2,8 +2,8 @@
  * Source-row numbering (2026-08-16 scroll-follow redesign, §3).
  *
  * The `rowNumbering` block of tests/fixtures/groove-sync-contracts.json is the
- * cross-platform contract: each case's `chartSource` is parsed by THIS
- * platform's parser and must flatten to exactly `expectedKinds`. iOS drives the
+ * shared contract: each case's `chartSource` is parsed by THIS
+ * platform's parser and must flatten to exactly `expectedKinds`. The retired iOS suite drove the
  * same cases through BarstockRenderItems.compute, so a divergence in either
  * parser or either walk becomes a failing test rather than two devices
  * disagreeing about what row N is at a gig.

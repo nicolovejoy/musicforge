@@ -160,11 +160,11 @@ export function pageOnReturnToPortrait(
 }
 
 /**
- * #299: iOS-parity footer label for the page-position indicator.
- * Mirrors PDFViewerView.pageIndicatorText exactly: "(1 page)" as confirmation
+ * #299: footer label for the page-position indicator.
+ * Ported from the retired iOS app's PDFViewerView.pageIndicatorText: "(1 page)" as confirmation
  * on single-page PDFs, "(page N of M)" otherwise — lowercase, parenthesized.
- * `currentPage` is 1-indexed (web convention; iOS stores 0-indexed and adds 1).
- * In two-page landscape the label names the left page only, matching iOS.
+ * `currentPage` is 1-indexed (the old iOS app stored it 0-indexed).
+ * In two-page landscape the label names the left page only.
  */
 export function pageIndicatorText(currentPage: number, numPages: number): string {
   if (numPages <= 1) return '(1 page)';
@@ -213,7 +213,7 @@ export function docPageOf(range: PageRange | undefined, viewPage: number): numbe
 
 /**
  * #299: the indicator is persistent (never rides the auto-hiding toolbar,
- * matching iOS) but only exists once a document is actually on screen —
+ * as in the retired iOS app) but only exists once a document is actually on screen —
  * hidden while loading (no page count yet) and on the error screen.
  */
 export function shouldShowPageIndicator(numPages: number, hasError: boolean): boolean {

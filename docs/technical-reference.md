@@ -8,23 +8,21 @@ Status: describes the Firestore-era model; superseded in direction by `docs/user
 
 **Stack:**
 
-- Web: `frontend/` (React + Vite) - the only client. The iOS app is retired (2026-11-12); its SwiftUI code was deleted from the repo on 2026-11-12 (git history, last commit `50ab5da7`).
+- Frontend: `frontend/` (React + Vite), a web app. The old iOS app is retired (2026-11-12); its SwiftUI code was deleted from the repo on 2026-11-12 (git history, last commit `50ab5da7`).
 - Backend: `app.py` (Flask on Fly.io) - PDF generation
 - Firebase: Auth + Firestore
 
 **URLs:**
 
-- Web: https://musicforge.org
+- App: https://musicforge.org
 - API: https://musicforge.fly.dev
 
 ## Quick Start
 
 ```bash
 python3 app.py              # Backend: localhost:5001
-cd frontend && npm run dev  # Web: localhost:5180
+cd frontend && npm run dev  # Frontend: localhost:5180
 ```
-
-The iOS app structure section was removed 2026-09-22 (the app was retired 2026-11-12); see docs/archive.md.
 
 ## Backend API
 
@@ -142,15 +140,15 @@ UI says "Band", Firestore uses `groups`. Every setlist belongs to a band.
 
 **URL Schemes:**
 
-- Web: `/join/{code}`, `/setlist/{id}`, `/song/{slug}?key=g&octave=1` (React Router)
+- `/join/{code}`, `/setlist/{id}`, `/song/{slug}?key=g&octave=1` (React Router)
 
 ## Groove Sync
 
-Real-time chart sharing. Web can lead or follow.
+Real-time chart sharing: a leader shares a chart and followers see it.
 
 **Files:**
 
-- Web: `grooveSyncService.ts`, `GrooveSyncContext.tsx`, `GrooveSyncFollower.tsx`
+- `grooveSyncService.ts`, `GrooveSyncContext.tsx`, `GrooveSyncFollower.tsx`
 
 See `docs/GROOVE_SYNC.md` for details.
 
@@ -158,7 +156,7 @@ See `docs/GROOVE_SYNC.md` for details.
 
 - **Fly.io** - Flask backend (`musicforge` app)
 - **AWS S3** - `musicforge-pdfs`, `musicforge-custom-pdfs`
-- **Vercel** - Web frontend (auto-deploys from GitHub on push to main)
+- **Vercel** - frontend (auto-deploys from GitHub on push to main)
 - **Firebase** - Auth + Firestore (shared across pianohouseproject.org apps)
 - **Cloudflare** - DNS for musicforge.org
 
@@ -180,7 +178,7 @@ Deploy rules: `firebase deploy --only firestore:rules`
 
 Future: Extract Firebase config to a dedicated `pianohouseproject-firebase` repo.
 
-## Web Design System
+## Design System
 
 **Font:** Barlow (Google Fonts) - industrial sans-serif
 
@@ -192,7 +190,7 @@ Future: Extract Firebase config to a dedicated `pianohouseproject-firebase` repo
 
 **Borders:** Sharp corners (`rounded-none`), 2px thickness (`border-2`)
 
-## Web Deploy & Test
+## Deploy & Test
 
 Vercel auto-deploys when you push to main. After deploy, test:
 

@@ -46,7 +46,7 @@ export interface SongParamAvailability {
  * `available_options` (e.g. All of Me's `alternateChords` choices), not in
  * `available_params`. Gating on `available_params` alone strips those,
  * silently reverting a user's chosen option to the song's default. Matches
- * the iOS twin, `ParamGate.allowedParams(for:)`.
+ * the retired iOS twin, `ParamGate.allowedParams(for:)`.
  *
  * Returns null when the song carries neither field (metadata not hydrated
  * yet), so the caller can fail open via filterParamsForSong.

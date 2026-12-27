@@ -26,8 +26,8 @@ afterEach(() => vi.useRealTimers());
 describe('the debounce window is cross-platform', () => {
   it('matches the shared contract fixture', () => {
     // Two devices editing the same song race two debounces against one
-    // document, so the window is part of the wire contract. iOS asserts the
-    // same field in SongAnnotationsContractTests.swift.
+    // document, so the window is part of the wire contract (the retired iOS suite asserted the
+    // same field in SongAnnotationsContractTests.swift).
     expect(AUTOSAVE_DELAY_MS).toBe(contract.autosaveDebounceMs);
   });
 });

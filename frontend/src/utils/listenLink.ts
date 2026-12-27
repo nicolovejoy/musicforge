@@ -9,7 +9,7 @@
  *       → "<Title>"
  *
  * Contract cases live in tests/fixtures/listen-link-contract.json and are
- * driven by listenLink.test.ts; the iOS leg must build byte-identical queries.
+ * driven by listenLink.test.ts.
  */
 
 export type ListenService = 'youtube' | 'appleMusic' | 'spotify';

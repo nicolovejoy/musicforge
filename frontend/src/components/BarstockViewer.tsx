@@ -762,7 +762,7 @@ export function BarstockViewer({
   // listener wiring (useViewerChrome, #853: a click on the chart toggles it,
   // mouse movement and key presses never reveal it, Tab onto a toolbar control
   // shows and keeps it). BarstockViewer's toolbar
-  // previously never hid — this closes the CLAUDE.md-documented "iOS PDF
+  // previously never hid — this closes the CLAUDE.md-documented "PDF
   // viewer and barstock viewer should share UX patterns" gap. Ref mirrors of
   // the three toolbar-nested things below for the same reason PDFViewer
   // needs one: the hook only arms its very first timer once on mount, so a

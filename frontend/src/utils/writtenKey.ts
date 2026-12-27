@@ -22,7 +22,7 @@ import type { Transposition } from '@/types/catalog';
  * NORMALIZED ('Zz' → 'zz') rather than raw. No known root can differ, so the
  * fixture is unaffected.
  *
- * iOS mirror: MusicForge/MusicForge/Utils/WrittenKey.swift.
+ * Ported from the retired iOS app's WrittenKey.swift.
  * Contract fixture: tests/fixtures/key-form-contracts.json (`written`,
  * `writtenMinor`).
  */

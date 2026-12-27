@@ -90,8 +90,8 @@ export async function resetAll(uid: string, ref: PrefRef): Promise<void> {
 
 /**
  * #202: sweep every per-song preference in one write. Deletes the song-keyed
- * maps (including the iOS-only octave/lyrics maps, so a web reset is complete
- * cross-platform) plus global barstock defaults. Setlist items/renditions
+ * maps (including the octave/lyrics maps the retired iOS app wrote, so a reset is complete
+ * for them too) plus global barstock defaults. Setlist items/renditions
  * live in the setlists collection and are untouched by definition.
  */
 export async function resetEverything(uid: string): Promise<void> {

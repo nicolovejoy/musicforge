@@ -167,9 +167,9 @@ describe('useCatalog', () => {
     });
   });
 
-  // #266: iOS fetches the catalog once at launch and never invalidates it,
-  // so a song pushed mid-session doesn't show up until a full relaunch.
-  // Web doesn't need the same foreground-TTL fix — it already re-fetches
+  // #266: the retired iOS app fetched the catalog once at launch and never invalidated it,
+  // so a song pushed mid-session did not show up until a full relaunch.
+  // The web app needs no such foreground-TTL fix — it already re-fetches
   // whenever `publishedSongs` changes in Firestore, which is how a song
   // synced from Eric's push shows up in an already-open tab. These tests
   // pin that existing behavior so it doesn't regress.

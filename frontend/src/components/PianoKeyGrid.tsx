@@ -6,7 +6,7 @@ import { choiceClasses } from './ui/choiceClasses';
  *
  * The two consumers keep their own key models and emit adapters: each builds
  * cells with whatever `value` its store expects and whatever `label` the song
- * demands, and this component only lays them out. Mirrors iOS
+ * demands, and this component only lays them out. Ported from the retired iOS app's
  * PianoKeyPicker.swift — 7 white keys below a row of 5 black keys with gaps
  * between E–F and B–C, yellow highlight on the song's standard key, accent
  * outline on the selection, optional ambitus column under each key.

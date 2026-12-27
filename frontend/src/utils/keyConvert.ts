@@ -78,7 +78,7 @@ function rootToApi(key: string): string {
  * normalize a value that an inner decoder already normalized.
  *
  * Mirrors `normalize_lily_key` (transpose_chart.py) and
- * `KeyConvert.normalizeToAPI` (iOS). Contract fixture:
+ * `KeyConvert.normalizeToAPI` (the retired iOS app). Contract fixture:
  * tests/fixtures/key-form-contracts.json.
  */
 export function normalizeKeyToApi(key: string): string {

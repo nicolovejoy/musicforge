@@ -17,7 +17,7 @@ import { AUTOSAVE_DELAY_MS } from '@/components/songNoteAutosaveLogic';
 
 /**
  * The cases below come from tests/fixtures/gig-notes-contract.json, which
- * MusicForgeTests/GigNotesContractTests.swift reads too. A divergence here is
+ * the retired iOS suite (GigNotesContractTests.swift) read too. A divergence here was
  * two devices disagreeing about the same setlist in front of a band — silently,
  * because nothing in Firestore would be wrong.
  */
@@ -169,7 +169,7 @@ describe('shared constants match the fixture', () => {
 
   it('autosave debounce is the same one the private note uses', () => {
     // One editor behaviour across every note surface (Nico, 2026-08-09). The
-    // fixture carries the number so iOS is held to it too.
+    // fixture carries the number (the retired iOS app was held to it too).
     expect(AUTOSAVE_DELAY_MS).toBe(contract.autosaveDebounceMs);
   });
 

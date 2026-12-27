@@ -591,7 +591,7 @@ describe('keyboardAction — modal guard (#269)', () => {
 });
 
 // ============================================================================
-// pageIndicatorText / shouldShowPageIndicator (#299 — iOS parity)
+// pageIndicatorText / shouldShowPageIndicator (#299)
 // ============================================================================
 
 describe('pageIndicatorText (#299)', () => {

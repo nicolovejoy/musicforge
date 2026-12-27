@@ -4,8 +4,8 @@ MusicForge is a web app: browse and play charts (PDF viewer), build setlists, wr
 
 ## Platform
 
-- **Web** is the React app in `frontend/` (Vercel). **Backend** is the Python service (Fly). "Both" means Web + Backend. Say which in plans, summaries and commits.
-- **iOS is retired** (2026-11-12). Never plan, test or list it; never file `ios-parity` issues.
+- MusicForge is a web app: the React frontend in `frontend/` (Vercel) and a Python backend (Fly). Do not label work "Web" or "Web only"; name the backend only when a change touches it.
+- There is no iOS app (retired and deleted 2026-11-12). Never plan, test or list one; never file `ios-parity` issues.
 
 ## Deployment
 

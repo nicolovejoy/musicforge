@@ -6,7 +6,7 @@ import { NOTE_TIER_LABELS } from '@/services/gigNotesLogic';
 import contract from '../../../tests/fixtures/gig-notes-contract.json';
 
 /**
- * The stacking rule (#290), pinned against the shared fixture so iOS cannot
+ * The stacking rule (#290), pinned against the shared fixture so it cannot
  * drift: a reader who learns the order at the stand on the iPad must not have
  * to relearn it on the laptop.
  *

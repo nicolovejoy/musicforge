@@ -307,14 +307,14 @@ describe('resolveAnnotation — newest wins, songID-first as tiebreak', () => {
 });
 
 /**
- * Shared wire contract (#288) — the SAME cases the iOS suite runs against
+ * Shared wire contract (#288) — the SAME cases the retired iOS suite ran against
  * tests/fixtures/song-annotations-contract.json
  * (MusicForge/MusicForgeTests/SongAnnotationsContractTests.swift).
  *
- * The suites above are the web's own; this block exists so the two platforms
- * cannot drift on the part that has no error path. Both write to
+ * The suites above are the web's own; this block existed so the two apps
+ * could not drift on the part that has no error path. Both wrote to
  * users/{uid}/songAnnotations/{docId}, so a disagreement about how a song maps
- * to a document ID means a note typed on one platform is simply invisible on
+ * to a document ID meant a note typed on one app was simply invisible on
  * the other — no exception, no log line, nothing to notice.
  */
 describe('cross-platform contract fixture', () => {

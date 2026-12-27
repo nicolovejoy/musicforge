@@ -403,7 +403,7 @@ export function GigNote({
     canceledDraftRef.current.text = undefined;
     // The reader's newer text supersedes anything held from an earlier
     // rejection for this item — retrying the old text over it would be the
-    // loss. Mirrors `AutosaveQueue.schedule` on iOS.
+    // loss. Ported from the retired iOS app's `AutosaveQueue.schedule`.
     clearGigNoteFailure(targetKey);
     scheduler.schedule(text, target);
   };

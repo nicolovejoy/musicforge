@@ -25,7 +25,7 @@ export interface MetronomePreviewOnOpenInput {
  * Features plan 2026-09-25: metronome preview on chart open. Once per song
  * open, after the song's tempo is known (no tempo, no preview: the same gate
  * auto-start uses), after the profile has loaded, never while following a
- * leader. Independent of metronomeAutoStart, which on web only changes what
+ * leader. Independent of metronomeAutoStart, which only changes what
  * the toolbar button does. Shared by PDFViewer and BarstockViewer.
  */
 export function useMetronomePreviewOnOpen(input: MetronomePreviewOnOpenInput): void {

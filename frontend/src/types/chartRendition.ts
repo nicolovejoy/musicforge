@@ -8,8 +8,8 @@
 //   - "rendition" replaces "variant" — a Chart + a recipe for how to render it
 //   - `options` is the canonical name for the registry-keyed toggles + choices
 //
-// Cross-platform fixtures: `tests/fixtures/render-variant-legacy.json` plus
-// the inline cases in this file's `.test.ts` and the iOS `ChartRenditionTests.swift`.
+// Shared fixtures: `tests/fixtures/render-variant-legacy.json` plus
+// the inline cases in this file's `.test.ts` (the retired iOS app's `ChartRenditionTests.swift` also read the fixture).
 //
 // EVOLVING — Edition + Overlay model (see `docs/edition-overlay-model.md`):
 // this type is the user's per-aspect OVERRIDE layer over Eric's read-only Edition
@@ -121,9 +121,9 @@ export function decodeFromSetlistItem(item: LegacySetlistItem): ChartRendition {
 }
 
 // =============================================================================
-// HistoryEntry (iOS shape) → ChartRendition
+// HistoryEntry (the retired iOS app's shape) → ChartRendition
 //
-// iOS history is the noisiest legacy: tempo lives in flat `metronomeBpm`, and
+// The iOS app's history is the noisiest legacy: tempo lives in flat `metronomeBpm`, and
 // `params` is a `[String]?` array of enabled-toggle names (no string choices,
 // no string-valued chart options). Decoder tolerates both.
 // =============================================================================
@@ -134,7 +134,7 @@ interface LegacyHistoryEntryIos {
   octaveOffset: number;
   metronomeBpm?: number | null;
   lyricsLanguage?: string;
-  /** iOS uses [String] (names of enabled toggles); some newer writers may use a dict. */
+  /** The retired iOS app used [String] (names of enabled toggles); some newer writers may use a dict. */
   params?: string[] | Record<string, string | boolean>;
 }
 
@@ -197,7 +197,7 @@ export function decodeFromSharedSong(song: LegacySharedSong): ChartRendition {
     concertKey: normalizeKeyToApi(concertKey),
     octaveOffset: song.octaveOffset ?? 0,
     // Top-level (web leaders since 2026-09-25) first, then the legacy params
-    // keys an old iOS leader wrote.
+    // keys a leader on the retired iOS app wrote.
     tempoBpm: parsePositiveInt(song.tempoBpm) ?? parsePositiveInt(params?.tempoBpm),
     timeSignature:
       nonEmptyString(song.timeSignature) ??

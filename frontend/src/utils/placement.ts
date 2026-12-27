@@ -18,9 +18,9 @@
 // (docs/edition-overlay-model.md); Placement = the Edition's octave aspect.
 //
 // STATUS: provisional pending Eric's review of the nearest-pitch rule (#190 /
-// docs/octave-model.md). Pure + unwired in Phase 2a — safe to refine. The web and
-// iOS implementations (Placement.swift) MUST stay in lockstep; shared fixtures
-// live in this file's `.test.ts` and `PlacementTests.swift`.
+// docs/octave-model.md). Pure + unwired in Phase 2a — safe to refine. Ported from
+// the retired iOS app's Placement.swift; shared fixtures
+// live in this file's `.test.ts`.
 
 import type { WrapperPreset } from '../types/catalog';
 import { normalizeKeyToApi } from './keyConvert';

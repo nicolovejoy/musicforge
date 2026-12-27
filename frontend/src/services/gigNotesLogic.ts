@@ -6,7 +6,7 @@
  * to the song — which is why it does not follow the tune into Browse or
  * history, and why the same tune in two setlists carries two different notes.
  *
- * There is no new storage. `SetlistItem.notes` has existed on both platforms
+ * There is no new storage. `SetlistItem.notes` has existed
  * since the setlist model was written: it round-trips Firestore, appears in the
  * interchange format and prints on the setlist print view. It simply never had
  * a live UI. v1 is surfacing it.
@@ -16,7 +16,7 @@
  * audience machinery is needed because the note stays on the setlist item.
  *
  * See docs/archive.md for the three-tier model this sits in, and
- * tests/fixtures/gig-notes-contract.json for the cases iOS must agree with.
+ * tests/fixtures/gig-notes-contract.json for the shared cases (the retired iOS app agreed with them).
  */
 
 import { isSetlistOwner } from '@/components/rethink2bLogic';
@@ -92,7 +92,7 @@ export function resolveGigNoteTarget(
 }
 
 /** `text` cut to the cap. `String.slice` counts UTF-16 code units — the same
- *  convention iOS matches deliberately, since its own `prefix` would count
+ *  convention the retired iOS app matched deliberately, since its own `prefix` would count
  *  grapheme clusters and clamp an emoji-bearing note differently. */
 export function clampGigNote(text: string): string {
   return text.slice(0, MAX_GIG_NOTE_LENGTH);

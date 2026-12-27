@@ -548,7 +548,7 @@ describe('subscribeToGroupSessions equality gating (#229)', () => {
     expect((callback.mock.calls[0][0] as GrooveSyncSession[]).map((s) => s.leaderId)).toEqual(['uidB', 'uidA', 'uidC']);
   });
 
-  // #705: scroll-follow is gone, but a stale web tab or the iOS app can still
+  // #705: scroll-follow is gone, but a stale web tab or the retired iOS app can still
   // write its two fields. They are read without error and never surface.
   it('ignores scrollPos and scrollAnchor on a doc that still carries them', () => {
     const { callback } = subscribe();

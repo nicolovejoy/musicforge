@@ -16,9 +16,9 @@
  * statement in its own label ("… — not saved"), and a second announcement from
  * a decorative glyph would just make a screen reader say it twice.
  *
- * iOS draws the same thing with `exclamationmark.circle.fill` in `.red` on the
+ * The retired iOS app drew the same thing with `exclamationmark.circle.fill` in `.red` on the
  * badge, the toolbar note button and the setlist row button — see
- * `NoteWarningMark.swift`.
+ * its `NoteWarningMark.swift`.
  */
 import { PiWarningCircleFill } from 'react-icons/pi';
 

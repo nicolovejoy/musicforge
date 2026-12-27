@@ -1,7 +1,7 @@
 /**
- * Pure math for tap-to-jump mid-play rebase (#186 phase A2 — web parity with
- * iOS's bouncing ball). `isDownbeat` / `rebasedStartMeasure` are direct ports
- * of `MusicForge/Utils/BarstockLiveJump.swift` (#238): the click grid is
+ * Pure math for tap-to-jump mid-play rebase (#186 phase A2 — ported from
+ * the retired iOS app's bouncing ball). `isDownbeat` / `rebasedStartMeasure` are direct ports
+ * of the retired iOS app's `BarstockLiveJump.swift` (#238): the click grid is
  * sacred — a mid-play tap never shifts it, it queues a jump that lands (by
  * rebasing the chart-side startMeasure offset) on the next downbeat. The
  * dot's row on the paged sheet is barstockPagedPlayhead.ts.

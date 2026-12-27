@@ -43,7 +43,7 @@ export interface SharedSong {
   params?: Record<string, string | boolean>;  // LilyPond params (e.g. { useAlternateChords: true, whatClef: "alto" })
   /** Rendition tempo override (rendition propagation review, 2026-09-25).
    *  Top-level, not in `params`: follower params are forwarded to the PDF
-   *  API and reserved keys do not belong there. Old iOS leaders wrote
+   *  API and reserved keys do not belong there. Leaders on the retired iOS app wrote
    *  params.tempoBpm; decodeFromSharedSong reads both. */
   tempoBpm?: number;
   /** Rendition time-signature override; same placement rule as tempoBpm. */

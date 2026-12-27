@@ -294,7 +294,7 @@ export function GrooveSessionsTable({
                     {r.firstSong}
                   </div>
                 ) : (
-                  // #547: the iOS groove_lead beacon carries no songTitle,
+                  // #547: the retired iOS app's groove_lead beacon carried no songTitle,
                   // so an iPad-led row explains its dash; a web lead's is bare.
                   <span title={r.leadPlatform === 'ios' ? DASHBOARD_COPY.firstSongNotSentByIpad : undefined}>—</span>
                 )}

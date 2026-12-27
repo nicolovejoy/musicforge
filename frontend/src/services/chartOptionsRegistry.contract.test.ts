@@ -9,11 +9,11 @@ import { FALLBACK } from './chartOptionsRegistry';
  * Pins web's bundled fallback registry against
  * tests/fixtures/chart-param-contracts.json, the same file read by
  * test_chart_param_contracts.py (backend) and ChartParamContractTests.swift
- * (iOS). Drift on any one surface turns the other two red.
+ * (retired iOS app). Drift on any one surface turns the others red.
  *
  * The failure being prevented: the UI offers an option the backend will not
  * accept for a song, and the song fails to open with HTTP 400 "Invalid params
- * for this song" — which is how "Água de Beber (Water to Drink)" broke on iOS
+ * for this song" — which is how "Água de Beber (Water to Drink)" broke on the old iOS app
  * (it does not declare alternateChords).
  */
 
@@ -33,8 +33,8 @@ const fx: Fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf-8'));
 
 describe('chart param contract (web)', () => {
   it('fallback options match the shared fixture exactly', () => {
-    // Byte-for-byte, including order: iOS carries the same list, and a silent
-    // divergence means the two apps offer different chart options offline.
+    // Byte-for-byte, including order: the retired iOS app carried the same list, and a silent
+    // divergence would have meant the two apps offered different chart options offline.
     expect(FALLBACK.options).toEqual(fx.registryFallback.options);
   });
 

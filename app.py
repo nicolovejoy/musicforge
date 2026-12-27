@@ -781,8 +781,8 @@ TELEMETRY_FIELD_LIMITS = {
     # Web build id (#547, 2026-09-16): every web beacon carries __BUILD_ID__
     # (frontend/vite.config.ts / usageBeacon.ts) — `<sha7>@<UTC minute>` — so
     # a beacon with neither uid nor name (a rehearsal blackout, an
-    # unauthenticated device) can still be pinned to a build. iOS already
-    # gets this for free from the User-Agent (MusicForge/<n>); this is web's
+    # unauthenticated device) can still be pinned to a build. The retired iOS app
+    # got this for free from the User-Agent (MusicForge/<n>); this is web's
     # equivalent, sent as a regular string field through the same
     # whitelist+truncate path. Not identity: same value for every visitor of
     # one deploy.
@@ -2038,7 +2038,7 @@ def get_all_cached_keys():
                     # parser assumed a 4-segment name and so matched NOTHING
                     # current — the octave/p_hash tail shifted every field, and the
                     # slug's own hyphens made a fixed split ambiguous anyway. The
-                    # endpoint is live (iOS CachedKeysStore → BrowseView chips), so
+                    # endpoint is live (old iOS builds' CachedKeysStore → BrowseView chips), so
                     # this was a silent-empty feature, not dead code (deep review
                     # 2026-07-12). Anchor on the transposition+clef pair instead:
                     # transposition tokens are uppercase (C/Bb/Eb) and slugs are
@@ -2260,7 +2260,7 @@ def _compute_lilypond_cache_target(args, song_meta):
     # (e.g., c' vs c in the standard wrapper's whatKey). It goes into the
     # rendered wrapper and the cache key, but NOT into the response's
     # octave_offset: it's a render baseline, not a user-visible offset, and
-    # iOS adopts the response value verbatim (#219).
+    # old iOS builds adopt the response value verbatim (#219).
     render_octave = octave_offset
     if base_clef(clef) != 'bass' and source == 'standard':
         song_data = db.get_song_by_title(song_title)

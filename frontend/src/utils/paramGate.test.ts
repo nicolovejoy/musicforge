@@ -8,7 +8,7 @@ import { filterParamsForSong, allowedParamsForSong, ALWAYS_ALLOWED_PARAMS } from
  *
  * Driven by tests/fixtures/chart-param-contracts.json, the same fixture
  * consumed by chartOptionsRegistry.contract.test.ts (web), the backend
- * pytest suite, and the iOS XCTest suite. The 6 per-song params below are
+ * pytest suite, and (once) the iOS XCTest suite. The 6 per-song params below are
  * pinned there under "flags which offered options require per-song gating" —
  * this file is the enforcement side, that one is the vocabulary side.
  */
@@ -97,7 +97,7 @@ describe('filterParamsForSong', () => {
 
 /**
  * allowedParamsForSong — the union that fixes the 94-song regression the
- * iOS twin found: available_params alone is the RAW legacy list, but the
+ * retired iOS twin found: available_params alone is the RAW legacy list, but the
  * backend's generate-time validation (app.py:1291-1298, the Stage-4
  * Customizer merge) also unions in available_options.toggles and the keys
  * of available_options.choices. Gating on available_params alone strips a

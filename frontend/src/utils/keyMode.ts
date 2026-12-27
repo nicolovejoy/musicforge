@@ -13,7 +13,7 @@
  * major key (61 of 61 entries in the reporter's account) and the sparse-clear
  * comparison could never match, so a minor song's entry could only accumulate.
  *
- * Mirrors KeyMode (MusicForge/Utils/KeyMode.swift). Contract fixture:
+ * Ported from the retired iOS app's KeyMode (KeyMode.swift). Contract fixture:
  * tests/fixtures/key-form-contracts.json (`modeCarrying`).
  */
 

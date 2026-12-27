@@ -4,8 +4,8 @@ import { isDownbeat, rebasedStartMeasure } from './barstockPlayhead';
 // ============================================================================
 // isDownbeat / rebasedStartMeasure
 //
-// Fixtures mirror MusicForgeTests/BarstockLiveJumpTests.swift value-for-value
-// so the web ball/tap-to-jump math agrees with iOS's (#186 A2, #238).
+// Fixtures ported from the retired iOS app's BarstockLiveJumpTests.swift value-for-value
+// so the ball/tap-to-jump math agrees with the retired iOS app's (#186 A2, #238).
 // ============================================================================
 
 describe('isDownbeat — downbeats are exactly the bar-length multiples of songBeatsPlayed', () => {

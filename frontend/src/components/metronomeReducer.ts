@@ -19,11 +19,11 @@ export interface MetronomeState {
   currentBeat: number;
   sessionActive: boolean;
   /** Total beats played since the current play started (resets on START/STOP).
-   *  #186 A2: drives the barstock red-dot line indicator, mirrors iOS
+   *  #186 A2: drives the barstock red-dot line indicator, ported from the retired iOS app's
    *  MetronomeEngine.totalBeatsPlayed. */
   totalBeatsPlayed: number;
   /** Bars counted in before the song starts. Global setting only (#261) —
-   *  mirrors iOS: no per-song/rendition override exists on either platform,
+   *  as in the retired iOS app: no per-song/rendition override exists,
    *  MetronomeStore.loadFromSong re-applies MetronomeSettings.shared.defaultCountInBars
    *  fresh on every song load. Persisted to localStorage like soundType/volume/
    *  visualIntensity (SET_COUNT_IN_BARS below), so SONG_CHANGED/LOAD_SONG_TEMPO
@@ -50,25 +50,25 @@ export function beatsPerMeasure(state: MetronomeState): number {
   return parseInt(state.timeSignature.split('/')[0], 10);
 }
 
-/** Total count-in beats configured for the current run. Mirrors iOS
+/** Total count-in beats configured for the current run. Ported from the retired iOS app's
  *  MetronomeEngine.countInBeats. */
 export function countInBeats(state: MetronomeState): number {
   return state.countInBars * beatsPerMeasure(state);
 }
 
-/** True while still within the count-in window. Mirrors iOS
+/** True while still within the count-in window. Ported from the retired iOS app's
  *  MetronomeEngine.isCountingIn. */
 export function isCountingIn(state: MetronomeState): boolean {
   return state.isPlaying && state.totalBeatsPlayed < countInBeats(state);
 }
 
-/** Beats elapsed within the song proper (after count-in). Mirrors iOS
+/** Beats elapsed within the song proper (after count-in). Ported from the retired iOS app's
  *  MetronomeEngine.songBeatsPlayed. */
 export function songBeatsPlayed(state: MetronomeState): number {
   return Math.max(0, state.totalBeatsPlayed - countInBeats(state));
 }
 
-/** Measure index within the song proper (0 during count-in). Mirrors iOS
+/** Measure index within the song proper (0 during count-in). Ported from the retired iOS app's
  *  MetronomeEngine.songMeasure — drives the barstock ball/auto-scroll. */
 export function songMeasure(state: MetronomeState): number {
   return Math.floor(songBeatsPlayed(state) / Math.max(beatsPerMeasure(state), 1));
@@ -84,7 +84,7 @@ export function countInBeatsRemaining(state: MetronomeState): number {
 }
 
 /** 0-indexed count-in beat that has just sounded (0..<countInBeats), or -1
- *  when not currently mid-count-in. Mirrors iOS MetronomeEngine.currentCountInBeat
+ *  when not currently mid-count-in. Ported from the retired iOS app's MetronomeEngine.currentCountInBeat
  *  — drives the count-in dot row's illumination (#261). */
 export function currentCountInBeat(state: MetronomeState): number {
   const total = countInBeats(state);
@@ -156,7 +156,7 @@ export const DEFAULT_BPM = 120;
 export const MIN_BPM = 20;
 export const MAX_BPM = 420;
 
-/** Count-in range (#261) — matches iOS MetronomeDefaultsRange.countInBars (0...4). */
+/** Count-in range (#261) — the same range as the retired iOS app's MetronomeDefaultsRange.countInBars (0...4). */
 export const MIN_COUNT_IN_BARS = 0;
 export const MAX_COUNT_IN_BARS = 4;
 
@@ -532,7 +532,7 @@ export function metronomeReducer(state: MetronomeState, action: MetronomeAction)
       if (s.bpm != null) newState.bpm = clampBpm(s.bpm);
       if (s.timeSignature) newState.timeSignature = s.timeSignature as TimeSignature;
       if (s.subdivisionFeel) {
-        // Persisted strings may carry legacy spellings (iOS "shuffle16", #206)
+        // Persisted strings may carry legacy spellings (the retired iOS app's "shuffle16", #206)
         // or values from newer clients — never feed an unknown key to the engine.
         const feel = normalizeSubdivisionFeel(s.subdivisionFeel);
         if (feel) newState.subdivisionFeel = feel;

@@ -10,8 +10,8 @@ export function stripDiacritics(s: string): string {
  * Apostrophe look-alikes folded to the straight apostrophe U+0027 the
  * catalog stores (#251): curly quotes (iPad smart-quote substitution),
  * backtick, prime, the modifier-letter apostrophe, and acute accent. Keep
- * identical to QUOTE_FOLD_MAP in db.py/app.py and the fold table in
- * SortKeyUtils.swift — update all four together.
+ * identical to QUOTE_FOLD_MAP in db.py/app.py —
+ * update all three together.
  */
 const QUOTE_FOLD_RE = /[‘’‛`′ʼ´]/g;
 
@@ -54,7 +54,7 @@ export function foldForMatch(s: string): string {
 /**
  * Strip a leading article ("The ", "An ", "A ") from a title for sort/group purposes.
  * Case-insensitive; full-word match only (so "Anna" is left alone).
- * Mirrors the iOS implementation in `SortKeyUtils.swift`.
+ * Ported from the retired iOS app's `SortKeyUtils.swift`.
  */
 export function stripLeadingArticle(title: string): string {
   const lower = title.toLowerCase();
@@ -67,7 +67,7 @@ export function stripLeadingArticle(title: string): string {
 /**
  * Strip a leading parenthesized prefix from a title for sort purposes.
  * "(Je Suis) Seul ce Soir" → "Seul ce Soir" (sorts under S).
- * Mirrors the iOS / backend behavior. Only strips a single leading paren
+ * Mirrors the backend behavior. Only strips a single leading paren
  * group; nested or unbalanced parens are left as-is.
  */
 export function stripLeadingParenthetical(title: string): string {

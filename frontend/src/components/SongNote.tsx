@@ -6,7 +6,7 @@
  * **Typing IS saving.** There is no Save action: edits are written on a ~1s
  * debounce, flushed immediately whenever the editor closes (blur, Escape,
  * unmount, a song swap) or the page is hidden, with a single-level Undo back to
- * the value the editor opened holding. iOS shipped the same semantics the same
+ * the value the editor opened holding. The retired iOS app shipped the same semantics the same
  * day; Nico's call was that a manual save "seems a little bit unusual" now.
  *
  * Thin by design: what a keystroke means in time lives in
@@ -73,7 +73,7 @@ export function SongNote({ song, variant = 'inline', onDismiss, startEditing = f
   const [failed, setFailed] = useState(heldAtMount !== undefined);
   /**
    * The value the editor opened holding. Undo restores exactly this, and it is
-   * the only thing Undo knows — single-level by design, matching iOS.
+   * the only thing Undo knows — single-level by design, as in the retired iOS app.
    */
   const [snapshot, setSnapshot] = useState(note);
   /**
@@ -194,7 +194,7 @@ export function SongNote({ song, variant = 'inline', onDismiss, startEditing = f
 
   /**
    * A song swap FLUSHES the pending write to the song it was typed under —
-   * matching iOS's `songChanged(to:)`. Under commit-on-blur the old code
+   * as the retired iOS app's `songChanged(to:)` did. Under commit-on-blur the old code
    * abandoned the draft here, which was right then: an uncommitted draft was
    * never a note the user had asked to save. Under autosave the same text is
    * mid-save, so dropping it would discard a second of typing that the user has
@@ -235,7 +235,7 @@ export function SongNote({ song, variant = 'inline', onDismiss, startEditing = f
   }, [scheduler]);
 
   /**
-   * The web analog of iOS's scenePhase flush: a locked phone must not eat a
+   * The analog of the retired iOS app's scenePhase flush: a locked phone must not eat a
    * sentence. Two events, because they cover different exits — `visibilitychange
    * → hidden` is backgrounding and tab switching, `pagehide` is a close, a
    * navigation away, or a bfcache eviction, where `visibilitychange` is not
@@ -326,7 +326,7 @@ export function SongNote({ song, variant = 'inline', onDismiss, startEditing = f
    * which is what makes the `startEditing` popover safe. Crucially the re-seed
    * goes through `setPersisted`, never `scheduler.schedule`: seeding an editor
    * is not an edit, and queueing it would flush stale text over a newer remote
-   * note (the hazard iOS hit).
+   * note (the hazard the retired iOS app hit).
    */
   const [renderedBlocked, setRenderedBlocked] = useState(blocked);
   if (renderedBlocked !== blocked) {
@@ -378,7 +378,7 @@ export function SongNote({ song, variant = 'inline', onDismiss, startEditing = f
     setDraft(text);
     // The reader's newer text supersedes anything held from an earlier rejection
     // for this song — retrying the old text over it would be the loss. Mirrors
-    // `AutosaveQueue.schedule` on iOS, and the band tier here.
+    // the retired iOS app's `AutosaveQueue.schedule`, and the band tier here.
     clearSongNoteFailure(songKey);
     scheduler.schedule(text, { ref: song, docId: songKey });
   };

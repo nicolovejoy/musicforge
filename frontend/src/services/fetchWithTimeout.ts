@@ -7,7 +7,7 @@
 
 /**
  * fetch with a hard deadline. Without one a wedged generate hangs the viewer
- * forever — the failure mode iOS already guards against (#171, 20s).
+ * forever — the failure mode the retired iOS app already guarded against (#171, 20s).
  * A deadline abort is reported as a timeout, distinct from a network error,
  * because the two say different things about where the request died.
  */

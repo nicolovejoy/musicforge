@@ -46,7 +46,7 @@ export function lilyToChartKey(key: string): string {
 const TEXT_SCALES = [0.85, 0.95, 1.0, 1.1, 1.3, 1.6, 2.0] as const;
 const COLUMN_WIDTHS = [360, 400, 420, 480, 560, 680, 840] as const;
 
-export const TEXT_SCALE_DEFAULT = 6; // index into TEXT_SCALES (2.0x) — matches the iOS 2× barstock default
+export const TEXT_SCALE_DEFAULT = 6; // index into TEXT_SCALES (2.0x) — the same 2× default the retired iOS app used for barstock
 export const TEXT_SCALE_MIN = 0;
 export const TEXT_SCALE_MAX = TEXT_SCALES.length - 1;
 export const SPACING_DEFAULT = 40;   // 0-100, blends text-flow ↔ equal grid
@@ -58,7 +58,7 @@ export function PrettyChordSpan({ displayed }: { displayed: string }) {
   const { root, quality, bass } = prettyChord(displayed);
 
   // Every quality renders the same shape — root, then the whole quality as a
-  // superscript ("Dmin" matches "Gmaj7"). Matches iOS PrettyChordView, which
+  // superscript ("Dmin" matches "Gmaj7"). As in the retired iOS app's PrettyChordView, which
   // has no minor special case; the old web-only minor split rendered "Dm"
   // with a stray superscript "in".
   return (
@@ -478,10 +478,10 @@ function useSpacingReflow(containerRef: RefObject<HTMLDivElement | null>, spacin
         m.style.width = `${w}px`;
       });
 
-      // #129 parity with iOS BarstockLineFit: never wrap mid-performance.
+      // #129 (as in the retired iOS app's BarstockLineFit): never wrap mid-performance.
       // Shrink the whole line's lyric font uniformly (floor 0.6x), then
       // hard-clip a few trailing letters, wrap only as a last resort.
-      // scrollWidth includes the beat-offset paddingLeft, matching iOS
+      // scrollWidth includes the beat-offset paddingLeft, as the retired iOS app did when
       // folding dot padding into the width estimate.
       if (lyricEls.length === 0) return;
       const fit = fitLyricLine(lyricEls.map(el => ({
@@ -564,8 +564,8 @@ export function ChartPreview({
   let measureCount = 0;
   // Scroll-follow row space (2026-08-16 redesign §3): every rendered row gets
   // an ordinal, header rows included, threaded across sections. Mirrored by
-  // lib/chartRows.ts and iOS BarstockRenderItems.compute — the walk here is
-  // the one those two must agree with.
+  // lib/chartRows.ts — the walk here is
+  // the one it must agree with.
   let rowCount = 0;
   for (let si = 0; si < chart.sections.length; si++) {
     const section = chart.sections[si];

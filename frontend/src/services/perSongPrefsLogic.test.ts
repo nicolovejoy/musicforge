@@ -1,10 +1,10 @@
 /**
  * PerSongPrefs wire-contract tests (Phase 1, #223/#240).
  *
- * Driven by the SAME fixture file the iOS tests use:
+ * Driven by the SAME fixture file the retired iOS tests used:
  * tests/fixtures/per-song-prefs-contract.json (PerSongPrefsContractTests.swift).
  * If a case fails here, the same scenario would corrupt or lose a preference
- * cross-platform.
+ * for the other reader.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -111,7 +111,7 @@ describe('PerSongPrefs contract: round-trip', () => {
     it(`${field}: write value -> decode is identity`, () => {
       const aspect = FIELD_TO_ASPECT[field];
       // Web writes the value as-is; decode must return it unchanged (including
-      // fields web does not use itself, e.g. iOS vSpacing).
+      // fields web does not use itself, e.g. the retired iOS app's vSpacing).
       const decoded = decodeAspectMap(aspect, map);
       expect(decoded).toEqual(map);
     });

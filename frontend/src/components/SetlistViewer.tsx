@@ -122,7 +122,7 @@ async function retryWhilePreferenceMoves<T>(
   return giveUp();
 }
 
-// Persisted per-user across launches (matches the iOS sort-mode pref).
+// Persisted per-user across launches (as the retired iOS app did for its sort-mode pref).
 const SORT_STORAGE_KEY = 'musicforge-setlist-sort';
 
 // Tempo badge: the number is the signal; the ember marks a changed tempo and

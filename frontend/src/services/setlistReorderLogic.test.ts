@@ -5,7 +5,7 @@ import type { SetlistItem } from '@/types/setlist';
 
 /**
  * The reorder rule (#292), driven by the SAME fixture
- * MusicForgeTests/SetlistReorderContractTests.swift reads. A divergence here is
+ * the retired iOS suite (SetlistReorderContractTests.swift) read. A divergence here was
  * two devices disagreeing about where a concurrently added song lands.
  */
 

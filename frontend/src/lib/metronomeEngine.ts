@@ -1,5 +1,5 @@
 /**
- * MetronomeEngine — Web Audio API metronome matching iOS feature set.
+ * MetronomeEngine — Web Audio API metronome ported from the retired iOS app's feature set.
  *
  * Features:
  *   - 5 sound types (Wood Block, Cowbell, Hi-Hat, Click, Silent)
@@ -46,7 +46,7 @@ export const VISUAL_INTENSITIES: { value: VisualIntensity; label: string }[] = [
 
 /**
  * Parse a persisted subdivision-feel string, tolerating legacy spellings.
- * iOS builds through 58 wrote "shuffle16" while web wrote "shuffle16ths"
+ * Retired iOS builds through 58 wrote "shuffle16" while web wrote "shuffle16ths"
  * (#206); an unrecognized value returns null so callers fall back to
  * 'straight' instead of feeding an unknown key to the engine.
  */
