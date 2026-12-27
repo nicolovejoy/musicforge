@@ -13,6 +13,7 @@
     "one": "1 bookmark did not point at a page and is left out",
     "many": "{count} bookmarks did not point at a page and are left out"
   },
+  "catalogUnavailable": "The catalog could not be loaded, so songs it already has are not left out.",
   "bookmarks": {
     "allInCatalog": "The catalog already has every song in this PDF, so there is nothing to add."
   },

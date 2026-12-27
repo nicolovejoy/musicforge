@@ -2,13 +2,15 @@
 // A PDF whose bookmarks give its songs, with a hosted catalog: a bookmarked song the catalog already has is left out of
 // the import, as a song marked in the contents editor is. The mocks are those of ImportPdfsDialog.collection.test.tsx.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { InMemoryChartStore } from '@/storage/chartStore';
 import type { StoredCollection } from '@/storage/driveTypes';
 import type { ReadResult } from '@/services/importGuess';
 import type { SongSummary } from '@/types/catalog';
 import type { OutlineNode } from '@/utils/pdfOutlineLogic';
 import type { HeldBook } from '@/utils/removeBookLogic';
+import type { CatalogStatus } from '@/hooks/catalogStatusLogic';
+import copy from '@/content/manySongsPdf.json';
 
 const reading = vi.hoisted(() => ({ results: new Map<string, unknown>() }));
 vi.mock('@/services/importGuess', () => ({
@@ -31,6 +33,7 @@ vi.mock('@/services/pdfFacts', () => ({
   readPdfFacts: vi.fn(async () => ({ sha256: 'c'.repeat(64), pages: 6 })),
 }));
 
+import { readAndGuess } from '@/services/importGuess';
 import { ImportPdfsDialog } from './ImportPdfsDialog';
 
 const FILE = 'Country Book.pdf';
@@ -119,5 +122,60 @@ describe('ImportPdfsDialog: a bookmarked song the catalog already has', () => {
     expect(within(row()).getByText('The catalog already has every song in this PDF, so there is nothing to add.')).toBeTruthy();
     expect(within(row()).queryByRole('button', { name: 'Remove the older one' })).toBeNull();
     expect(within(row()).queryByRole('button', { name: 'Keep both anyway' })).toBeNull();
+  });
+});
+
+
+describe('ImportPdfsDialog: the catalog is not live yet', () => {
+  const dialog = (hostedRows: SongSummary[], catalogStatus: CatalogStatus, onClose = vi.fn()) => (
+    <ImportPdfsDialog files={[new File(['%PDF-1.4'], FILE, { type: 'application/pdf' })]} instrument={null} shelf={[]}
+      hostedRows={hostedRows} catalogStatus={catalogStatus} takenChartIds={new Set()}
+      makeSetlist={vi.fn<(c: StoredCollection) => Promise<void>>(async () => {})} onClose={onClose}
+      heldBooks={[]} onRemoveBook={vi.fn(async () => {})} />
+  );
+
+  beforeEach(() => { vi.mocked(readAndGuess).mockClear(); });
+
+  it('holds the read while the catalog loads with no rows, then reads once and leaves a catalog song out', async () => {
+    const { rerender } = render(dialog([], 'loading'));
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(within(row()).getByText('Reading…')).toBeTruthy();
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(readAndGuess).not.toHaveBeenCalled();
+    expect(within(row()).getByText('Reading…')).toBeTruthy();
+
+    rerender(dialog(HOSTED, 'live'));
+    await waitFor(() => expect(songs()).not.toBeNull());
+    expect(readAndGuess).toHaveBeenCalledTimes(1);
+    expect(within(row()).getByText('1 song is left out: the catalog already has it.')).toBeTruthy();
+    expect(screen.queryByText(copy.catalogUnavailable)).toBeNull();
+
+    rerender(dialog(HOSTED, 'live'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(readAndGuess).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads at once from a saved copy of the catalog, though the load goes on', async () => {
+    render(dialog(HOSTED, 'loading'));
+    await waitFor(() => expect(songs()).not.toBeNull());
+    expect(readAndGuess).toHaveBeenCalledTimes(1);
+    expect(within(row()).getByText('1 song is left out: the catalog already has it.')).toBeTruthy();
+  });
+
+  it('reads without the skip when the load ended with no rows, and says so', async () => {
+    render(dialog([], 'unavailable'));
+    await waitFor(() => expect(songs()).not.toBeNull());
+    expect(readAndGuess).toHaveBeenCalledTimes(1);
+    expect(within(songs()!).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(row()).queryByText(NOTE)).toBeNull();
+    expect(screen.getByText(copy.catalogUnavailable)).toBeTruthy();
+  });
+
+  it('closed before the catalog arrives, nothing is read', async () => {
+    const onClose = vi.fn();
+    const { unmount } = render(dialog([], 'loading', onClose));
+    unmount();
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(readAndGuess).not.toHaveBeenCalled();
   });
 });

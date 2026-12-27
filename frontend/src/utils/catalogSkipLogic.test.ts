@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SongSummary } from '@/types/catalog';
-import { catalogLeftOut, catalogSkipTitleKey, leftOutLine } from './catalogSkipLogic';
+import { catalogLeftOut, catalogReadiness, catalogSkipTitleKey, leftOutLine } from './catalogSkipLogic';
 import type { EditorSong } from './contentsEditorLogic';
 import { catalogTitleIndex } from './importReviewLogic';
 
@@ -115,5 +115,33 @@ describe('leftOutLine', () => {
     expect(leftOutLine(0)).toBeNull();
     expect(leftOutLine(1)).toBe('1 song is left out: the catalog already has it.');
     expect(leftOutLine(3)).toBe('3 songs are left out: the catalog already has them.');
+  });
+});
+
+describe('catalogReadiness: when the import list may read PDFs', () => {
+  it('waits while the catalog is loading with no rows', () => {
+    expect(catalogReadiness('loading', 0)).toBe('wait');
+  });
+
+  it('does not wait on rows in hand, even while the load goes on (the cached copy)', () => {
+    expect(catalogReadiness('loading', 40)).toBe('ready');
+  });
+
+  it('is ready once the load is live, an empty answer included', () => {
+    expect(catalogReadiness('live', 40)).toBe('ready');
+    expect(catalogReadiness('live', 0)).toBe('ready');
+  });
+
+  it('is ready on a saved copy, so an offline device is not held', () => {
+    expect(catalogReadiness('cached', 40)).toBe('ready');
+    expect(catalogReadiness('cached', 0)).toBe('ready');
+  });
+
+  it('is ready without the catalog when the load ended with nothing at all', () => {
+    expect(catalogReadiness('unavailable', 0)).toBe('without');
+  });
+
+  it('is ready, not without, when "unavailable" is reported with rows in hand', () => {
+    expect(catalogReadiness('unavailable', 3)).toBe('ready');
   });
 });

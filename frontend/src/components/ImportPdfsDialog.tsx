@@ -38,7 +38,8 @@ import { notConnectedReason } from '@/services/removeBook';
 import { driveFailureReason } from '@/storage/driveFailureReason';
 import type { CollectionEntry, StoredCollection, StoredSource } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
-import { leftOutLine } from '@/utils/catalogSkipLogic';
+import type { CatalogStatus } from '@/hooks/catalogStatusLogic';
+import { catalogReadiness, leftOutLine } from '@/utils/catalogSkipLogic';
 import { collectionSetlistOffer, makesSetlist } from '@/utils/collectionSetlistLogic';
 import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
 import {
@@ -81,6 +82,7 @@ import { ToggleSwitch } from './ToggleSwitch';
 const NOOP = () => {};
 const NO_SOURCES: readonly StoredSource[] = [];
 const NO_BOOKS: readonly HeldBook[] = [];
+const NO_PDF_ROWS: readonly ReviewRow[] = [];
 
 /** A PDF with many songs removed from the list, with its songs as the shelf held them, and the new PDF saved in its place. */
 export interface BookFollow {
@@ -130,12 +132,14 @@ interface CollectionHandlers {
   onMarkSongs: () => void;
 }
 
-export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenChartIds, makeSetlist, markSongsOnRead, heldBooks = NO_BOOKS, onRemoveBook, onFollowBook, onClose }: {
+export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, catalogStatus = 'live', takenChartIds, makeSetlist, markSongsOnRead, heldBooks = NO_BOOKS, onRemoveBook, onFollowBook, onClose }: {
   files: readonly File[];
   instrument: Instrument | null;
   /** App's merged catalog: the person's Drive rows are the duplicate check's held charts. */
   shelf: readonly SongSummary[];
   hostedRows: readonly SongSummary[];
+  /** How the catalog's load stands (App's useCatalog status). The PDFs are not read until the catalog can skip its songs. */
+  catalogStatus?: CatalogStatus;
   takenChartIds: ReadonlySet<string>;
   /** Makes the setlist of a saved PDF with many songs, in its page order (App, through the setlist context); rejects
    *  when it could not. */
@@ -189,7 +193,12 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
     [],
   );
   const pdfRows = useMemo(() => state.rows.filter((r) => r.kind === 'pdf'), [state.rows]);
-  useImportReading(pdfRows, catalog, onRead);
+  // The PDFs wait for the catalog: the skip is applied as each is read. Once released it stays released, so a later
+  // reload of the catalog starts no second read; a load that ended with no rows releases them with a line saying so.
+  const readiness = catalogReadiness(catalogStatus, hostedRows.length);
+  const [released, setReleased] = useState(readiness);
+  if (released === 'wait' && readiness !== 'wait') setReleased(readiness);
+  useImportReading(released === 'wait' ? NO_PDF_ROWS : pdfRows, catalog, onRead);
 
   // The sources already kept, listed once when the batch has a score; until then no score is read, so each score row
   // stays "reading" and holds up Import. A listing that fails counts as none kept.
@@ -358,6 +367,7 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
         <ReviewView
           headingId={headingId}
           heading={importListHeading(state.rows.length, hasScores)}
+          catalogNote={released === 'without' && pdfRows.length > 0 ? manySongsCopy.catalogUnavailable : null}
           rows={state.rows}
           notes={notes}
           markable={markable}
@@ -434,9 +444,11 @@ interface OlderBookControls {
   failure: { rowId: string; text: string } | null;
 }
 
-function ReviewView({ headingId, heading, rows, notes, markable, summary, onEdit, onSkip, onInclude, collectionHandlers, olderBook, onCancel, onImport }: {
+function ReviewView({ headingId, heading, catalogNote, rows, notes, markable, summary, onEdit, onSkip, onInclude, collectionHandlers, olderBook, onCancel, onImport }: {
   headingId: string;
   heading: string;
+  /** Said once, calmly, when the PDFs were read without the catalog skip; null for nothing to say. */
+  catalogNote: string | null;
   rows: readonly ReviewRow[];
   notes: ReadonlyMap<string, readonly RowNote[]>;
   /** The rows that offer "Mark the songs in this PDF" (rowsOfferingMarkSongs). */
@@ -472,6 +484,7 @@ function ReviewView({ headingId, heading, rows, notes, markable, summary, onEdit
           {heading}
         </h3>
         <p className="text-sm text-ink-muted">{copy.import.intro}</p>
+        {catalogNote !== null && <p className="text-sm text-ink-muted">{catalogNote}</p>}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
           <span className="flex items-center gap-2">
             <span aria-hidden="true" className="inline-block w-5 h-4 bg-accent-tint border-2 border-accent" />
