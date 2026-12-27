@@ -71,7 +71,9 @@ describe('Row', () => {
 
   it('is a 60px row, the kit height', () => {
     render(<Row>Autumn Leaves</Row>);
-    expect(screen.getByText('Autumn Leaves').className).toContain('h-[60px]');
+    const classes = screen.getByText('Autumn Leaves').className;
+    expect(classes).toContain('min-h-[60px]');
+    expect(classes.split(/\s+/)).not.toContain('h-[60px]');
   });
 
   it('announces selection to assistive tech, not only in colour', () => {

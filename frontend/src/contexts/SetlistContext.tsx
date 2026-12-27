@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, useSyncExterna
 import { useAuth } from './AuthContext';
 import { useUserProfile } from './UserProfileContext';
 import { IS_E2E } from '@/e2e/seam';
+import { e2eSeededSetlists } from '@/e2e/setlistsFixture';
 import { E2E_SETLIST_LONG_ID, E2E_SETLIST_ROW_LAYOUT, e2eLongSetlist, E2E_SETLIST_ROW_LAYOUT_ID } from '@/e2e/setlistRowLayoutFixture';
 import { e2eNoteSetlist, e2eUpdateItemNotes, isE2eNoteSetlist, subscribeE2eNoteSetlists } from '@/e2e/setlistNoteFixture';
 import type { Setlist, SetlistItem, AddSetlistItemInput } from '@/types/setlist';
@@ -83,7 +84,7 @@ export function SetlistProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user || IS_E2E) {
-      setSetlists([]); // eslint-disable-line react-hooks/set-state-in-effect -- reset on logout / e2e
+      setSetlists(user && IS_E2E ? e2eSeededSetlists(user.uid) : []); // eslint-disable-line react-hooks/set-state-in-effect -- reset on logout / e2e seed
       setLoading(false);
       setSubscriptionError(null);
       return;
