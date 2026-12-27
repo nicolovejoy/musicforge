@@ -10,6 +10,7 @@ import type { Setlist } from '@/types/setlist';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 
 import homeCopy from '@/content/home.json';
+import { markNewVersionReady, _resetNewVersionReadyForTests } from '@/services/newVersionStatus';
 
 // HomePage imports CatalogSection, whose SongList and BrowseNewSetlist reach src/firebase.ts (no VITE_FIREBASE_* on CI).
 vi.mock('@/firebase', () => ({ db: {}, auth: {} }));
@@ -24,6 +25,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   localStorage.clear();
+  _resetNewVersionReadyForTests();
 });
 
 const CATALOG = [
@@ -974,5 +976,21 @@ describe('HomePage rotating across 1024 px (#1019)', () => {
     expect(document.activeElement).toBe(box);
     expect(box.value).toBe('lush');
     expect(document.querySelector('[data-catalog-layout="section"]')).not.toBeNull();
+  });
+});
+
+describe('HomePage newer-version line', () => {
+  it('shows nothing about a newer version at load', () => {
+    renderHome();
+    expect(screen.queryByTestId('new-version-line')).toBeNull();
+  });
+
+  it('shows the line, with its Reload button, once a newer version is ready', () => {
+    renderHome();
+    act(() => markNewVersionReady());
+    const line = screen.getByTestId('new-version-line');
+    expect(line.textContent).toContain('A newer version of MusicForge is ready.');
+    expect(within(line).getByRole('button', { name: 'Reload' })).toBeTruthy();
+    expect(screen.getByTestId('home-hero').contains(line)).toBe(true);
   });
 });

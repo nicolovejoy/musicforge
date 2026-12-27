@@ -12,6 +12,7 @@ vi.mock('./errorCapture', () => ({ reportHandledError: (...args: unknown[]) => r
 
 import { registerServiceWorker, _resetServiceWorkerRegistrationForTests } from './serviceWorkerRegistration';
 import { getServiceWorkerStatus, subscribeServiceWorkerStatus } from './serviceWorkerStatus';
+import { isNewVersionReady } from './newVersionStatus';
 
 function lastOptions(): RegisterSWOptions {
   const options = registerSW.mock.calls.at(-1)?.[0];
@@ -91,6 +92,36 @@ describe('registerServiceWorker', () => {
       });
       registerServiceWorker();
       expect(() => lastOptions().onNeedReload?.()).not.toThrow();
+    });
+
+    it('records that a newer version is ready when the page is one the person has touched', () => {
+      registerServiceWorker();
+      window.dispatchEvent(new Event('pointerdown'));
+      lastOptions().onNeedReload?.();
+      expect(reload).not.toHaveBeenCalled();
+      expect(isNewVersionReady()).toBe(true);
+    });
+
+    it('records nothing when the page reloads itself', () => {
+      registerServiceWorker();
+      lastOptions().onNeedReload?.();
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(isNewVersionReady()).toBe(false);
+    });
+
+    it('records that a newer version is ready when storage throws, and nothing throws', () => {
+      vi.stubGlobal('sessionStorage', {
+        getItem: () => {
+          throw new Error('storage refused');
+        },
+        setItem: () => {
+          throw new Error('storage refused');
+        },
+      });
+      registerServiceWorker();
+      expect(() => lastOptions().onNeedReload?.()).not.toThrow();
+      expect(reload).not.toHaveBeenCalled();
+      expect(isNewVersionReady()).toBe(true);
     });
   });
 

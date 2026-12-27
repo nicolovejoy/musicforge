@@ -13,6 +13,7 @@
 
 import { registerSW } from 'virtual:pwa-register';
 import { reportHandledError } from './errorCapture';
+import { markNewVersionReady, _resetNewVersionReadyForTests } from './newVersionStatus';
 import { setServiceWorkerStatus } from './serviceWorkerStatus';
 import { shouldReloadForNewShell } from './shellReloadLogic';
 
@@ -64,12 +65,16 @@ function reloadForNewShell(): void {
       pathname: window.location.pathname,
       msSinceLastReload: Number.isFinite(last) && last > 0 ? now - last : null,
     };
-    if (!shouldReloadForNewShell(state)) return;
+    if (!shouldReloadForNewShell(state)) {
+      markNewVersionReady();
+      return;
+    }
     // Written before the reload: if storage refuses, there is no loop guard, so there is no reload.
     sessionStorage.setItem(SHELL_RELOAD_AT_KEY, String(now));
     window.location.reload();
   } catch {
-    /* The page keeps the old app until its next load. */
+    // The page keeps the old app until its next load; say so.
+    markNewVersionReady();
   }
 }
 
@@ -115,4 +120,5 @@ export function _resetServiceWorkerRegistrationForTests(): void {
   if (typeof window !== 'undefined') for (const type of INPUT_EVENTS) window.removeEventListener(type, onInput, true);
   interacted = false;
   setServiceWorkerStatus('pending');
+  _resetNewVersionReadyForTests();
 }

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, within, act } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { SettingsPage } from './SettingsPage';
 import { RenderSwitchContext } from '@/contexts/RenderSwitchContext';
+import { markNewVersionReady, _resetNewVersionReadyForTests } from '@/services/newVersionStatus';
 
 const storage = vi.hoisted(() => ({
   status: 'disconnected' as string, store: null as object | null, error: null, remembered: null as boolean | null, hasConnectedBefore: false,
@@ -66,6 +67,7 @@ vi.mock('@/contexts/SetlistContext', () => ({ useSetlists: () => ({ importSetlis
 
 afterEach(() => {
   cleanup();
+  _resetNewVersionReadyForTests();
   window.history.replaceState({}, '', '/settings');
 });
 
@@ -390,5 +392,23 @@ describe('SettingsPage (#410 A1)', () => {
     mockUser = { displayName: null, email: null };
     renderPage();
     expect(document.body.querySelector('p.text-ink-muted.mt-1')).toBeNull();
+  });
+});
+
+describe('SettingsPage newer-version line', () => {
+  it('shows nothing about a newer version at load', () => {
+    renderPage();
+    expect(screen.queryByTestId('new-version-line')).toBeNull();
+  });
+
+  it('shows the line, with its Reload button, under the build stamp once a newer version is ready', () => {
+    renderPage();
+    act(() => markNewVersionReady());
+    const line = screen.getByTestId('new-version-line');
+    expect(line.textContent).toContain('A newer version of MusicForge is ready.');
+    expect(within(line).getByRole('button', { name: 'Reload' })).toBeTruthy();
+    const stamp = screen.getByTestId('settings-build-stamp');
+    expect(stamp.parentElement!.contains(line)).toBe(true);
+    expect(stamp.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
