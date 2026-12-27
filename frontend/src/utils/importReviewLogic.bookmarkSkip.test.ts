@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { SongSummary } from '@/types/catalog';
-import { catalogTitleIndex, importItemsOf, initialReview, noteLine, reviewReducer, rowNotes, type CatalogTitleIndex, type ReviewAction, type ReviewState } from './importReviewLogic';
+import {
+  catalogTitleIndex,
+  combineGuesses,
+  importItemsOf,
+  initialReview,
+  isBlockingNote,
+  noteLine,
+  reviewReducer,
+  reviewSummary,
+  rowNotes,
+  type CatalogTitleIndex,
+  type ReviewAction,
+  type ReviewState,
+} from './importReviewLogic';
 import type { OutlineNode } from './pdfOutlineLogic';
+import type { HeldBook } from './removeBookLogic';
 
 const SHA = 'b'.repeat(64);
 const leaf = (title: string, page: number): OutlineNode => ({ title, page, children: [] });
@@ -98,5 +112,34 @@ describe('READ with the catalog: every bookmark song already in the catalog', ()
 
   it('a song the catalog lacks keeps the row in', () => {
     expect(read(start(), { catalog: hosted('Act Naturally', 'Devil in Disguise') }).rows[0].skipped).toBe(false);
+  });
+});
+
+describe('Keep both on a row whose every bookmark song the catalog already has', () => {
+  // "Country Book (1).pdf" is a near copy of the held Country Book, so the row carries the Keep both offer while it is out.
+  const OLDER: HeldBook = { id: 'old', title: 'Country Book', sha256: 'a'.repeat(64), songCount: 246, lineCount: 0 };
+  const FULL = hosted('Act Naturally', 'My Own Tune', 'Devil in Disguise');
+  const title = combineGuesses({ fileName: 'Country Book (1).pdf', info: {}, page: null, catalog: new Map() }).title!;
+  const copy = () =>
+    read(initialReview([pdf('Country Book (1).pdf')], 'C'), {
+      catalog: FULL, books: [OLDER], guess: { title }, fileTitle: title,
+    });
+
+  it('is out with the calm line and does not block the rest of the import', () => {
+    const s = copy();
+    expect(s.rows[0]).toMatchObject({ skipped: true, outForCatalog: true });
+    const notes = rowNotes(s, [], FULL, [], [OLDER]).get('row-0') ?? [];
+    expect(notes.map((n) => n.kind)).toEqual(['looksLikeBook', 'allInCatalog']);
+    expect(notes.filter(isBlockingNote).map((n) => n.kind)).toEqual(['looksLikeBook']);
+  });
+
+  it('is in with no songs to add, so it blocks and imports nothing', () => {
+    const s = act(copy(), { type: 'KEEP_BOTH', books: [OLDER] });
+    expect(s.rows[0]).toMatchObject({ skipped: false, keepBoth: true });
+    const notes = rowNotes(s, [], FULL, [], [OLDER]);
+    expect((notes.get('row-0') ?? []).map((n) => n.kind)).toContain('noEntries');
+    expect(importItemsOf(s, notes)).toEqual([]);
+    expect(reviewSummary(s, notes).canImport).toBe(false);
+    expect(s.rows[0].outForCatalog).toBe(false);
   });
 });

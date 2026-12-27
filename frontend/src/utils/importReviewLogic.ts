@@ -756,7 +756,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       break;
     case 'KEEP_BOTH': {
       if (current.kind !== 'pdf' || current.invalid !== null) return state;
-      next = { ...current, keepBoth: true, skipped: false, outForTitle: false, outForBook: false };
+      next = { ...current, keepBoth: true, skipped: false, outForTitle: false, outForBook: false, outForCatalog: false };
       // Kept beside a held PDF of its very title: the file name's copy mark goes back on, as a typed title.
       const mark = copyMarkOf(current);
       if (mark !== null && olderBookOf(current, action.books ?? [])) {
@@ -902,7 +902,7 @@ export type RowNote =
   | { kind: 'sourceHeld'; fileName?: string }
   /** A PDF with many songs with no song left in it. */
   | { kind: 'noEntries' }
-  /** A PDF with many songs whose every song the catalog already has (everySongInCatalog): said in place of noEntries. */
+  /** A PDF with many songs whose every song the catalog already has (everySongInCatalog) while the row is out: said in place of noEntries. In, it is noEntries and blocks. */
   | { kind: 'allInCatalog' }
   /** A PDF with many songs with a blank title: it would name the Drive file and the setlist. */
   | { kind: 'noCollectionTitle' }
@@ -980,7 +980,8 @@ export function rowNotes(
       const sameTitle = sameTitleAsEarlierBook(state.rows, index);
       if (sameTitle) collectionNotes.push({ kind: 'sameAsRow', fileName: sameTitle.fileName });
       if (row.draft.title.trim() === '') collectionNotes.push({ kind: 'noCollectionTitle' });
-      if (everySongInCatalog(row)) collectionNotes.push({ kind: 'allInCatalog' });
+      // The calm line only while the row is out; a row in with no song left (Keep both pressed) is blocked by noEntries.
+      if (row.skipped && everySongInCatalog(row)) collectionNotes.push({ kind: 'allInCatalog' });
       else if (!row.collection!.entries.some((e) => e.included)) collectionNotes.push({ kind: 'noEntries' });
       out.set(row.id, collectionNotes);
       return;
