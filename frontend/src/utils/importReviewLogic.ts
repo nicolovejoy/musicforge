@@ -37,6 +37,7 @@ import type { EditorSeed } from './contentsEditorLogic';
 import { findLookalikeBook, looksLikeLine, titleHeldLine } from './duplicateBookLogic';
 import { findOlderBook, olderBookLine, type BookLinesFate, type HeldBook } from './removeBookLogic';
 import { COLLECTION_MIN_ENTRIES, entriesFromOutline, type OutlineNode } from './pdfOutlineLogic';
+import { catalogSkipTitleKey } from './catalogSkipLogic';
 import {
   concertKeyOfPageKey,
   detailsFromDraft,
@@ -200,8 +201,9 @@ export interface CollectionEntryDraft {
   /** A PAGE_KEY_CHOICES entry, or '' when the bookmark names none. Not editable in the list. */
   pageKey: string;
   included: boolean;
-  /** A marked song the catalog already has (MARK_SONGS): left out, and the list offers no way to include or change
-   *  it. Only the contents editor sets it; it is part of the review alone and is saved nowhere. */
+  /** A song the catalog already has, marked in the contents editor (MARK_SONGS) or found by its bookmark (READ with a
+   *  catalog): left out, and the list offers no way to include or change it. It is part of the review alone and is saved
+   *  nowhere. */
   inCatalog?: true;
 }
 /** The review row of a PDF whose outline gives songs. `asOne` turns it back into an ordinary single-chart row; its
@@ -243,6 +245,10 @@ export interface ReviewRow {
    *  its title with other bytes, or one it looks like) until the person presses Leave out, Include or Keep both on it.
    *  A PDF row of any kind is held back (ruled 2026-12-22): turning it into one chart does not free it. */
   outForBook: boolean;
+  /** True from the moment the row is left out because the catalog already has every one of its songs (everySongInCatalog)
+   *  until the person presses Leave out or Include on it. Include does not bring such a row in as its songs; AS_ONE brings it in as
+   *  one chart and leaves it out again as its songs. */
+  outForCatalog: boolean;
   /** True once the person pressed "Keep both anyway" on a row that only looks like a held PDF (KEEP_BOTH). It never
    *  frees an exact title: a row asked for its file name's copy mark (copyMarkOf) is given that mark on its title. */
   keepBoth: boolean;
@@ -273,6 +279,8 @@ export type ReviewAction =
       fileTitle?: Guessed<string> | null;
       /** The PDFs with many songs the person holds at that moment (heldBooksOfShelf); none when absent. */
       books?: readonly HeldBook[];
+      /** The hosted catalog: a bookmark song it already has (catalogSkipTitleKey) arrives left out. None when absent. */
+      catalog?: CatalogTitleIndex;
     }
   | {
       type: 'READ_SCORE';
@@ -376,6 +384,7 @@ function initialScoreRow(file: File, index: number, maxBytes: number): ReviewRow
     skipped: invalid !== null,
     outForTitle: false,
     outForBook: false,
+    outForCatalog: false,
     keepBoth: false,
     invalid,
     score: null,
@@ -417,6 +426,7 @@ export function initialReview(
       skipped: invalid !== null,
       outForTitle: false,
       outForBook: false,
+      outForCatalog: false,
       keepBoth: false,
       invalid,
       score: null,
@@ -523,6 +533,11 @@ function sameTitleAsEarlierBook(rows: readonly ReviewRow[], index: number): Revi
   return earlierIncludedRows(rows, index, 'pdf').find(
     (r) => r.read === 'done' && chartTitleKey(r.draft.title) === key && (isCollectionRow(row) || isCollectionRow(r)),
   );
+}
+
+/** A row imported as its songs whose every song the catalog already has: nothing in it to add (READ leaves it out). */
+export function everySongInCatalog(row: ReviewRow): boolean {
+  return isCollectionRow(row) && row.collection!.entries.length > 0 && row.collection!.entries.every((e) => e.inCatalog);
 }
 
 /** Whether the row offers "Mark the songs in this PDF": a read PDF of two or more pages that has no bookmarked songs.
@@ -655,6 +670,11 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         action.pages !== null && action.outline ? entriesFromOutline(action.outline, action.pages) : null;
       const isCollection = built !== null && built.entries.length >= COLLECTION_MIN_ENTRIES;
       const merged = mergeGuess(current, isCollection ? fileLevelGuess(action.guess, action.fileTitle) : action.guess);
+      const { catalog } = action;
+      const inCatalog = (title: string): boolean => {
+        const key = catalog ? catalogSkipTitleKey(title) : '';
+        return key !== '' && catalog!.has(key);
+      };
       next = {
         ...current,
         ...merged,
@@ -671,7 +691,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
                 first: String(e.first),
                 last: String(e.last),
                 pageKey: e.pageKey,
-                included: true,
+                ...(inCatalog(e.title) ? { included: false, inCatalog: true as const } : { included: true }),
               })),
               asOne: false,
               makeSetlist: false,
@@ -692,6 +712,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       // is a title clash that marking songs or a toggle can end (outForTitle); "Same as" an earlier file stays either way.
       if (sameBytes || chartClash || sameAsEarlierBook) {
         next = { ...next, skipped: true, outForTitle: chartClash && !sameBytes && !current.skipped };
+      } else if (everySongInCatalog(next)) {
+        next = { ...next, skipped: true, outForCatalog: !current.skipped };
       } else if (bookHoldOf(next, action.books ?? [])) next = { ...next, skipped: true, outForBook: !current.skipped };
       break;
     }
@@ -725,11 +747,12 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
     case 'SKIP':
       if (current.skipped) return state;
-      next = { ...current, skipped: true, outForTitle: false, outForBook: false };
+      next = { ...current, skipped: true, outForTitle: false, outForBook: false, outForCatalog: false };
       break;
     case 'INCLUDE':
-      if (!current.skipped || current.invalid !== null) return state;
-      next = { ...current, skipped: false, outForTitle: false, outForBook: false };
+      // A row whose every song the catalog has comes in only as one chart (AS_ONE).
+      if (!current.skipped || current.invalid !== null || everySongInCatalog(current)) return state;
+      next = { ...current, skipped: false, outForTitle: false, outForBook: false, outForCatalog: false };
       break;
     case 'KEEP_BOTH': {
       if (current.kind !== 'pdf' || current.invalid !== null) return state;
@@ -776,6 +799,9 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       next = { ...current, collection: { ...current.collection, asOne: action.asOne } };
       // A row out for its title is in only as its songs: one chart again it is left out again, as when unmarked.
       if (current.outForTitle) next = { ...next, skipped: action.asOne };
+      // A row out because the catalog has every song is in as one chart, and out again as its songs.
+      if (current.outForCatalog && action.asOne) next = { ...next, skipped: false };
+      else if (!action.asOne && !next.skipped && everySongInCatalog(next)) next = { ...next, skipped: true, outForCatalog: true };
       if (action.asOne) {
         // A row held back by a held PDF stays so as one chart when its title or a copy mark holds it (ruled 2026-12-22). One
         // held only by its songs has no hold left as one chart: it is put back in, unless it is out for its title too.
@@ -876,6 +902,8 @@ export type RowNote =
   | { kind: 'sourceHeld'; fileName?: string }
   /** A PDF with many songs with no song left in it. */
   | { kind: 'noEntries' }
+  /** A PDF with many songs whose every song the catalog already has (everySongInCatalog): said in place of noEntries. */
+  | { kind: 'allInCatalog' }
   /** A PDF with many songs with a blank title: it would name the Drive file and the setlist. */
   | { kind: 'noCollectionTitle' }
   /** A PDF with many songs of this title is held, with other bytes: this file would be a second copy beside it. `asChart`:
@@ -952,7 +980,8 @@ export function rowNotes(
       const sameTitle = sameTitleAsEarlierBook(state.rows, index);
       if (sameTitle) collectionNotes.push({ kind: 'sameAsRow', fileName: sameTitle.fileName });
       if (row.draft.title.trim() === '') collectionNotes.push({ kind: 'noCollectionTitle' });
-      if (!row.collection!.entries.some((e) => e.included)) collectionNotes.push({ kind: 'noEntries' });
+      if (everySongInCatalog(row)) collectionNotes.push({ kind: 'allInCatalog' });
+      else if (!row.collection!.entries.some((e) => e.included)) collectionNotes.push({ kind: 'noEntries' });
       out.set(row.id, collectionNotes);
       return;
     }
@@ -1084,6 +1113,8 @@ export function noteLine(note: RowNote): string {
         : scoreCopy.notes.sourceHeldInBatch.replace('{file}', note.fileName);
     case 'noEntries':
       return manySongsCopy.notes.noEntries;
+    case 'allInCatalog':
+      return manySongsCopy.bookmarks.allInCatalog;
     case 'noCollectionTitle':
       return manySongsCopy.notes.noFileTitle;
     case 'olderBookHeld':

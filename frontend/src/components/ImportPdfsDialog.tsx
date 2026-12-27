@@ -38,6 +38,7 @@ import { notConnectedReason } from '@/services/removeBook';
 import { driveFailureReason } from '@/storage/driveFailureReason';
 import type { CollectionEntry, StoredCollection, StoredSource } from '@/storage/driveTypes';
 import type { Instrument, SongSummary } from '@/types/catalog';
+import { leftOutLine } from '@/utils/catalogSkipLogic';
 import { collectionSetlistOffer, makesSetlist } from '@/utils/collectionSetlistLogic';
 import { queueProgress, type QueueItem } from '@/utils/importQueueLogic';
 import {
@@ -45,6 +46,7 @@ import {
   entryNoteLine,
   droppedLine,
   entryNotes,
+  everySongInCatalog,
   heldChartsOfShelf,
   importItemsOf,
   importColumns,
@@ -176,8 +178,14 @@ export function ImportPdfsDialog({ files, instrument, shelf, hostedRows, takenCh
     booksRef.current = books;
   }, [books]);
 
+  const catalogRef = useRef(catalog);
+  useEffect(() => {
+    catalogRef.current = catalog;
+  }, [catalog]);
+
   const onRead = useCallback(
-    (id: string, r: ReadResult) => dispatch({ type: 'READ', id, ...r, held: heldRef.current, books: booksRef.current }),
+    (id: string, r: ReadResult) =>
+      dispatch({ type: 'READ', id, ...r, held: heldRef.current, books: booksRef.current, catalog: catalogRef.current }),
     [],
   );
   const pdfRows = useMemo(() => state.rows.filter((r) => r.kind === 'pdf'), [state.rows]);
@@ -602,7 +610,7 @@ function ReviewRowView({ row, concertCell, notes, offersMark, idBase, notFoundId
         {row.invalid === null && (
           <div className="shrink-0 md:col-start-6 md:row-start-1 md:flex md:justify-end">
             {row.skipped ? (
-              <button type="button" aria-label={copy.import.include} onClick={onInclude} disabled={heldByOlderBook}
+              <button type="button" aria-label={copy.import.include} onClick={onInclude} disabled={heldByOlderBook || everySongInCatalog(row)}
                 className="min-h-11 px-3 bg-surface-raised hover:bg-surface-active text-ink-strong border-2 border-line rounded-none text-sm font-medium disabled:opacity-50">
                 {copy.import.includeShort}
               </button>
@@ -734,6 +742,7 @@ function CollectionView({ row, idBase, handlers }: { row: ReviewRow; idBase: str
   const included = c.entries.filter((e) => e.included).length;
   const offer = collectionSetlistOffer(included);
   const notes = entryNotes(row);
+  const leftOut = leftOutLine(c.entries.filter((e) => e.inCatalog).length);
   return (
     <div className="col-span-2 md:col-start-2 md:col-span-5 space-y-2 text-sm">
       <label className="flex items-center gap-2 min-h-11 text-ink-strong">
@@ -745,6 +754,7 @@ function CollectionView({ row, idBase, handlers }: { row: ReviewRow; idBase: str
           <p id={countId} className="font-medium text-ink-strong">
             {songsCountLine(c)}
           </p>
+          {!c.marked && leftOut !== null && <p className="text-ink-muted">{leftOut}</p>}
           {c.dropped > 0 && (
             <p className="text-ink-muted">{droppedLine(c.dropped)}</p>
           )}
