@@ -27,6 +27,7 @@ import {
 } from './settingsPageLogic';
 import { isDashboardViewer } from '../dashboardShared';
 import { SettingsRow } from './SettingsRow';
+import { NewVersionLine } from '../NewVersionLine';
 import { ChartOptionsSheet } from './ChartOptionsSheet';
 import { BandsSheet } from './BandsSheet';
 import { LibraryStorageSheet } from './LibraryStorageSheet';
@@ -93,6 +94,7 @@ export function SettingsPage({
         )}
         {/* Fine print, last of the subtitles, at every width. */}
         <p className="text-[10px] text-ink-muted mt-2" data-testid="settings-build-stamp">{buildStampLine(__BUILD_TIME__)}</p>
+        <NewVersionLine className="mt-2" />
       </div>
 
       <SettingsRow label="Instrument" value={instrumentLabel} onClick={onOpenInstrumentPicker} />

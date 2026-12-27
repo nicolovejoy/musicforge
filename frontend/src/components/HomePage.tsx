@@ -25,6 +25,7 @@ import { clearsQueryAfterOpen, homeCatalogLayout, readHomeCatalogOpen, revealCat
 import { homeFrameClasses, WHATS_NEW_LINE_CLASS } from './homeFrameLogic';
 import { useCatalogReveal } from './useCatalogReveal';
 import { DiceIcon } from './DiceIcon';
+import { NewVersionLine } from './NewVersionLine';
 
 /**
  * Home — the performance launcher (#278).
@@ -286,6 +287,7 @@ export function HomePage({
 
   const hero = (
       <div className="relative">
+        <NewVersionLine className="mb-3.5" />
         <p className={`${EYEBROW} mb-3.5`}>
           {catalog.length > 0
             ? `${catalog.length} songs in your catalog`
