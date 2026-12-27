@@ -219,6 +219,25 @@ function generateBufferSet(ctx: AudioContext, soundType: SoundType): BufferSet {
 }
 
 // ---------------------------------------------------------------------------
+// Interruption recovery
+// ---------------------------------------------------------------------------
+
+/** While the audio context is not running, the scheduler asks it to resume at most this often. */
+export const RESUME_RETRY_MS = 1000;
+
+/** A tick that finds the next beat this far behind the audio clock restarts the measure instead of replaying every missed beat. */
+export const LATE_RESYNC_S = 2;
+
+/**
+ * True for every context state but `running` and `closed`. iOS Safari reports
+ * `interrupted` after a call, Siri, a lock or an app switch; TypeScript's
+ * AudioContextState may not list it, so the state is read as a string.
+ */
+export function contextNeedsResume(state: string): boolean {
+  return state !== 'running' && state !== 'closed';
+}
+
+// ---------------------------------------------------------------------------
 // MetronomeEngine
 // ---------------------------------------------------------------------------
 
@@ -234,6 +253,8 @@ export class MetronomeEngine {
   private currentBeatIndex = 0;     // which beat within the measure
   private scheduleAheadTime = 0.1;  // seconds
   private schedulerInterval = 25;   // ms
+  private wasNotRunning = false;     // a tick found the context not running
+  private lastResumeAt = -Infinity;  // performance.now() of the last resume request
 
   // Settings
   private _bpm = 120;
@@ -318,10 +339,16 @@ export class MetronomeEngine {
       this.gainNode.connect(this.ctx.destination);
       this.buffers = generateBufferSet(this.ctx, this._soundType);
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
+    if (contextNeedsResume(this.ctx.state)) {
+      this.requestResume(this.ctx);
     }
     return this.ctx;
+  }
+
+  /** The one place the context's resume() is called; a rejection is swallowed. */
+  private requestResume(ctx: AudioContext): void {
+    this.lastResumeAt = performance.now();
+    Promise.resolve(ctx.resume()).catch(() => {});
   }
 
   start(): void {
@@ -340,8 +367,8 @@ export class MetronomeEngine {
    *  returns early because the engine is already running. Call it from the
    *  user's tap. No-op before the first start(). */
   resume(): void {
-    if (this.ctx && this.ctx.state === 'suspended') {
-      Promise.resolve(this.ctx.resume()).catch(() => {});
+    if (this.ctx && contextNeedsResume(this.ctx.state)) {
+      this.requestResume(this.ctx);
     }
   }
 
@@ -351,6 +378,8 @@ export class MetronomeEngine {
     this._isPlaying = false;
     this.stopScheduler();
     this.currentBeatIndex = 0;
+    this.wasNotRunning = false;
+    this.lastResumeAt = -Infinity;
   }
 
   toggle(): void {
@@ -366,6 +395,8 @@ export class MetronomeEngine {
       this.gainNode = null;
       this.buffers = null;
     }
+    this.wasNotRunning = false;
+    this.lastResumeAt = -Infinity;
   }
 
   // -----------------------------------------------------------------------
@@ -422,6 +453,24 @@ export class MetronomeEngine {
   private scheduleNotes(): void {
     const ctx = this.ctx;
     if (!ctx || !this.buffers || !this.gainNode) return;
+
+    // An interrupted or suspended context: schedule nothing, ask it to resume
+    // (first tick, then at most once per RESUME_RETRY_MS), and remember it.
+    if (contextNeedsResume(ctx.state)) {
+      this.wasNotRunning = true;
+      if (performance.now() - this.lastResumeAt >= RESUME_RETRY_MS) {
+        this.requestResume(ctx);
+      }
+      return;
+    }
+
+    // Back from an interruption, or the timer was frozen while the context
+    // kept running (app switch): restart the measure, never burst the backlog.
+    if (this.wasNotRunning || this.nextNoteTime < ctx.currentTime - LATE_RESYNC_S) {
+      this.wasNotRunning = false;
+      this.nextNoteTime = ctx.currentTime;
+      this.currentBeatIndex = 0;
+    }
 
     const secondsPerBeat = 60.0 / this._bpm;
     const subdivision = SUBDIVISIONS[this._subdivisionFeel];
