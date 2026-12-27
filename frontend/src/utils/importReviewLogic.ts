@@ -863,11 +863,14 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       break;
     }
     case 'BOOK_REMOVED': {
-      // The pressed row is in, as INCLUDE puts it. Each other row left out for a held PDF that now holds it no more is
+      // The pressed row is in, as INCLUDE puts it, unless the catalog has every one of its songs: it adds nothing, so it
+      // stays out (rowNotes offers no Remove on it). Each other row left out for a held PDF that now holds it no more is
       // in too, unless it is out for its chart title as well or is "Same as" an earlier row that is in.
-      const rows = state.rows.map((r, i) =>
-        i === index ? { ...r, skipped: false, outForTitle: false, outForBook: false } : r,
-      );
+      const rows = state.rows.map((r, i) => {
+        if (i !== index) return r;
+        if (everySongInCatalog(r)) return { ...r, skipped: true, outForTitle: false, outForBook: false, outForCatalog: true };
+        return { ...r, skipped: false, outForTitle: false, outForBook: false };
+      });
       rows.forEach((r, i) => {
         if (i === index || !r.skipped || !r.outForBook || bookHoldOf(r, action.books)) return;
         const freed = { ...r, skipped: r.outForTitle, outForBook: false };
@@ -975,13 +978,15 @@ export function rowNotes(
     }
     if (isCollectionRow(row)) {
       const collectionNotes: RowNote[] = [];
-      const hold = bookHoldOf(row, books);
+      // A row out because the catalog has every song adds nothing, so a held PDF of its title is no hold on it: no Remove or Keep both.
+      const outForCatalog = row.skipped && everySongInCatalog(row);
+      const hold = outForCatalog ? undefined : bookHoldOf(row, books);
       if (hold) collectionNotes.push(hold);
       const sameTitle = sameTitleAsEarlierBook(state.rows, index);
       if (sameTitle) collectionNotes.push({ kind: 'sameAsRow', fileName: sameTitle.fileName });
       if (row.draft.title.trim() === '') collectionNotes.push({ kind: 'noCollectionTitle' });
       // The calm line only while the row is out; a row in with no song left (Keep both pressed) is blocked by noEntries.
-      if (row.skipped && everySongInCatalog(row)) collectionNotes.push({ kind: 'allInCatalog' });
+      if (outForCatalog) collectionNotes.push({ kind: 'allInCatalog' });
       else if (!row.collection!.entries.some((e) => e.included)) collectionNotes.push({ kind: 'noEntries' });
       out.set(row.id, collectionNotes);
       return;

@@ -8,6 +8,7 @@ import type { StoredCollection } from '@/storage/driveTypes';
 import type { ReadResult } from '@/services/importGuess';
 import type { SongSummary } from '@/types/catalog';
 import type { OutlineNode } from '@/utils/pdfOutlineLogic';
+import type { HeldBook } from '@/utils/removeBookLogic';
 
 const reading = vi.hoisted(() => ({ results: new Map<string, unknown>() }));
 vi.mock('@/services/importGuess', () => ({
@@ -50,11 +51,12 @@ const READ: ReadResult = {
 };
 const HOSTED = [{ title: 'Act Naturally', song_id: 'act-naturally', format: 'barstock' }] as SongSummary[];
 
-function renderDialog(hostedRows: SongSummary[] = HOSTED) {
+function renderDialog(hostedRows: SongSummary[] = HOSTED, heldBooks: HeldBook[] = []) {
   render(
     <ImportPdfsDialog files={[new File(['%PDF-1.4'], FILE, { type: 'application/pdf' })]} instrument={null} shelf={[]}
       hostedRows={hostedRows} takenChartIds={new Set()}
-      makeSetlist={vi.fn<(c: StoredCollection) => Promise<void>>(async () => {})} onClose={vi.fn()} />,
+      makeSetlist={vi.fn<(c: StoredCollection) => Promise<void>>(async () => {})} onClose={vi.fn()}
+      heldBooks={heldBooks} onRemoveBook={vi.fn(async () => {})} />,
   );
 }
 
@@ -108,5 +110,14 @@ describe('ImportPdfsDialog: a bookmarked song the catalog already has', () => {
 
     fireEvent.click(within(row()).getByRole('switch', { name: 'Import as one chart' }));
     expect(within(row()).getByRole('button', { name: 'Leave this file out' })).toBeTruthy();
+  });
+
+  it('with every song in the catalog and an older PDF of its title held, offers neither Remove nor Keep both', async () => {
+    const older: HeldBook = { id: 'old', title: 'Country Book', sha256: 'a'.repeat(64), songCount: 246, lineCount: 0 };
+    renderDialog([...HOSTED, ...['My Own Tune', 'Devil in Disguise'].map((title) => ({ title, song_id: title, format: 'standard' }) as SongSummary)], [older]);
+    await waitFor(() => expect(songs()).not.toBeNull());
+    expect(within(row()).getByText('The catalog already has every song in this PDF, so there is nothing to add.')).toBeTruthy();
+    expect(within(row()).queryByRole('button', { name: 'Remove the older one' })).toBeNull();
+    expect(within(row()).queryByRole('button', { name: 'Keep both anyway' })).toBeNull();
   });
 });

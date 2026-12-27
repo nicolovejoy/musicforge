@@ -116,7 +116,8 @@ describe('READ with the catalog: every bookmark song already in the catalog', ()
 });
 
 describe('Keep both on a row whose every bookmark song the catalog already has', () => {
-  // "Country Book (1).pdf" is a near copy of the held Country Book, so the row carries the Keep both offer while it is out.
+  // "Country Book (1).pdf" is a near copy of the held Country Book. While the row is out for the catalog it carries no Keep
+  // both offer (nothing to add); the reducer still refuses to let a Keep both that reaches it import an empty book.
   const OLDER: HeldBook = { id: 'old', title: 'Country Book', sha256: 'a'.repeat(64), songCount: 246, lineCount: 0 };
   const FULL = hosted('Act Naturally', 'My Own Tune', 'Devil in Disguise');
   const title = combineGuesses({ fileName: 'Country Book (1).pdf', info: {}, page: null, catalog: new Map() }).title!;
@@ -129,8 +130,8 @@ describe('Keep both on a row whose every bookmark song the catalog already has',
     const s = copy();
     expect(s.rows[0]).toMatchObject({ skipped: true, outForCatalog: true });
     const notes = rowNotes(s, [], FULL, [], [OLDER]).get('row-0') ?? [];
-    expect(notes.map((n) => n.kind)).toEqual(['looksLikeBook', 'allInCatalog']);
-    expect(notes.filter(isBlockingNote).map((n) => n.kind)).toEqual(['looksLikeBook']);
+    expect(notes.map((n) => n.kind)).toEqual(['allInCatalog']);
+    expect(notes.filter(isBlockingNote)).toEqual([]);
   });
 
   it('is in with no songs to add, so it blocks and imports nothing', () => {
@@ -141,5 +142,27 @@ describe('Keep both on a row whose every bookmark song the catalog already has',
     expect(importItemsOf(s, notes)).toEqual([]);
     expect(reviewSummary(s, notes).canImport).toBe(false);
     expect(s.rows[0].outForCatalog).toBe(false);
+  });
+});
+
+describe('A held PDF of the title, on a row whose every bookmark song the catalog already has', () => {
+  // The older book is no reason to remove anything: the new file adds no song, so the row offers neither way out.
+  const OLDER: HeldBook = { id: 'old', title: 'Country Book', sha256: 'a'.repeat(64), songCount: 246, lineCount: 0 };
+  const FULL = hosted('Act Naturally', 'My Own Tune', 'Devil in Disguise');
+  const out = () => read(start(), { catalog: FULL, books: [OLDER] });
+
+  it('is out with only the calm line: no older-book note to remove or keep both, nothing blocking', () => {
+    const s = out();
+    expect(s.rows[0]).toMatchObject({ skipped: true, outForCatalog: true });
+    const notes = rowNotes(s, [], FULL, [], [OLDER]);
+    expect((notes.get('row-0') ?? []).map((n) => n.kind)).toEqual(['allInCatalog']);
+    expect(reviewSummary(s, notes).blocked).toBe(0);
+  });
+
+  it('stays out when "Remove the older one" reaches the reducer anyway', () => {
+    const s = act(out(), { type: 'BOOK_REMOVED', books: [] });
+    expect(s.rows[0]).toMatchObject({ skipped: true, outForCatalog: true });
+    const notes = rowNotes(s, [], FULL, [], []);
+    expect((notes.get('row-0') ?? []).map((n) => n.kind)).toEqual(['allInCatalog']);
   });
 });
