@@ -2,14 +2,28 @@ import { formatKey, type Instrument } from '@/types/catalog';
 import { keyChipParts } from './keyChipLogic';
 
 /**
- * #389: the one-second capsule shown over the chart after a key is picked.
+ * #389: the capsule shown over the chart after a key is picked.
  * The picker applies-and-dismisses on tap, so this is the only on-screen
  * acknowledgement of WHICH key a fat finger landed on. Written key first
  * (what the player reads — same as the toolbar key chip), concert key in
  * parentheses; the parenthetical is dropped when the two are the same.
  * Ported from the retired iOS app's KeyChangeCapsuleLogic.swift.
+ * This is the shortest time the capsule shows; it stays until the new
+ * drawing is in (see keyChangeCapsuleRemainingMs).
  */
 export const KEY_CHANGE_CAPSULE_MS = 1000;
+
+/**
+ * How long the key-change capsule still has to show once the new drawing
+ * has settled: the rest of its floor, or nothing when the work outlasted it.
+ */
+export function keyChangeCapsuleRemainingMs(
+  shownAtMs: number,
+  settledAtMs: number,
+  floorMs: number = KEY_CHANGE_CAPSULE_MS,
+): number {
+  return Math.max(0, Math.min(floorMs, floorMs - (settledAtMs - shownAtMs)));
+}
 
 export function keyChangeCapsuleLabel(
   concertKey: string,
