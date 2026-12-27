@@ -2,7 +2,7 @@ import { formatKey, type Instrument } from '@/types/catalog';
 import { keyChipParts } from './keyChipLogic';
 
 /**
- * #389: the one-second capsule shown over the chart after a key is picked.
+ * #389: the capsule shown over the chart after a key is picked.
  * The picker applies-and-dismisses on tap, so this is the only on-screen
  * acknowledgement of WHICH key a fat finger landed on. Written key first
  * (what the player reads — same as the toolbar key chip), concert key in

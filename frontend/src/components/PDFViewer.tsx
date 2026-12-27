@@ -32,7 +32,7 @@ import { reportPdfLoadOk } from '@/services/telemetry';
 import { songPdfFilename } from '@/utils/pdfFilenameLogic';
 import { canSharePdfFile, buildPdfShareFile, isUserCancelledShare } from '@/lib/webShareLogic';
 import { sameKey } from '@/utils/keyMode';
-import { keyChangeCapsuleLabel, KEY_CHANGE_CAPSULE_MS, chartOpenCapsuleLabel, CHART_OPEN_CAPSULE_MS } from '@/utils/keyChangeCapsuleLogic';
+import { keyChangeCapsuleLabel, keyChangeCapsuleRemainingMs, chartOpenCapsuleLabel, CHART_OPEN_CAPSULE_MS } from '@/utils/keyChangeCapsuleLogic';
 import { KeyChangeCapsule } from './KeyChangeCapsule';
 import { VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
 import { ChartOptionsModal } from './ChartOptionsModal';
@@ -189,7 +189,12 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // window rather than stacking a second timer.
   const [keyChangeLabel, setKeyChangeLabel] = useState<string | null>(null);
   const keyChangeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (keyChangeTimerRef.current) clearTimeout(keyChangeTimerRef.current); }, []);
+  // Each capsule shown takes the next number, so an older pick's render settling cannot hide a newer capsule.
+  const keyChangePickRef = useRef(0);
+  useEffect(() => () => {
+    if (keyChangeTimerRef.current) clearTimeout(keyChangeTimerRef.current);
+    keyChangePickRef.current += 1;
+  }, []);
   // #753: Print goes straight to the print dialog (usePdfPrint): the pages
   // are drawn at 200 dpi into the shared print surface, with a status toast
   // while they are drawn or when that fails. No new tab, never a blob: URL in
@@ -276,6 +281,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       if (!label) return;
       if (keyChangeTimerRef.current) clearTimeout(keyChangeTimerRef.current);
       setKeyChangeLabel(label);
+      keyChangePickRef.current += 1;
       keyChangeTimerRef.current = setTimeout(() => setKeyChangeLabel(null), CHART_OPEN_CAPSULE_MS);
     });
     return () => { cancelled = true; };
@@ -1190,7 +1196,9 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   };
 
   // #396: wrap the rendition update so a real key change (not a re-tap of
-  // the current key) flashes the capsule. Compares against
+  // the current key) shows the capsule. It stays until the render settles
+  // (the new drawing is in, or the render failed), and never leaves before
+  // its one-second floor. Compares against
   // lastAppliedKeyRef, not metadata.key — see the ref's comment above:
   // metadata.key lags an in-flight pick, so a fast re-pick of the
   // pre-change key used to compare falsely-equal against it and show no
@@ -1200,6 +1208,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     async (patch: Partial<import('@/types/chartRendition').ChartRendition>) => {
       if (onUpdateRendition === undefined) return;
       const nextKey = patch.concertKey;
+      let pick = 0;
+      let shownAt = 0;
       if (instrument && typeof nextKey === 'string' && nextKey) {
         const currentKey = lastAppliedKeyRef.current ?? metadata?.key ?? null;
         if (currentKey && !sameKey(nextKey, currentKey)) {
@@ -1207,12 +1217,23 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
           if (label) {
             if (keyChangeTimerRef.current) clearTimeout(keyChangeTimerRef.current);
             setKeyChangeLabel(label);
-            keyChangeTimerRef.current = setTimeout(() => setKeyChangeLabel(null), KEY_CHANGE_CAPSULE_MS);
+            pick = ++keyChangePickRef.current;
+            shownAt = Date.now();
           }
         }
         lastAppliedKeyRef.current = nextKey;
       }
-      await onUpdateRendition(patch);
+      try {
+        await onUpdateRendition(patch);
+      } finally {
+        if (pick !== 0 && keyChangePickRef.current === pick) {
+          if (keyChangeTimerRef.current) clearTimeout(keyChangeTimerRef.current);
+          keyChangeTimerRef.current = setTimeout(
+            () => setKeyChangeLabel(null),
+            keyChangeCapsuleRemainingMs(shownAt, Date.now()),
+          );
+        }
+      }
     },
     [onUpdateRendition, instrument, metadata],
   );
