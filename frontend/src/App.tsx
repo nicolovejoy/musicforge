@@ -2076,6 +2076,7 @@ function App() {
           instrument={instrument}
           shelf={catalog}
           hostedRows={hostedRows}
+          catalogStatus={catalogStatus}
           takenChartIds={shelfChartIds}
           makeSetlist={makeCollectionSetlist}
           heldBooks={heldBooks}

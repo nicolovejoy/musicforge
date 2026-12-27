@@ -1,4 +1,5 @@
 import type { PageRange } from '../types/chartRef';
+import { looseTitleKey } from './importGuessLogic';
 import { PAGE_KEY_CHOICES, pageKeyChoice } from './pdfDetailsLogic';
 
 /** One bookmark of a PDF's outline. `page` is 1-based; null when its destination could not be resolved. */
@@ -50,6 +51,13 @@ export function rangesFromStarts(starts: readonly number[], numPages: number): P
   });
 }
 
+const CONTENTS_TITLES = new Set(['table of contents', 'contents', 'index']);
+
+/** A bookmark that names the book's own contents, not a song. The whole title, any case, after whitespace is collapsed. */
+export function isContentsBookmark(title: string): boolean {
+  return CONTENTS_TITLES.has(title.replace(/\s+/g, ' ').trim().toLowerCase());
+}
+
 /** The songs of an outline: its leaves in page order, each running to the page before the next one starts. */
 export function entriesFromOutline(
   nodes: readonly OutlineNode[],
@@ -58,23 +66,38 @@ export function entriesFromOutline(
   const leaves: OutlineNode[] = [];
   collectLeaves(nodes, leaves);
 
-  const kept: { title: string; first: number; pageKey: string }[] = [];
+  const kept: { title: string; full: string; first: number; pageKey: string; contents: boolean }[] = [];
   let dropped = 0;
   for (const leaf of leaves) {
     const title = leaf.title.replace(/\s+/g, ' ').trim();
+    const contents = isContentsBookmark(title);
     if (leaf.page === null || !Number.isInteger(leaf.page) || leaf.page < 1 || leaf.page > numPages || !title) {
-      dropped += 1;
+      if (!contents) dropped += 1;
       continue;
     }
-    kept.push({ ...splitBookmarkKey(title), first: leaf.page });
+    kept.push({ ...splitBookmarkKey(title), full: title, first: leaf.page, contents });
   }
   // Array.prototype.sort is stable: a tie keeps outline order.
   kept.sort((a, b) => a.first - b.first);
 
+  // Two songs that would shorten to one title keep their keys in their titles ("Devil in Disguise - E", "... - G").
+  const shortened = new Map<string, number>();
+  for (const k of kept) {
+    if (k.contents) continue;
+    const id = looseTitleKey(k.title);
+    shortened.set(id, (shortened.get(id) ?? 0) + 1);
+  }
+  for (const k of kept) {
+    if (!k.contents && k.pageKey && (shortened.get(looseTitleKey(k.title)) ?? 0) > 1) k.title = k.full;
+  }
+
   const ranges = rangesFromStarts(kept.map((k) => k.first), numPages);
-  const entries = kept.map((k, i): OutlineEntry => ({
-    title: k.title, first: ranges[i].first, last: ranges[i].last, pageKey: k.pageKey,
-  }));
+  // A contents bookmark ends the song before it, then makes no entry of its own.
+  const entries: OutlineEntry[] = [];
+  kept.forEach((k, i) => {
+    if (k.contents) return;
+    entries.push({ title: k.title, first: ranges[i].first, last: ranges[i].last, pageKey: k.pageKey });
+  });
   return { entries, dropped };
 }
 
