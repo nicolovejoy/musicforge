@@ -120,22 +120,26 @@ const SECOND_WORDS = 'Changing key to G';
 
 let renders: Array<ReturnType<typeof deferred>>;
 
+let rerenderViewer: (metadata: PdfMetadata) => void;
+
 function mountViewer() {
   const onUpdateRendition: UpdateRendition = vi.fn(() => {
     const d = deferred();
     renders.push(d);
     return d.promise;
   });
-  render(
+  const element = (metadata: PdfMetadata) => (
     <PDFViewer
       pdfUrl="blob:mock-pdf"
-      metadata={METADATA}
+      metadata={metadata}
       rendition={RENDITION}
       instrument={INSTRUMENTS[0]}
       onUpdateRendition={onUpdateRendition}
       onClose={vi.fn()}
-    />,
+    />
   );
+  const { rerender } = render(element(METADATA));
+  rerenderViewer = (metadata) => rerender(element(metadata));
   fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
 }
 
@@ -218,5 +222,35 @@ describe('PDFViewer key-change capsule', () => {
     await second;
     await advance(0);
     expect(screen.queryByText(SECOND_WORDS)).toBeNull();
+  });
+
+  it('moving to an uploaded PDF drops the old words at once, and the old render settling shows nothing', async () => {
+    mountViewer();
+    await advance(0);
+    const call = pick('f');
+    expect(screen.getByText(FIRST_WORDS)).toBeTruthy();
+    rerenderViewer({ ...METADATA, songTitle: 'Uploaded Chart', uploaded: true });
+    await advance(0);
+    expect(screen.queryByText(FIRST_WORDS)).toBeNull();
+    await settle(0);
+    await call;
+    await advance(3000);
+    expect(screen.queryByTestId('key-change-capsule')).toBeNull();
+  });
+
+  it('moving to another song shows that song\'s own capsule, which the old render settling does not hide', async () => {
+    mountViewer();
+    await advance(0);
+    const call = pick('f');
+    rerenderViewer({ ...METADATA, songTitle: 'Other Song', key: 'd' });
+    await advance(0);
+    expect(screen.queryByText(FIRST_WORDS)).toBeNull();
+    expect(screen.getByText('Concert D')).toBeTruthy();
+    await settle(0);
+    await call;
+    await advance(1500);
+    expect(screen.getByText('Concert D')).toBeTruthy();
+    await advance(1000);
+    expect(screen.queryByTestId('key-change-capsule')).toBeNull();
   });
 });

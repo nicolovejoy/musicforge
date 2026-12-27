@@ -195,6 +195,20 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (keyChangeTimerRef.current) clearTimeout(keyChangeTimerRef.current);
     keyChangePickRef.current += 1;
   }, []);
+  // A setlist page-through reuses this viewer: when the song changes, the
+  // previous song's "Changing key to ..." words go with it, and its render
+  // settling later arms nothing. Holds a ref of the identity so first mount
+  // (and the StrictMode double-invoke) does nothing; the new song's own
+  // chart-open capsule is set afterwards, from a microtask.
+  const capsuleSongIdentity = `${metadata?.songID ?? ''}::${metadata?.songTitle ?? ''}`;
+  const capsuleSongRef = useRef(capsuleSongIdentity);
+  useEffect(() => {
+    if (capsuleSongRef.current === capsuleSongIdentity) return;
+    capsuleSongRef.current = capsuleSongIdentity;
+    keyChangePickRef.current += 1;
+    if (keyChangeTimerRef.current) clearTimeout(keyChangeTimerRef.current);
+    setKeyChangeLabel(null);
+  }, [capsuleSongIdentity]);
   // #753: Print goes straight to the print dialog (usePdfPrint): the pages
   // are drawn at 200 dpi into the shared print surface, with a status toast
   // while they are drawn or when that fails. No new tab, never a blob: URL in

@@ -143,8 +143,8 @@ test.describe('stale-key capsule guard regression (#396)', () => {
     composer: 'Billy Strayhorn',
   };
 
-  // Longer than every assertion deadline in the test below (the tightest is
-  // the capsule's 2000ms disappearance check) — a never-resolving Promise in
+  // Longer than every assertion deadline in the test below, and than the
+  // capsule's stay (it holds until the drawing lands) — a never-resolving Promise in
   // a route handler risked hanging Playwright's context teardown, so this
   // uses the same finite-stall pattern as chart-options-inflight-close.spec.ts
   // instead of the brief's `await new Promise(() => {})`. The test's only
@@ -194,7 +194,10 @@ test.describe('stale-key capsule guard regression (#396)', () => {
     await expect(modal).not.toBeVisible();
     const capsule = page.getByTestId('key-change-capsule');
     await expect(capsule).toHaveText('Changing key to C');
-    await expect(capsule).toHaveCount(0, { timeout: 2000 }); // 1s auto-hide
+    // The capsule stays until the drawing is in, and that generate is held:
+    // past the one-second floor the words are still there.
+    await page.waitForTimeout(1500);
+    await expect(capsule).toHaveText('Changing key to C');
 
     // Reopen and pick A♭ again — Lush Life's ORIGINAL key, and the value
     // metadata.key has been stuck on this whole time (the 'c' generate
