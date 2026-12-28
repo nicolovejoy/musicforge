@@ -133,6 +133,72 @@ describe('useChordsView', () => {
     expect(switchToDerivedChart).not.toHaveBeenCalled();
   });
 
+  it('openFromAddress opens a good form like open()', async () => {
+    fetchForm.mockResolvedValue(form);
+    const { result, switchToDerivedChart, onUnavailable } = setup();
+    await act(async () => { result.current.openFromAddress(); });
+    await waitFor(() => expect(switchToDerivedChart).toHaveBeenCalledTimes(1));
+    expect(switchToDerivedChart.mock.calls[0][0].docId).toBe(`form:${SHA}`);
+    expect(onUnavailable).not.toHaveBeenCalled();
+  });
+
+  it('openFromAddress says nothing for a null form, a rejected fetch or a multi-score form', async () => {
+    const outcomes: Array<() => Promise<unknown>> = [
+      () => Promise.resolve(null),
+      () => Promise.reject(new Error('offline')),
+      () => Promise.resolve({ ...form, unresolved: ['multi-score'] }),
+    ];
+    for (const outcome of outcomes) {
+      fetchForm.mockReset();
+      fetchForm.mockImplementation(outcome);
+      const { result, switchToDerivedChart, onUnavailable, unmount } = setup();
+      await act(async () => { result.current.openFromAddress(); });
+      await waitFor(() => expect(result.current.busy).toBe(false));
+      expect(fetchForm).toHaveBeenCalledTimes(1);
+      expect(switchToDerivedChart).not.toHaveBeenCalled();
+      expect(onUnavailable).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  it('openFromAddress says nothing when building the chart throws', async () => {
+    h.chartThrows = true;
+    fetchForm.mockResolvedValue(form);
+    const { result, switchToDerivedChart, onUnavailable } = setup();
+    await act(async () => { result.current.openFromAddress(); });
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(switchToDerivedChart).not.toHaveBeenCalled();
+    expect(onUnavailable).not.toHaveBeenCalled();
+  });
+
+  it('openFromAddress fetches once while busy, and does nothing for a chart with no chords view', async () => {
+    const d = deferred<CoreForm | null>();
+    fetchForm.mockReturnValue(d.promise);
+    const { result } = setup();
+    act(() => { result.current.openFromAddress(); });
+    act(() => { result.current.openFromAddress(); });
+    expect(fetchForm).toHaveBeenCalledTimes(1);
+    await act(async () => { d.resolve(form); await d.promise; });
+
+    fetchForm.mockClear();
+    const other = setup({ chartId: 'musicforge/x' });
+    await act(async () => { other.result.current.openFromAddress(); });
+    expect(fetchForm).not.toHaveBeenCalled();
+    expect(other.onUnavailable).not.toHaveBeenCalled();
+  });
+
+  it('openFromAddress drops the result when the chart changed during the fetch', async () => {
+    const d = deferred<CoreForm | null>();
+    fetchForm.mockReturnValue(d.promise);
+    const { result, rerender, switchToDerivedChart, onUnavailable } = setup();
+    act(() => { result.current.openFromAddress(); });
+    rerender({ chartId: 'neonscribe/Other', chartVersion: 'c'.repeat(64), viewer: PDF });
+    await act(async () => { d.resolve(form); await d.promise; });
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(switchToDerivedChart).not.toHaveBeenCalled();
+    expect(onUnavailable).not.toHaveBeenCalled();
+  });
+
   it('fetches once for a second open() while busy', async () => {
     const d = deferred<CoreForm | null>();
     fetchForm.mockReturnValue(d.promise);

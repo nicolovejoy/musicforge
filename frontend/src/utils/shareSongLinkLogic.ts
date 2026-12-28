@@ -16,7 +16,8 @@
  *    (always), octave, lyrics language, tempo and time signature (each only
  *    when it differs from the chart's default). Not carried: chart options
  *    (chord sets, toggles), which the route does not read. Nothing personal:
- *    no "Your view" setting, no clef, no instrument, no account.
+ *    no "Your view" setting, no clef, no instrument, no account. From the
+ *    chords view the link also carries `view=chords`, last.
  *  - What happens on tap: the system share sheet when the platform has one,
  *    otherwise a copy to the clipboard, otherwise the address shown for
  *    copying by hand. A person dismissing the share sheet is not an error.
@@ -28,6 +29,7 @@ import { normalizeKeyToApi } from '@/utils/keyConvert';
 import { encodeUrlSearch, type CatalogTempo } from '@/types/renditionCodec';
 import type { ChartRendition } from '@/types/chartRendition';
 import { isUserCancelledShare } from '@/lib/webShareLogic';
+import { withViewParam } from '@/utils/chordsViewAddressLogic';
 
 /** Whether a chart of this kind has an address a band mate can open. */
 export function hasShareableAddress(kind: HoldingKind, hasHostedTwin = false): boolean {
@@ -60,6 +62,8 @@ export function buildSongShareUrl(args: {
   form: 'lilypond' | 'barstock';
   /** The chart's catalog tempo and time signature, so a default is left out. */
   catalogDefaults?: CatalogTempo;
+  /** `'chords'` when the link is shared from the chords view: it opens there. */
+  view?: 'chords';
 }): string | null {
   const { rendition: r, form, catalogDefaults } = args;
   const slug = toSongSlug(r.title ?? '');
@@ -86,7 +90,8 @@ export function buildSongShareUrl(args: {
     ...(key ? [`key=${encodeURIComponent(normalizeKeyToApi(key))}`] : []),
     ...(rest ? [rest.slice(1)] : []),
   ];
-  const search = params.length > 0 ? `?${params.join('&')}` : '';
+  const base = params.length > 0 ? `?${params.join('&')}` : '';
+  const search = args.view ? withViewParam(base, args.view) : base;
   return `${args.origin.replace(/\/+$/, '')}/song/${slug}${search}`;
 }
 

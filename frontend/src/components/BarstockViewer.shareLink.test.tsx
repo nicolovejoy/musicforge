@@ -80,6 +80,18 @@ describe('BarstockViewer Share link', () => {
     expect(screen.queryByRole('button', { name: 'Share link' })).toBeNull();
   });
 
+  it('on the chords view, copies the sheet link with its octave and view=chords', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, share: undefined, clipboard: { writeText } });
+    renderChart({
+      songID: 'nico/share-me', derived: true, onBackToSheet: vi.fn(),
+      rendition: { title: 'Share Me', concertKey: 'c', octaveOffset: -1 } as React.ComponentProps<typeof BarstockViewer>['rendition'],
+    });
+    fireEvent.click(screen.getByLabelText('More options'));
+    fireEvent.click(screen.getByRole('button', { name: 'Share link' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/song/share-me?key=c&octave=-1&view=chords`));
+  });
+
   it('the row takes neither protected accessible name', () => {
     renderChart({ songID: 'nico/share-me' });
     fireEvent.click(screen.getByLabelText('More options'));
