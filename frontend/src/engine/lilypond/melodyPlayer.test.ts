@@ -47,7 +47,7 @@ class FakeOscillator extends FakeNode {
 
 class FakeContext {
   currentTime = 0;
-  state: 'running' | 'suspended' = 'running';
+  state: string = 'running';
   destination = new FakeNode();
   oscillators: FakeOscillator[] = [];
   gains: FakeGain[] = [];
@@ -114,6 +114,67 @@ describe('createMelodyPlayer', () => {
     await player.play([note(MELODY, 0)], parts);
     expect(ctx.resumeCalls).toBe(1);
     expect(ctx.oscillators.length).toBe(1);
+  });
+
+  describe('after an audio interruption (iOS reports interrupted)', () => {
+    it('resumes an interrupted context on play', async () => {
+      ctx.state = 'interrupted';
+      const player = make();
+      await player.play([note(MELODY, 0)], parts);
+      expect(ctx.resumeCalls).toBe(1);
+      expect(ctx.oscillators.length).toBe(1);
+    });
+
+    it('mid-play: waits with the clock frozen, asks to resume about once a second, then goes on', async () => {
+      const player = make();
+      await player.play([note(MELODY, 0), note(MELODY, 1), note(MELODY, 2)], parts);
+      expect(ctx.oscillators.length).toBe(1);
+      ctx.state = 'interrupted';
+      const resume = vi.spyOn(ctx, 'resume').mockImplementation(() => Promise.reject(new Error('interrupted')));
+
+      vi.advanceTimersByTime(3000); // the audio clock does not move while interrupted
+
+      expect(resume.mock.calls.length).toBeGreaterThanOrEqual(3);
+      expect(resume.mock.calls.length).toBeLessThanOrEqual(4);
+      expect(ctx.oscillators.length).toBe(1);
+      expect(player.playing).toBe(true);
+
+      resume.mockRestore();
+      ctx.state = 'running';
+      advance(1);
+      expect(ctx.oscillators.length).toBe(2);
+      player.stop();
+    });
+
+    it('a rejected resume on play neither throws nor leaves an unhandled rejection', async () => {
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      try {
+        ctx.state = 'interrupted';
+        ctx.resume = () => Promise.reject(new Error('not allowed')) as never;
+        const player = make();
+        await expect(player.play([note(MELODY, 0)], parts)).resolves.toBeUndefined();
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(unhandled).not.toHaveBeenCalled();
+        expect(ctx.oscillators.length).toBe(0);
+        player.stop();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
+    });
+
+    it('stop while waiting leaves no retry behind', async () => {
+      ctx.state = 'interrupted';
+      const resume = vi.spyOn(ctx, 'resume').mockImplementation(() => Promise.reject(new Error('interrupted')));
+      const player = make();
+      await player.play([note(MELODY, 0)], parts);
+      player.stop();
+      resume.mockClear();
+      vi.advanceTimersByTime(5000);
+      expect(resume).not.toHaveBeenCalled();
+      expect(player.playing).toBe(false);
+    });
   });
 
   it('reports playing from play until stop', async () => {

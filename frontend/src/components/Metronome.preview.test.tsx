@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 const fake = vi.hoisted(() => {
-  type Beat = { beat: number; isDownbeat: boolean; isSubdivision: boolean };
+  type Beat = { beat: number; isDownbeat: boolean; isSubdivision: boolean; restarted?: boolean };
   const engines: FakeEngine[] = [];
   class FakeEngine {
     bpm = 120;
@@ -29,8 +29,8 @@ const fake = vi.hoisted(() => {
     set onBeat(cb: ((e: Beat) => void) | null) {
       this.cb = cb;
     }
-    fireBeat(beat: number) {
-      this.cb?.({ beat, isDownbeat: beat === 0, isSubdivision: false });
+    fireBeat(beat: number, restarted?: boolean) {
+      this.cb?.({ beat, isDownbeat: beat === 0, isSubdivision: false, restarted });
     }
     constructor() {
       engines.push(this);
@@ -132,5 +132,26 @@ describe('useMetronome preview (features plan 2026-09-25)', () => {
     await flush();
     expect(engine.stop).toHaveBeenCalledTimes(1);
     expect(result.current.visualActive).toBe(false);
+  });
+});
+
+describe('useMetronome realignments', () => {
+  it('a restarted beat while playing bumps realignments; an unflagged beat leaves it', async () => {
+    const { result } = renderHook(() => useMetronome());
+    const engine = fake.engines[0];
+    act(() => result.current.start());
+    await flush();
+    act(() => engine.fireBeat(0));
+    act(() => engine.fireBeat(1));
+    await flush();
+    expect(result.current.realignments).toBe(0);
+
+    act(() => engine.fireBeat(0, true));
+    await flush();
+    expect(result.current.realignments).toBe(1);
+
+    act(() => engine.fireBeat(1));
+    await flush();
+    expect(result.current.realignments).toBe(1);
   });
 });

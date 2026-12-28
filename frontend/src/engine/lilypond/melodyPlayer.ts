@@ -1,8 +1,10 @@
 // Web Audio shell for the melody playback spike (#1105): plays timed notes
 // with oscillators, scheduled a short window ahead on the audio clock (the
 // same look-ahead pattern as lib/metronomeEngine.ts). The logic that can be
-// tested without audio is in melodyPlayerLogic.ts.
+// tested without audio is in melodyPlayerLogic.ts. An interrupted or suspended
+// context is waited for and asked to resume, as in lib/metronomeEngine.ts.
 
+import { contextNeedsResume, RESUME_RETRY_MS } from '@/lib/metronomeEngine';
 import { noteSpan, notesStartingIn, pitchToFrequency, totalSeconds } from './melodyPlayerLogic';
 import type { TimedNote } from './midiFileLogic';
 
@@ -60,6 +62,7 @@ export function createMelodyPlayer(deps: { createContext?: () => AudioContext } 
   let run: Run | null = null;
   let token = 0; // bumped by every play and stop, so a stale async play gives up
   let playing = false;
+  let lastResumeAt = -Infinity; // performance.now() of the last resume() request
 
   const levelOf = (part: Part) => (muted[part] ? 0 : PART_GAIN[part]);
 
@@ -94,6 +97,12 @@ export function createMelodyPlayer(deps: { createContext?: () => AudioContext } 
       osc.stop(now + STOP_FADE_SECONDS);
     }
     sounding.clear();
+  }
+
+  /** The one place resume() is called; a rejection is swallowed and the tick asks again. */
+  function requestResume(audio: AudioContext): void {
+    lastResumeAt = performance.now();
+    Promise.resolve(audio.resume()).catch(() => {});
   }
 
   function clearRun() {
@@ -135,6 +144,13 @@ export function createMelodyPlayer(deps: { createContext?: () => AudioContext } 
   function tick(current: Run, audio: AudioContext, partOfTrack: Map<number, Part>) {
     if (run !== current) return;
     current.timer = null;
+    // An interrupted or suspended context: the clock is frozen, so schedule
+    // nothing, ask to resume about once a second and look again.
+    if (contextNeedsResume(audio.state)) {
+      if (performance.now() - lastResumeAt >= RESUME_RETRY_MS) requestResume(audio);
+      current.timer = setTimeout(() => tick(current, audio, partOfTrack), TICK_MS);
+      return;
+    }
     const elapsed = audio.currentTime - current.startTime;
     if (elapsed >= current.endsAt) {
       clearRun();
@@ -165,8 +181,10 @@ export function createMelodyPlayer(deps: { createContext?: () => AudioContext } 
       playing = true;
 
       const audio = ensureContext();
-      if (audio.state === 'suspended') await audio.resume();
-      if (mine !== token) return; // stopped or restarted while resuming
+      // Not awaited: an interrupted resume can stay pending for the length of
+      // the call, and tick does the waiting.
+      if (contextNeedsResume(audio.state)) requestResume(audio);
+      if (mine !== token) return;
 
       const partOfTrack = new Map<number, Part>();
       if (parts.chords !== null) partOfTrack.set(parts.chords, 'chords');
@@ -189,6 +207,7 @@ export function createMelodyPlayer(deps: { createContext?: () => AudioContext } 
       clearRun();
       silenceSounding();
       playing = false;
+      lastResumeAt = -Infinity;
     },
 
     setMuted(part, isMuted) {
