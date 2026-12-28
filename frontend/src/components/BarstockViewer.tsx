@@ -5,6 +5,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { resolveBarlineStyle, type BarlineStyle } from '@/lib/songbookBarlines';
 import { PiMusicNotesFill, PiHeadphonesFill, PiLinkBold, PiStackBold } from 'react-icons/pi';
+import chordsViewCopy from '@/content/chordsView.json';
 import versionsCopy from '@/content/songVersions.json';
 import { parseChart } from '@/lib/chartParser';
 import { deriveFollowerNames, chartHasLyrics, chordNamesShown, type ChordNamesTap } from './barstockViewerLogic';
@@ -127,6 +128,8 @@ interface BarstockViewerProps {
   /** #1087: on the chords view of a LilyPond chart, its Lyrics switch, shown
    *  under Your view in Chart Options. Viewer state only, never a rendition. */
   chordsViewLyrics?: { on: boolean; onChange: (on: boolean) => void };
+  /** The chords view shows the current catalog version's chords, the held copy being older: said in the ⋯ menu's head. */
+  chordsFromCurrentVersion?: boolean;
   updatedAt?: string;
   setlistNav?: SetlistNavigation | null;
   onClose: () => void;
@@ -190,6 +193,7 @@ export function BarstockViewer({
   isTransitioning,
   transitionLabel,
   chordsViewLyrics,
+  chordsFromCurrentVersion,
   updatedAt,
   setlistNav,
   onClose,
@@ -1194,8 +1198,11 @@ export function BarstockViewer({
           // #267 P3: say where this chart came from — it was converted from
           // the engraved score, not authored, and can't be edited here.
           header: derived ? (
-            <div className="px-3 py-2 border-b border-line text-[10px] uppercase tracking-wide text-ink-dim">
-              Auto-converted
+            <div className="px-3 py-2 border-b border-line text-ink-dim">
+              <div className="text-[10px] uppercase tracking-wide">Auto-converted</div>
+              {chordsFromCurrentVersion && (
+                <p className="mt-1 max-w-[16rem] text-xs leading-snug">{chordsViewCopy.fromCurrentVersion}</p>
+              )}
             </div>
           ) : undefined,
         }}

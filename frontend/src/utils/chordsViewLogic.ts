@@ -15,6 +15,20 @@ export function isChordsViewAvailable(chartId: string | undefined, chartVersion:
   return !!chartId?.startsWith(LIBRARY_ID_PREFIX) && !!chartVersion && VERSION_RE.test(chartVersion);
 }
 
+/**
+ * The versions whose form file the chords view tries for a shelf row, in order: the row's own, then its hosted
+ * twin's when that is another one. A Drive copy that won over the catalog row (render on device) keeps its own
+ * hash, and form files are published only for the catalog's current versions, so an older copy has none: the
+ * current version's form stands in (ruled 2026-12-28), and the reader is told.
+ */
+export function chordsFormVersions(
+  row: { chart_sha256?: string | null; hosted_twin?: { chart_sha256?: string | null } | null } | undefined,
+): string[] {
+  const own = row?.chart_sha256 || undefined;
+  const twin = row?.hosted_twin?.chart_sha256 || undefined;
+  return [own, twin !== own ? twin : undefined].filter((v): v is string => !!v);
+}
+
 /** A Core with more than one score has no one set of chords to show. */
 export function isChordsViewForm(form: CoreForm): boolean {
   return !form.unresolved.includes('multi-score');

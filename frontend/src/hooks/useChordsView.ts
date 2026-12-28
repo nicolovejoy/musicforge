@@ -19,6 +19,8 @@ export interface ChordsView {
   /** A link asked for the chords view: if it cannot open, the PDF stays and nothing is said. */
   openFromAddress: () => void;
   content: string | null;
+  /** The chords on screen are the current catalog version's: the held copy is older and has no form file. */
+  fromCurrentVersion: boolean;
   lyrics: boolean;
   setLyrics: (on: boolean) => void;
 }
@@ -26,6 +28,9 @@ export interface ChordsView {
 interface Args {
   chartId: string | undefined;
   chartVersion: string | undefined;
+  /** The versions whose form is tried, in order (chordsFormVersions of the open row). Used only when it starts
+   *  with `chartVersion`; otherwise, and when absent, `chartVersion` alone is tried. */
+  formVersions?: readonly string[];
   viewer: { kind: string; derived?: boolean; sheetReturn?: unknown } | null;
   sheet: { songID?: string | null; composer?: string | null } | null;
   switchToDerivedChart: (chart: DerivedChart) => void;
@@ -40,7 +45,8 @@ interface Args {
 
 export function useChordsView(args: Args): ChordsView {
   const { chartId, chartVersion, viewer } = args;
-  const [held, setHeld] = useState<CoreForm | null>(null);
+  // The form held, the chart version it was opened for, and whether it is another version's form standing in.
+  const [held, setHeld] = useState<{ form: CoreForm; version: string; standIn: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   // The reader's own choice this session; until then the account's stored one (which may arrive late).
   const [lyricsChoice, setLyricsChoice] = useState<boolean | null>(null);
@@ -69,11 +75,22 @@ export function useChordsView(args: Args): ChordsView {
     setBusy(true);
     const stale = () => latest.current.chartVersion !== version || latest.current.viewer?.kind !== 'pdf';
     void (async () => {
+      // The row's own version first; a later one is tried only when the one before has no form to read.
+      // A form that is there but cannot be drawn ends the search.
+      const listed = latest.current.formVersions;
+      const versions = listed && listed[0] === version ? listed : [version];
       let form: CoreForm | null = null;
-      try {
-        form = await readCoreForm(version, latest.current.mirror ?? null, new AbortController().signal);
-      } catch {
-        form = null;
+      let standIn = false;
+      for (const tried of versions) {
+        try {
+          form = await readCoreForm(tried, latest.current.mirror ?? null, new AbortController().signal);
+        } catch {
+          form = null;
+        }
+        if (form) {
+          standIn = tried !== version;
+          break;
+        }
       }
       busyRef.current = false;
       setBusy(false);
@@ -88,7 +105,7 @@ export function useChordsView(args: Args): ChordsView {
         }
       }
       if (form && chart) {
-        setHeld(form);
+        setHeld({ form, version, standIn });
         latest.current.switchToDerivedChart(chart);
       } else if (!quiet) {
         latest.current.onUnavailable(copy.notAvailable);
@@ -98,11 +115,13 @@ export function useChordsView(args: Args): ChordsView {
   const open = useCallback(() => run(false), [run]);
   const openFromAddress = useCallback(() => run(true), [run]);
 
-  // A form held for another chart yields no content: chordsViewContent checks its hash.
+  // A form held for another chart yields no content: it is held with the chart version it was opened for
+  // (a stand-in form carries another hash than the chart's), and chordsViewContent checks the form's own.
   // Projected once per change of its inputs, not on every render of App.
-  const content = useMemo(
-    () => chordsViewContent(held, viewer, chartVersion, { lyrics }),
-    [held, viewer, chartVersion, lyrics],
-  );
-  return { available, busy, open, openFromAddress, content, lyrics, setLyrics };
+  const content = useMemo(() => {
+    const form = held && held.version === chartVersion ? held.form : null;
+    return chordsViewContent(form, viewer, form?.coreSha256, { lyrics });
+  }, [held, viewer, chartVersion, lyrics]);
+  const fromCurrentVersion = content !== null && !!held?.standIn;
+  return { available, busy, open, openFromAddress, content, fromCurrentVersion, lyrics, setLyrics };
 }
