@@ -1002,7 +1002,15 @@ export function BarstockViewer({
   // Only a hosted chart has an address a band mate can open; a chart held in
   // the person's Drive does not.
   const shareLinkUrl = hasShareableAddress(viewKind)
-    ? buildSongShareUrl({ origin: window.location.origin, rendition: viewRendition, form: 'barstock', catalogDefaults: catalogTempo })
+    ? buildSongShareUrl({
+        origin: window.location.origin,
+        rendition: viewRendition,
+        // The derived chords view is the sheet's song: its link opens the sheet
+        // (octave and lyrics read) and then the chords view.
+        form: derived ? 'lilypond' : 'barstock',
+        catalogDefaults: catalogTempo,
+        ...(derived ? { view: 'chords' as const } : {}),
+      })
     : null;
   const canShareWithBand = groups.length > 0 && canShare;
   const returnToSession = !!onReturnToFollower && showReturnToSession(isFollowing, showFollowerView);

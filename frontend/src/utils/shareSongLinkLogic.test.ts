@@ -49,6 +49,14 @@ describe('buildSongShareUrl', () => {
     buildSongShareUrl({ origin, rendition, form: 'barstock', catalogDefaults });
   const LUSH = { title: 'Lush Life', concertKey: 'af', octaveOffset: 0 };
 
+  it('from the chords view, ends with view=chords after the rendition fields', () => {
+    expect(buildSongShareUrl({ origin, rendition: { ...LUSH, octaveOffset: 1 }, form: 'lilypond', view: 'chords' }))
+      .toBe('https://www.musicforge.org/song/lush-life?key=af&octave=1&view=chords');
+  });
+  it('with no view, is unchanged', () => {
+    expect(buildSongShareUrl({ origin, rendition: LUSH, form: 'lilypond' })).toBe('https://www.musicforge.org/song/lush-life?key=af');
+  });
+
   it('is the slug on the current origin, with the concert key in API form', () => {
     expect(lily(LUSH)).toBe('https://www.musicforge.org/song/lush-life?key=af');
   });
