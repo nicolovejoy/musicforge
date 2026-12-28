@@ -645,6 +645,7 @@ describe('BarstockViewer paged mode: toolbar tap-to-hide (#676)', () => {
   });
 
   it('the metronome panel carries the Preview on chart open block (the viewer passes previewSettings)', () => {
+    localStorage.setItem('metronome.showMore', 'true');
     setViewport(768, 1024);
     renderChart({ chartContent: LONG_CHART });
     fireEvent.click(screen.getByLabelText('Metronome'));

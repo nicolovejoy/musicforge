@@ -79,6 +79,7 @@ describe('MetronomeOverlay appearance', () => {
   );
 
     it('outlines selected choices across every pill group', () => {
+    localStorage.setItem('metronome.showMore', 'true');
     render(<Overlay />);
     for (const name of ['3/4', 'Cowbell', 'Count-in 1 bars', 'Swing', 'Dramatic']) {
       const choice = screen.getByRole('button', { name });
@@ -181,6 +182,7 @@ describe('MetronomeOverlay appearance', () => {
   });
 
   it('uses appearance-aware ink for captions and unselected choices on its panel', () => {
+    localStorage.setItem('metronome.showMore', 'true');
     render(<Overlay />);
     for (const caption of ['Feel', 'Sound', 'Visual', 'Time Signature', 'Count-In', 'BPM']) {
       expect(screen.getByText(caption).classList.contains('text-ink-muted'), caption).toBe(true);

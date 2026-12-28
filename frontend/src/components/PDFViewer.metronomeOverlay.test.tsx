@@ -229,7 +229,12 @@ describe('PDFViewer floating layers (#624)', () => {
   it('the metronome panel carries the Preview on chart open block (the viewer passes previewSettings)', () => {
     renderViewer();
     fireEvent.click(screen.getByLabelText('Metronome'));
+    // The block is behind the fold. This file does not clear localStorage, so
+    // the fold is closed again and the stored choice removed.
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText('Preview on chart open')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    localStorage.removeItem('metronome.showMore');
   });
 
   it('closes the overflow menu when its Metronome item opens the overlay', () => {

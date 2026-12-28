@@ -1,12 +1,13 @@
 import { choiceClasses } from '@/components/ui/choiceClasses';
 /* eslint-disable react-refresh/only-export-components */
 import { createPortal } from 'react-dom';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { PiPlayFill, PiPauseFill, PiMinusBold, PiPlusBold, PiXBold, PiCaretUpBold, PiSpeakerSimpleHighFill, PiSpeakerSimpleXFill } from 'react-icons/pi';
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { ToggleSwitch } from './ToggleSwitch';
 import { MetronomePreviewSettings } from './MetronomePreviewSettings';
 import { METRONOME_PANEL_COPY as COPY } from './metronomeCopy';
+import { SHOW_MORE_REMEMBERED, SHOW_MORE_SETTING, initialShowMore } from './metronomePanelLogic';
 import { floatingSurfaceHost, isMetronomeDismissTap, swallowNextClick } from './metronomeDismissLogic';
 import {
   MetronomeEngine,
@@ -458,6 +459,16 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
+  // The fold: read once on mount, written on each change. `loadSetting` and
+  // `saveSetting` swallow a failing localStorage.
+  const advancedId = useId();
+  const [showMore, setShowMore] = useState(() => initialShowMore(loadSetting<unknown>(SHOW_MORE_SETTING, undefined)));
+  const toggleShowMore = () => {
+    const next = !showMore;
+    setShowMore(next);
+    if (SHOW_MORE_REMEMBERED) saveSetting(SHOW_MORE_SETTING, next);
+  };
+
   // Chart controls remain interactive; only a pointer on the chart/outside
   // closes this floating panel. Use the note panel's document-listener pattern.
   // A docked panel sits beside the chart, so a tap on the chart is a page turn,
@@ -610,6 +621,36 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             />
           </div>
 
+          {/* Transport: Play or Stop, and Tap */}
+          <div className="flex items-center gap-3 mb-5">
+            {/* Play / Stop */}
+            <button
+              type="button"
+              onClick={state.toggle}
+              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium text-sm transition-colors ${
+                state.isPlaying
+                  ? 'bg-[rgb(140,140,140)]/70 text-on-accent'
+                  : 'bg-[rgb(51,179,77)]/70 text-on-accent'
+              }`}
+            >
+              {state.isPlaying ? <PiPauseFill size={18} /> : <PiPlayFill size={18} />}
+              {state.isPlaying ? COPY.stop : COPY.play}
+            </button>
+
+            {/* Tap Tempo */}
+            <button
+              type="button"
+              onClick={state.tap}
+              className="relative w-16 h-16 flex flex-col items-center justify-center rounded-full border-2 border-line-hover bg-black/20 hover:bg-black/30 transition-colors"
+            >
+              {/* Concentric circles */}
+              <div className="absolute w-14 h-14 rounded-full border border-line" />
+              <div className="absolute w-10 h-10 rounded-full border border-white/8" />
+              <div className="absolute w-5 h-5 rounded-full bg-surface-raised" />
+              <span className="relative text-xs text-ink-hover font-medium mt-auto mb-2.5">{COPY.tap}</span>
+            </button>
+          </div>
+
           {/* Volume Row */}
           <div className="flex items-center gap-3 mb-5">
             <button
@@ -659,137 +700,126 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             </div>
           </div>
 
-          {/* Feel */}
-          <PillRow
-            options={SUBDIVISION_FEELS}
-            value={state.subdivisionFeel}
-            onChange={state.setSubdivisionFeel}
-            label={COPY.feel}
-          />
+          {/* The fold: the everyday controls are above, the settings below
+              open with this button (EVERYDAY_SECTIONS, then ADVANCED_SECTIONS,
+              in metronomePanelLogic.ts). */}
+          <button
+            type="button"
+            aria-expanded={showMore}
+            aria-controls={advancedId}
+            onClick={toggleShowMore}
+            className="w-full min-h-11 px-3 text-sm rounded-lg border border-line text-ink hover:text-ink-strong transition-colors"
+          >
+            {showMore ? COPY.showLess : COPY.showMore}
+          </button>
 
-          {/* Sound */}
-          <PillRow
-            options={SOUND_TYPES}
-            value={state.soundType}
-            onChange={state.setSoundType}
-            label={COPY.sound}
-          />
+          <div id={advancedId} hidden={!showMore} className="mt-4 [&>*:last-child]:mb-0">
+            {showMore && (
+              <>
+              {/* Feel */}
+              <PillRow
+                options={SUBDIVISION_FEELS}
+                value={state.subdivisionFeel}
+                onChange={state.setSubdivisionFeel}
+                label={COPY.feel}
+              />
 
-          {/* Visual Intensity */}
-          <PillRow
-            options={VISUAL_INTENSITIES}
-            value={state.visualIntensity}
-            onChange={state.setVisualIntensity}
-            label={COPY.visual}
-          />
+              {/* Sound */}
+              <PillRow
+                options={SOUND_TYPES}
+                value={state.soundType}
+                onChange={state.setSoundType}
+                label={COPY.sound}
+              />
 
-          {/* Count-In (#261) — global setting, not per-song, as in the retired iOS app's
-              MetronomeSettingsView. 0 = off (song starts immediately). */}
-          <div className="mb-4">
-            <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">
-              {COPY.countIn}
-            </label>
-            <div className="flex flex-wrap gap-1 mb-1">
-              {Array.from({ length: MAX_COUNT_IN_BARS - MIN_COUNT_IN_BARS + 1 }, (_, i) => MIN_COUNT_IN_BARS + i).map(bars => (
-                <button
-                  key={bars}
-                  type="button"
-                  aria-pressed={state.countInBars === bars}
-                  onClick={() => state.setCountInBars(bars)}
-                  data-testid={`count-in-bars-${bars}`}
-                  aria-label={COPY.countInBarsName(bars)}
-                  className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
-                    choiceClasses(state.countInBars === bars)
-                  }`}
-                >
-                  {bars}
-                </button>
-              ))}
-            </div>
-            <p className="text-[11px] text-ink-muted">
-              {state.countInBars === 0
-                ? COPY.countInOff
-                : COPY.countInLine(state.countInBars)}
-            </p>
-          </div>
+              {/* Visual Intensity */}
+              <PillRow
+                options={VISUAL_INTENSITIES}
+                value={state.visualIntensity}
+                onChange={state.setVisualIntensity}
+                label={COPY.visual}
+              />
 
-          {/* Auto-Start Toggle */}
-          <label className="flex items-center gap-2.5 mb-5 cursor-pointer select-none">
-            <ToggleSwitch
-              checked={!!metronomeAutoStart}
-              onChange={setMetronomeAutoStart}
-              onClass="bg-[rgb(255,128,0)]/70"
-              offClass="bg-black/30"
-            />
-            <span className="text-sm text-ink">{COPY.autoStart}</span>
-          </label>
+              {/* Count-In (#261) — global setting, not per-song, as in the retired iOS app's
+                  MetronomeSettingsView. 0 = off (song starts immediately). */}
+              <div className="mb-4">
+                <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">
+                  {COPY.countIn}
+                </label>
+                <div className="flex flex-wrap gap-1 mb-1">
+                  {Array.from({ length: MAX_COUNT_IN_BARS - MIN_COUNT_IN_BARS + 1 }, (_, i) => MIN_COUNT_IN_BARS + i).map(bars => (
+                    <button
+                      key={bars}
+                      type="button"
+                      aria-pressed={state.countInBars === bars}
+                      onClick={() => state.setCountInBars(bars)}
+                      data-testid={`count-in-bars-${bars}`}
+                      aria-label={COPY.countInBarsName(bars)}
+                      className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
+                        choiceClasses(state.countInBars === bars)
+                      }`}
+                    >
+                      {bars}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-ink-muted">
+                  {state.countInBars === 0
+                    ? COPY.countInOff
+                    : COPY.countInLine(state.countInBars)}
+                </p>
+              </div>
 
-          {previewSettings && <MetronomePreviewSettings />}
+              {/* Beats — tappable per-beat accent/normal/mute (#200). Each tap
+                  cycles accent → normal → silent; muted beats stay hollow. */}
+              <div className="mb-5">
+                <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide text-center">
+                  {COPY.beats}
+                </label>
+                <div className="flex justify-center gap-2">
+                  {state.beatLevels.map((level, i) => {
+                    const isCurrent = state.isPlaying && i === state.currentBeat;
+                    const base =
+                      level === 'accent'
+                        ? 'bg-[rgb(51,204,77)]/80'
+                        : level === 'normal'
+                          ? 'bg-white/40'
+                          : 'border border-white/40 bg-transparent';
+                    const pulse = isCurrent
+                      ? level === 'mute'
+                        ? 'scale-110 border-white/70'
+                        : 'scale-125 brightness-125'
+                      : '';
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => state.cycleBeatLevel(i)}
+                        aria-label={COPY.beatName(i + 1, level)}
+                        title={COPY.beatLevel(level)}
+                        className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-black/20 transition-colors"
+                      >
+                        <span className={`w-4 h-4 rounded-full transition-all duration-75 ${base} ${pulse}`} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-          {/* Control Buttons */}
-          <div className="flex items-center gap-3">
-            {/* Play / Stop */}
-            <button
-              type="button"
-              onClick={state.toggle}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium text-sm transition-colors ${
-                state.isPlaying
-                  ? 'bg-[rgb(140,140,140)]/70 text-on-accent'
-                  : 'bg-[rgb(51,179,77)]/70 text-on-accent'
-              }`}
-            >
-              {state.isPlaying ? <PiPauseFill size={18} /> : <PiPlayFill size={18} />}
-              {state.isPlaying ? COPY.stop : COPY.play}
-            </button>
+              {/* Auto-Start Toggle */}
+              <label className="flex items-center gap-2.5 mb-5 cursor-pointer select-none">
+                <ToggleSwitch
+                  checked={!!metronomeAutoStart}
+                  onChange={setMetronomeAutoStart}
+                  onClass="bg-[rgb(255,128,0)]/70"
+                  offClass="bg-black/30"
+                />
+                <span className="text-sm text-ink">{COPY.autoStart}</span>
+              </label>
 
-            {/* Tap Tempo */}
-            <button
-              type="button"
-              onClick={state.tap}
-              className="relative w-16 h-16 flex flex-col items-center justify-center rounded-full border-2 border-line-hover bg-black/20 hover:bg-black/30 transition-colors"
-            >
-              {/* Concentric circles */}
-              <div className="absolute w-14 h-14 rounded-full border border-line" />
-              <div className="absolute w-10 h-10 rounded-full border border-white/8" />
-              <div className="absolute w-5 h-5 rounded-full bg-surface-raised" />
-              <span className="relative text-xs text-ink-hover font-medium mt-auto mb-2.5">{COPY.tap}</span>
-            </button>
-          </div>
-
-          {/* Beats — tappable per-beat accent/normal/mute (#200). Each tap
-              cycles accent → normal → silent; muted beats stay hollow. */}
-          <div className="mt-4">
-            <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide text-center">
-              {COPY.beats}
-            </label>
-            <div className="flex justify-center gap-2">
-              {state.beatLevels.map((level, i) => {
-                const isCurrent = state.isPlaying && i === state.currentBeat;
-                const base =
-                  level === 'accent'
-                    ? 'bg-[rgb(51,204,77)]/80'
-                    : level === 'normal'
-                      ? 'bg-white/40'
-                      : 'border border-white/40 bg-transparent';
-                const pulse = isCurrent
-                  ? level === 'mute'
-                    ? 'scale-110 border-white/70'
-                    : 'scale-125 brightness-125'
-                  : '';
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => state.cycleBeatLevel(i)}
-                    aria-label={COPY.beatName(i + 1, level)}
-                    title={COPY.beatLevel(level)}
-                    className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-black/20 transition-colors"
-                  >
-                    <span className={`w-4 h-4 rounded-full transition-all duration-75 ${base} ${pulse}`} />
-                  </button>
-                );
-              })}
-            </div>
+              {previewSettings && <MetronomePreviewSettings />}
+              </>
+            )}
           </div>
         </div>
       </div>
