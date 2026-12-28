@@ -71,6 +71,9 @@ vi.mock('@/contexts/GrooveSyncContext', async () => {
   return { ...actual, useGrooveSync: () => (grooveSync.real ? fromProvider() : mocked()) };
 });
 
+// Fields a spec lays over the playing metronome (a realignment count).
+const metronomeOver = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+
 // A metronome session that is live and playing.
 function playingMetronome(): MetronomeState {
   return {
@@ -88,7 +91,7 @@ function playingMetronome(): MetronomeState {
 }
 vi.mock('./Metronome', async () => {
   const actual = await vi.importActual<typeof import('./Metronome')>('./Metronome');
-  return { ...actual, useMetronome: () => playingMetronome(), MetronomeOverlay: () => null };
+  return { ...actual, useMetronome: () => ({ ...playingMetronome(), ...metronomeOver.value }), MetronomeOverlay: () => null };
 });
 
 const CHART = 'Title: All of Me\nKey: C\n\n[A]\n| C | C | E7 | E7 |\n^ You took my heart';
@@ -118,9 +121,24 @@ afterEach(cleanup);
 
 describe('a BarStock Groove Sync leader names the song each playhead is for (#1073)', () => {
   beforeEach(() => {
+    metronomeOver.value = {};
     grooveSync.isLeading = true;
     grooveSync.shareSong.mockClear();
     grooveSync.updatePlayhead.mockClear();
+  });
+
+  it('a realignment after an interruption sends the playing playhead again; a plain rerender does not', async () => {
+    const view = render(viewer());
+    await waitFor(() => expect(grooveSync.updatePlayhead).toHaveBeenCalledTimes(1));
+    grooveSync.updatePlayhead.mockClear();
+
+    view.rerender(viewer());
+    expect(grooveSync.updatePlayhead).not.toHaveBeenCalled();
+
+    metronomeOver.value = { realignments: 1 };
+    view.rerender(viewer());
+    await waitFor(() => expect(grooveSync.updatePlayhead).toHaveBeenCalledTimes(1));
+    expect(playheadCalls()[0][0]).toMatchObject({ playing: true, bpm: 120, beatsPerMeasure: 4 });
   });
 
   it("a playing metronome sends a playhead with the viewer's song", async () => {
