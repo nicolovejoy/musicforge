@@ -2127,6 +2127,7 @@ function App() {
           <GrooveSyncFollower
             catalog={catalog}
             shelfReady={followerShelfReady({ driveListed, storageStatus: storage.status, driveListError, catalogStatus })}
+            renderReady={renderReadyForRoute({ switchKnown: renderSwitchKnown, switchOn: renderSwitch, rendererInstalled })}
             addHistoryEntry={addHistoryEntry}
             renderLilypondChart={songViewer.renderLilypondChart}
             readUploadedPdf={songViewer.readUploadedPdf}

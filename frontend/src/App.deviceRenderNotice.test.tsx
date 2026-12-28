@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   setSeen: (() => Promise.resolve()) as () => Promise<void>,
   setSeenCalls: vi.fn(),
   libraryEnabled: [] as boolean[],
+  followerProps: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@/firebase', () => ({ auth: {}, db: {} }));
@@ -129,7 +130,10 @@ vi.mock('./components/WhatsNewModal', () => ({
   ),
 }));
 vi.mock('./components/GrooveSyncFollower', () => ({
-  GrooveSyncFollower: () => <div data-testid="follower-view" />,
+  GrooveSyncFollower: (props: Record<string, unknown>) => {
+    h.followerProps = props;
+    return <div data-testid="follower-view" />;
+  },
 }));
 vi.mock('./components/settings/SettingsPage', () => ({ SettingsPage: () => <div data-testid="settings-page" /> }));
 vi.mock('./components/PDFViewer',() => ({ PDFViewer: () => <div data-testid="pdf-viewer" /> }));
@@ -195,6 +199,7 @@ beforeEach(() => {
   h.setSeen = () => Promise.resolve();
   h.setSeenCalls.mockClear();
   h.libraryEnabled.length = 0;
+  h.followerProps = null;
   localStorage.clear();
 });
 
@@ -498,5 +503,21 @@ describe("App: the fetch of Eric's charts waits for the consent gate", () => {
     h.profile = profileWith({ deviceRenderNoticeSeenAt: STAMP });
     renderAt('/');
     expect(h.libraryEnabled.every((enabled) => enabled === false)).toBe(true);
+  });
+});
+
+describe('App: the Groove Sync follower is told when the on-device renderer is ready (#44)', () => {
+  it('on the switch with no renderer installed (no mirror here), renderReady is false', () => {
+    h.following = true;
+    renderAt('/');
+    expect(screen.getByTestId('follower-view')).toBeTruthy();
+    expect(h.followerProps?.renderReady).toBe(false);
+  });
+
+  it('off the switch there is no renderer to wait for: renderReady is true', () => {
+    h.following = true;
+    h.switchOn = false;
+    renderAt('/');
+    expect(h.followerProps?.renderReady).toBe(true);
   });
 });

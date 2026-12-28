@@ -12,13 +12,14 @@ import { api } from '@/services/api';
 import { setTelemetrySink } from '@/services/telemetry';
 import { beginPdfLoadTiming, pdfLoadTimingSize, resetPdfLoadTiming } from '@/utils/pdfLoadTiming';
 import { SONG_CHANGE_BANNER_MS } from '@/lib/followerSongBannerLogic';
-import { installChartRenderer, type RenderChartResult } from '@/services/renderChart';
+import { installChartRenderer, type RenderChartRequest, type RenderChartResult } from '@/services/renderChart';
 import { OWN_LILYPOND_NOT_AVAILABLE_YET } from '@/services/renderChartCopy';
 import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
 import canthelp from '@/lib/__fixtures__/coreForms/canthelp.json';
 import { InMemoryScoreMirror, type ScoreMirror } from '@/storage/scoreMirror';
 import manySongsPdf from '@/content/manySongsPdf.json';
 import { PAGE_INDICATOR_BAND_PX } from '@/lib/songbookGeometry';
+import { FOLLOWER_READY_WAIT_MS } from '@/utils/followerReadyWaitLogic';
 
 // --- Mocks ---
 
@@ -1825,7 +1826,8 @@ describe('GrooveSyncFollower resolves by reference (#683)', () => {
       },
     }));
     const { findByTestId, queryByTestId } = render(<GrooveSyncFollower catalog={[]} shelfReady={ready} />);
-    await findByTestId('pdf-doc');
+    // #44: with the shelf not ready the first draw waits out FOLLOWER_READY_WAIT_MS, then opens by title as before.
+    await findByTestId('pdf-doc', {}, { timeout: FOLLOWER_READY_WAIT_MS + 1000 });
     expect(mockedGeneratePDF).toHaveBeenCalledTimes(1);
     expect(mockedGeneratePDF.mock.calls[0][0]).toBe('Blue Bossa');
     expect(queryByTestId('follower-pending')).toBeNull();
@@ -2783,5 +2785,92 @@ describe('GrooveSyncFollower releases a PDF engraved on this device (render on d
     await waitFor(() => expect(mockedGeneratePDF).toHaveBeenCalled());
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('https://example.com/chart.pdf');
+  });
+});
+
+// --- A hosted chart's first draw waits for the catalog and the renderer (#44) ---
+
+describe('GrooveSyncFollower waits for the catalog and the on-device renderer before a hosted chart\'s first draw (#44)', () => {
+  const engraved = (url: string): RenderChartResult => ({ url, cached: false, generation_time_ms: 1, engravedHere: true, ownsObjectUrl: true });
+  const hostedWithId = (over: Partial<NonNullable<GrooveSyncSession['currentSong']>> = {}) => makeSession({
+    currentSong: {
+      title: 'Blue Bossa', concertKey: 'c', source: 'standard', octaveOffset: 0, currentPage: 0, pageCount: 2,
+      chartId: 'neonscribe/blue-bossa', ...over,
+    },
+  });
+  const flush = async () => { for (let i = 0; i < 5; i++) await act(async () => {}); };
+  let renderer: ReturnType<typeof vi.fn<(req: RenderChartRequest) => Promise<RenderChartResult>>>;
+
+  beforeEach(() => {
+    renderer = vi.fn(async () => engraved('blob:engraved'));
+    installChartRenderer({ renderChart: renderer });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, blob: () => Promise.resolve(new Blob(['pdf'])) }));
+    URL.createObjectURL = vi.fn(() => 'blob:mock');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    installChartRenderer(null);
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('A: waits on "Loading chart..." and asks for nothing, then draws once with the catalog entry when everything lands', async () => {
+    setSession(hostedWithId());
+    const { container, rerender } = render(<GrooveSyncFollower catalog={[]} shelfReady={false} renderReady={false} />);
+    await flush();
+    expect(renderer).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Loading chart...');
+
+    rerender(<GrooveSyncFollower catalog={[hostedBlueBossaLy]} shelfReady renderReady />);
+    await waitFor(() => expect(renderer).toHaveBeenCalledTimes(1));
+    expect(renderer.mock.calls[0][0]).toMatchObject({ title: 'Blue Bossa', entry: hostedBlueBossaLy });
+  });
+
+  it('B: when the bound runs out it asks by title as today, and the entry landing later does not redraw', async () => {
+    vi.useFakeTimers();
+    setSession(hostedWithId());
+    const { rerender } = render(<GrooveSyncFollower catalog={[]} shelfReady={false} renderReady={false} />);
+    await flush();
+    await act(async () => { vi.advanceTimersByTime(FOLLOWER_READY_WAIT_MS - 1); });
+    await flush();
+    expect(renderer).not.toHaveBeenCalled();
+
+    await act(async () => { vi.advanceTimersByTime(1); });
+    await flush();
+    expect(renderer).toHaveBeenCalledTimes(1);
+    expect(renderer.mock.calls[0][0]).toMatchObject({ title: 'Blue Bossa', entry: undefined });
+
+    rerender(<GrooveSyncFollower catalog={[hostedBlueBossaLy]} shelfReady renderReady />);
+    await flush();
+    expect(renderer).toHaveBeenCalledTimes(1);
+  });
+
+  it('C: the leader moving on during the wait: only the current chart is drawn, once', async () => {
+    setSession(hostedWithId());
+    const { rerender } = render(<GrooveSyncFollower catalog={[]} shelfReady={false} renderReady={false} />);
+    await flush();
+    act(() => {
+      setSession(makeSession({
+        currentSong: { title: 'All of Me', concertKey: 'c', source: 'standard', octaveOffset: 0, currentPage: 0, pageCount: 2 },
+      }));
+    });
+    rerender(<GrooveSyncFollower catalog={[]} shelfReady={false} renderReady={false} />);
+    await flush();
+    expect(renderer).not.toHaveBeenCalled();
+
+    rerender(<GrooveSyncFollower catalog={[hostedBlueBossaLy]} shelfReady renderReady />);
+    await waitFor(() => expect(renderer).toHaveBeenCalledTimes(1));
+    expect(renderer.mock.calls[0][0]).toMatchObject({ title: 'All of Me' });
+  });
+
+  it('D: everything ready at Follow: the draw starts with no timer run', async () => {
+    vi.useFakeTimers();
+    setSession(hostedWithId());
+    render(<GrooveSyncFollower catalog={[hostedBlueBossaLy]} shelfReady renderReady />);
+    await flush();
+    expect(renderer).toHaveBeenCalledTimes(1);
   });
 });
