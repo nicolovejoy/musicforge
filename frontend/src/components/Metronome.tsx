@@ -413,6 +413,8 @@ function PillRow<T extends string>({
         {options.map(opt => (
           <button
             key={opt.value}
+            type="button"
+            aria-pressed={value === opt.value}
             onClick={() => onChange(opt.value)}
             className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
               choiceClasses(value === opt.value)
@@ -548,6 +550,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
           <div className="flex items-center gap-2">
             {state.hasUserOverride && (
               <button
+                type="button"
                 onClick={state.resetToDefaults}
                 className={`text-xs hover:text-ink-strong px-2 py-1 rounded transition-colors ${variant === 'editor' ? 'text-accent-ink' : 'text-ink'}`}
               >
@@ -555,6 +558,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
               aria-label={COPY.close}
               className="p-1.5 text-ink-muted hover:text-ink-strong rounded-full hover:bg-black/20 transition-colors"
@@ -568,6 +572,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
           {/* Tempo Section */}
           <div className="flex items-center justify-center gap-4 mb-5">
             <button
+              type="button"
+              aria-label={COPY.slower}
               onClick={() => state.adjustBpm(-1)}
               className={`w-9 h-9 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/50 transition-colors ${variant === 'editor' ? 'text-on-accent' : 'text-ink'}`}
             >
@@ -582,6 +588,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               )}
             </div>
             <button
+              type="button"
+              aria-label={COPY.faster}
               onClick={() => state.adjustBpm(1)}
               className={`w-9 h-9 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/50 transition-colors ${variant === 'editor' ? 'text-on-accent' : 'text-ink'}`}
             >
@@ -593,6 +601,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
           <div className="mb-5">
             <input
               type="range"
+              aria-label={COPY.tempoSlider}
               min={MIN_BPM}
               max={MAX_BPM}
               value={state.bpm}
@@ -604,6 +613,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
           {/* Volume Row */}
           <div className="flex items-center gap-3 mb-5">
             <button
+              type="button"
+              aria-label={COPY.mute}
               onClick={() => state.setVolume(0)}
               className="text-ink-muted hover:text-ink-strong transition-colors"
             >
@@ -611,6 +622,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             </button>
             <input
               type="range"
+              aria-label={COPY.volumeSlider}
               min={0}
               max={100}
               value={Math.round(state.volume * 100)}
@@ -618,6 +630,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               className="flex-1 h-1.5 bg-black/30 rounded-full appearance-none cursor-pointer accent-[rgb(255,128,0)]"
             />
             <button
+              type="button"
+              aria-label={COPY.fullVolume}
               onClick={() => state.setVolume(1)}
               className="text-ink-muted hover:text-ink-strong transition-colors"
             >
@@ -632,6 +646,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               {TIME_SIGNATURES.map(ts => (
                 <button
                   key={ts}
+                  type="button"
+                  aria-pressed={state.timeSignature === ts}
                   onClick={() => state.setTimeSignature(ts)}
                   className={`px-2.5 py-1.5 text-xs rounded-full border transition-all ${
                     choiceClasses(state.timeSignature === ts)
@@ -677,6 +693,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               {Array.from({ length: MAX_COUNT_IN_BARS - MIN_COUNT_IN_BARS + 1 }, (_, i) => MIN_COUNT_IN_BARS + i).map(bars => (
                 <button
                   key={bars}
+                  type="button"
+                  aria-pressed={state.countInBars === bars}
                   onClick={() => state.setCountInBars(bars)}
                   data-testid={`count-in-bars-${bars}`}
                   aria-label={COPY.countInBarsName(bars)}
@@ -712,6 +730,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
           <div className="flex items-center gap-3">
             {/* Play / Stop */}
             <button
+              type="button"
               onClick={state.toggle}
               className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium text-sm transition-colors ${
                 state.isPlaying
@@ -725,6 +744,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
 
             {/* Tap Tempo */}
             <button
+              type="button"
               onClick={state.tap}
               className="relative w-16 h-16 flex flex-col items-center justify-center rounded-full border-2 border-line-hover bg-black/20 hover:bg-black/30 transition-colors"
             >
@@ -759,6 +779,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
                 return (
                   <button
                     key={i}
+                    type="button"
                     onClick={() => state.cycleBeatLevel(i)}
                     aria-label={COPY.beatName(i + 1, level)}
                     title={COPY.beatLevel(level)}
