@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MetronomeOverlay, useMetronome, type MetronomeState } from './Metronome';
 import { TIME_SIGNATURES } from '@/lib/metronomeEngine';
+import { SHEET_MAX_HEIGHT, SHEET_MAX_WIDTH_PX } from './metronomePanelLogic';
 
 vi.mock('@/contexts/UserProfileContext', () => ({
   useUserProfile: () => ({
@@ -71,7 +72,8 @@ describe('MetronomeOverlay names and pressed state', () => {
 
   it('each option reports aria-pressed and one per group is pressed', () => {
     localStorage.setItem('metronome.showMore', 'true');
-    render(<Overlay />);
+    // The column: the sheet's time signature is a menu (its own test below).
+    render(<Overlay docked />);
     for (const caption of ['Feel', 'Sound', 'Visual', 'Count-In', 'Time Signature']) {
       const buttons = optionsUnder(caption);
       expect(buttons.length, caption).toBeGreaterThan(1);
@@ -128,7 +130,8 @@ describe('MetronomeOverlay fold', () => {
   });
 
   it('everyday controls come in the ruled order', () => {
-    render(<Overlay />);
+    // The column and the modal; the sheet's first row has its own test below.
+    render(<Overlay docked />);
     expectInOrder([
       ['One BPM slower', screen.getByRole('button', { name: 'One BPM slower' })],
       ['Tempo slider', screen.getByRole('slider', { name: 'Tempo' })],
@@ -325,5 +328,170 @@ describe('MetronomeOverlay modal (SongForge)', () => {
     localStorage.setItem('metronome.showMore', 'true');
     render(<Overlay variant="editor" songTitle="Blue Monk" over={{ hasUserOverride: true }} />);
     expectTargets44();
+  });
+});
+
+describe('MetronomeOverlay sheet', () => {
+  it('is an opaque sheet at the bottom edge with no scrim', () => {
+    render(<Overlay />);
+    for (const c of ['fixed', 'inset-x-0', 'bottom-0', 'z-[90]', 'pointer-events-none']) {
+      expect(overlay().classList.contains(c), c).toBe(true);
+    }
+    for (const c of ['inset-0', 'bg-black/20']) expect(overlay().classList.contains(c), c).toBe(false);
+    expect(overlay().getAttribute('data-ground')).toBe('studio');
+    expect(overlay().hasAttribute('data-docked')).toBe(false);
+    expect(overlay().firstElementChild).toBe(panel());
+    for (const c of ['bg-panel', 'pointer-events-auto', 'border-line-strong']) {
+      expect(panel().classList.contains(c), c).toBe(true);
+    }
+    for (const c of ['bg-black/60', 'backdrop-blur-md', 'viewer-floating-ink-light']) {
+      expect(panel().classList.contains(c), c).toBe(false);
+    }
+  });
+
+  it('is full width up to 560 px and at most 85% of the height', () => {
+    render(<Overlay />);
+    for (const c of ['w-full', 'max-w-[560px]', 'max-h-[85dvh]', 'overflow-y-auto']) {
+      expect(panel().classList.contains(c), c).toBe(true);
+    }
+    // The classes are the logic file's two numbers, written out for Tailwind.
+    expect(panel().classList.contains(`max-w-[${SHEET_MAX_WIDTH_PX}px]`)).toBe(true);
+    expect(panel().classList.contains(`max-h-[${SHEET_MAX_HEIGHT}]`)).toBe(true);
+  });
+
+  it('is a group named Metronome panel', () => {
+    render(<Overlay />);
+    expect(screen.getByRole('group', { name: 'Metronome panel' })).toBe(panel());
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('has a grab bar that is not a control', () => {
+    render(<Overlay />);
+    const bar = panel().firstElementChild!;
+    expect(bar.getAttribute('aria-hidden')).toBe('true');
+    expect(bar.querySelector('button, [role], [tabindex]')).toBeNull();
+    expect(Array.from(panel().children).filter((el) => el.getAttribute('aria-hidden') === 'true')).toHaveLength(1);
+  });
+
+  it('clears the home indicator and the notch', () => {
+    render(<Overlay />);
+    for (const c of [
+      'pb-[max(1rem,env(safe-area-inset-bottom))]',
+      'pl-[max(1rem,env(safe-area-inset-left))]',
+      'pr-[max(1rem,env(safe-area-inset-right))]',
+    ]) {
+      expect(panel().classList.contains(c), c).toBe(true);
+    }
+  });
+
+  it('row one is Play, −, the tempo, +, Tap and the X', () => {
+    render(<Overlay />);
+    const play = screen.getByRole('button', { name: 'Play' });
+    const row = play.parentElement!;
+    const inRow: [string, HTMLElement][] = [
+      ['Play', play],
+      ['One BPM slower', screen.getByRole('button', { name: 'One BPM slower' })],
+      ['the tempo', screen.getByText('120')],
+      ['One BPM faster', screen.getByRole('button', { name: 'One BPM faster' })],
+      ['Tap', screen.getByRole('button', { name: 'Tap' })],
+      ['Close metronome', screen.getByRole('button', { name: 'Close metronome' })],
+    ];
+    expectInOrder(inRow);
+    for (const [name, el] of inRow) expect(row.contains(el), name).toBe(true);
+    expect(row.contains(screen.getByRole('slider', { name: 'Tempo' }))).toBe(false);
+    for (const c of ['rounded-full', 'h-11', 'w-11']) expect(play.classList.contains(c), c).toBe(true);
+    expect(play.textContent).toBe('');
+    cleanup();
+    render(<Overlay over={{ isPlaying: true }} />);
+    const stop = screen.getByRole('button', { name: 'Stop' });
+    expect(stop.classList.contains('rounded-full')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  });
+
+  it('Play and Tap do their work', () => {
+    const toggle = vi.fn();
+    const tap = vi.fn();
+    render(<Overlay over={{ toggle, tap }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tap' }));
+    expect(toggle).toHaveBeenCalledOnce();
+    expect(tap).toHaveBeenCalledOnce();
+  });
+
+  it('the time signature is a menu', () => {
+    const setTimeSignature = vi.fn();
+    render(<Overlay over={{ setTimeSignature }} />);
+    const menu = screen.getByRole('combobox', { name: 'Time Signature' }) as HTMLSelectElement;
+    expect(Array.from(menu.options).map((o) => o.value)).toEqual([...TIME_SIGNATURES]);
+    expect(menu.value).toBe('4/4');
+    fireEvent.change(menu, { target: { value: '3/4' } });
+    expect(setTimeSignature).toHaveBeenCalledWith('3/4');
+    expect(screen.queryByRole('button', { name: '3/4' })).toBeNull();
+  });
+
+  it('the menu shows the time signature in force', () => {
+    render(<Overlay />);
+    const menu = screen.getByRole('combobox', { name: 'Time Signature' }) as HTMLSelectElement;
+    fireEvent.change(menu, { target: { value: '6/8' } });
+    expect(menu.value).toBe('6/8');
+  });
+
+  it('the song default and Reset sit beside the tempo slider when the tempo differs', () => {
+    render(<Overlay over={{ hasUserOverride: true, catalogBpm: 112 }} />);
+    const tempo = screen.getByRole('slider', { name: 'Tempo' });
+    const songDefault = screen.getByText('song default 112');
+    const reset = screen.getByRole('button', { name: 'Reset' });
+    expectInOrder([
+      ['Tempo slider', tempo],
+      ['song default', songDefault],
+      ['Reset', reset],
+      ['Volume slider', screen.getByRole('slider', { name: 'Volume' })],
+    ]);
+    expect(tempo.parentElement).toBe(songDefault.parentElement);
+    expect(tempo.parentElement).toBe(reset.parentElement);
+    cleanup();
+    render(<Overlay over={{ catalogBpm: 120 }} />);
+    expect(screen.queryByText(/song default/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+  });
+
+  it('shows no header and no song title', () => {
+    render(<Overlay songTitle="Blue Monk" />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText('Blue Monk')).toBeNull();
+    expect(screen.queryByText('Metronome')).toBeNull();
+    expect(screen.queryByText('BPM')).toBeNull();
+  });
+
+  it('a tap outside closes it and a tap inside does not', () => {
+    const onClose = vi.fn();
+    render(<Overlay onClose={onClose} />);
+    fireEvent.click(panel());
+    fireEvent.pointerDown(panel());
+    fireEvent.pointerDown(screen.getByText('120'));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(document.body);
+    expect(onClose).toHaveBeenCalledOnce();
+    // The dismissing tap's click is swallowed (#626); spend it here so it
+    // does not eat the next test's first click.
+    fireEvent.click(document.body);
+  });
+
+  it('every control is at least 44 px', () => {
+    localStorage.setItem('metronome.showMore', 'true');
+    render(<Overlay previewSettings over={{ hasUserOverride: true, catalogBpm: 112 }} />);
+    expectTargets44();
+  });
+
+  it('the advanced settings open beneath the everyday rows', () => {
+    render(<Overlay previewSettings />);
+    const more = screen.getByRole('button', { name: 'Show more' });
+    fireEvent.click(more);
+    expectInOrder([
+      ['Time Signature', screen.getByRole('combobox', { name: 'Time Signature' })],
+      ['Show less', more],
+      ['Feel', screen.getByText('Feel')],
+      ['Preview on chart open', screen.getByText('Preview on chart open')],
+    ]);
   });
 });

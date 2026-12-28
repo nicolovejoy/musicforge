@@ -286,7 +286,7 @@ describe('PDF viewer landscape split (#660)', () => {
     expect(docked).toEqual([2, 3]);
   });
 
-  it('portrait is unchanged: one page, no inset, the panel floats', () => {
+  it('portrait is unchanged: one page, no inset, the panel is the bottom sheet', () => {
     setViewport(820, 1180);
     renderViewer();
     openMetronome();
@@ -301,7 +301,7 @@ describe('PDF viewer landscape split (#660)', () => {
     fireEvent.click(document.body);
   });
 
-  it('landscape under 1000px is unchanged: two pages, no inset, the panel floats', () => {
+  it('landscape under 1000px is unchanged: two pages, no inset, the panel is the bottom sheet', () => {
     setViewport(960, 600);
     renderViewer();
     openMetronome();

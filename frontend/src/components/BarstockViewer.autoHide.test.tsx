@@ -436,7 +436,7 @@ describe('BarstockViewer floating layers (#624)', () => {
     expect(document.querySelector('[data-metronome-overlay]')).toBeNull();
   });
 
-  it('portals the real metronome outside the viewer stacking context; the metronome stays translucent and the share menu is near-opaque', () => {
+  it('portals the real metronome outside the viewer stacking context; the metronome sheet is opaque and the share menu is near-opaque', () => {
     renderChart();
     fireEvent.click(screen.getByLabelText('Metronome'));
     const overlay = document.querySelector('[data-metronome-overlay]')!;
@@ -447,7 +447,8 @@ describe('BarstockViewer floating layers (#624)', () => {
     // The metronome keeps its own black/60 panel. The share panel is a menu,
     // so it is near-opaque (VIEWER_MENU_SURFACE, ruled 2026-10-30) with the
     // dark ink: band names must read over the sheet beneath.
-    expectTranslucent(overlay.firstElementChild, ['bg-black/60', 'backdrop-blur-md']);
+    expect(overlay.firstElementChild!.classList.contains('bg-panel')).toBe(true);
+    expect(overlay.firstElementChild!.classList.contains('bg-black/60')).toBe(false);
     // #626: opening Share closes the metronome, so check each panel while it is up.
     fireEvent.click(screen.getByLabelText('Share with band'));
     const share = screen.getByText('Test Band').closest('[data-share-panel]')!;
@@ -457,15 +458,6 @@ describe('BarstockViewer floating layers (#624)', () => {
     expect(share.classList.contains('viewer-floating-ink-light')).toBe(false);
   });
 });
-
-function expectTranslucent(panel: Element | null, washClasses: string[]) {
-  expect(panel).not.toBeNull();
-  for (const button of panel!.querySelectorAll('button')) {
-    expect(button.className).not.toMatch(/hover:bg-surface-(raised|active)/);
-  }
-  expect(panel!.classList.contains('bg-panel')).toBe(false);
-  for (const cls of washClasses) expect(panel!.classList.contains(cls)).toBe(true);
-}
 
 // #626 round 3 (Nico): one floating surface at a time. The metronome sits in
 // a body portal at z90, so anything opened while it is up would land under it.

@@ -1008,7 +1008,7 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     expect(region().style.right).toBe('');
   });
 
-  it('portrait is unchanged: the panel floats, no inset, a tap outside closes it', () => {
+  it('portrait: the bottom sheet, no inset, a tap outside closes it', () => {
     setViewport(768, 1024);
     renderChart();
     fireEvent.click(screen.getByLabelText('Metronome'));

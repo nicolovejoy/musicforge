@@ -49,7 +49,7 @@ describe('MetronomeOverlay appearance', () => {
     }
   });
 
-  it('portals a translucent studio surface above viewer panels without a chart scrim and dismisses on outside pointer input', () => {
+  it('portals an opaque studio sheet above viewer panels without a chart scrim and dismisses on outside pointer input', () => {
     const close = vi.fn();
     function DismissibleOverlay() {
       return <MetronomeOverlay state={useMetronome()} onClose={close} />;
@@ -63,14 +63,12 @@ describe('MetronomeOverlay appearance', () => {
     expect(overlay.classList.contains('bg-black/20')).toBe(false);
     expect(overlay.classList.contains('pointer-events-none')).toBe(true);
     const panel = overlay.firstElementChild!;
-    expect(panel.classList.contains('bg-panel')).toBe(false);
-    expect(panel.classList.contains('bg-black/60')).toBe(true);
-    expect(panel.classList.contains('backdrop-blur-md')).toBe(true);
-    // Light ink: the panel's own black/60 wash is dark over either chart
-    // (ruled 2026-09-25 — the dark viewer-floating-ink is for the PDF's
-    // black/25 chrome only).
-    expect(panel.classList.contains('viewer-floating-ink-light')).toBe(true);
-    expect(panel.classList.contains('viewer-floating-ink')).toBe(false);
+    // The bottom sheet is opaque (the recorded exception of 2026-12-27 to the
+    // translucent-chrome rule): the panel surface, none of the old wash.
+    expect(panel.classList.contains('bg-panel')).toBe(true);
+    expect(panel.classList.contains('bg-black/60')).toBe(false);
+    expect(panel.classList.contains('backdrop-blur-md')).toBe(false);
+    expect(panel.classList.contains('viewer-floating-ink-light')).toBe(false);
     fireEvent.click(panel);
     expect(close).not.toHaveBeenCalled();
     fireEvent.pointerDown(document.body);

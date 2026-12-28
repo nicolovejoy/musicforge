@@ -82,14 +82,15 @@ test.describe.serial('PDF floating panels layering across viewports (#624)', () 
     await expect(overlay).toHaveCSS('z-index', '90');
     // #660: 1440×1000 is landscape and ≥1000px, so the metronome docks beside
     // the chart as an opaque column (nothing is under it); the other two
-    // viewports float the translucent panel over the chart as before.
+    // viewports get the bottom sheet, opaque too (metronome redesign,
+    // 2026-12-27).
     const docked = viewport.width > viewport.height && viewport.width >= 1000;
     if (docked) {
       await expect(overlay).toHaveAttribute('data-docked', 'true');
       await expect(overlay.locator(':scope > div')).toHaveClass(/\bbg-panel\b/);
     } else {
       await expect(overlay).not.toHaveAttribute('data-docked', 'true');
-      await expect(overlay.locator(':scope > div')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)');
+      await expect(overlay.locator(':scope > div')).toHaveClass(/\bbg-panel\b/);
     }
     expect(await overlay.evaluate(el => el.parentElement === document.body)).toBe(true);
     expect(await overlay.evaluate(el => {

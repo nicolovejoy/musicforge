@@ -308,14 +308,17 @@ test.describe('BarStock paged viewer, iPad landscape (1180×820): panels dock be
 });
 
 test.describe('control: landscape under 1000px (960×600) floats the panels as before', () => {
-  test('PDF viewer: two pages, translucent floating metronome, a tap outside dismisses it', async ({ page }) => {
+  test('PDF viewer: two pages, the metronome is the bottom sheet, a tap outside dismisses it', async ({ page }) => {
     await openPdf(page, NARROW_LANDSCAPE);
     await expect(pages(page)).toHaveCount(2);
     await tapToolbar(page, 'Metronome');
     const overlay = metronomeOverlay(page);
     await expect(overlay).toBeVisible();
     await expect(overlay).not.toHaveAttribute('data-docked', 'true');
-    await expect(overlay.locator('[data-metronome-panel]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)');
+    const sheet = overlay.locator('[data-metronome-panel]');
+    await expect(sheet).toHaveClass(/\bbg-panel\b/);
+    const sheetBox = (await sheet.boundingBox())!;
+    expect(Math.round(sheetBox.y + sheetBox.height)).toBe(NARROW_LANDSCAPE.height);
     expect(Math.round((await region(page).boundingBox())!.width)).toBe(NARROW_LANDSCAPE.width);
     await expect(pages(page)).toHaveCount(2);
     await page.mouse.click(5, 155);

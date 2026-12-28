@@ -7,7 +7,15 @@ import { useUserProfile } from '@/contexts/UserProfileContext';
 import { ToggleSwitch } from './ToggleSwitch';
 import { MetronomePreviewSettings } from './MetronomePreviewSettings';
 import { METRONOME_PANEL_COPY as COPY } from './metronomeCopy';
-import { SHOW_MORE_REMEMBERED, SHOW_MORE_SETTING, initialShowMore, metronomePanelLayout, type MetronomePanelLayout } from './metronomePanelLogic';
+import {
+  SHOW_MORE_REMEMBERED,
+  SHOW_MORE_SETTING,
+  initialShowMore,
+  metronomePanelLayout,
+  timeSignatureControl,
+  type MetronomePanelLayout,
+  type TimeSignatureControl,
+} from './metronomePanelLogic';
 import { PANEL_BTN, PANEL_CHOICE, PANEL_ICON_BTN, PANEL_LABEL, PANEL_SWITCH_ROW } from './metronomePanelClasses';
 import { floatingSurfaceHost, isMetronomeDismissTap, swallowNextClick } from './metronomeDismissLogic';
 import {
@@ -565,20 +573,128 @@ function PanelHeader({ state, songTitle, onClose }: { state: MetronomeState; son
   );
 }
 
-/** The everyday controls of the column and the modal, in `EVERYDAY_SECTIONS`
- *  order, then the fold's button. The number is plain text here: the slider
- *  and − and + are beside it. */
-function ColumnEveryday({
-  state,
-  showMore,
-  advancedId,
-  onToggleMore,
-}: {
+/** The round Play or Stop of the pill and of the sheet: the same green and
+ *  grey, written once. */
+const PLAY_ROUND = {
+  stopped: 'bg-[rgb(51,179,77)] text-on-accent',
+  playing: 'bg-[rgb(140,140,140)] text-on-accent',
+} as const;
+
+/** The time signature: a native menu where room is short (the sheet), the
+ *  twelve buttons elsewhere (`timeSignatureControl`). */
+function TimeSignatureField({ state, control }: { state: MetronomeState; control: TimeSignatureControl }) {
+  if (control === 'menu') {
+    return (
+      <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-ink-muted uppercase tracking-wide">
+        <span className="shrink-0">{COPY.timeSignature}</span>
+        <select
+          aria-label={COPY.timeSignature}
+          value={state.timeSignature}
+          onChange={(e) => state.setTimeSignature(e.target.value as TimeSignature)}
+          className="min-h-11 px-2 bg-surface border-2 border-line text-ink-strong text-sm rounded-none normal-case"
+        >
+          {TIME_SIGNATURES.map(ts => (
+            <option key={ts} value={ts}>{ts}</option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <ChoiceGroup label={COPY.timeSignature} columns="grid-cols-6">
+      {TIME_SIGNATURES.map(ts => (
+        <button
+          key={ts}
+          type="button"
+          aria-pressed={state.timeSignature === ts}
+          onClick={() => state.setTimeSignature(ts)}
+          className={`${PANEL_CHOICE} ${choiceClasses(state.timeSignature === ts)}`}
+        >
+          {ts}
+        </button>
+      ))}
+    </ChoiceGroup>
+  );
+}
+
+interface EverydayProps {
   state: MetronomeState;
+  timeSignature: TimeSignatureControl;
   showMore: boolean;
   advancedId: string;
   onToggleMore: () => void;
-}) {
+}
+
+/** The sheet's everyday rows under its grab bar. Row one: Play or Stop, −, the
+ *  tempo, +, Tap and the X. Row two: the tempo slider, with the song's default
+ *  and Reset beside it when they apply. Then the volume row, and the time
+ *  signature with "Show more"; from 640 px those two share a line. No header:
+ *  the chart above the sheet names the song. */
+function SheetEveryday({
+  state,
+  timeSignature,
+  showMore,
+  advancedId,
+  onToggleMore,
+  onClose,
+}: EverydayProps & { onClose: () => void }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={state.toggle}
+          aria-label={state.isPlaying ? COPY.stop : COPY.play}
+          className={`h-11 w-11 shrink-0 flex items-center justify-center rounded-full transition-colors ${
+            state.isPlaying ? PLAY_ROUND.playing : PLAY_ROUND.stopped
+          }`}
+        >
+          {state.isPlaying ? <PiPauseFill size={20} /> : <PiPlayFill size={20} />}
+        </button>
+        <StepButton state={state} delta={-1} className="ml-1" />
+        <div className="h-11 min-w-16 flex items-center justify-center text-3xl font-light text-ink-strong tabular-nums leading-none">
+          {state.bpm}
+        </div>
+        <StepButton state={state} delta={1} />
+        <button type="button" onClick={state.tap} className={`${PANEL_BTN} ml-1 font-medium`}>
+          {COPY.tap}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={COPY.close}
+          className="h-11 w-11 shrink-0 ml-auto -mr-2 flex items-center justify-center text-ink-muted hover:text-ink-strong transition-colors"
+        >
+          <PiXBold size={22} />
+        </button>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <TempoSlider state={state} />
+        {/* #201: the current tempo and the song's default show together */}
+        {state.catalogBpm != null && state.bpm !== state.catalogBpm && (
+          <span className="shrink-0 text-xs text-ink-muted tabular-nums">{COPY.songDefault(state.catalogBpm)}</span>
+        )}
+        {state.hasUserOverride && <ResetButton state={state} className="shrink-0" />}
+      </div>
+
+      <div className="space-y-2 sm:flex sm:items-center sm:gap-4 sm:space-y-0">
+        <div className="sm:min-w-0 sm:flex-1">
+          <VolumeRow state={state} />
+        </div>
+        <div className="flex items-center gap-2">
+          <TimeSignatureField state={state} control={timeSignature} />
+          <ShowMoreButton open={showMore} controls={advancedId} onToggle={onToggleMore} className="shrink-0" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The everyday controls of the column and the modal, in `EVERYDAY_SECTIONS`
+ *  order, then the fold's button. The number is plain text here: the slider
+ *  and − and + are beside it. */
+function ColumnEveryday({ state, timeSignature, showMore, advancedId, onToggleMore }: EverydayProps) {
   return (
     <div className="space-y-4 pt-3">
       <div className="flex items-center justify-center gap-5">
@@ -623,19 +739,7 @@ function ColumnEveryday({
 
       <VolumeRow state={state} />
 
-      <ChoiceGroup label={COPY.timeSignature} columns="grid-cols-6">
-        {TIME_SIGNATURES.map(ts => (
-          <button
-            key={ts}
-            type="button"
-            aria-pressed={state.timeSignature === ts}
-            onClick={() => state.setTimeSignature(ts)}
-            className={`${PANEL_CHOICE} ${choiceClasses(state.timeSignature === ts)}`}
-          >
-            {ts}
-          </button>
-        ))}
-      </ChoiceGroup>
+      <TimeSignatureField state={state} control={timeSignature} />
 
       <ShowMoreButton open={showMore} controls={advancedId} onToggle={onToggleMore} className="w-full" />
     </div>
@@ -735,10 +839,11 @@ interface MetronomeOverlayProps {
   onClose: () => void;
   variant?: 'chart' | 'editor';
   /** #660: docked in a landscape split — a full-height column on the right
-   *  beside the chart, not over it. Opaque (the chart is not under it, so the
-   *  translucency rule does not apply), no scrim, and no tap-outside dismissal
-   *  (ruling 2): it closes by its own X, Escape or the viewer Close. The chart
-   *  viewers decide when (viewerSplitLogic). */
+   *  beside the chart, not over it, headed by the song's title. Opaque, no
+   *  scrim, and no tap-outside dismissal of its own (ruling 2): it closes by
+   *  its X, Escape or the viewer Close. Not docked, a chart viewer's panel is
+   *  the bottom sheet, which a pointer-down outside it closes. The chart
+   *  viewers decide when to dock (viewerSplitLogic); the editor never docks. */
   docked?: boolean;
   /** Show the "Preview on chart open" setting. Only the chart viewers that run
    *  the preview (PDFViewer, BarstockViewer) pass it; the Groove Sync follower
@@ -749,7 +854,9 @@ interface MetronomeOverlayProps {
 
 /** The outer element and the box of each layout. The column's are the Chart
  *  Options column's; the modal's shell is SongForge's own (a scrim, the bottom
- *  of a phone, right-aligned from 640 px). */
+ *  of a phone, right-aligned from 640 px). The sheet is the one opaque surface
+ *  over a chart: a recorded exception to the translucent-chrome rule
+ *  (docs/decisions.md 2026-12-27). */
 const PANEL_SHELL: Record<MetronomePanelLayout, { outer: string; box: string }> = {
   column: {
     outer: 'fixed inset-y-0 right-0 z-[90] flex',
@@ -759,10 +866,13 @@ const PANEL_SHELL: Record<MetronomePanelLayout, { outer: string; box: string }> 
     outer: 'fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:justify-end sm:pr-6 bg-black/20',
     box: 'bg-panel p-6 max-h-[85vh] w-full sm:w-[420px] sm:max-w-[95vw] sm:rounded-xl overflow-y-auto',
   },
-  // Until the bottom sheet lands: the translucent box around the same body.
+  // Opaque, at the bottom edge, no scrim: the chart above it stays live for
+  // reading. Full width up to SHEET_MAX_WIDTH_PX, then centred; at most
+  // SHEET_MAX_HEIGHT tall, then it scrolls inside. The paddings clear the home
+  // indicator and a landscape phone's notch.
   sheet: {
-    outer: 'fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:justify-end sm:pr-6 pointer-events-none pt-40',
-    box: 'viewer-floating-ink-light bg-black/60 backdrop-blur-md pointer-events-auto p-6 max-h-[calc(100dvh-10rem)] w-full sm:w-[420px] sm:max-w-[95vw] sm:rounded-xl overflow-y-auto',
+    outer: 'fixed inset-x-0 bottom-0 z-[90] flex justify-center pointer-events-none',
+    box: 'pointer-events-auto w-full max-w-[560px] max-h-[85dvh] overflow-y-auto bg-panel border-2 border-b-0 border-line-strong pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]',
   },
 };
 
@@ -783,10 +893,9 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
     if (SHOW_MORE_REMEMBERED) saveSetting(SHOW_MORE_SETTING, next);
   };
 
-  // Chart controls remain interactive; only a pointer on the chart/outside
-  // closes this floating panel. Use the note panel's document-listener pattern.
-  // A docked panel sits beside the chart, so a tap on the chart is a page turn,
-  // never a dismissal.
+  // The sheet: chart controls remain interactive; only a pointer on the chart
+  // or outside closes it. Use the note panel's document-listener pattern. The
+  // docked column and the modal do not close this way.
   useEffect(() => {
     if (layout !== 'sheet') return;
     const handlePointerDown = (event: PointerEvent) => {
@@ -839,11 +948,22 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
     }, 1000);
   }, [songTitle, songID, state.bpm, state.timeSignature, state.subdivisionFeel, state.beatLevels, state.hasUserOverride, state.catalogBpm, state.catalogTimeSig, setSongMetronomeSettings]);
 
-  // Three presentations of one body (`metronomePanelLayout`). Column (#660):
-  // an opaque full-height column on the right, the chart beside it. Modal
-  // (SongForge): a box over a scrim, on paper. Both take the header and the
-  // same everyday controls and fold.
+  // Three presentations of one body (`metronomePanelLayout`). Sheet: an
+  // opaque sheet at the bottom edge of a phone, a portrait tablet, a landscape
+  // viewport under 1000 px and the Groove Sync follower; no scrim, no header,
+  // closed by a pointer-down outside it. Column (#660): an opaque full-height
+  // column on the right, the chart beside it, headed by the song's title.
+  // Modal (SongForge): the column's header and body in a box over a scrim, on
+  // paper. All three share the fold and the settings behind it.
   const shell = PANEL_SHELL[layout];
+  const isSheet = layout === 'sheet';
+  const everyday = {
+    state,
+    timeSignature: timeSignatureControl(layout),
+    showMore,
+    advancedId,
+    onToggleMore: toggleShowMore,
+  };
 
   return createPortal(
     <div
@@ -857,11 +977,25 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
     >
       <div
         data-metronome-panel
+        role={isSheet ? 'group' : undefined}
+        aria-label={isSheet ? COPY.panelName : undefined}
         className={shell.box}
         onClick={(e) => e.stopPropagation()}
       >
-        <PanelHeader state={state} songTitle={songTitle} onClose={onClose} />
-        <ColumnEveryday state={state} showMore={showMore} advancedId={advancedId} onToggleMore={toggleShowMore} />
+        {isSheet ? (
+          <>
+            {/* The grab bar is drawn only: nothing drags or swipes the sheet. */}
+            <div aria-hidden="true" className="flex justify-center py-2">
+              <span className="h-1 w-10 rounded-full bg-line-strong" />
+            </div>
+            <SheetEveryday {...everyday} onClose={onClose} />
+          </>
+        ) : (
+          <>
+            <PanelHeader state={state} songTitle={songTitle} onClose={onClose} />
+            <ColumnEveryday {...everyday} />
+          </>
+        )}
         {/* The settings behind the fold. Their contents mount only when open. */}
         <div id={advancedId} hidden={!showMore} className="space-y-4 pt-4">
           {showMore && <AdvancedSettings state={state} previewSettings={previewSettings} />}
@@ -1017,11 +1151,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
         type="button"
         onClick={state.toggle}
         aria-label={state.isPlaying ? METRONOME_CONTROL_COPY.pause : METRONOME_CONTROL_COPY.play}
-        className={`${button} ${
-          state.isPlaying
-            ? 'bg-[rgb(140,140,140)] text-on-accent'
-            : 'bg-[rgb(51,179,77)] text-on-accent'
-        }`}
+        className={`${button} ${state.isPlaying ? PLAY_ROUND.playing : PLAY_ROUND.stopped}`}
       >
         {state.isPlaying ? <PiPauseFill size={icon.main} /> : <PiPlayFill size={icon.main} />}
       </button>
