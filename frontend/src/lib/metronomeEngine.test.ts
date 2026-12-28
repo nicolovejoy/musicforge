@@ -397,4 +397,50 @@ describe('MetronomeEngine after an audio interruption', () => {
     expect(events.slice(before).filter((e) => e.restarted)).toHaveLength(1);
     engine.stop();
   });
+
+  it('a context still suspended at start() does not flag the first beat; a later interruption in the same play does', () => {
+    vi.stubGlobal('AudioContext', class extends MockAudioContext {
+      constructor() {
+        super();
+        this.state = 'suspended';
+        mockCtx = this as unknown as MockAudioContext;
+      }
+    });
+    const engine = new MetronomeEngine();
+    engine.bpm = 120;
+    const events: { beat: number; restarted?: boolean }[] = [];
+    engine.onBeat = (e) => events.push({ beat: e.beat, restarted: e.restarted });
+    engine.start();
+    expect(mockCtx.state).toBe('suspended');
+    mockCtx.state = 'running';
+    play(1);
+    expect(events[0]).toEqual({ beat: 0, restarted: false });
+    expect(events.every((e) => !e.restarted)).toBe(true);
+
+    mockCtx.state = 'interrupted';
+    play(2);
+    const before = events.length;
+    mockCtx.state = 'running';
+    mockCtx.currentTime = 100;
+    vi.advanceTimersByTime(30);
+    expect(events.slice(before)[0]).toEqual({ beat: 0, restarted: true });
+    engine.stop();
+  });
+
+  it('stop() then start() on a context still suspended does not flag the first beat of the new play', () => {
+    const engine = startEngine();
+    const events: { beat: number; restarted?: boolean }[] = [];
+    engine.onBeat = (e) => events.push({ beat: e.beat, restarted: e.restarted });
+    play(1); // beats scheduled in the first play
+    engine.stop();
+    vi.advanceTimersByTime(1000);
+    mockCtx.state = 'suspended';
+    const before = events.length;
+    engine.start();
+    mockCtx.state = 'running';
+    play(1);
+    expect(events.slice(before)[0]).toEqual({ beat: 0, restarted: false });
+    expect(events.slice(before).every((e) => !e.restarted)).toBe(true);
+    engine.stop();
+  });
 });

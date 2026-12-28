@@ -258,6 +258,7 @@ export class MetronomeEngine {
   private wasNotRunning = false;     // a tick found the context not running
   private lastResumeAt = -Infinity;  // performance.now() of the last resume request
   private restartPending = false;    // the next scheduled beat follows a restart of the measure
+  private beatScheduledSinceStart = false; // a beat has been scheduled in this play
 
   // Settings
   private _bpm = 120;
@@ -362,6 +363,7 @@ export class MetronomeEngine {
     this._isPlaying = true;
     this.currentBeatIndex = 0;
     this.restartPending = false;
+    this.beatScheduledSinceStart = false;
     this.nextNoteTime = ctx.currentTime;
     this.startScheduler();
   }
@@ -478,7 +480,8 @@ export class MetronomeEngine {
       this.wasNotRunning = false;
       this.nextNoteTime = ctx.currentTime;
       this.currentBeatIndex = 0;
-      this.restartPending = true;
+      // Not on the first beat of a play: a context still suspended at start() is no restart.
+      if (this.beatScheduledSinceStart) this.restartPending = true;
     }
 
     const secondsPerBeat = 60.0 / this._bpm;
@@ -520,6 +523,7 @@ export class MetronomeEngine {
       const beatToShow = this.currentBeatIndex;
       const restarted = this.restartPending;
       this.restartPending = false;
+      this.beatScheduledSinceStart = true;
       const delayMs = Math.max(0, (this.nextNoteTime - ctx.currentTime) * 1000);
       setTimeout(() => {
         this._onBeat?.({
