@@ -22,6 +22,10 @@ export interface MetronomeState {
    *  #186 A2: drives the barstock red-dot line indicator, ported from the retired iOS app's
    *  MetronomeEngine.totalBeatsPlayed. */
   totalBeatsPlayed: number;
+  /** Restarted beats counted while playing (the engine restarted the measure
+   *  by itself and the count was realigned to the bar line). A Groove Sync
+   *  broadcast trigger; never reset. */
+  realignments: number;
   /** Bars counted in before the song starts. Global setting only (#261) —
    *  as in the retired iOS app: no per-song/rendition override exists,
    *  MetronomeStore.loadFromSong re-applies MetronomeSettings.shared.defaultCountInBars
@@ -48,6 +52,14 @@ export interface MetronomeState {
 // Computed from state, not stored
 export function beatsPerMeasure(state: MetronomeState): number {
   return parseInt(state.timeSignature.split('/')[0], 10);
+}
+
+/** The beat count at the start of the bar in progress: where the count goes
+ *  back to when the engine restarts the measure mid-play. Never crosses the
+ *  count-in, which is a whole number of bars in the same meter. */
+export function realignedBeatCount(totalBeatsPlayed: number, beatsPerMeasure: number): number {
+  const n = Math.max(beatsPerMeasure, 1);
+  return Math.floor(totalBeatsPlayed / n) * n;
 }
 
 /** Total count-in beats configured for the current run. Ported from the retired iOS app's
@@ -229,6 +241,7 @@ export function createInitialState(overrides?: Partial<MetronomeState>): Metrono
     currentBeat: 0,
     sessionActive: false,
     totalBeatsPlayed: 0,
+    realignments: 0,
     countInBars: 0,
     catalogBpm: null,
     catalogTimeSig: null,
@@ -259,7 +272,7 @@ export type MetronomeAction =
   | { type: 'STOP' }
   | { type: 'TOGGLE' }
   | { type: 'TAP'; detectedBpm: number }
-  | { type: 'BEAT'; beat: number }
+  | { type: 'BEAT'; beat: number; restarted?: boolean }
   | { type: 'END_SESSION' }
   | { type: 'RESET_TO_DEFAULTS' }
   | { type: 'SONG_CHANGED' }
@@ -451,8 +464,14 @@ export function metronomeReducer(state: MetronomeState, action: MetronomeAction)
     }
 
     case 'BEAT': {
-      const totalBeatsPlayed = state.totalBeatsPlayed + 1;
-      const next = { ...state, currentBeat: action.beat, totalBeatsPlayed };
+      const base = action.restarted
+        ? realignedBeatCount(state.totalBeatsPlayed, beatsPerMeasure(state))
+        : state.totalBeatsPlayed;
+      const totalBeatsPlayed = base + 1;
+      const realignments = action.restarted && state.isPlaying
+        ? state.realignments + 1
+        : state.realignments;
+      const next = { ...state, currentBeat: action.beat, totalBeatsPlayed, realignments };
       if (state.preview && !state.preview.finished && totalBeatsPlayed >= state.preview.totalBeats) {
         // Last preview beat: it has already sounded; stop before the next one
         // is scheduled. The flash stays until the hook's one-beat END_PREVIEW.

@@ -26,6 +26,7 @@ import {
   previewDeadlineMs,
   previewStartForOpen,
   PREVIEW_WATCHDOG_SLACK_MS,
+  realignedBeatCount,
   type MetronomeState,
   type MetronomeAction,
   type MetronomeSideEffect,
@@ -439,6 +440,84 @@ describe('BEAT', () => {
     expect(state.totalBeatsPlayed).toBe(1);
     state = dispatch(state, { type: 'BEAT', beat: 1 });
     expect(state.totalBeatsPlayed).toBe(2);
+  });
+});
+
+describe('BEAT after the engine restarts the measure (interruption realignment)', () => {
+  const playing = (over: Partial<MetronomeState> = {}) =>
+    dispatch(createInitialState({ timeSignature: '4/4', ...over }), { type: 'START' });
+  const beatsFrom = (state: MetronomeState, beats: number[]) =>
+    beats.reduce((s, beat) => dispatch(s, { type: 'BEAT', beat }), state);
+
+  it('realignedBeatCount rounds down to the bar line', () => {
+    expect(realignedBeatCount(0, 4)).toBe(0);
+    expect(realignedBeatCount(6, 4)).toBe(4);
+    expect(realignedBeatCount(8, 4)).toBe(8);
+    expect(realignedBeatCount(5, 3)).toBe(3);
+    expect(realignedBeatCount(5, 0)).toBe(5);
+  });
+
+  it('mid-bar: the restarted beat is beat one of the bar in progress, and the ball stays on that bar', () => {
+    let state = beatsFrom(playing(), [0, 1, 2, 3, 0, 1]); // bar 2, two beats in
+    expect(songMeasure(state)).toBe(1);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    expect(state.totalBeatsPlayed).toBe(5);
+    expect(songMeasure(state)).toBe(1);
+    state = beatsFrom(state, [1, 2, 3]);
+    expect(state.totalBeatsPlayed).toBe(8);
+    state = beatsFrom(state, [0]);
+    expect(songMeasure(state)).toBe(2);
+  });
+
+  it('on a bar line the count goes on as usual', () => {
+    let state = beatsFrom(playing(), [0, 1, 2, 3]);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    expect(state.totalBeatsPlayed).toBe(5);
+  });
+
+  it('during the count-in: relights from the first dot of the count-in bar in progress, still counting in', () => {
+    let state = beatsFrom(playing({ countInBars: 2 }), [0, 1, 2, 3, 0, 1]);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    expect(isCountingIn(state)).toBe(true);
+    expect(currentCountInBeat(state)).toBe(4);
+    expect(countInBeatsRemaining(state)).toBe(3);
+  });
+
+  it('in the song never lands back in the count-in', () => {
+    let state = beatsFrom(playing({ countInBars: 1 }), [0, 1, 2, 3, 0, 1]);
+    expect(isCountingIn(state)).toBe(false);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    expect(isCountingIn(state)).toBe(false);
+    expect(songBeatsPlayed(state)).toBe(1);
+  });
+
+  it('bumps realignments while playing, on every restarted beat, even on a bar line', () => {
+    let state = beatsFrom(playing(), [0, 1, 2, 3]);
+    expect(state.realignments).toBe(0);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    expect(state.realignments).toBe(1);
+    state = beatsFrom(state, [1, 2]);
+    expect(state.realignments).toBe(1);
+  });
+
+  it('a preview: rounds down, never bumps realignments, and still finishes after its full count', () => {
+    let state = dispatchWithEffects(createInitialState(), {
+      type: 'START_PREVIEW', measures: 2, audio: true, visual: false, bpm: 132, timeSignature: '3/4',
+    }).state;
+    state = beatsFrom(state, [0, 1, 2, 0]);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    expect(state.totalBeatsPlayed).toBe(4);
+    expect(state.realignments).toBe(0);
+    state = beatsFrom(state, [1]);
+    expect(state.preview?.finished).toBe(false);
+    const last = dispatchWithEffects(state, { type: 'BEAT', beat: 2 });
+    expect(last.state.preview?.finished).toBe(true);
+  });
+
+  it('a beat without the flag never realigns', () => {
+    let state = beatsFrom(playing(), [0, 1]);
+    state = dispatch(state, { type: 'BEAT', beat: 0 });
+    expect(state.totalBeatsPlayed).toBe(3);
   });
 });
 

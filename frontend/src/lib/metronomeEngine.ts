@@ -89,6 +89,8 @@ export interface BeatEvent {
   beat: number;          // 0-indexed beat within measure
   isDownbeat: boolean;
   isSubdivision: boolean; // true for subdivision clicks (not the main beat)
+  /** The first beat after the engine restarted the measure by itself mid-play: an interruption, a starved scheduler, a time-signature change. */
+  restarted?: boolean;
 }
 
 export type BeatCallback = (event: BeatEvent) => void;
@@ -255,6 +257,8 @@ export class MetronomeEngine {
   private schedulerInterval = 25;   // ms
   private wasNotRunning = false;     // a tick found the context not running
   private lastResumeAt = -Infinity;  // performance.now() of the last resume request
+  private restartPending = false;    // the next scheduled beat follows a restart of the measure
+  private beatScheduledSinceStart = false; // a beat has been scheduled in this play
 
   // Settings
   private _bpm = 120;
@@ -289,6 +293,7 @@ export class MetronomeEngine {
     this._timeSignature = value;
     // Reset beat position when time sig changes
     this.currentBeatIndex = 0;
+    if (this._isPlaying) this.restartPending = true;
   }
 
   get beatsPerMeasure(): number {
@@ -357,6 +362,8 @@ export class MetronomeEngine {
     const ctx = this.ensureContext();
     this._isPlaying = true;
     this.currentBeatIndex = 0;
+    this.restartPending = false;
+    this.beatScheduledSinceStart = false;
     this.nextNoteTime = ctx.currentTime;
     this.startScheduler();
   }
@@ -379,6 +386,7 @@ export class MetronomeEngine {
     this._isPlaying = false;
     this.stopScheduler();
     this.currentBeatIndex = 0;
+    this.restartPending = false;
     this.wasNotRunning = false;
     this.lastResumeAt = -Infinity;
   }
@@ -396,6 +404,7 @@ export class MetronomeEngine {
       this.gainNode = null;
       this.buffers = null;
     }
+    this.restartPending = false;
     this.wasNotRunning = false;
     this.lastResumeAt = -Infinity;
   }
@@ -471,6 +480,8 @@ export class MetronomeEngine {
       this.wasNotRunning = false;
       this.nextNoteTime = ctx.currentTime;
       this.currentBeatIndex = 0;
+      // Not on the first beat of a play: a context still suspended at start() is no restart.
+      if (this.beatScheduledSinceStart) this.restartPending = true;
     }
 
     const secondsPerBeat = 60.0 / this._bpm;
@@ -510,12 +521,16 @@ export class MetronomeEngine {
 
       // Fire beat callback for visual sync (main beat only, not subdivisions)
       const beatToShow = this.currentBeatIndex;
+      const restarted = this.restartPending;
+      this.restartPending = false;
+      this.beatScheduledSinceStart = true;
       const delayMs = Math.max(0, (this.nextNoteTime - ctx.currentTime) * 1000);
       setTimeout(() => {
         this._onBeat?.({
           beat: beatToShow,
           isDownbeat: beatToShow === 0,
           isSubdivision: false,
+          restarted,
         });
       }, delayMs);
 
