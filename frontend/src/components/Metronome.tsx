@@ -82,6 +82,10 @@ export interface MetronomeState {
   /** #186 A2: total beats played since play started (resets on start/stop) —
    *  drives the barstock red-dot line indicator + auto-scroll. */
   totalBeatsPlayed: number;
+  /** Restarted beats counted while playing (the count was realigned to the
+   *  bar line). Optional so test doubles that build a full state literal
+   *  need not set it. */
+  realignments?: number;
   /** Beats elapsed within the song proper, after count-in. */
   songBeatsPlayed: number;
   /** Measure index within the song proper (0 during count-in). */
@@ -193,7 +197,7 @@ export function useMetronome(options: UseMetronomeOptions = {}): MetronomeState 
     if (!engineRef.current) {
       engineRef.current = new MetronomeEngine();
       engineRef.current.onBeat = (event: BeatEvent) => {
-        dispatchRef.current({ type: 'BEAT', beat: event.beat });
+        dispatchRef.current({ type: 'BEAT', beat: event.beat, restarted: event.restarted === true });
       };
     }
     return engineRef.current;
@@ -342,6 +346,7 @@ export function useMetronome(options: UseMetronomeOptions = {}): MetronomeState 
     isPlaying: state.isPlaying,
     currentBeat: state.currentBeat,
     totalBeatsPlayed: state.totalBeatsPlayed,
+    realignments: state.realignments,
     songBeatsPlayed: computeSongBeatsPlayed(state),
     songMeasure: computeSongMeasure(state),
     isCountingIn: computeIsCountingIn(state),

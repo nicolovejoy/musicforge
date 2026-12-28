@@ -107,6 +107,12 @@ describe('triggerChanged (#186 A4)', () => {
     expect(triggerChanged(null, t())).toBe(true);
   });
 
+  it('fires when the metronome realigned after an interruption, and treats a missing count as 0', () => {
+    expect(triggerChanged(t({ realignments: 0 }), t({ realignments: 1 }))).toBe(true);
+    expect(triggerChanged(t(), t({ realignments: 0 }))).toBe(false);
+    expect(triggerChanged(t({ realignments: 2 }), t({ realignments: 2 }))).toBe(false);
+  });
+
   // The anti-per-beat guard: a beat advances the SONG measure, which is not a
   // trigger field — so two consecutive beats produce identical triggers and NO
   // write. Only start/stop, tempo, meter, and a jump (startMeasure) fire.

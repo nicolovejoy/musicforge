@@ -594,7 +594,8 @@ export function BarstockViewer({
   // ---------------------------------------------------------------------
   // #186 A4: broadcast a derivable playhead to Groove Sync followers so they
   // can render the same red dot locally. Writes ONLY on the trigger set
-  // (start/stop, tempo, time signature, tap-to-jump) — NEVER per beat. The
+  // (start/stop, tempo, time signature, tap-to-jump, a realignment after an
+  // audio interruption, which re-anchors the followers) — NEVER per beat. The
   // live song measure is read through a ref so a per-beat advance is not an
   // effect dependency; the effect keys on `startMeasure` (the jump signal),
   // not `songMeasure`. Followers extrapolate the live measure from originAt.
@@ -639,6 +640,7 @@ export function BarstockViewer({
       bpm: metronome.bpm,
       beatsPerMeasure: metronome.beatsPerMeasure,
       startMeasure,
+      realignments: metronome.realignments ?? 0,
     };
     if (!triggerChanged(prevPlayheadTriggerRef.current, trigger)) return;
     const hadPrior = prevPlayheadTriggerRef.current !== null;
@@ -668,6 +670,7 @@ export function BarstockViewer({
     metronome.isPlaying,
     metronome.bpm,
     metronome.beatsPerMeasure,
+    metronome.realignments,
     startMeasure,
     updatePlayhead,
     leaderIdentity,

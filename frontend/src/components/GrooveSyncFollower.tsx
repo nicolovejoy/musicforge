@@ -84,6 +84,7 @@ import {
 } from '@/lib/followerSongBannerLogic';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { lilypondOpenFailure } from '@/services/lilypondOpenFailureLogic';
+import { useFollowerReadyWait } from '@/hooks/useFollowerReadyWait';
 
 // Page 2 mode key for localStorage
 const PAGE2_MODE_KEY = 'musicforge_page2_mode';
@@ -136,6 +137,12 @@ interface GrooveSyncFollowerProps {
    *  chart opens from the other store's copy. Defaults to true, so a bare
    *  render behaves as before. */
   shelfReady?: boolean;
+  /** The render switch has settled and, with it on, the on-device renderer is
+   *  installed: App passes `renderReadyForRoute(…)` (#970). Until then, and
+   *  until the shelf is ready, the first draw of a hosted chart waits at most
+   *  `FOLLOWER_READY_WAIT_MS` (#44). Defaults to true, so a bare render
+   *  behaves as before. */
+  renderReady?: boolean;
   /** History writer (#367). A followed song enters History once per song
    *  change, exactly as a tap would. Optional: without it the view is still
    *  reported (`song_open`), only the local History row is skipped. */
@@ -155,6 +162,7 @@ interface GrooveSyncFollowerProps {
 export function GrooveSyncFollower({
   catalog = [],
   shelfReady = true,
+  renderReady = true,
   addHistoryEntry,
   renderLilypondChart,
   readUploadedPdf,
@@ -274,6 +282,8 @@ export function GrooveSyncFollower({
   );
   const followerEntry = entryOf(followerChart);
   const followerKind = followerChart?.kind ?? null;
+  // #44: a hosted chart held back for the catalog and the renderer, at most FOLLOWER_READY_WAIT_MS.
+  const awaitingReady = useFollowerReadyWait({ chart: followerChart, shelfReady, renderReady });
   // A read in flight that decides what is drawn (the chords form): nothing is wanted yet.
   const sourcePending = chordsPending;
 
@@ -629,11 +639,13 @@ export function GrooveSyncFollower({
   // so a user-held chart that goes from pending to held when the Drive list
   // lands loads with no song change; a hosted song's catalog entry landing
   // does not reload it unless the entry's title, which the generate route is
-  // asked for, differs. Three PDF paths share one load state (#1073): a hosted
-  // chart through the generate route, and (#683) the follower's own Drive
-  // LilyPond chart through the render route or their own uploaded PDF read
-  // out of their Drive. One load runs at a time; when it settles the effect
-  // starts the one for whatever key is wanted then (latest wins).
+  // asked for, differs, which is why the first draw of a hosted chart waits
+  // for the entry (useFollowerReadyWait). Three PDF paths share one load
+  // state (#1073): a hosted chart through the generate route, and (#683) the
+  // follower's own Drive LilyPond chart through the render route or their
+  // own uploaded PDF read out of their Drive. One load runs at a time; when
+  // it settles the effect starts the one for whatever key is wanted then
+  // (latest wins).
   const currentSongRef = useRef(currentSong);
   currentSongRef.current = currentSong;
   // Same "latest ref" treatment as currentSongRef — the load reads the
@@ -784,6 +796,11 @@ export function GrooveSyncFollower({
       // replace with the chart, and flash it on screen on the way there. A
       // form that settles with none turns the chords outcome into its
       // fallback, which loads then.
+      return;
+    }
+    if (awaitingReady) {
+      // #44: the catalog, the switch or the renderer is not in yet. Drawn now, a hosted chart goes to the server by
+      // title and is not redrawn when they land, because its load key does not change.
       return;
     }
     // One load at a time (#1073): nothing starts while one runs, and a key
@@ -1003,7 +1020,7 @@ export function GrooveSyncFollower({
     // No cleanup: the effect re-runs on every change of `load`, and a load in
     // flight is never cancelled by it. It asks `superseded()` when it settles,
     // and its timer (armGiveUp) is cleared on unmount.
-  }, [load, wantedKey, songKey, followerKind, instrument, calculateOptimalScale, useNativeBarstock, sourcePending, recordFollowedView, armGiveUp]);
+  }, [load, wantedKey, songKey, followerKind, instrument, calculateOptimalScale, useNativeBarstock, sourcePending, awaitingReady, recordFollowedView, armGiveUp]);
 
   // Leak 5 (rendition propagation review): apply the leader's rendition tempo
   // (followedTempo, above) to this follower's metronome, with the resolved

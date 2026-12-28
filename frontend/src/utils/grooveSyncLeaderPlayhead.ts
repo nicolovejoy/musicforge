@@ -69,12 +69,18 @@ export function leaderPlayhead(i: LeaderPlayheadInputs): Playhead | null {
 /** The inputs whose change is a broadcast trigger. Deliberately EXCLUDES the
  *  live song measure / beat count: a per-beat advance moves originMeasure but
  *  is NOT a trigger — followers derive the live measure locally. A tap-to-jump
- *  shows up here as a `startMeasure` change. */
+ *  shows up here as a `startMeasure` change, and a restart after an interruption
+ *  as a `realignments` change. */
 export interface LeaderPlayheadTrigger {
   isPlaying: boolean;
   bpm: number;
   beatsPerMeasure: number;
   startMeasure: number;
+  /** How many times the metronome restarted its beat count while playing (an
+   *  audio interruption). A realignment re-anchors the followers, whose
+   *  wall-clock extrapolation ran on through the interruption. Optional: a
+   *  missing count is 0. */
+  realignments?: number;
 }
 
 /**
@@ -92,6 +98,7 @@ export function triggerChanged(
     prev.isPlaying !== next.isPlaying ||
     prev.bpm !== next.bpm ||
     prev.beatsPerMeasure !== next.beatsPerMeasure ||
-    prev.startMeasure !== next.startMeasure
+    prev.startMeasure !== next.startMeasure ||
+    (prev.realignments ?? 0) !== (next.realignments ?? 0)
   );
 }

@@ -20,7 +20,7 @@ import type { SetlistNavigation } from '@/types/app';
 // The metronome engine is faked (pattern from Metronome.preview.test.tsx) so
 // the session 2 tests can fire beats by hand.
 const fake = vi.hoisted(() => {
-  type Beat = { beat: number; isDownbeat: boolean; isSubdivision: boolean };
+  type Beat = { beat: number; isDownbeat: boolean; isSubdivision: boolean; restarted?: boolean };
   const engines: FakeEngine[] = [];
   class FakeEngine {
     bpm = 120;
@@ -38,8 +38,8 @@ const fake = vi.hoisted(() => {
     set onBeat(cb: ((e: Beat) => void) | null) {
       this.cb = cb;
     }
-    fireBeat(beat: number) {
-      this.cb?.({ beat, isDownbeat: beat === 0, isSubdivision: false });
+    fireBeat(beat: number, restarted = false) {
+      this.cb?.({ beat, isDownbeat: beat === 0, isSubdivision: false, restarted });
     }
     constructor() {
       engines.push(this);
@@ -700,6 +700,23 @@ describe('BarstockViewer paged mode: metronome dot', () => {
     expect(dot()!.parentElement).toBe(rowAt(2));
     await beats(4);
     expect(dot()!.parentElement).toBe(rowAt(0)); // looped past the last bar
+  });
+
+  it('after an interruption the click restarts at beat one and the dot stays on the bar it was in, then moves on at that bar\'s end', async () => {
+    renderChart({ chartContent: LOOP_CHART, tempoBpm: 240, timeSignature: '4/4' });
+    await play();
+    const fire = async (beat: number, restarted = false) => {
+      await act(async () => { fake.engines[0].fireBeat(beat, restarted); await Promise.resolve(); });
+    };
+    for (const b of [0, 1, 2, 3, 0, 1]) await fire(b);
+    expect(dot()!.parentElement).toBe(rowAt(1));
+    await fire(0, true); // the restart: beat one of bar 2 again
+    await fire(1);
+    await fire(2);
+    expect(dot()!.parentElement).toBe(rowAt(1)); // without the realignment it is already on row 2
+    await fire(3);
+    await fire(0);
+    expect(dot()!.parentElement).toBe(rowAt(2));
   });
 
   it('a second tap on the armed row disarms it; Play then starts at the top', async () => {
