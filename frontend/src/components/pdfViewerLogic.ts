@@ -304,6 +304,52 @@ export function isViewerCovered(isFollowing: boolean | undefined, showFollowerVi
   return !!isFollowing && !!showFollowerView;
 }
 
+/** The `key` values keyboardAction switches on. */
+const ROUTER_KEYS: ReadonlySet<string> = new Set([
+  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Escape', 'f', 'F', ' ',
+]);
+
+/** Older names for router keys: iPadOS WebKit's UIKeyInput* and the legacy
+ *  IE/old-spec arrow names. */
+const KEY_ALIASES: Readonly<Record<string, string>> = {
+  UIKeyInputLeftArrow: 'ArrowLeft',
+  UIKeyInputRightArrow: 'ArrowRight',
+  UIKeyInputUpArrow: 'ArrowUp',
+  UIKeyInputDownArrow: 'ArrowDown',
+  UIKeyInputPageUp: 'PageUp',
+  UIKeyInputPageDown: 'PageDown',
+  UIKeyInputEscape: 'Escape',
+  Left: 'ArrowLeft',
+  Right: 'ArrowRight',
+  Up: 'ArrowUp',
+  Down: 'ArrowDown',
+};
+
+/** The six navigation keys an unnamed key may fall back to, by `code`. */
+const NAV_CODES: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown']);
+
+/** The same six by legacy `keyCode`. */
+const NAV_KEYCODES: Readonly<Record<number, string>> = {
+  33: 'PageUp', 34: 'PageDown', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown',
+};
+
+/** The canonical `key` for keyboardAction, so a page-turner pedal that sends
+ *  an older or unnamed key still turns the page. A key the router knows passes
+ *  through; an older name is mapped; an unnamed key (`Unidentified` or empty)
+ *  falls back to `code`, then `keyCode`, for the four arrows, PageUp and
+ *  PageDown only. Anything else, a printable character above all, is returned
+ *  unchanged. */
+export function normalizeViewerKey(e: { key?: string; code?: string; keyCode?: number }): string {
+  const key = e.key ?? '';
+  if (ROUTER_KEYS.has(key)) return key;
+  const alias = KEY_ALIASES[key];
+  if (alias) return alias;
+  if (key !== '' && key !== 'Unidentified') return key;
+  if (e.code && NAV_CODES.has(e.code)) return e.code;
+  const fromKeyCode = e.keyCode !== undefined ? NAV_KEYCODES[e.keyCode] : undefined;
+  return fromKeyCode ?? key;
+}
+
 /** Map a keyboard event key to a viewer action */
 export function keyboardAction(key: string, ctx: KeyboardContext): KeyboardResult {
   if (ctx.covered || ctx.commandModifier) return { action: 'none' };
