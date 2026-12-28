@@ -364,11 +364,11 @@ const PANEL_RANGE = 'mock-range min-w-0 flex-1 h-11 cursor-pointer accent-[rgb(2
 
 /** Mock A's body: the everyday controls, then "Show more". */
 const panelBody = (id) => `
-<div class="space-y-4">
+<div class="space-y-4 pt-3">
   <div class="flex items-center justify-center gap-5">
     <button type="button" data-act="minus" aria-label="${NEW.slower}" class="${ICON_BTN}">${icon.minus(18)}</button>
     <div class="min-w-[7rem] text-center">
-      <span data-bpm class="block text-5xl leading-none font-light text-ink-strong tabular-nums">${SONG.bpm}</span>
+      <span data-bpm class="block text-5xl leading-tight font-light text-ink-strong tabular-nums">${SONG.bpm}</span>
       <p class="text-xs text-ink-muted mt-1">${COPY.bpm}<span class="when-override tabular-nums"> · ${COPY.songDefault}</span></p>
     </div>
     <button type="button" data-act="plus" aria-label="${NEW.faster}" class="${ICON_BTN}">${icon.plus(18)}</button>
