@@ -580,6 +580,10 @@ const PLAY_ROUND = {
   playing: 'bg-[rgb(140,140,140)] text-on-accent',
 } as const;
 
+/** The sheet's tempo number: a slider like the pill's readout (`TempoReadout`). */
+const SHEET_READOUT =
+  'h-11 min-w-16 flex items-center justify-center text-3xl font-light text-ink-strong tabular-nums leading-none select-none touch-none cursor-ew-resize';
+
 /** The time signature: a native menu where room is short (the sheet), the
  *  twelve buttons elsewhere (`timeSignatureControl`). */
 function TimeSignatureField({ state, control }: { state: MetronomeState; control: TimeSignatureControl }) {
@@ -652,9 +656,9 @@ function SheetEveryday({
           {state.isPlaying ? <PiPauseFill size={20} /> : <PiPlayFill size={20} />}
         </button>
         <StepButton state={state} delta={-1} className="ml-1" />
-        <div className="h-11 min-w-16 flex items-center justify-center text-3xl font-light text-ink-strong tabular-nums leading-none">
-          {state.bpm}
-        </div>
+        {/* The number slides like the pill's; a tap on it does nothing. The
+            pill is not drawn while the sheet is, so its name stays unique. */}
+        <TempoReadout state={state} className={SHEET_READOUT} />
         <StepButton state={state} delta={1} />
         <button type="button" onClick={state.tap} className={`${PANEL_BTN} ml-1 font-medium`}>
           {COPY.tap}
@@ -1060,37 +1064,32 @@ interface ReadoutDrag {
 }
 
 /**
- * The control that stays on the chart while a metronome session is live and
- * its panel is closed: Play/Pause, the tempo readout, the beat dots while
- * playing, the caret that opens the panel and, while stopped, the X that ends
- * the session. Both chart viewers, SongForge and the Groove Sync follower
- * render it; each says what it floats over. It renders nothing without a
- * session (#710 ruling 6).
+ * The tempo number as a slider: the pill's readout and the sheet's number.
  *
- * The readout sets the tempo by a horizontal drag (1 BPM per
- * `BPM_DRAG_PX_PER_STEP` px from the pointer-down point, vertical travel
- * ignored, under one step is a tap) through `setBpm` on every move: the
- * hook's 250 ms write-back debounce keeps the rendition from flooding
- * history. With focus, ArrowLeft/ArrowRight step by 1 and Shift+Arrow by 10
- * through `adjustBpm`; those keys stop here so the viewer's router does not
- * also turn a page. Space is left to the router (it toggles the metronome).
- * A pointer interaction ends with the readout blurred, so after a drag the
- * arrows are the viewer's again.
+ * It sets the tempo by a horizontal drag (1 BPM per `BPM_DRAG_PX_PER_STEP` px
+ * from the pointer-down point, vertical travel ignored, under one step is a
+ * tap) through `setBpm` on every move: the hook's 250 ms write-back debounce
+ * keeps the rendition from flooding history. With focus, ArrowLeft/ArrowRight
+ * step by 1 and Shift+Arrow by 10 through `adjustBpm`; those keys stop here so
+ * the viewer's router does not also turn a page. Space is left to the router
+ * (it toggles the metronome). A pointer interaction ends with the readout
+ * blurred, so after a drag the arrows are the viewer's again.
+ *
+ * `onTap` is what a tap does: the pill opens the panel. The sheet passes none,
+ * so a tap on its number does nothing. `className` carries the size and type;
+ * it must include `select-none touch-none` (a finger drag is ours, not the
+ * page's scroll, and a mouse drag selects no text).
  */
-export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regular' }: FloatingControlProps) {
+function TempoReadout({ state, className, onTap }: { state: MetronomeState; className: string; onTap?: () => void }) {
   const dragRef = useRef<ReadoutDrag | null>(null);
   /** Set at pointer-up when the press was a tap; the click that follows reads
-   *  and clears it. Opening the panel from pointer-up would unmount this
-   *  control before the browser sends that click, and on a touch screen the
-   *  click would then land on whatever is under the finger. */
+   *  and clears it. Opening the panel from pointer-up would unmount the pill
+   *  before the browser sends that click, and on a touch screen the click
+   *  would then land on whatever is under the finger. */
   const tapRef = useRef(false);
   const { setBpm, adjustBpm } = state;
-  const button = CONTROL_BUTTON[size];
-  const icon = CONTROL_ICON_PX[size];
 
-  if (!state.sessionActive) return null;
-
-  const onReadoutPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || dragRef.current) return; // a second finger does not restart the drag
     tapRef.current = false;
     dragRef.current = {
@@ -1102,7 +1101,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
     };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
-  const onReadoutPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     const next = bpmFromDrag(drag.startBpm, e.clientX - drag.startX);
@@ -1110,7 +1109,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
     drag.lastBpm = next;
     setBpm(next);
   };
-  const endReadoutDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     const isUp = e.type === 'pointerup';
@@ -1125,24 +1124,62 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
     // nothing to show why; so a pointer interaction gives focus back. A Tab
     // arrival never comes through here, so keyboard focus is untouched.
     e.currentTarget.blur();
-    // A tap on the number opens the panel, as the caret does, but from the
-    // click that follows (onReadoutClick). A cancelled pointer and a drag
-    // never mark a tap.
+    // A tap acts from the click that follows (onClick). A cancelled pointer
+    // and a drag never mark a tap.
     tapRef.current =
       isUp && isReadoutTap(e.clientX - drag.startX, e.clientY - drag.startY, drag.lastBpm !== drag.startBpm);
   };
-  const onReadoutClick = () => {
+  const onClick = () => {
     if (!tapRef.current) return;
     tapRef.current = false;
-    onExpand();
+    onTap?.();
   };
-  const onReadoutKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const step = bpmStepForKey(e.key, e.shiftKey);
     if (step === null) return;
     e.preventDefault();
     e.stopPropagation();
     adjustBpm(step);
   };
+
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={METRONOME_CONTROL_COPY.readout(state.bpm)}
+      aria-valuemin={MIN_BPM}
+      aria-valuemax={MAX_BPM}
+      aria-valuenow={state.bpm}
+      aria-orientation="horizontal"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      className={className}
+    >
+      {state.bpm}
+    </div>
+  );
+}
+
+/**
+ * The control that stays on the chart while a metronome session is live and
+ * its panel is closed: Play/Pause, the tempo readout, the beat dots while
+ * playing, the caret that opens the panel and, while stopped, the X that ends
+ * the session. Both chart viewers, SongForge and the Groove Sync follower
+ * render it; each says what it floats over. It renders nothing without a
+ * session (#710 ruling 6).
+ *
+ * The readout is `TempoReadout`: a drag or the arrow keys set the tempo, and a
+ * tap on it opens the panel.
+ */
+export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regular' }: FloatingControlProps) {
+  const button = CONTROL_BUTTON[size];
+  const icon = CONTROL_ICON_PX[size];
+
+  if (!state.sessionActive) return null;
 
   return (
     <div data-metronome-floating-control className={floatingControlSurface(ground)}>
@@ -1156,25 +1193,9 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
         {state.isPlaying ? <PiPauseFill size={icon.main} /> : <PiPlayFill size={icon.main} />}
       </button>
 
-      {/* BPM readout: drag or arrow keys to change (#710 ruling 3) */}
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={METRONOME_CONTROL_COPY.readout(state.bpm)}
-        aria-valuemin={MIN_BPM}
-        aria-valuemax={MAX_BPM}
-        aria-valuenow={state.bpm}
-        aria-orientation="horizontal"
-        onPointerDown={onReadoutPointerDown}
-        onPointerMove={onReadoutPointerMove}
-        onPointerUp={endReadoutDrag}
-        onPointerCancel={endReadoutDrag}
-        onClick={onReadoutClick}
-        onKeyDown={onReadoutKeyDown}
-        className={READOUT[size]}
-      >
-        {state.bpm}
-      </div>
+      {/* BPM readout: drag or arrow keys to change (#710 ruling 3); a tap
+          opens the panel, as the caret does */}
+      <TempoReadout state={state} className={READOUT[size]} onTap={onExpand} />
 
       {/* Beat dots (inline) */}
       {state.isPlaying && (

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MetronomeOverlay, useMetronome, type MetronomeState } from './Metronome';
 import { TIME_SIGNATURES } from '@/lib/metronomeEngine';
 import { SHEET_MAX_HEIGHT, SHEET_MAX_WIDTH_PX } from './metronomePanelLogic';
@@ -28,6 +28,9 @@ interface OverlayProps {
 function Overlay({ over, onClose = () => {}, ...props }: OverlayProps) {
   return <MetronomeOverlay state={{ ...useMetronome(), ...over }} onClose={onClose} {...props} />;
 }
+
+// jsdom has no pointer capture; the sheet's tempo number takes it on a press.
+Object.assign(Element.prototype, { setPointerCapture: () => {}, releasePointerCapture: () => {} });
 
 const panel = () => document.querySelector('[data-metronome-panel]') as HTMLElement;
 
@@ -493,5 +496,69 @@ describe('MetronomeOverlay sheet', () => {
       ['Feel', screen.getByText('Feel')],
       ['Preview on chart open', screen.getByText('Preview on chart open')],
     ]);
+  });
+});
+
+describe('MetronomeOverlay sheet tempo number', () => {
+  const NAME = 'Tempo 120 BPM, drag or use arrow keys to change';
+
+  /** The sheet's number. */
+  const readout = (name: string | RegExp = /^Tempo \d+ BPM/): HTMLElement =>
+    within(panel()).getByRole('slider', { name });
+
+  it('is a slider named from the pill\'s copy', () => {
+    render(<Overlay />);
+    const el = readout(NAME);
+    expect(el.textContent).toBe('120');
+    expect(el.getAttribute('aria-valuemin')).toBe('20');
+    expect(el.getAttribute('aria-valuemax')).toBe('420');
+    expect(el.getAttribute('aria-valuenow')).toBe('120');
+    for (const c of ['h-11', 'min-w-16', 'text-3xl', 'font-light', 'select-none', 'touch-none', 'cursor-ew-resize']) {
+      expect(el.classList.contains(c), c).toBe(true);
+    }
+  });
+
+  it('a horizontal slide sets the tempo at 1 BPM per 4 px', () => {
+    render(<Overlay />);
+    const el = readout();
+    fireEvent.pointerDown(el, { pointerId: 1, button: 0, clientX: 100, clientY: 50 });
+    fireEvent.pointerMove(el, { pointerId: 1, clientX: 140, clientY: 80 });
+    fireEvent.pointerUp(el, { pointerId: 1, clientX: 140, clientY: 80 });
+    expect(readout().textContent).toBe('130');
+    expect(readout().getAttribute('aria-valuenow')).toBe('130');
+  });
+
+  it('a tap on it does nothing', () => {
+    const onClose = vi.fn();
+    render(<Overlay onClose={onClose} />);
+    const el = readout();
+    fireEvent.pointerDown(el, { pointerId: 1, button: 0, clientX: 100, clientY: 50 });
+    fireEvent.pointerUp(el, { pointerId: 1, clientX: 100, clientY: 50 });
+    fireEvent.click(el);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(readout().textContent).toBe('120');
+    expect(overlay()).not.toBeNull();
+  });
+
+  it('arrow keys step it and do not reach the viewer', () => {
+    render(<Overlay />);
+    const seen: string[] = [];
+    const listen = (e: KeyboardEvent) => seen.push(e.key);
+    window.addEventListener('keydown', listen);
+    try {
+      fireEvent.keyDown(readout(), { key: 'ArrowRight' });
+      expect(readout().textContent).toBe('121');
+      fireEvent.keyDown(readout(), { key: 'ArrowLeft', shiftKey: true });
+      expect(readout().textContent).toBe('111');
+      expect(seen).toEqual([]);
+    } finally {
+      window.removeEventListener('keydown', listen);
+    }
+  });
+
+  it('the column\'s number is plain text', () => {
+    render(<Overlay docked />);
+    expect(within(panel()).queryByRole('slider', { name: /^Tempo \d+ BPM/ })).toBeNull();
+    expect(screen.getByText('120')).toBeTruthy();
   });
 });
