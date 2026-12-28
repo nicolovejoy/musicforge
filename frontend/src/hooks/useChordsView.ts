@@ -16,6 +16,8 @@ export interface ChordsView {
   available: boolean;
   busy: boolean;
   open: () => void;
+  /** A link asked for the chords view: if it cannot open, the PDF stays and nothing is said. */
+  openFromAddress: () => void;
   content: string | null;
   lyrics: boolean;
   setLyrics: (on: boolean) => void;
@@ -59,7 +61,8 @@ export function useChordsView(args: Args): ChordsView {
 
   const available = isChordsViewAvailable(chartId, chartVersion);
 
-  const open = useCallback(() => {
+  // The one body of both opens. `quiet` only drops the "not available" notice.
+  const run = useCallback((quiet: boolean) => {
     const version = latest.current.chartVersion;
     if (busyRef.current || !version || !isChordsViewAvailable(latest.current.chartId, version)) return;
     busyRef.current = true;
@@ -87,11 +90,13 @@ export function useChordsView(args: Args): ChordsView {
       if (form && chart) {
         setHeld(form);
         latest.current.switchToDerivedChart(chart);
-      } else {
+      } else if (!quiet) {
         latest.current.onUnavailable(copy.notAvailable);
       }
     })();
   }, [lyrics]);
+  const open = useCallback(() => run(false), [run]);
+  const openFromAddress = useCallback(() => run(true), [run]);
 
   // A form held for another chart yields no content: chordsViewContent checks its hash.
   // Projected once per change of its inputs, not on every render of App.
@@ -99,5 +104,5 @@ export function useChordsView(args: Args): ChordsView {
     () => chordsViewContent(held, viewer, chartVersion, { lyrics }),
     [held, viewer, chartVersion, lyrics],
   );
-  return { available, busy, open, content, lyrics, setLyrics };
+  return { available, busy, open, openFromAddress, content, lyrics, setLyrics };
 }
