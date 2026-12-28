@@ -293,7 +293,8 @@ export class MetronomeEngine {
     this._timeSignature = value;
     // Reset beat position when time sig changes
     this.currentBeatIndex = 0;
-    if (this._isPlaying) this.restartPending = true;
+    // Not before the first beat of a play (the context still waking): that click is no restart.
+    if (this._isPlaying && this.beatScheduledSinceStart) this.restartPending = true;
   }
 
   get beatsPerMeasure(): number {
