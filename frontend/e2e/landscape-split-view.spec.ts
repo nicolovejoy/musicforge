@@ -7,9 +7,8 @@ import { showViewerToolbar } from './viewerChrome.js';
  * #660 — landscape split view, both viewers. In landscape on a viewport at
  * least 1000px wide, opening the metronome or Chart Options docks the panel
  * as a full-height column on the right and the chart re-lays into the region
- * to its left; the metronome panel closes by its own X, Escape or the viewer
- * Close, never by a tap on the chart; Chart Options also closes on a chart tap
- * (#752). Under 1000px (and in portrait) the panel floats over
+ * to its left; either panel closes by its own X, Escape, the viewer Close or
+ * a tap on the chart (Chart Options #752, the metronome 2026-12-27). Under 1000px (and in portrait) the panel floats over
  * the chart and a tap outside dismisses it, exactly as before.
  *
  * Hermetic: runs under `vite --mode e2e`, all /api traffic mocked. The PDF
@@ -84,7 +83,7 @@ async function expectDockedColumn(page: Page, panel: ReturnType<Page['locator']>
 }
 
 test.describe('PDF viewer, iPad landscape (1180×820): panels dock beside the chart', () => {
-  test('metronome: chart narrows to one page, no scrim, a chart tap does not close it, Escape does and restores the pair', async ({ page }) => {
+  test('metronome: chart narrows to one page, no scrim, a chart tap closes it and restores the pair; Escape does too', async ({ page }) => {
     await openPdf(page, IPAD_LANDSCAPE);
     await expect(pages(page)).toHaveCount(2);
     await expect(indicator(page)).toHaveText('(page 1 of 4)');
@@ -107,10 +106,18 @@ test.describe('PDF viewer, iPad landscape (1180×820): panels dock beside the ch
     }, [IPAD_LANDSCAPE.width - PANEL_WIDTH - 40, IPAD_LANDSCAPE.height / 2]);
     expect(under).toEqual({ inRegion: true, inOverlay: false });
 
-    // A tap on the chart leaves the panel open (ruling 2) ...
+    // A tap on the chart closes the panel and is spent on that (2026-12-27,
+    // amending ruling 2 for the metronome): the pair returns, on the same page.
     await page.mouse.click(IPAD_LANDSCAPE.width / 2 - 300, IPAD_LANDSCAPE.height / 2);
-    await expect(overlay).toBeVisible();
-    // ... and a page turn goes one page at a time while docked (ruling 3).
+    await expect(overlay).toHaveCount(0);
+    await expect(pages(page)).toHaveCount(2);
+    await expect(indicator(page)).toHaveText('(page 1 of 4)');
+    expect(Math.round((await region(page).boundingBox())!.width)).toBe(IPAD_LANDSCAPE.width);
+
+    // Reopened, a page turn goes one page at a time while docked (ruling 3).
+    await tapToolbar(page, 'Metronome');
+    await expect(overlay).toHaveAttribute('data-docked', 'true');
+    await expect(pages(page)).toHaveCount(1);
     await page.keyboard.press('ArrowRight');
     await expect(indicator(page)).toHaveText('(page 2 of 4)');
     await expect(pages(page)).toHaveCount(1);
@@ -216,7 +223,7 @@ test.describe('PDF viewer, monitor (1920×1080): a docked panel leaves two pages
 test.describe('BarStock paged viewer, iPad landscape (1180×820): panels dock beside the chart', () => {
   test.use({ hasTouch: true });
 
-  test('metronome: the page narrows by the panel width, a chart tap does not close it, Escape does', async ({ page }) => {
+  test('metronome: the page narrows by the panel width, a chart tap closes it, Escape does too', async ({ page }) => {
     await openBarstock(page, IPAD_LANDSCAPE);
     const sheet = page.locator('.sbv-page-wrap');
     const wideWidth = (await sheet.boundingBox())!.width;
@@ -230,9 +237,14 @@ test.describe('BarStock paged viewer, iPad landscape (1180×820): panels dock be
     const narrow = (await sheet.boundingBox())!;
     expect(Math.round(narrow.x + narrow.width)).toBeLessThanOrEqual(IPAD_LANDSCAPE.width - PANEL_WIDTH);
     await expect(page.getByTestId('barstock-page-indicator')).toBeVisible();
-    // A tap on the chart leaves the panel open (ruling 2).
+    // A tap on the chart closes the panel (2026-12-27, amending ruling 2 for
+    // the metronome) and arms no row; reopened, Escape closes it too.
     await page.mouse.click(200, IPAD_LANDSCAPE.height / 2);
-    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveCount(0);
+    await expect(page.locator('.sbv-page .sb-dot-armed')).toHaveCount(0);
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.width)).toBe(Math.round(wideWidth));
+    await tapToolbar(page, 'Metronome');
+    await expect(overlay).toHaveAttribute('data-docked', 'true');
     await page.keyboard.press('Escape');
     await expect(overlay).toHaveCount(0);
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.width)).toBe(Math.round(wideWidth));
@@ -308,14 +320,17 @@ test.describe('BarStock paged viewer, iPad landscape (1180×820): panels dock be
 });
 
 test.describe('control: landscape under 1000px (960×600) floats the panels as before', () => {
-  test('PDF viewer: two pages, translucent floating metronome, a tap outside dismisses it', async ({ page }) => {
+  test('PDF viewer: two pages, the metronome is the bottom sheet, a tap outside dismisses it', async ({ page }) => {
     await openPdf(page, NARROW_LANDSCAPE);
     await expect(pages(page)).toHaveCount(2);
     await tapToolbar(page, 'Metronome');
     const overlay = metronomeOverlay(page);
     await expect(overlay).toBeVisible();
     await expect(overlay).not.toHaveAttribute('data-docked', 'true');
-    await expect(overlay.locator('[data-metronome-panel]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)');
+    const sheet = overlay.locator('[data-metronome-panel]');
+    await expect(sheet).toHaveClass(/\bbg-panel\b/);
+    const sheetBox = (await sheet.boundingBox())!;
+    expect(Math.round(sheetBox.y + sheetBox.height)).toBe(NARROW_LANDSCAPE.height);
     expect(Math.round((await region(page).boundingBox())!.width)).toBe(NARROW_LANDSCAPE.width);
     await expect(pages(page)).toHaveCount(2);
     await page.mouse.click(5, 155);

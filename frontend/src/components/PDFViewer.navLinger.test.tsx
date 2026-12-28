@@ -398,8 +398,8 @@ describe('PDFViewer toolbar — tap on the chart hides it (#676)', () => {
     expect(isVisible(toolbar)).toBe(true);
   });
 
-  it('ruling 3: with the metronome open the toolbar still fades on the timer, and a chart tap hides it', () => {
-    const { toolbar, content, getByLabelText } = mount();
+  it('ruling 3: with the metronome docked the toolbar still fades on the timer; a chart tap closes the metronome and leaves the toolbar as it was', () => {
+    const { toolbar, content, getByLabelText, getByTestId } = mount();
     openMetronomeFromMenu(getByLabelText);
     expect(isVisible(toolbar)).toBe(true);
     // The base delay, not the pill-touch extension: opening a panel restarts
@@ -409,10 +409,17 @@ describe('PDFViewer toolbar — tap on the chart hides it (#676)', () => {
     tick(1);
     expect(isVisible(toolbar)).toBe(false);
 
+    // The test window is 1024 x 768, so the metronome is the docked column
+    // (the panel itself is mocked away here; the chart region's inset says it
+    // is open). A chart tap closes it and is spent on that (2026-12-27).
+    const docked = () => getByTestId('pdf-chart-region').style.right !== '';
+    expect(docked()).toBe(true);
+    fireEvent.click(content);
+    expect(docked()).toBe(false);
+    expect(isVisible(toolbar)).toBe(false);
+    // The next tap is an ordinary chart tap again.
     fireEvent.click(content);
     expect(isVisible(toolbar)).toBe(true);
-    fireEvent.click(content);
-    expect(isVisible(toolbar)).toBe(false);
   });
 
   // Review of #677: every outside-tap dismissal is one action, not just the

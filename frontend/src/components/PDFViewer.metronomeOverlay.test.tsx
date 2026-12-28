@@ -192,25 +192,25 @@ describe('PDFViewer metronome overlay auto-dismiss', () => {
 
     // Toolbar metronome button opens the overlay (not playing, no active session).
     fireEvent.click(screen.getByLabelText('Metronome'));
-    expect(screen.queryByText('BPM')?.closest('.fixed') ?? null).not.toBeNull();
+    expect(document.querySelector('[data-metronome-overlay]')).not.toBeNull();
 
     // Playback starts: isPlaying false -> true (rising edge) closes the overlay.
     metronomeValue.current = baseMetronome({ sessionActive: true, isPlaying: true });
     rerender(<PDFViewer pdfUrl="blob:mock-pdf" metadata={METADATA} onClose={vi.fn()} />);
-    expect(screen.queryByText('BPM')?.closest('.fixed') ?? null).toBeNull();
+    expect(document.querySelector('[data-metronome-overlay]')).toBeNull();
 
     // User reopens via the floating control's Expand button while still playing.
     clickFloatingExpand(container);
-    expect(screen.queryByText('BPM')?.closest('.fixed') ?? null).not.toBeNull();
+    expect(document.querySelector('[data-metronome-overlay]')).not.toBeNull();
 
     // isPlaying stays true across an unrelated rerender — no edge, overlay stays open.
     rerender(<PDFViewer pdfUrl="blob:mock-pdf" metadata={METADATA} onClose={vi.fn()} />);
-    expect(screen.queryByText('BPM')?.closest('.fixed') ?? null).not.toBeNull();
+    expect(document.querySelector('[data-metronome-overlay]')).not.toBeNull();
 
     // Stop: isPlaying true -> false must NOT force-close an overlay the user reopened.
     metronomeValue.current = baseMetronome({ sessionActive: true, isPlaying: false });
     rerender(<PDFViewer pdfUrl="blob:mock-pdf" metadata={METADATA} onClose={vi.fn()} />);
-    expect(screen.queryByText('BPM')?.closest('.fixed') ?? null).not.toBeNull();
+    expect(document.querySelector('[data-metronome-overlay]')).not.toBeNull();
   });
 });
 
@@ -219,7 +219,7 @@ describe('PDFViewer floating layers (#624)', () => {
   it('portals the metronome to the body above the viewer stacking context', () => {
     renderViewer();
     fireEvent.click(screen.getByLabelText('Metronome'));
-    const overlay = screen.getByText('BPM').closest('.fixed')!;
+    const overlay = document.querySelector('[data-metronome-overlay]')!;
     expect(overlay).not.toBeNull();
     expect(overlay.parentElement).toBe(document.body);
     expect(overlay.classList.contains('z-[90]')).toBe(true);
@@ -229,7 +229,12 @@ describe('PDFViewer floating layers (#624)', () => {
   it('the metronome panel carries the Preview on chart open block (the viewer passes previewSettings)', () => {
     renderViewer();
     fireEvent.click(screen.getByLabelText('Metronome'));
+    // The block is behind the fold. This file does not clear localStorage, so
+    // the fold is closed again and the stored choice removed.
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText('Preview on chart open')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    localStorage.removeItem('metronome.showMore');
   });
 
   it('closes the overflow menu when its Metronome item opens the overlay', () => {
@@ -240,7 +245,7 @@ describe('PDFViewer floating layers (#624)', () => {
       renderViewer();
       fireEvent.click(screen.getByLabelText('More options'));
       fireEvent.click(screen.getByLabelText('Metronome'));
-      expect(screen.queryByText('BPM')?.closest('.fixed') ?? null).not.toBeNull();
+      expect(document.querySelector('[data-metronome-overlay]')).not.toBeNull();
       expect(screen.getByLabelText('More options').getAttribute('aria-expanded')).toBe('false');
       // The menu's own rows are gone.
       expect(screen.queryByText('Fullscreen')).toBeNull();

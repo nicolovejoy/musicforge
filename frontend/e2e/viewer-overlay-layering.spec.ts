@@ -82,14 +82,15 @@ test.describe.serial('PDF floating panels layering across viewports (#624)', () 
     await expect(overlay).toHaveCSS('z-index', '90');
     // #660: 1440×1000 is landscape and ≥1000px, so the metronome docks beside
     // the chart as an opaque column (nothing is under it); the other two
-    // viewports float the translucent panel over the chart as before.
+    // viewports get the bottom sheet, opaque too (metronome redesign,
+    // 2026-12-27).
     const docked = viewport.width > viewport.height && viewport.width >= 1000;
     if (docked) {
       await expect(overlay).toHaveAttribute('data-docked', 'true');
       await expect(overlay.locator(':scope > div')).toHaveClass(/\bbg-panel\b/);
     } else {
       await expect(overlay).not.toHaveAttribute('data-docked', 'true');
-      await expect(overlay.locator(':scope > div')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)');
+      await expect(overlay.locator(':scope > div')).toHaveClass(/\bbg-panel\b/);
     }
     expect(await overlay.evaluate(el => el.parentElement === document.body)).toBe(true);
     expect(await overlay.evaluate(el => {
@@ -113,28 +114,16 @@ test.describe.serial('PDF floating panels layering across viewports (#624)', () 
     } else {
       test.info().annotations.push({ type: 'skip', description: `no ⋯ row overlaps the metronome panel at ${viewport.width}px; layering hit-test not applicable` });
     }
-    // An outside tap dismisses the floating metronome; a docked one is beside
-    // the chart, so a tap on the chart is the chart's — it hides the toolbar
-    // (#676) and leaves the panel to Escape. The ⋯ menu is still open from
+    // A tap away closes the metronome at every size, the docked column
+    // included (metronome redesign, 2026-12-27), and is spent on that: the
+    // toolbar stays as it was (#676 ruling 2). The ⋯ menu is still open from
     // the hit-test; close it, then open the metronome from its own button.
     await more.click();
     await row.click();
     await expect(overlay).toBeVisible();
     const toolbar = page.getByTestId('pdf-toolbar');
     await page.mouse.click(5, 155);
-    if (docked) {
-      await expect(overlay).toBeVisible();
-      // Under NAV_HIDE_MS: the tap's doing, not the timer's.
-      await expect(toolbar).toHaveClass(/\bopacity-0\b/, { timeout: 1000 });
-      await page.keyboard.press('Escape');
-      // The faded toolbar takes no clicks; a chart click brings it back
-      // (#853: mouse movement no longer does).
-      await showViewerToolbar(page);
-      await expect(toolbar).toHaveClass(/\bopacity-100\b/);
-    } else {
-      // The dismissing tap is spent on the dismissal (#676 ruling 2).
-      await expect(toolbar).toHaveClass(/\bopacity-100\b/);
-    }
+    await expect(toolbar).toHaveClass(/\bopacity-100\b/);
     await expect(overlay).toHaveCount(0);
     await more.click();
     await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
@@ -178,7 +167,10 @@ for (const format of ['standard', 'barstock']) {
 }
 
 test('barstock: a modal opened with the metronome up is the topmost surface (#626)', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 1180 });
+  // A short landscape viewport under 1000px wide: the metronome is the bottom
+  // sheet (metronome redesign, 2026-12-27) and the centred modal reaches down
+  // into where it was. At 820×1180 the two no longer overlap.
+  await page.setViewportSize({ width: 900, height: 520 });
   const song = { title: 'Layered Barstock', default_key: 'c', format: 'barstock', tempo_bpm: 120, time_signature: '4/4', chart_content: 'Title: Layered Barstock\nKey: C\nTempo: 120\nTime: 4/4\n\n[A]\n| C | G |', available_params: [], available_options: { toggles: [], choices: {} }, has_lyrics: false };
   await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs: [song], total: 1 } }));
   await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs: [song], total: 1 } }));
@@ -200,6 +192,6 @@ test('barstock: a modal opened with the metronome up is the topmost surface (#62
   // Final review test hygiene: a single viewport, so no overlap would mean
   // the hit-test never ran and the case passed silently. Fail instead, as the
   // PDF loop's counter does.
-  expect(hit, 'the Add to Setlist panel does not overlap where the metronome panel was at 820px — the layering hit-test never ran').not.toBeNull();
+  expect(hit, 'the Add to Setlist panel does not overlap where the metronome panel was at 900×520 — the layering hit-test never ran').not.toBeNull();
   expect(hit!.topmost, 'the Add to Setlist panel is not topmost where the metronome panel was').toBe(true);
 });

@@ -71,13 +71,26 @@ describe('MetronomePreviewSettings', () => {
     ]);
   });
 
-  it('stays see-through: no opaque surface or border card behind the block', () => {
+  it('sits on the panel under a rule, with no card of its own', () => {
     const { container } = render(<MetronomePreviewSettings />);
-    const classes = Array.from(container.querySelectorAll('*'))
-      .map((el) => el.getAttribute('class') ?? '')
-      .join(' ');
-    // Resting classes only: choiceClasses' hover:bg-surface is the panel's own pattern.
-    expect(` ${classes}`).not.toMatch(/\sbg-(surface|panel|ground)/);
-    expect(` ${classes}`).not.toMatch(/\sborder-2\b/);
+    const root = container.firstElementChild!;
+    expect(root.classList.contains('border-t-2')).toBe(true);
+    // Resting classes only: no surface of its own behind the block.
+    expect(Array.from(root.classList).filter((c) => c.startsWith('bg-'))).toEqual([]);
+    for (const m of [0, 1, 2, 3, 4]) {
+      const option = screen.getByRole('button', { name: `Preview measures ${m}` });
+      expect(option.classList.contains('min-h-11'), String(m)).toBe(true);
+      expect(option.hasAttribute('aria-pressed'), String(m)).toBe(true);
+    }
+  });
+
+  it('the two switches sit side by side, each row a 44 px target', () => {
+    render(<MetronomePreviewSettings />);
+    const audio = screen.getByRole('switch', { name: 'Preview audio' }).closest('label')!;
+    const visual = screen.getByRole('switch', { name: 'Preview visual' }).closest('label')!;
+    expect(audio.parentElement).toBe(visual.parentElement);
+    expect(audio.parentElement!.classList.contains('flex')).toBe(true);
+    expect(audio.classList.contains('min-h-11')).toBe(true);
+    expect(visual.classList.contains('min-h-11')).toBe(true);
   });
 });

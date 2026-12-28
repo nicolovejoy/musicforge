@@ -3,6 +3,7 @@ import {
   SPLIT_MIN_VIEWPORT_WIDTH,
   SPLIT_PANEL_WIDTH,
   broadcastPagesPerView,
+  DOCKED_METRONOME_CLOSES_ON_CHART_TAP,
   chartTapAction,
   pdfPagesPerView,
   splitLayout,
@@ -81,15 +82,42 @@ describe('pdfPagesPerView (2026-12-23) and broadcastPagesPerView (ruling 4)', ()
 
 describe('chartTapAction (#752)', () => {
   it('closes docked Chart Options', () => {
-    expect(chartTapAction({ docked: true, chartOptionsOpen: true })).toBe('close-chart-options');
+    expect(chartTapAction({ docked: true, chartOptionsOpen: true, metronomeOpen: false })).toBe('close-chart-options');
   });
 
-  it('leaves the docked metronome open', () => {
-    expect(chartTapAction({ docked: true, chartOptionsOpen: false })).toBe('chart-tap');
+  it('with neither surface open a docked viewport takes a plain chart tap', () => {
+    expect(chartTapAction({ docked: true, chartOptionsOpen: false, metronomeOpen: false })).toBe('chart-tap');
   });
 
   it('is a plain chart tap when not docked', () => {
-    expect(chartTapAction({ docked: false, chartOptionsOpen: true })).toBe('chart-tap');
-    expect(chartTapAction({ docked: false, chartOptionsOpen: false })).toBe('chart-tap');
+    expect(chartTapAction({ docked: false, chartOptionsOpen: true, metronomeOpen: false })).toBe('chart-tap');
+    expect(chartTapAction({ docked: false, chartOptionsOpen: false, metronomeOpen: false })).toBe('chart-tap');
+  });
+});
+
+describe('chartTapAction', () => {
+  it('a docked metronome closes on a chart tap', () => {
+    expect(chartTapAction({ docked: true, chartOptionsOpen: false, metronomeOpen: true })).toBe('close-metronome');
+  });
+
+  it('a docked Chart Options still closes on a chart tap', () => {
+    expect(chartTapAction({ docked: true, chartOptionsOpen: true, metronomeOpen: false })).toBe('close-chart-options');
+  });
+
+  it('not docked, a chart tap is a chart tap whatever is open', () => {
+    // The sheet closes by its own pointer-down rule, not here.
+    expect(chartTapAction({ docked: false, chartOptionsOpen: true, metronomeOpen: true })).toBe('chart-tap');
+    expect(chartTapAction({ docked: false, chartOptionsOpen: false, metronomeOpen: true })).toBe('chart-tap');
+  });
+
+  it('nothing open: a chart tap', () => {
+    expect(chartTapAction({ docked: true, chartOptionsOpen: false, metronomeOpen: false })).toBe('chart-tap');
+    expect(chartTapAction({ docked: false, chartOptionsOpen: false, metronomeOpen: false })).toBe('chart-tap');
+  });
+
+  it('with DOCKED_METRONOME_CLOSES_ON_CHART_TAP off the docked metronome stays', () => {
+    expect(DOCKED_METRONOME_CLOSES_ON_CHART_TAP).toBe(true);
+    expect(chartTapAction({ docked: true, chartOptionsOpen: false, metronomeOpen: true }, false)).toBe('chart-tap');
+    expect(chartTapAction({ docked: true, chartOptionsOpen: true, metronomeOpen: false }, false)).toBe('close-chart-options');
   });
 });

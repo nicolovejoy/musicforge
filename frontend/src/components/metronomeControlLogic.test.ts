@@ -11,6 +11,12 @@ import {
   bpmFromDrag,
   bpmStepForKey,
   isReadoutTap,
+  READOUT_HOLD_MS,
+  RULER_HALF_SPAN_BPM,
+  RULER_PX_PER_BPM,
+  readoutHoldBegins,
+  readoutRulerShown,
+  rulerMarks,
   floatingControlInset,
   floatingControlPlacement,
   floatingControlSize,
@@ -35,6 +41,91 @@ describe('isReadoutTap', () => {
 
   it('is not a tap when the tempo changed during the press', () => {
     expect(isReadoutTap(0, 0, true)).toBe(false);
+  });
+});
+
+describe('isReadoutTap with a hold', () => {
+  it('a hold is never a tap, even with no travel', () => {
+    expect(isReadoutTap(0, 0, false, true)).toBe(false);
+  });
+});
+
+describe('READOUT_HOLD_MS', () => {
+  it('is 350', () => {
+    expect(READOUT_HOLD_MS).toBe(350);
+  });
+});
+
+describe('readoutHoldBegins', () => {
+  it('true at 350 ms with the pointer still and the tempo unchanged', () => {
+    expect(readoutHoldBegins(350, 0, 0, false)).toBe(true);
+  });
+
+  it('false before 350 ms', () => {
+    expect(readoutHoldBegins(349, 0, 0, false)).toBe(false);
+  });
+
+  it('false once the pointer has travelled one drag step on either axis', () => {
+    expect(readoutHoldBegins(350, 4, 0, false)).toBe(false);
+    expect(readoutHoldBegins(350, 0, -4, false)).toBe(false);
+  });
+
+  it('true just under one step', () => {
+    expect(readoutHoldBegins(350, 3, -3, false)).toBe(true);
+  });
+
+  it('false when the tempo already changed', () => {
+    expect(readoutHoldBegins(350, 0, 0, true)).toBe(false);
+  });
+});
+
+describe('readoutRulerShown', () => {
+  it('hidden at rest', () => {
+    expect(readoutRulerShown({ held: false, bpmChanged: false })).toBe(false);
+  });
+
+  it('shown while held', () => {
+    expect(readoutRulerShown({ held: true, bpmChanged: false })).toBe(true);
+  });
+
+  it('shown once a slide has changed the tempo, without a hold', () => {
+    expect(readoutRulerShown({ held: false, bpmChanged: true })).toBe(true);
+  });
+});
+
+describe('the ruler scale', () => {
+  it("RULER_PX_PER_BPM is the drag's step", () => {
+    expect(RULER_PX_PER_BPM).toBe(BPM_DRAG_PX_PER_STEP);
+  });
+
+  it('RULER_HALF_SPAN_BPM is 30', () => {
+    expect(RULER_HALF_SPAN_BPM).toBe(30);
+  });
+});
+
+describe('rulerMarks', () => {
+  it('at 120: ticks every 2 BPM from 90 to 150, labels at each 10, the centre at 120 px', () => {
+    const marks = rulerMarks(120);
+    expect(marks).toHaveLength(31);
+    expect(marks[0]).toMatchObject({ bpm: 90, x: 0 });
+    expect(marks.find((m) => m.bpm === 120)).toMatchObject({ x: 120 });
+    expect(marks[30]).toMatchObject({ bpm: 150, x: 240 });
+    const majors = marks.filter((m) => m.major);
+    expect(majors.map((m) => m.bpm)).toEqual([90, 100, 110, 120, 130, 140, 150]);
+    expect(majors.map((m) => m.label)).toEqual(['90', '100', '110', '120', '130', '140', '150']);
+    expect(marks.filter((m) => !m.major).every((m) => m.label === undefined)).toBe(true);
+  });
+
+  it("at 125 the marks shift by the slide's distance", () => {
+    const marks = rulerMarks(125);
+    expect(marks[0]).toMatchObject({ bpm: 96, x: 4 });
+    expect(marks.find((m) => m.bpm === 120)).toMatchObject({ x: 100 });
+  });
+
+  it('no mark below 20 or above 420', () => {
+    expect(rulerMarks(30)[0]).toMatchObject({ bpm: 20, x: 80 });
+    const high = rulerMarks(410);
+    expect(high[high.length - 1]).toMatchObject({ bpm: 420, x: 160 });
   });
 });
 

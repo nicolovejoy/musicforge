@@ -1,4 +1,4 @@
-import { clampBpm } from './metronomeReducer';
+import { MAX_BPM, MIN_BPM, clampBpm } from './metronomeReducer';
 import { VIEWER_CHROME_BACKDROP } from '@/utils/viewerToolbarLogic';
 import { pagedViewerFits } from './barstockPagedLogic';
 import { splitViewportFits } from './viewerSplitLogic';
@@ -35,11 +35,72 @@ export function bpmFromDrag(startBpm: number, dx: number): number {
 }
 
 /** Whether a press on the readout was a tap: the tempo did not change during
- *  it and the pointer ended less than one drag step (`BPM_DRAG_PX_PER_STEP`)
- *  from where it went down, on both axes. A tap opens the metronome panel; a
- *  drag only sets the tempo. */
-export function isReadoutTap(dx: number, dy: number, bpmChanged: boolean): boolean {
-  return !bpmChanged && Math.abs(dx) < BPM_DRAG_PX_PER_STEP && Math.abs(dy) < BPM_DRAG_PX_PER_STEP;
+ *  it, the pointer ended less than one drag step (`BPM_DRAG_PX_PER_STEP`)
+ *  from where it went down, on both axes, and the press never became a hold
+ *  (`readoutHoldBegins`). A tap opens the metronome panel; a drag only sets
+ *  the tempo; a hold only raises the ruler. */
+export function isReadoutTap(dx: number, dy: number, bpmChanged: boolean, held = false): boolean {
+  return !held && !bpmChanged && Math.abs(dx) < BPM_DRAG_PX_PER_STEP && Math.abs(dy) < BPM_DRAG_PX_PER_STEP;
+}
+
+/** How long a press on the pill's tempo number must stay still before it is a
+ *  hold and the scrub ruler rises. The owner's unconfirmed call 7 of
+ *  docs/superpowers/specs/2026-12-27-metronome-redesign-design.md (confirmed
+ *  2026-12-28); change it here alone. */
+export const READOUT_HOLD_MS = 350;
+
+/** Whether a press has become a hold: it has lasted `READOUT_HOLD_MS`, the
+ *  tempo has not changed during it and the pointer is still within the tap
+ *  slop (under one drag step on both axes). */
+export function readoutHoldBegins(elapsedMs: number, dx: number, dy: number, bpmChanged: boolean): boolean {
+  return (
+    elapsedMs >= READOUT_HOLD_MS &&
+    !bpmChanged &&
+    Math.abs(dx) < BPM_DRAG_PX_PER_STEP &&
+    Math.abs(dy) < BPM_DRAG_PX_PER_STEP
+  );
+}
+
+/** Whether the scrub ruler is drawn during a press: once the press is a hold,
+ *  or once a slide has changed the tempo (so a plain slide shows it too). */
+export function readoutRulerShown({ held, bpmChanged }: { held: boolean; bpmChanged: boolean }): boolean {
+  return held || bpmChanged;
+}
+
+/** The ruler's scale is the slide's, so its marks move under the centre mark
+ *  by exactly the pointer's travel. */
+export const RULER_PX_PER_BPM = BPM_DRAG_PX_PER_STEP;
+/** How many BPM the ruler shows either side of the current tempo. */
+export const RULER_HALF_SPAN_BPM = 30;
+/** The ruler's scale in px: 240. */
+export const RULER_WIDTH_PX = 2 * RULER_HALF_SPAN_BPM * RULER_PX_PER_BPM;
+
+const RULER_TICK_EVERY_BPM = 2;
+const RULER_LABEL_EVERY_BPM = 10;
+
+export interface RulerMark {
+  bpm: number;
+  /** Px from the scale's left edge; the current tempo is at the centre. */
+  x: number;
+  /** A taller tick with a label: every 10 BPM. */
+  major: boolean;
+  label?: string;
+}
+
+/** The ruler's marks around `bpm`: a tick at every even BPM within
+ *  `RULER_HALF_SPAN_BPM` of it, a major tick with its label at each 10, none
+ *  outside the metronome's range. */
+export function rulerMarks(bpm: number): RulerMark[] {
+  const lo = bpm - RULER_HALF_SPAN_BPM;
+  const hi = bpm + RULER_HALF_SPAN_BPM;
+  const first = Math.ceil(Math.max(lo, MIN_BPM) / RULER_TICK_EVERY_BPM) * RULER_TICK_EVERY_BPM;
+  const last = Math.min(hi, MAX_BPM);
+  const marks: RulerMark[] = [];
+  for (let tick = first; tick <= last; tick += RULER_TICK_EVERY_BPM) {
+    const major = tick % RULER_LABEL_EVERY_BPM === 0;
+    marks.push({ bpm: tick, x: (tick - lo) * RULER_PX_PER_BPM, major, ...(major ? { label: String(tick) } : {}) });
+  }
+  return marks;
 }
 
 /** The BPM delta an arrow key on the focused readout asks for: ±1, ±10 with

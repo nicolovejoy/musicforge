@@ -3,8 +3,8 @@
 // #710: the metronome's floating control — 40px round buttons with accessible
 // names, a 19px tabular readout that sets the tempo by a horizontal drag or
 // by arrow keys, and a wash and ink chosen by the ground it floats over.
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { MetronomeFloatingControl, type MetronomeState } from './Metronome';
 import { METRONOME_CONTROL_COPY } from './metronomeControlLogic';
 import { MAX_BPM, MIN_BPM } from './metronomeReducer';
@@ -340,5 +340,179 @@ describe('MetronomeFloatingControl (#710)', () => {
     const classes = control().className.split(/\s+/);
     expect(classes).not.toContain('viewer-floating-ink');
     expect(classes).not.toContain('bg-black/25');
+  });
+});
+
+describe('MetronomeFloatingControl scrub ruler', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  const ruler = () => document.querySelector<HTMLElement>('[data-metronome-ruler]');
+  const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  /** The readout with pointer capture stubbed (happy-dom has no active pointer). */
+  function pressable(): HTMLElement {
+    const r = readout();
+    vi.spyOn(r, 'setPointerCapture').mockImplementation(() => {});
+    vi.spyOn(r, 'releasePointerCapture').mockImplementation(() => {});
+    return r;
+  }
+  const down = (r: HTMLElement, pointerId = 1, clientX = 100, clientY = 50) =>
+    fireEvent.pointerDown(r, { pointerId, clientX, clientY, button: 0, isPrimary: pointerId === 1 });
+
+  it('no ruler at rest', () => {
+    mount();
+    expect(ruler()).toBeNull();
+  });
+
+  it('a press held still for 350 ms raises the ruler', () => {
+    mount();
+    const r = pressable();
+    down(r);
+    advance(349);
+    expect(ruler()).toBeNull();
+    advance(1);
+    const el = ruler()!;
+    expect(el).not.toBeNull();
+    expect(el.getAttribute('aria-hidden')).toBe('true');
+    expect(el.querySelector('[data-metronome-ruler-bpm]')!.textContent).toBe('120');
+    expect(el.textContent).toContain('slower');
+    expect(el.textContent).toContain('faster');
+  });
+
+  it('releasing lowers it and does not open the panel', () => {
+    const { onExpand } = mount();
+    const r = pressable();
+    down(r);
+    advance(350);
+    expect(ruler()).not.toBeNull();
+    fireEvent.pointerUp(r, { pointerId: 1, clientX: 100, clientY: 50 });
+    fireEvent.click(r);
+    expect(ruler()).toBeNull();
+    expect(onExpand).not.toHaveBeenCalled();
+  });
+
+  it('a slide during a hold changes the tempo at 1 BPM per 4 px and the ruler follows', () => {
+    const { state, onExpand, rerender } = mount();
+    const r = pressable();
+    down(r);
+    advance(350);
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 140, clientY: 50 });
+    expect(state.setBpm).toHaveBeenLastCalledWith(130);
+    rerender(<MetronomeFloatingControl state={{ ...state, bpm: 130 }} onExpand={onExpand} ground="sheet" />);
+    expect(ruler()!.querySelector('[data-metronome-ruler-bpm]')!.textContent).toBe('130');
+  });
+
+  it('a plain slide raises the ruler as soon as the tempo changes', () => {
+    const { state } = mount();
+    const r = pressable();
+    down(r);
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 108, clientY: 50 });
+    expect(state.setBpm).toHaveBeenLastCalledWith(122);
+    expect(ruler()).not.toBeNull();
+  });
+
+  it('a quick tap still opens the panel and raises nothing', () => {
+    const { onExpand } = mount();
+    const r = pressable();
+    down(r);
+    advance(100);
+    expect(ruler()).toBeNull();
+    fireEvent.pointerUp(r, { pointerId: 1, clientX: 100, clientY: 50 });
+    expect(ruler()).toBeNull();
+    fireEvent.click(r);
+    expect(onExpand).toHaveBeenCalledTimes(1);
+    advance(400);
+    expect(ruler()).toBeNull();
+  });
+
+  it('a press that drifts past the slop before 350 ms does not become a hold', () => {
+    mount();
+    const r = pressable();
+    down(r);
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 100, clientY: 55 });
+    advance(400);
+    expect(ruler()).toBeNull();
+  });
+
+  it('a cancelled pointer lowers the ruler', () => {
+    const { onExpand } = mount();
+    const r = pressable();
+    down(r);
+    advance(350);
+    expect(ruler()).not.toBeNull();
+    fireEvent.pointerCancel(r, { pointerId: 1, clientX: 100, clientY: 50 });
+    expect(ruler()).toBeNull();
+    fireEvent.click(r);
+    expect(onExpand).not.toHaveBeenCalled();
+  });
+
+  it('unmounting during a press leaves no timer', () => {
+    const { unmount } = mount();
+    const r = pressable();
+    down(r);
+    unmount();
+    expect(() => vi.advanceTimersByTime(400)).not.toThrow();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a second finger does not restart the hold', () => {
+    mount();
+    const r = pressable();
+    down(r, 1);
+    advance(200);
+    down(r, 2, 300, 50);
+    advance(150);
+    expect(ruler()).not.toBeNull();
+  });
+
+  it('arrow keys raise nothing', () => {
+    const { state } = mount();
+    fireEvent.keyDown(readout(), { key: 'ArrowRight' });
+    expect(state.adjustBpm).toHaveBeenCalledWith(1);
+    advance(400);
+    expect(ruler()).toBeNull();
+  });
+
+  it('the ruler sits above the pill and takes no pointer input', () => {
+    const { state, onExpand, unmount } = mount();
+    down(pressable());
+    advance(350);
+    let classes = ruler()!.className.split(/\s+/);
+    for (const c of ['absolute', 'bottom-full', 'right-0', 'pointer-events-none']) expect(classes, c).toContain(c);
+    expect(control().contains(ruler())).toBe(true);
+    expect(control().className.split(/\s+/)).toContain('relative');
+    unmount();
+
+    render(<MetronomeFloatingControl state={state} onExpand={onExpand} ground="sheet" rulerPlacement="below" />);
+    down(pressable());
+    advance(350);
+    classes = ruler()!.className.split(/\s+/);
+    expect(classes).toContain('top-full');
+    expect(classes).not.toContain('bottom-full');
+  });
+
+  it("the large pill's ruler shows the number at text-5xl, the regular at text-4xl", () => {
+    const first = mount();
+    down(pressable());
+    advance(350);
+    expect(ruler()!.querySelector('[data-metronome-ruler-bpm]')!.className.split(/\s+/)).toContain('text-4xl');
+    first.unmount();
+
+    mount({}, 'sheet', 'large');
+    down(pressable());
+    advance(350);
+    expect(ruler()!.querySelector('[data-metronome-ruler-bpm]')!.className.split(/\s+/)).toContain('text-5xl');
+  });
+
+  it("a long press does not raise the browser's menu", () => {
+    mount();
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    act(() => void readout().dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(true);
   });
 });

@@ -23,10 +23,12 @@
 export const VIEWER_CHART_SELECTOR = '[data-viewer-chart]';
 
 /** A toolbar-anchored or floating/docked surface: a tap inside is never a chart tap.
- *  The floating metronome has no scrim, so a tap beside its panel lands on the
+ *  The metronome's bottom sheet has no scrim, so a tap beside it lands on the
  *  chart and is a dismissal (ruling 2) — swallowNextClick keeps that click from
- *  reaching the toggle. A tap on the Chart Options scrim is on the frame, so it
- *  classifies as a panel tap and leaves the toolbar alone. */
+ *  reaching the toggle. Its docked column closes on a chart tap too, caught
+ *  by the viewer before the toggle sees it (`chartTapAction`). A tap on the
+ *  Chart Options scrim is on the frame, so it classifies as a panel tap and
+ *  leaves the toolbar alone. */
 const PANEL_SELECTOR = '[data-metronome-overlay], [data-chart-options-frame], [data-note-panel]';
 /** Marks a viewer's toolbar: its taps are not chart taps, and keyboard focus
  *  inside it keeps it up (#853). */

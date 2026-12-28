@@ -128,7 +128,7 @@ for (const viewer of [
       await hidden(toolbar, FADE_TIMEOUT);
     });
 
-    test('ruling 3: metronome docked (1180×820) — the toolbar shows on open, fades on the timer, a chart tap hides it', async ({ page }) => {
+    test('ruling 3: metronome docked (1180×820) — the toolbar shows on open, fades on the timer, a chart tap closes the panel and leaves the toolbar as it was', async ({ page }) => {
       await viewer.open(page, IPAD_LANDSCAPE);
       const toolbar = page.getByTestId(viewer.toolbarId);
       const y = IPAD_LANDSCAPE.height / 2;
@@ -137,25 +137,31 @@ for (const viewer of [
       const overlay = metronomeOverlay(page);
       await expect(overlay).toHaveAttribute('data-docked', 'true');
       await shown(toolbar);
-      // No pin: the open panel does not keep it up, and it goes at the base
-      // delay — the toolbar tap that opened it grants no extension here.
-      await hidden(toolbar, FADE_TIMEOUT);
-      await expect(overlay).toBeVisible();
 
-      // A chart tap beside the docked panel toggles the toolbar and leaves
-      // the panel alone (#660 ruling 2).
+      // One action per tap (2026-12-27, amending #660 ruling 2 for the
+      // metronome): the docked panel goes, the toolbar stays up.
+      await tapChart(page, viewer.chartX, y);
+      await expect(overlay).toHaveCount(0);
+      await shown(toolbar);
+      // Still armed from the open: it fades on its own at the base delay, so
+      // the "stays up" above was the tap leaving it alone, not a pin.
+      await hidden(toolbar, FADE_TIMEOUT);
+
+      // The next tap is an ordinary chart tap again.
       await tapChart(page, viewer.chartX, y);
       await shown(toolbar);
+
+      // Reopened, the panel does not pin the toolbar: it goes at the base
+      // delay with the panel still open, and a chart tap then closes the
+      // panel and leaves the toolbar hidden.
+      await openMetronome(page);
+      await expect(overlay).toHaveAttribute('data-docked', 'true');
+      await shown(toolbar);
+      await hidden(toolbar, FADE_TIMEOUT);
       await expect(overlay).toBeVisible();
       await tapChart(page, viewer.chartX, y);
+      await expect(overlay).toHaveCount(0);
       await hidden(toolbar, TAP_TIMEOUT);
-      await expect(overlay).toBeVisible();
-
-      // Shown again, it fades on the base timer with the panel still open.
-      await tapChart(page, viewer.chartX, y);
-      await shown(toolbar);
-      await hidden(toolbar, FADE_TIMEOUT);
-      await expect(overlay).toBeVisible();
     });
 
     test('ruling 2: portrait, floating metronome — a chart tap dismisses the metronome and leaves the toolbar as it was', async ({ page }) => {

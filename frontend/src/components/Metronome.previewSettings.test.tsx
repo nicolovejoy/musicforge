@@ -24,6 +24,7 @@ afterEach(() => {
 
 describe('MetronomeOverlay preview-on-open block', () => {
   it('shows under the Auto-Start toggle when the viewer asks for it (PDF and BarStock viewers)', () => {
+    localStorage.setItem('metronome.showMore', 'true');
     render(<Overlay previewSettings />);
     expect(screen.getByText('Preview on chart open')).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Preview audio' })).toBeTruthy();

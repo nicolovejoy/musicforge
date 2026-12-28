@@ -686,20 +686,24 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (closed) resetInactivityTimer();
   }, [anyMenuOpen, resetInactivityTimer]);
 
-  // #752: while Chart Options is docked, a tap on the chart closes it and is
-  // spent on that. Capture phase on the window, so the tap never reaches the
-  // toolbar toggle or a page-turn zone.
-  const chartTapRef = useRef({ docked: false, chartOptionsOpen: false });
-  chartTapRef.current = { docked: split, chartOptionsOpen: showChartOptionsModal };
+  // While Chart Options (#752) or the metronome column (2026-12-27) is docked,
+  // a tap on the chart closes it and is spent on that. Capture phase on the
+  // window, so the tap never reaches the toolbar toggle or a page-turn zone.
+  // It is the click, not the pointer-down: a swipe that turns a page closes
+  // nothing.
+  const chartTapRef = useRef({ docked: false, chartOptionsOpen: false, metronomeOpen: false });
+  chartTapRef.current = { docked: split, chartOptionsOpen: showChartOptionsModal, metronomeOpen: showMetronomeOverlay };
   useEffect(() => {
     const handleChartTapCapture = (e: MouseEvent) => {
       if (coveredRef.current) return;
-      if (chartTapAction(chartTapRef.current) !== 'close-chart-options') return;
+      const action = chartTapAction(chartTapRef.current);
+      if (action === 'chart-tap') return;
       const target = classifyViewerTap(e.target, { rowsAreActions: true });
       if (target !== 'chart' && target !== 'row') return;
       e.stopPropagation();
       e.preventDefault();
-      setShowChartOptionsModal(false);
+      if (action === 'close-metronome') setShowMetronomeOverlay(false);
+      else setShowChartOptionsModal(false);
     };
     window.addEventListener('click', handleChartTapCapture, true);
     return () => window.removeEventListener('click', handleChartTapCapture, true);

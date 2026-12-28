@@ -1161,6 +1161,7 @@ export function GrooveSyncFollower({
               state={metronome}
               onExpand={() => openSurface('metronome')}
               ground="sheet"
+              rulerPlacement="below"
             />
           ) : (
             <button

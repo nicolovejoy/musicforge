@@ -645,6 +645,7 @@ describe('BarstockViewer paged mode: toolbar tap-to-hide (#676)', () => {
   });
 
   it('the metronome panel carries the Preview on chart open block (the viewer passes previewSettings)', () => {
+    localStorage.setItem('metronome.showMore', 'true');
     setViewport(768, 1024);
     renderChart({ chartContent: LONG_CHART });
     fireEvent.click(screen.getByLabelText('Metronome'));
@@ -674,6 +675,10 @@ describe('BarstockViewer paged mode: metronome dot', () => {
     }
   }
   // Rows arm only once the metronome is invoked: open the panel, then tap.
+  // Portrait, so the panel is the bottom sheet and a click on a row reaches
+  // the row: with the column docked that click closes the column and arms
+  // nothing (2026-12-27; its own test is in the landscape split block).
+  beforeEach(() => setViewport(768, 1024));
   const openMetronome = () => fireEvent.click(screen.getByLabelText('Metronome'));
   async function pressPlay() {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); await Promise.resolve(); });
@@ -966,12 +971,36 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     expect(overlay()!.getAttribute('data-docked')).toBe('true');
     expect(region().style.right).toBe('420px');
     expect(root().style.right).toBe('');
-    // A tap on the chart is not a dismissal (ruling 2).
-    fireEvent.pointerDown(screen.getByTestId('barstock-paged-body'));
-    expect(overlay()).not.toBeNull();
-    expect(region().style.right).toBe('420px');
     // Escape closes it and the inset goes.
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(overlay()).toBeNull();
+    expect(region().style.right).toBe('');
+  });
+
+  it('docked: a tap on the page closes the metronome and arms no row', () => {
+    setViewport(1180, 820);
+    renderChart({ chartContent: LONG_CHART });
+    fireEvent.click(screen.getByLabelText('Metronome'));
+    expect(overlay()!.getAttribute('data-docked')).toBe('true');
+    const toolbarBefore = screen.getByTestId('barstock-toolbar').className;
+    const row = document.querySelector<HTMLElement>('.sbv-page [data-measure-start]')!;
+    expect(row).not.toBeNull();
+    // The pointer-down alone closes nothing; the click does.
+    fireEvent.pointerDown(row);
+    expect(overlay()).not.toBeNull();
+    fireEvent.click(row);
+    expect(overlay()).toBeNull();
+    expect(region().style.right).toBe('');
+    expect(document.querySelector('.sbv-page .sb-dot-armed')).toBeNull();
+    expect(document.querySelector('.sbv-page .sb-dot')).toBeNull();
+    expect(screen.getByTestId('barstock-toolbar').className).toBe(toolbarBefore);
+  });
+
+  it('docked: a tap on the page body, off any row, closes the metronome too', () => {
+    setViewport(1180, 820);
+    renderChart();
+    fireEvent.click(screen.getByLabelText('Metronome'));
+    fireEvent.click(screen.getByTestId('barstock-paged-body'));
     expect(overlay()).toBeNull();
     expect(region().style.right).toBe('');
   });
@@ -1007,7 +1036,7 @@ describe('BarstockViewer paged mode: landscape split (#660)', () => {
     expect(region().style.right).toBe('');
   });
 
-  it('portrait is unchanged: the panel floats, no inset, a tap outside closes it', () => {
+  it('portrait: the bottom sheet, no inset, a tap outside closes it', () => {
     setViewport(768, 1024);
     renderChart();
     fireEvent.click(screen.getByLabelText('Metronome'));

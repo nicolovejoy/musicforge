@@ -793,7 +793,7 @@ describe('PDFViewer note panel — mobile self-dismiss (Nico phone report, 2026-
     // opening it takes the note panel down rather than stacking over it.
     fireEvent.click(screen.getByLabelText('More options'));
     fireEvent.click(screen.getByLabelText('Metronome'));
-    const overlay = screen.getByText('BPM').closest('.fixed')!;
+    const overlay = document.querySelector('[data-metronome-overlay]')!;
     expect(overlay.parentElement).toBe(document.body);
     expect(overlay.classList.contains('z-[90]')).toBe(true);
     expect(document.body.contains(panel)).toBe(false);
