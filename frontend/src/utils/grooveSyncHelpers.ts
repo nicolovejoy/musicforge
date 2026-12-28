@@ -409,6 +409,7 @@ export function sharedSongEqual(a: SharedSong | null, b: SharedSong | null): boo
     (a.userHeld ?? null) === (b.userHeld ?? null) &&
     (a.pages ?? null) === (b.pages ?? null) &&
     (a.view ?? null) === (b.view ?? null) &&
+    (a.formVersion ?? null) === (b.formVersion ?? null) &&
     (a.songSeq ?? null) === (b.songSeq ?? null) &&
     paramsEqual(a.params, b.params)
   );
