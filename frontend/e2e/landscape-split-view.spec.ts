@@ -84,7 +84,7 @@ async function expectDockedColumn(page: Page, panel: ReturnType<Page['locator']>
 }
 
 test.describe('PDF viewer, iPad landscape (1180×820): panels dock beside the chart', () => {
-  test('metronome: chart narrows to one page, no scrim, a chart tap does not close it, Escape does and restores the pair', async ({ page }) => {
+  test('metronome: chart narrows to one page, no scrim, a chart tap closes it and restores the pair; Escape does too', async ({ page }) => {
     await openPdf(page, IPAD_LANDSCAPE);
     await expect(pages(page)).toHaveCount(2);
     await expect(indicator(page)).toHaveText('(page 1 of 4)');
@@ -107,10 +107,18 @@ test.describe('PDF viewer, iPad landscape (1180×820): panels dock beside the ch
     }, [IPAD_LANDSCAPE.width - PANEL_WIDTH - 40, IPAD_LANDSCAPE.height / 2]);
     expect(under).toEqual({ inRegion: true, inOverlay: false });
 
-    // A tap on the chart leaves the panel open (ruling 2) ...
+    // A tap on the chart closes the panel and is spent on that (2026-12-27,
+    // amending ruling 2 for the metronome): the pair returns, on the same page.
     await page.mouse.click(IPAD_LANDSCAPE.width / 2 - 300, IPAD_LANDSCAPE.height / 2);
-    await expect(overlay).toBeVisible();
-    // ... and a page turn goes one page at a time while docked (ruling 3).
+    await expect(overlay).toHaveCount(0);
+    await expect(pages(page)).toHaveCount(2);
+    await expect(indicator(page)).toHaveText('(page 1 of 4)');
+    expect(Math.round((await region(page).boundingBox())!.width)).toBe(IPAD_LANDSCAPE.width);
+
+    // Reopened, a page turn goes one page at a time while docked (ruling 3).
+    await tapToolbar(page, 'Metronome');
+    await expect(overlay).toHaveAttribute('data-docked', 'true');
+    await expect(pages(page)).toHaveCount(1);
     await page.keyboard.press('ArrowRight');
     await expect(indicator(page)).toHaveText('(page 2 of 4)');
     await expect(pages(page)).toHaveCount(1);

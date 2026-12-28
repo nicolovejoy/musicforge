@@ -844,10 +844,12 @@ interface MetronomeOverlayProps {
   variant?: 'chart' | 'editor';
   /** #660: docked in a landscape split — a full-height column on the right
    *  beside the chart, not over it, headed by the song's title. Opaque, no
-   *  scrim, and no tap-outside dismissal of its own (ruling 2): it closes by
-   *  its X, Escape or the viewer Close. Not docked, a chart viewer's panel is
+   *  scrim. It closes by its X, Escape, Play, the viewer's Close, or a tap on
+   *  the chart: that tap is the viewer's to catch (`chartTapAction` in
+   *  viewerSplitLogic, on the click), not this component's, so the column has
+   *  no pointer-down rule of its own. Not docked, a chart viewer's panel is
    *  the bottom sheet, which a pointer-down outside it closes. The chart
-   *  viewers decide when to dock (viewerSplitLogic); the editor never docks. */
+   *  viewers decide when to dock; the editor never docks. */
   docked?: boolean;
   /** Show the "Preview on chart open" setting. Only the chart viewers that run
    *  the preview (PDFViewer, BarstockViewer) pass it; the Groove Sync follower
@@ -899,7 +901,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
 
   // The sheet: chart controls remain interactive; only a pointer on the chart
   // or outside closes it. Use the note panel's document-listener pattern. The
-  // docked column and the modal do not close this way.
+  // modal closes on its scrim; the docked column's chart tap is the viewer's
+  // (`chartTapAction`).
   useEffect(() => {
     if (layout !== 'sheet') return;
     const handlePointerDown = (event: PointerEvent) => {

@@ -153,19 +153,42 @@ describe('PDF viewer landscape split (#660)', () => {
     expect(regionRight()).toBe(`${SPLIT_PANEL_WIDTH}px`);
   });
 
-  it('a docked panel has no scrim and no tap-outside dismissal: a tap on the chart leaves it open', () => {
+  it('a docked metronome has no scrim; a tap on the chart closes it and is spent', () => {
     setViewport(1180, 820);
     renderViewer();
     openMetronome();
     const overlay = document.querySelector('[data-metronome-overlay]')!;
     expect(overlay.classList.contains('pointer-events-none')).toBe(false);
     expect(overlay.classList.contains('inset-0')).toBe(false);
+    const toolbarBefore = screen.getByTestId('pdf-toolbar').className;
+    expect(toolbarBefore).toContain('opacity-100');
+    // The pointer-down alone closes nothing: the column has no pointer-down
+    // rule (a swipe that turns a page must not close it).
     fireEvent.pointerDown(screen.getByTestId('pdf-content'));
-    fireEvent.click(screen.getByTestId('pdf-content'));
     expect(overlayOpen()).toBe(true);
-    // The panel's own X still closes it.
+    fireEvent.click(screen.getByTestId('pdf-content'));
+    expect(overlayOpen()).toBe(false);
+    expect(regionRight()).toBe('');
+    // Spent on the close: the toolbar is as it was, and no page turned.
+    expect(screen.getByTestId('pdf-toolbar').className).toBe(toolbarBefore);
+    expect(shownPages()).toEqual([1, 2]);
+  });
+
+  it('the docked metronome\'s own X still closes it', () => {
+    setViewport(1180, 820);
+    renderViewer();
+    openMetronome();
     fireEvent.click(screen.getByRole('button', { name: 'Close metronome' }));
     expect(overlayOpen()).toBe(false);
+  });
+
+  it('a tap inside the docked metronome does not close it', () => {
+    setViewport(1180, 820);
+    renderViewer();
+    openMetronome();
+    fireEvent.click(document.querySelector('[data-metronome-panel]')!);
+    fireEvent.click(screen.getByRole('button', { name: 'One BPM faster' }));
+    expect(overlayOpen()).toBe(true);
   });
 
   it('the viewer Close button closes a docked metronome first, not the chart (#658)', () => {

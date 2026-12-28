@@ -62,16 +62,32 @@ export function broadcastPagesPerView(isLandscape: boolean): number {
   return isLandscape ? 2 : 1;
 }
 
-/** #752: what a tap on the chart surface does. While Chart Options is docked
- *  the tap closes it and is spent on that (no toolbar toggle, no row arm);
- *  the docked metronome panel stays open on a chart tap (#660 ruling 2). */
-export type ChartTapAction = 'close-chart-options' | 'chart-tap';
+/** Whether a tap on the chart closes the docked metronome column. The owner's
+ *  call 1 of the metronome redesign (2026-12-27, confirmed 2026-12-28). It
+ *  amends the 2026-10-03 ruling (#660 ruling 2: a docked panel stays open on a
+ *  chart tap) for the metronome, as 2026-10-17 (#752) amended it for Chart
+ *  Options. Off, the docked metronome closes only by its X, Escape, Play or
+ *  the viewer's Close. */
+export const DOCKED_METRONOME_CLOSES_ON_CHART_TAP = true;
 
-export function chartTapAction(s: {
-  docked: boolean;
-  chartOptionsOpen: boolean;
-}): ChartTapAction {
-  // One surface is docked at a time (openViewerSurface closes the others), so
-  // a docked Chart Options panel is the only docked surface a chart tap closes.
-  return s.docked && s.chartOptionsOpen ? 'close-chart-options' : 'chart-tap';
+/** What a tap on the chart surface does. While a surface is docked (Chart
+ *  Options, #752; the metronome column, 2026-12-27) the tap closes it and is
+ *  spent on that: no toolbar toggle, no page turn, no row armed. Not docked,
+ *  it is a plain chart tap: the Chart Options modal has its scrim and the
+ *  metronome's bottom sheet closes by its own pointer-down rule. */
+export type ChartTapAction = 'close-chart-options' | 'close-metronome' | 'chart-tap';
+
+export function chartTapAction(
+  s: {
+    docked: boolean;
+    chartOptionsOpen: boolean;
+    metronomeOpen: boolean;
+  },
+  metronomeCloses: boolean = DOCKED_METRONOME_CLOSES_ON_CHART_TAP,
+): ChartTapAction {
+  if (!s.docked) return 'chart-tap';
+  // One surface is docked at a time (openViewerSurface closes the others).
+  if (s.chartOptionsOpen) return 'close-chart-options';
+  if (s.metronomeOpen && metronomeCloses) return 'close-metronome';
+  return 'chart-tap';
 }
