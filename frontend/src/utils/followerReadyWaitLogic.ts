@@ -14,7 +14,7 @@
  *     shelf and the renderer both ready is drawn at once.
  *  3. After the bound the chart is drawn as it is today, by the server route.
  *
- * Pure: no React, no timers. The hook that owns the clock comes later.
+ * Pure: no React, no timers. The clock is owned by `useFollowerReadyWait`.
  */
 import { GLOBAL_SWITCH_WAIT_MS } from '@/contexts/globalSwitchLogic';
 import type { FollowerChart } from './grooveSyncFollowerLogic';

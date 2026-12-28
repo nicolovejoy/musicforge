@@ -1818,20 +1818,42 @@ describe('GrooveSyncFollower resolves by reference (#683)', () => {
     expect(container.textContent).not.toContain('Drive lyrics');
   });
 
-  it.each([true, false])('degraded catalog: a hosted song with an id and an empty shelf still opens by title (shelf ready: %s)', async (ready) => {
-    setSession(makeSession({
-      currentSong: {
-        title: 'Blue Bossa', concertKey: 'c', source: 'standard', octaveOffset: 0, currentPage: 0, pageCount: 2,
-        chartId: 'neonscribe/blue-bossa',
-      },
-    }));
-    const { findByTestId, queryByTestId } = render(<GrooveSyncFollower catalog={[]} shelfReady={ready} />);
-    // #44: with the shelf not ready the first draw waits out FOLLOWER_READY_WAIT_MS, then opens by title as before.
-    await findByTestId('pdf-doc', {}, { timeout: FOLLOWER_READY_WAIT_MS + 1000 });
+  const degradedCatalogSession = () => makeSession({
+    currentSong: {
+      title: 'Blue Bossa', concertKey: 'c', source: 'standard', octaveOffset: 0, currentPage: 0, pageCount: 2,
+      chartId: 'neonscribe/blue-bossa',
+    },
+  });
+
+  it('degraded catalog: a hosted song with an id and an empty shelf still opens by title (shelf ready: true)', async () => {
+    setSession(degradedCatalogSession());
+    const { findByTestId, queryByTestId } = render(<GrooveSyncFollower catalog={[]} shelfReady />);
+    await findByTestId('pdf-doc');
     expect(mockedGeneratePDF).toHaveBeenCalledTimes(1);
     expect(mockedGeneratePDF.mock.calls[0][0]).toBe('Blue Bossa');
     expect(queryByTestId('follower-pending')).toBeNull();
     expect(queryByTestId('follower-not-held')).toBeNull();
+  });
+
+  it('degraded catalog: a hosted song with an id and an empty shelf still opens by title (shelf ready: false)', async () => {
+    // #44: with the shelf not ready the first draw waits out FOLLOWER_READY_WAIT_MS, then opens by title as before.
+    // Fake timers keep the wait off the wall clock.
+    vi.useFakeTimers();
+    try {
+      const flush = async () => { for (let i = 0; i < 5; i++) await act(async () => {}); };
+      setSession(degradedCatalogSession());
+      const { getByTestId, queryByTestId } = render(<GrooveSyncFollower catalog={[]} shelfReady={false} />);
+      await flush();
+      await act(async () => { vi.advanceTimersByTime(FOLLOWER_READY_WAIT_MS); });
+      await flush();
+      expect(getByTestId('pdf-doc')).toBeTruthy();
+      expect(mockedGeneratePDF).toHaveBeenCalledTimes(1);
+      expect(mockedGeneratePDF.mock.calls[0][0]).toBe('Blue Bossa');
+      expect(queryByTestId('follower-pending')).toBeNull();
+      expect(queryByTestId('follower-not-held')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a hosted song whose catalog entry lands after the first load is not fetched again', async () => {

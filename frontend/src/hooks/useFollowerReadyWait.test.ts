@@ -51,6 +51,21 @@ describe('useFollowerReadyWait', () => {
     expect(result.current).toBe(false);
   });
 
+  it('a wait interrupted by ready resumes with the time that is left', () => {
+    const { result, rerender } = renderHook((p: FollowerReadySignals) => useFollowerReadyWait(p), { initialProps: notReady(songA) });
+    expect(result.current).toBe(true);
+    act(() => { vi.advanceTimersByTime(500); });
+    rerender(ready(songA));
+    expect(result.current).toBe(false);
+    act(() => { vi.advanceTimersByTime(500); });
+    rerender(notReady(songA));
+    expect(result.current).toBe(true);
+    act(() => { vi.advanceTimersByTime(FOLLOWER_READY_WAIT_MS - 1000 - 1); });
+    expect(result.current).toBe(true);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(result.current).toBe(false);
+  });
+
   it('after the bound, a later chart does not wait again', () => {
     const { result, rerender } = renderHook((p: FollowerReadySignals) => useFollowerReadyWait(p), { initialProps: notReady(songA) });
     act(() => { vi.advanceTimersByTime(FOLLOWER_READY_WAIT_MS); });
