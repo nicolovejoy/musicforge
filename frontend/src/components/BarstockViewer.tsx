@@ -130,6 +130,8 @@ interface BarstockViewerProps {
   chordsViewLyrics?: { on: boolean; onChange: (on: boolean) => void };
   /** The chords view shows the current catalog version's chords, the held copy being older: said in the ⋯ menu's head. */
   chordsFromCurrentVersion?: boolean;
+  /** On the chords view, the version whose form stands in for the held copy's: shared with Groove Sync followers. */
+  chordsFormVersion?: string;
   updatedAt?: string;
   setlistNav?: SetlistNavigation | null;
   onClose: () => void;
@@ -194,6 +196,7 @@ export function BarstockViewer({
   transitionLabel,
   chordsViewLyrics,
   chordsFromCurrentVersion,
+  chordsFormVersion,
   updatedAt,
   setlistNav,
   onClose,
@@ -587,8 +590,8 @@ export function BarstockViewer({
   // so a page or rendition change does not re-run the playhead effects; the
   // trigger effect keys on the song's identity only.
   const leaderSong = useMemo(
-    () => barstockLeaderSong(viewRendition, chartWire, derived ? 'chords' : undefined),
-    [viewRendition, chartWire, derived],
+    () => barstockLeaderSong(viewRendition, chartWire, derived ? 'chords' : undefined, derived ? chordsFormVersion : undefined),
+    [viewRendition, chartWire, derived, chordsFormVersion],
   );
   const leaderSongRef = useRef(leaderSong);
   leaderSongRef.current = leaderSong;

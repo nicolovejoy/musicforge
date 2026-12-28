@@ -82,11 +82,11 @@ function copyDiffers(song: SharedSong, holding: ShelfHolding): boolean {
   return holding.store === 'drive' && !!song.version && !!holding.version && song.version !== holding.version;
 }
 
-/** The leader's Core hash when it shares a chords view of one of Eric's charts, else null. */
-export function chordsViewShareHash(song: Pick<SharedSong, 'source' | 'view' | 'chartId' | 'version'>): string | null {
-  return song.source === 'barstock' && song.view === 'chords' && isChordsViewAvailable(song.chartId, song.version)
-    ? song.version ?? null
-    : null;
+/** The leader's Core hash when it shares a chords view of one of Eric's charts, else null: the version of the
+ *  form on the leader's screen (`formVersion`, when it is a hash) before the copy's own. */
+export function chordsViewShareHash(song: Pick<SharedSong, 'source' | 'view' | 'chartId' | 'version' | 'formVersion'>): string | null {
+  if (song.source !== 'barstock' || song.view !== 'chords' || !isChordsViewAvailable(song.chartId, song.version)) return null;
+  return isChordsViewAvailable(song.chartId, song.formVersion) ? song.formVersion ?? null : song.version ?? null;
 }
 
 /** A held copy, opened the way the capability table says its kind opens. `orChords` wraps a LilyPond outcome. */

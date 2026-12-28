@@ -71,6 +71,11 @@ export interface SharedSong {
   /** The leader shows the chords view of this chart, projected from its form file (#1087). Absent: the chart itself,
    *  or an older leader. Not a rendition field and not part of song identity. */
   view?: 'chords';
+  /** On the chords view only: the version whose form file is on the leader's screen, when it is not `version`'s
+   *  (an older held copy shows the current catalog version's form). A follower reads the form by it; `version`
+   *  still names the leader's copy for everything else. Absent: the form is `version`'s, or an older leader. An
+   *  older follower ignores it. Not part of song identity. */
+  formVersion?: string;
   /** The leader's song counter (#1073): a positive integer that changes with
    *  every song change in a session and not with a page turn or a rendition
    *  edit. Written by leaders since #1073; absent from an older leader. Never
@@ -178,6 +183,7 @@ interface SessionData {
     userHeld?: unknown;
     pages?: unknown;
     view?: unknown;
+    formVersion?: unknown;
     songSeq?: unknown;
   } | null;
   // Loosely typed: parsePlayhead validates every field before trusting it, so
@@ -289,6 +295,8 @@ export function parseSharedSong(raw: SessionData['currentSong'] | undefined): Sh
   if (pages) song.pages = formatPageRange(pages);
   // Tolerant read (#1087): only the literal 'chords' counts.
   if (raw.view === 'chords') song.view = 'chords';
+  // Tolerant read: a non-empty string, on a chords view only.
+  if (song.view === 'chords' && typeof raw.formVersion === 'string' && raw.formVersion.length > 0) song.formVersion = raw.formVersion;
   // Tolerant read (#1073): only a positive integer counts.
   if (typeof raw.songSeq === 'number' && Number.isInteger(raw.songSeq) && raw.songSeq > 0) song.songSeq = raw.songSeq;
   return song;
@@ -576,6 +584,7 @@ export function serializeSharedSong(song: SharedSong): Record<string, unknown> {
   if (song.userHeld !== undefined) out.userHeld = song.userHeld;
   if (song.pages !== undefined) out.pages = song.pages;
   if (song.view !== undefined) out.view = song.view;
+  if (song.formVersion !== undefined) out.formVersion = song.formVersion;
   if (song.songSeq !== undefined) out.songSeq = song.songSeq;
   return out;
 }

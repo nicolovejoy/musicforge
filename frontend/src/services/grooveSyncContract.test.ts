@@ -216,6 +216,22 @@ describe('Groove Sync Contract Tests', () => {
       expect(serializeSharedSong(bare!)).not.toHaveProperty('view');
     });
 
+    it("a chords-view leader's formVersion survives the wire round trip; off the chords view, or not a non-empty string, it reads as absent", () => {
+      const fixture = fixtures.barstockChordsView;
+      const W = 'b'.repeat(64);
+      const read = parseSharedSong({ ...fixture, formVersion: W } as unknown as Parameters<typeof parseSharedSong>[0]);
+      expect(read!.formVersion).toBe(W);
+      expect(serializeSharedSong(read!)).toMatchObject({ view: 'chords', version: fixture.version, formVersion: W });
+      expect(parseSharedSong(fixture as Parameters<typeof parseSharedSong>[0])).not.toHaveProperty('formVersion');
+      for (const formVersion of ['', 7, null]) {
+        const other = parseSharedSong({ ...fixture, formVersion } as unknown as Parameters<typeof parseSharedSong>[0]);
+        expect(other).not.toHaveProperty('formVersion');
+      }
+      const offView = parseSharedSong({ ...fixture, view: undefined, formVersion: W } as unknown as Parameters<typeof parseSharedSong>[0]);
+      expect(offView).not.toHaveProperty('formVersion');
+      expect(serializeSharedSong(offView!)).not.toHaveProperty('formVersion');
+    });
+
     it('an uploaded PDF with no chart id carries its hash alone, and it survives the wire round trip (chart import Phase 1)', () => {
       const fixture = fixtures.userHeldPdfNoId;
       const song = Object.fromEntries(Object.entries(fixture).filter(([k]) => k !== '_description'));

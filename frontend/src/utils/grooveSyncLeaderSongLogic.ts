@@ -40,11 +40,13 @@ export function pdfLeaderSong(v: PdfLeaderView): SharedSong {
 
 /** What a BarStock leader shares (#1073): page 0 and no pageCount, since a
  *  BarStock follower turns its own pages. `view` is 'chords' on the chords view
- *  of a chart (#1087), and absent otherwise. */
+ *  of a chart (#1087), and absent otherwise. `formVersion` is the version whose form the chords view shows; it goes
+ *  out only when it is not the copy's own (`wire.version`), so a follower reads the form on the leader's screen. */
 export function barstockLeaderSong(
   rendition: ChartRendition,
   wire: Pick<SharedSong, 'chartId' | 'version' | 'userHeld'>,
   view?: 'chords',
+  formVersion?: string,
 ): SharedSong {
-  return encodeSharedSong(rendition, { source: 'barstock', currentPage: 0, pageCount: 0, ...wire, view });
+  return encodeSharedSong(rendition, { source: 'barstock', currentPage: 0, pageCount: 0, ...wire, view, formVersion });
 }

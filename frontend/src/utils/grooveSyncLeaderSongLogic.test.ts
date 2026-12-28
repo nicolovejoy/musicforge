@@ -65,6 +65,20 @@ describe('barstockLeaderSong (#1073)', () => {
       .toMatchObject({ source: 'barstock', chartId: 'neonscribe/x', version, view: 'chords' });
   });
 
+  it("a leader on the chords view showing another version's form names that version as formVersion", () => {
+    const version = 'a'.repeat(64);
+    const form = 'b'.repeat(64);
+    expect(barstockLeaderSong(rendition, { chartId: 'neonscribe/x', version }, 'chords', form))
+      .toMatchObject({ chartId: 'neonscribe/x', version, view: 'chords', formVersion: form });
+  });
+
+  it("carries no formVersion when the form is the copy's own version, or off the chords view", () => {
+    const version = 'a'.repeat(64);
+    expect(barstockLeaderSong(rendition, { chartId: 'neonscribe/x', version }, 'chords', version)).not.toHaveProperty('formVersion');
+    expect(barstockLeaderSong(rendition, { chartId: 'neonscribe/x', version }, 'chords')).not.toHaveProperty('formVersion');
+    expect(barstockLeaderSong(rendition, { chartId: 'neonscribe/x', version }, undefined, 'b'.repeat(64))).not.toHaveProperty('formVersion');
+  });
+
   it('with no view argument there is no view property', () => {
     expect(barstockLeaderSong(rendition, { chartId: 'neonscribe/x', version: 'a'.repeat(64) })).not.toHaveProperty('view');
   });
