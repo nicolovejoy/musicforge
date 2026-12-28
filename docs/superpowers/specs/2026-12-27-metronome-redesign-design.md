@@ -171,6 +171,8 @@ On a touch screen a long press must not raise the system's callout or context me
 
 ## Claude's calls, to confirm
 
+**Confirmed by Nico 2026-12-28:** all sixteen calls below ("fine with your calls"), and the six questions the plan raised: a BarStock row tap with the column open closes it and does not arm the row; a chart tap with the column open never turns a page or toggles the toolbar; the open sheet covers the foot of the page and the page does not re-fit; the grab bar is decorative; the follower gets the 560 px sheet on a wide landscape screen; the tempo style line is dropped.
+
 Each is isolated in the plan (the task or constant is named) so it can be overruled alone.
 
 1. **A chart tap closes the docked metronome, and that tap does not also toggle the toolbar.** Amends 2026-10-03 for the metronome as 2026-10-17 did for Chart Options. Two prices: with the column open a tap never turns a page or toggles the toolbar (a swipe and the keys still turn pages); and in BarStock a tap on a row closes the column and does not arm that row. Constant `DOCKED_METRONOME_CLOSES_ON_CHART_TAP` in `viewerSplitLogic.ts`; plan task 9.
