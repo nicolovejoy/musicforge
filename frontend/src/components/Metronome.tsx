@@ -56,6 +56,11 @@ import {
 import {
   METRONOME_CONTROL_COPY,
   bpmFromDrag,
+  READOUT_HOLD_MS,
+  RULER_WIDTH_PX,
+  readoutHoldBegins,
+  readoutRulerShown,
+  rulerMarks,
   isReadoutTap,
   bpmStepForKey,
   floatingControlSurface,
@@ -1030,7 +1035,13 @@ interface FloatingControlProps {
    *  and 26px type. Default `regular`: the phone dock, SongForge's editor and
    *  every smaller viewport pass nothing. */
   size?: FloatingControlSize;
+  /** Where the scrub ruler rises while the tempo number is held or slid.
+   *  Default `above`; the Groove Sync follower's pill is in its header at the
+   *  top of the screen and passes `below`. */
+  rulerPlacement?: RulerPlacement;
 }
+
+export type RulerPlacement = 'above' | 'below';
 
 /** A 40px round button: the key chip's inner height (#710 ruling 1), so the
  *  pill stays inside the band the paged viewer reserves under a page. The
@@ -1056,6 +1067,12 @@ const READOUT: Record<FloatingControlSize, string> = {
 /** The beat dots, a little larger beside the large buttons. */
 const BEAT_DOT: Record<FloatingControlSize, string> = { regular: 'w-1.5 h-1.5', large: 'w-2 h-2' };
 
+/** The metronome's ember: the pill's sounding beat dot and the ruler's centre
+ *  mark. Written once (the raw-colour guard counts each use). */
+const EMBER_FILL = 'bg-[rgb(255,128,0)]';
+
+const NO_TOUCH_CALLOUT: React.CSSProperties = { WebkitTouchCallout: 'none' };
+
 interface ReadoutDrag {
   pointerId: number;
   startX: number;
@@ -1064,6 +1081,65 @@ interface ReadoutDrag {
   /** The last tempo this drag sent, so a move that lands on the same whole
    *  step sends nothing (the hook's debounce then writes once per settle). */
   lastBpm: number;
+  /** Where the pointer last was: what the hold timer measures the slop from. */
+  lastX: number;
+  lastY: number;
+  /** The tempo changed at some point in this press (it may have come back). */
+  changed: boolean;
+  /** The press became a hold (`readoutHoldBegins`): it is not a tap. */
+  held: boolean;
+}
+
+/** The scrub ruler's box: translucent and on screen only while the pointer is
+ *  down, so inside the translucent-chrome rule. Anchored to the pill's root
+ *  (`relative`), right edges aligned, 8px clear, so the pill does not move. */
+const RULER_BOX =
+  'absolute right-0 z-10 pointer-events-none viewer-floating-ink-light bg-black/60 backdrop-blur-md rounded-xl px-3 py-2';
+const RULER_PLACEMENT: Record<RulerPlacement, string> = { above: 'bottom-full mb-2', below: 'top-full mt-2' };
+const RULER_NUMBER: Record<FloatingControlSize, string> = { regular: 'text-4xl', large: 'text-5xl' };
+
+/**
+ * The scrub ruler (P2): the tempo enlarged, "slower" and "faster" at the ends,
+ * and a scale that moves under a fixed centre mark by the pointer's travel
+ * (`rulerMarks`). Hidden from assistive tech: the readout is a slider and
+ * already reports its value.
+ */
+function TempoRuler({ bpm, placement, size }: { bpm: number; placement: RulerPlacement; size: FloatingControlSize }) {
+  const marks = rulerMarks(bpm);
+  const scale = { width: RULER_WIDTH_PX };
+  return (
+    <div data-metronome-ruler aria-hidden="true" className={`${RULER_BOX} ${RULER_PLACEMENT[placement]}`}>
+      <div className="flex items-end justify-between text-xs text-ink-muted" style={scale}>
+        <span>‹ {COPY.rulerSlower}</span>
+        <span
+          data-metronome-ruler-bpm
+          className={`${RULER_NUMBER[size]} font-bold text-ink-strong tabular-nums leading-none`}
+        >
+          {bpm}
+        </span>
+        <span>{COPY.rulerFaster} ›</span>
+      </div>
+      <div className="relative mt-2 h-5 text-ink-muted" style={scale}>
+        {marks.map((mark) => (
+          <span
+            key={mark.bpm}
+            className={`absolute bottom-0 w-px -translate-x-1/2 bg-current ${mark.major ? 'h-full' : 'h-2.5'}`}
+            style={{ left: mark.x }}
+          />
+        ))}
+        <span className={`absolute left-1/2 top-0 h-full w-0.5 -translate-x-1/2 ${EMBER_FILL}`} />
+      </div>
+      <div className="relative h-4 text-[11px] text-ink-muted tabular-nums" style={scale}>
+        {marks
+          .filter((mark) => mark.major)
+          .map((mark) => (
+            <span key={mark.bpm} className="absolute top-0 -translate-x-1/2" style={{ left: mark.x }}>
+              {mark.label}
+            </span>
+          ))}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -1079,12 +1155,43 @@ interface ReadoutDrag {
  * blurred, so after a drag the arrows are the viewer's again.
  *
  * `onTap` is what a tap does: the pill opens the panel. The sheet passes none,
- * so a tap on its number does nothing. `className` carries the size and type;
+ * so a tap on its number does nothing.
+ *
+ * `ruler` is the pill's alone (the sheet passes none and raises nothing): a
+ * press held still for `READOUT_HOLD_MS` raises the scrub ruler, and so does
+ * the first tempo change of a slide; release or cancel lowers it. A hold is
+ * never a tap. The ruler is drawn as a sibling of the slider, positioned
+ * against the pill's root. `className` carries the size and type;
  * it must include `select-none touch-none` (a finger drag is ours, not the
  * page's scroll, and a mouse drag selects no text).
  */
-function TempoReadout({ state, className, onTap }: { state: MetronomeState; className: string; onTap?: () => void }) {
+function TempoReadout({
+  state,
+  className,
+  onTap,
+  ruler,
+}: {
+  state: MetronomeState;
+  className: string;
+  onTap?: () => void;
+  ruler?: { placement: RulerPlacement; size: FloatingControlSize };
+}) {
   const dragRef = useRef<ReadoutDrag | null>(null);
+  /** The hold timer of the press in flight; cleared on up, cancel and unmount. */
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The press in flight, for the ruler; null at rest. */
+  const [press, setPress] = useState<{ held: boolean; bpmChanged: boolean } | null>(null);
+  const hasRuler = ruler !== undefined;
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = null;
+  };
+  useEffect(
+    () => () => {
+      if (holdTimerRef.current !== null) clearTimeout(holdTimerRef.current);
+    },
+    [],
+  );
   /** Set at pointer-up when the press was a tap; the click that follows reads
    *  and clears it. Opening the panel from pointer-up would unmount the pill
    *  before the browser sends that click, and on a touch screen the click
@@ -1101,15 +1208,36 @@ function TempoReadout({ state, className, onTap }: { state: MetronomeState; clas
       startY: e.clientY,
       startBpm: state.bpm,
       lastBpm: state.bpm,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      changed: false,
+      held: false,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (!hasRuler) return;
+    setPress({ held: false, bpmChanged: false });
+    clearHoldTimer();
+    holdTimerRef.current = setTimeout(() => {
+      holdTimerRef.current = null;
+      const drag = dragRef.current;
+      if (!drag) return;
+      if (!readoutHoldBegins(READOUT_HOLD_MS, drag.lastX - drag.startX, drag.lastY - drag.startY, drag.changed)) return;
+      drag.held = true;
+      setPress({ held: true, bpmChanged: false });
+    }, READOUT_HOLD_MS);
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
     const next = bpmFromDrag(drag.startBpm, e.clientX - drag.startX);
     if (next === drag.lastBpm) return;
     drag.lastBpm = next;
+    if (!drag.changed) {
+      drag.changed = true;
+      if (hasRuler) setPress({ held: drag.held, bpmChanged: true });
+    }
     setBpm(next);
   };
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1117,6 +1245,8 @@ function TempoReadout({ state, className, onTap }: { state: MetronomeState; clas
     if (!drag || drag.pointerId !== e.pointerId) return;
     const isUp = e.type === 'pointerup';
     dragRef.current = null;
+    clearHoldTimer();
+    setPress(null);
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -1127,10 +1257,10 @@ function TempoReadout({ state, className, onTap }: { state: MetronomeState; clas
     // nothing to show why; so a pointer interaction gives focus back. A Tab
     // arrival never comes through here, so keyboard focus is untouched.
     e.currentTarget.blur();
-    // A tap acts from the click that follows (onClick). A cancelled pointer
-    // and a drag never mark a tap.
+    // A tap acts from the click that follows (onClick). A cancelled pointer,
+    // a drag (even one slid back to where it began) and a hold never mark a tap.
     tapRef.current =
-      isUp && isReadoutTap(e.clientX - drag.startX, e.clientY - drag.startY, drag.lastBpm !== drag.startBpm);
+      isUp && isReadoutTap(e.clientX - drag.startX, e.clientY - drag.startY, drag.changed, drag.held);
   };
   const onClick = () => {
     if (!tapRef.current) return;
@@ -1145,7 +1275,12 @@ function TempoReadout({ state, className, onTap }: { state: MetronomeState; clas
     adjustBpm(step);
   };
 
+  // A long press on a touch screen must not raise the system's menu or callout
+  // on the number.
+  const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => e.preventDefault();
+
   return (
+    <>
     <div
       role="slider"
       tabIndex={0}
@@ -1160,10 +1295,16 @@ function TempoReadout({ state, className, onTap }: { state: MetronomeState; clas
       onPointerCancel={endDrag}
       onClick={onClick}
       onKeyDown={onKeyDown}
+      onContextMenu={onContextMenu}
+      style={NO_TOUCH_CALLOUT}
       className={className}
     >
       {state.bpm}
     </div>
+    {ruler && press && readoutRulerShown(press) && (
+      <TempoRuler bpm={state.bpm} placement={ruler.placement} size={ruler.size} />
+    )}
+    </>
   );
 }
 
@@ -1178,14 +1319,20 @@ function TempoReadout({ state, className, onTap }: { state: MetronomeState; clas
  * The readout is `TempoReadout`: a drag or the arrow keys set the tempo, and a
  * tap on it opens the panel.
  */
-export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regular' }: FloatingControlProps) {
+export function MetronomeFloatingControl({
+  state,
+  onExpand,
+  ground,
+  size = 'regular',
+  rulerPlacement = 'above',
+}: FloatingControlProps) {
   const button = CONTROL_BUTTON[size];
   const icon = CONTROL_ICON_PX[size];
 
   if (!state.sessionActive) return null;
 
   return (
-    <div data-metronome-floating-control className={floatingControlSurface(ground)}>
+    <div data-metronome-floating-control className={`relative ${floatingControlSurface(ground)}`}>
       {/* Play / Pause */}
       <button
         type="button"
@@ -1198,7 +1345,12 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
 
       {/* BPM readout: drag or arrow keys to change (#710 ruling 3); a tap
           opens the panel, as the caret does */}
-      <TempoReadout state={state} className={READOUT[size]} onTap={onExpand} />
+      <TempoReadout
+        state={state}
+        className={READOUT[size]}
+        onTap={onExpand}
+        ruler={{ placement: rulerPlacement, size }}
+      />
 
       {/* Beat dots (inline) */}
       {state.isPlaying && (
@@ -1214,7 +1366,7 @@ export function MetronomeFloatingControl({ state, onExpand, ground, size = 'regu
                   : i === state.currentBeat
                     ? state.beatLevels[i] === 'accent'
                       ? 'bg-[rgb(51,204,77)]'
-                      : 'bg-[rgb(255,128,0)]'
+                      : EMBER_FILL
                     : 'bg-surface-active'
               }`}
             />
