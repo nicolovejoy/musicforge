@@ -343,4 +343,58 @@ describe('MetronomeEngine after an audio interruption', () => {
     expect(mockCtx.scheduled[0]).toBe(0);
     engine.stop();
   });
+
+  it('flags the first beat after an interruption as restarted, and only that beat', () => {
+    const engine = startEngine();
+    const events: { beat: number; restarted?: boolean }[] = [];
+    engine.onBeat = (e) => events.push({ beat: e.beat, restarted: e.restarted });
+    play(1.2);
+    expect(events.every((e) => !e.restarted)).toBe(true);
+    mockCtx.state = 'interrupted';
+    play(2);
+    const before = events.length;
+    mockCtx.state = 'running';
+    mockCtx.currentTime = 100;
+    vi.advanceTimersByTime(30);
+    play(1);
+    const after = events.slice(before);
+    expect(after[0]).toEqual({ beat: 0, restarted: true });
+    expect(after.slice(1).every((e) => !e.restarted)).toBe(true);
+    engine.stop();
+  });
+
+  it('a starved scheduler flags its restart too; a late tick under the threshold does not', () => {
+    const engine = startEngine();
+    const events: { beat: number; restarted?: boolean }[] = [];
+    engine.onBeat = (e) => events.push({ beat: e.beat, restarted: e.restarted });
+    play(1);
+    // 1 ms, not 0: a zero-delay timer set inside a timer callback fires 1 ms later under fake timers.
+    mockCtx.currentTime += 1;
+    vi.advanceTimersByTime(25);
+    vi.advanceTimersByTime(1);
+    expect(events.some((e) => e.restarted)).toBe(false);
+    mockCtx.currentTime += 30;
+    vi.advanceTimersByTime(25);
+    vi.advanceTimersByTime(1);
+    expect(events[events.length - 1]).toEqual({ beat: 0, restarted: true });
+    engine.stop();
+  });
+
+  it('a time-signature change mid-play flags the restarted beat; the first beat after start() is not flagged', () => {
+    const engine = new MetronomeEngine();
+    engine.bpm = 120;
+    const events: { beat: number; restarted?: boolean }[] = [];
+    engine.onBeat = (e) => events.push({ beat: e.beat, restarted: e.restarted });
+    engine.start();
+    vi.advanceTimersByTime(0);
+    expect(events[0]).toEqual({ beat: 0, restarted: false });
+    play(1.2);
+    const before = events.length;
+    engine.timeSignature = '3/4';
+    play(1);
+    const firstNew = events.slice(before).find((e) => e.restarted);
+    expect(firstNew).toEqual({ beat: 0, restarted: true });
+    expect(events.slice(before).filter((e) => e.restarted)).toHaveLength(1);
+    engine.stop();
+  });
 });
