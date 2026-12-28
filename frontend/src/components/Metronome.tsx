@@ -2,12 +2,13 @@ import { choiceClasses } from '@/components/ui/choiceClasses';
 /* eslint-disable react-refresh/only-export-components */
 import { createPortal } from 'react-dom';
 import { useState, useEffect, useRef, useCallback, useId } from 'react';
-import { PiPlayFill, PiPauseFill, PiMinusBold, PiPlusBold, PiXBold, PiCaretUpBold, PiSpeakerSimpleHighFill, PiSpeakerSimpleXFill } from 'react-icons/pi';
+import { PiPlayFill, PiPauseFill, PiMinusBold, PiPlusBold, PiXBold, PiCaretUpBold, PiCaretDownBold, PiSpeakerSimpleHighFill, PiSpeakerSimpleXFill } from 'react-icons/pi';
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { ToggleSwitch } from './ToggleSwitch';
 import { MetronomePreviewSettings } from './MetronomePreviewSettings';
 import { METRONOME_PANEL_COPY as COPY } from './metronomeCopy';
-import { SHOW_MORE_REMEMBERED, SHOW_MORE_SETTING, initialShowMore } from './metronomePanelLogic';
+import { SHOW_MORE_REMEMBERED, SHOW_MORE_SETTING, initialShowMore, metronomePanelLayout, type MetronomePanelLayout } from './metronomePanelLogic';
+import { PANEL_BTN, PANEL_CHOICE, PANEL_ICON_BTN, PANEL_LABEL, PANEL_SWITCH_ROW } from './metronomePanelClasses';
 import { floatingSurfaceHost, isMetronomeDismissTap, swallowNextClick } from './metronomeDismissLogic';
 import {
   MetronomeEngine,
@@ -393,44 +394,337 @@ export function useMetronome(options: UseMetronomeOptions = {}): MetronomeState 
 }
 
 // ---------------------------------------------------------------------------
-// Pill selector helper
+// The panel's parts: shared by the sheet, the docked column and the modal
 // ---------------------------------------------------------------------------
 
-function PillRow<T extends string>({
+/** A native range input, 44 px tall, with the metronome's ember (a raw colour
+ *  kept as written, so it lives in this file's allowance). */
+const PANEL_RANGE = 'min-w-0 flex-1 h-11 cursor-pointer accent-[rgb(255,128,0)]';
+
+/** A captioned group of option buttons in a grid. The caption and the grid
+ *  share one parent, which names the group. */
+function ChoiceGroup({
+  label,
+  columns,
+  children,
+  note,
+}: {
+  label: string;
+  /** The grid's column class, written out so Tailwind sees it. */
+  columns: 'grid-cols-3' | 'grid-cols-4' | 'grid-cols-5' | 'grid-cols-6';
+  children: React.ReactNode;
+  /** A line under the options (Count-In's). */
+  note?: React.ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id} className={PANEL_LABEL}>{label}</p>
+      <div className={`grid ${columns} gap-1`}>{children}</div>
+      {note}
+    </div>
+  );
+}
+
+function OptionGrid<T extends string>({
   options,
   value,
   onChange,
   label,
+  columns,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
   label: string;
+  columns: 'grid-cols-3' | 'grid-cols-4';
 }) {
   return (
-    <div className="mb-4">
-      <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">{label}</label>
-      <div className="flex flex-wrap gap-1">
-        {options.map(opt => (
-          <button
-            key={opt.value}
-            type="button"
-            aria-pressed={value === opt.value}
-            onClick={() => onChange(opt.value)}
-            className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
-              choiceClasses(value === opt.value)
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
+    <ChoiceGroup label={label} columns={columns}>
+      {options.map(opt => (
+        <button
+          key={opt.value}
+          type="button"
+          aria-pressed={value === opt.value}
+          onClick={() => onChange(opt.value)}
+          className={`${PANEL_CHOICE} ${choiceClasses(value === opt.value)}`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </ChoiceGroup>
+  );
+}
+
+function TempoSlider({ state }: { state: MetronomeState }) {
+  return (
+    <input
+      type="range"
+      aria-label={COPY.tempoSlider}
+      min={MIN_BPM}
+      max={MAX_BPM}
+      value={state.bpm}
+      onChange={(e) => state.setBpm(parseInt(e.target.value, 10))}
+      className={PANEL_RANGE}
+    />
+  );
+}
+
+function StepButton({ state, delta, className = '' }: { state: MetronomeState; delta: -1 | 1; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={delta < 0 ? COPY.slower : COPY.faster}
+      onClick={() => state.adjustBpm(delta)}
+      className={`${PANEL_ICON_BTN} ${className}`}
+    >
+      {delta < 0 ? <PiMinusBold size={18} /> : <PiPlusBold size={18} />}
+    </button>
+  );
+}
+
+function VolumeRow({ state }: { state: MetronomeState }) {
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" aria-label={COPY.mute} onClick={() => state.setVolume(0)} className={PANEL_ICON_BTN}>
+        <PiSpeakerSimpleXFill size={18} />
+      </button>
+      <input
+        type="range"
+        aria-label={COPY.volumeSlider}
+        min={0}
+        max={100}
+        value={Math.round(state.volume * 100)}
+        onChange={(e) => state.setVolume(parseInt(e.target.value, 10) / 100)}
+        className={PANEL_RANGE}
+      />
+      <button type="button" aria-label={COPY.fullVolume} onClick={() => state.setVolume(1)} className={PANEL_ICON_BTN}>
+        <PiSpeakerSimpleHighFill size={18} />
+      </button>
+    </div>
+  );
+}
+
+function ResetButton({ state, className = '' }: { state: MetronomeState; className?: string }) {
+  return (
+    <button type="button" onClick={state.resetToDefaults} className={`${PANEL_BTN} text-sm ${className}`}>
+      {COPY.reset}
+    </button>
+  );
+}
+
+/** The fold's button. It names the block it opens; the block itself is always
+ *  in the document (`hidden` while folded) so the reference holds. */
+function ShowMoreButton({
+  open,
+  controls,
+  onToggle,
+  className,
+}: {
+  open: boolean;
+  controls: string;
+  onToggle: () => void;
+  className: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      className={`${PANEL_BTN} gap-2 text-sm font-medium ${className}`}
+    >
+      {open ? COPY.showLess : COPY.showMore}
+      {open ? <PiCaretUpBold size={16} aria-hidden /> : <PiCaretDownBold size={16} aria-hidden />}
+    </button>
+  );
+}
+
+/** The header of the column and of the modal: the song's title, "Metronome"
+ *  beneath, Reset while the song's settings are overridden, and the X. It
+ *  stays at the top while the body scrolls. The box it sits in has `p-6`. */
+function PanelHeader({ state, songTitle, onClose }: { state: MetronomeState; songTitle?: string; onClose: () => void }) {
+  return (
+    <div className="sticky top-0 z-10 bg-panel flex justify-between items-start gap-3 -mx-6 -mt-6 px-6 pt-6 pb-3 mb-3">
+      <div className="min-w-0">
+        <h2 className="text-lg font-semibold text-ink-strong break-words">{songTitle || COPY.subtitle}</h2>
+        {songTitle && <p className="text-sm text-ink-muted mt-1">{COPY.subtitle}</p>}
+      </div>
+      <div className="flex items-center gap-2">
+        {state.hasUserOverride && <ResetButton state={state} />}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={COPY.close}
+          className="h-11 w-11 shrink-0 -mr-2.5 flex items-center justify-center text-ink-muted hover:text-ink-strong transition-colors"
+        >
+          <PiXBold size={24} />
+        </button>
       </div>
     </div>
   );
 }
 
+/** The everyday controls of the column and the modal, in `EVERYDAY_SECTIONS`
+ *  order, then the fold's button. The number is plain text here: the slider
+ *  and − and + are beside it. */
+function ColumnEveryday({
+  state,
+  showMore,
+  advancedId,
+  onToggleMore,
+}: {
+  state: MetronomeState;
+  showMore: boolean;
+  advancedId: string;
+  onToggleMore: () => void;
+}) {
+  return (
+    <div className="space-y-4 pt-3">
+      <div className="flex items-center justify-center gap-5">
+        <StepButton state={state} delta={-1} />
+        <div className="min-w-[7rem] text-center">
+          <span className="block text-5xl leading-tight font-light text-ink-strong tabular-nums">{state.bpm}</span>
+          {/* #201: the current tempo and the song's default show together */}
+          <p className="text-xs text-ink-muted mt-1">
+            {COPY.bpm}
+            {state.catalogBpm != null && state.bpm !== state.catalogBpm && (
+              <>
+                {COPY.songDefaultJoin}
+                <span className="tabular-nums">{COPY.songDefault(state.catalogBpm)}</span>
+              </>
+            )}
+          </p>
+        </div>
+        <StepButton state={state} delta={1} />
+      </div>
+
+      <div className="flex">
+        <TempoSlider state={state} />
+      </div>
+
+      <div className="flex items-stretch gap-3">
+        <button
+          type="button"
+          onClick={state.toggle}
+          className={`flex-1 min-h-12 flex items-center justify-center gap-2 rounded-none font-medium transition-colors ${
+            state.isPlaying
+              ? 'bg-[rgb(140,140,140)]/70 text-on-accent'
+              : 'bg-[rgb(51,179,77)]/70 text-on-accent'
+          }`}
+        >
+          {state.isPlaying ? <PiPauseFill size={18} aria-hidden /> : <PiPlayFill size={18} aria-hidden />}
+          {state.isPlaying ? COPY.stop : COPY.play}
+        </button>
+        <button type="button" onClick={state.tap} className={`${PANEL_BTN} w-24 font-medium`}>
+          {COPY.tap}
+        </button>
+      </div>
+
+      <VolumeRow state={state} />
+
+      <ChoiceGroup label={COPY.timeSignature} columns="grid-cols-6">
+        {TIME_SIGNATURES.map(ts => (
+          <button
+            key={ts}
+            type="button"
+            aria-pressed={state.timeSignature === ts}
+            onClick={() => state.setTimeSignature(ts)}
+            className={`${PANEL_CHOICE} ${choiceClasses(state.timeSignature === ts)}`}
+          >
+            {ts}
+          </button>
+        ))}
+      </ChoiceGroup>
+
+      <ShowMoreButton open={showMore} controls={advancedId} onToggle={onToggleMore} className="w-full" />
+    </div>
+  );
+}
+
+/** Everything behind "Show more", in `ADVANCED_SECTIONS` order, the same in
+ *  all three layouts. */
+function AdvancedSettings({ state, previewSettings }: { state: MetronomeState; previewSettings: boolean }) {
+  const { metronomeAutoStart, setMetronomeAutoStart } = useUserProfile();
+  const countInOptions = Array.from({ length: MAX_COUNT_IN_BARS - MIN_COUNT_IN_BARS + 1 }, (_, i) => MIN_COUNT_IN_BARS + i);
+  return (
+    <>
+      <OptionGrid options={SUBDIVISION_FEELS} value={state.subdivisionFeel} onChange={state.setSubdivisionFeel} label={COPY.feel} columns="grid-cols-3" />
+      <OptionGrid options={SOUND_TYPES} value={state.soundType} onChange={state.setSoundType} label={COPY.sound} columns="grid-cols-3" />
+      <OptionGrid options={VISUAL_INTENSITIES} value={state.visualIntensity} onChange={state.setVisualIntensity} label={COPY.visual} columns="grid-cols-4" />
+
+      {/* Count-In (#261): a global setting, not per-song. 0 = off (the song
+          starts immediately). */}
+      <ChoiceGroup
+        label={COPY.countIn}
+        columns="grid-cols-5"
+        note={
+          <p className="text-xs text-ink-muted mt-1">
+            {state.countInBars === 0 ? COPY.countInOff : COPY.countInLine(state.countInBars)}
+          </p>
+        }
+      >
+        {countInOptions.map(bars => (
+          <button
+            key={bars}
+            type="button"
+            aria-pressed={state.countInBars === bars}
+            onClick={() => state.setCountInBars(bars)}
+            data-testid={`count-in-bars-${bars}`}
+            aria-label={COPY.countInBarsName(bars)}
+            className={`${PANEL_CHOICE} ${choiceClasses(state.countInBars === bars)}`}
+          >
+            {bars}
+          </button>
+        ))}
+      </ChoiceGroup>
+
+      {/* Beats (#200): each tap cycles accent → normal → silent; a muted beat
+          stays hollow. */}
+      <div>
+        <p className={PANEL_LABEL}>{COPY.beats}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {state.beatLevels.map((level, i) => {
+            const isCurrent = state.isPlaying && i === state.currentBeat;
+            const base =
+              level === 'accent'
+                ? 'bg-[rgb(51,204,77)]/80'
+                : level === 'normal'
+                  ? 'bg-white/40'
+                  : 'border border-white/40 bg-transparent';
+            const pulse = isCurrent
+              ? level === 'mute'
+                ? 'scale-110 border-white/70'
+                : 'scale-125 brightness-125'
+              : '';
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => state.cycleBeatLevel(i)}
+                aria-label={COPY.beatName(i + 1, level)}
+                title={COPY.beatLevel(level)}
+                className="w-11 h-11 flex items-center justify-center border-2 border-line"
+              >
+                <span className={`w-4 h-4 rounded-full transition-all duration-75 ${base} ${pulse}`} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <label className={PANEL_SWITCH_ROW}>
+        <ToggleSwitch checked={!!metronomeAutoStart} onChange={setMetronomeAutoStart} />
+        <span className="text-sm text-ink">{COPY.autoStart}</span>
+      </label>
+
+      {previewSettings && <MetronomePreviewSettings />}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------------------
-// MetronomeOverlay — the full settings modal
+// MetronomeOverlay — the metronome panel
 // ---------------------------------------------------------------------------
 
 interface MetronomeOverlayProps {
@@ -453,8 +747,28 @@ interface MetronomeOverlayProps {
   previewSettings?: boolean;
 }
 
+/** The outer element and the box of each layout. The column's are the Chart
+ *  Options column's; the modal's shell is SongForge's own (a scrim, the bottom
+ *  of a phone, right-aligned from 640 px). */
+const PANEL_SHELL: Record<MetronomePanelLayout, { outer: string; box: string }> = {
+  column: {
+    outer: 'fixed inset-y-0 right-0 z-[90] flex',
+    box: 'bg-panel border-l-2 border-line-strong p-6 w-[420px] max-w-[95vw] h-full overflow-y-auto',
+  },
+  modal: {
+    outer: 'fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:justify-end sm:pr-6 bg-black/20',
+    box: 'bg-panel p-6 max-h-[85vh] w-full sm:w-[420px] sm:max-w-[95vw] sm:rounded-xl overflow-y-auto',
+  },
+  // Until the bottom sheet lands: the translucent box around the same body.
+  sheet: {
+    outer: 'fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:justify-end sm:pr-6 pointer-events-none pt-40',
+    box: 'viewer-floating-ink-light bg-black/60 backdrop-blur-md pointer-events-auto p-6 max-h-[calc(100dvh-10rem)] w-full sm:w-[420px] sm:max-w-[95vw] sm:rounded-xl overflow-y-auto',
+  },
+};
+
 export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 'chart', docked = false, previewSettings = false }: MetronomeOverlayProps) {
-  const { metronomeAutoStart, setMetronomeAutoStart, setSongMetronomeSettings } = useUserProfile();
+  const { setSongMetronomeSettings } = useUserProfile();
+  const layout = metronomePanelLayout({ variant, docked });
 
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
@@ -474,7 +788,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
   // A docked panel sits beside the chart, so a tap on the chart is a page turn,
   // never a dismissal.
   useEffect(() => {
-    if (variant === 'editor' || docked) return;
+    if (layout !== 'sheet') return;
     const handlePointerDown = (event: PointerEvent) => {
       if (!isMetronomeDismissTap(event.target)) return;
       // #626: the dismissing tap is spent on the dismissal — its click must not
@@ -486,7 +800,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
     return () => document.removeEventListener('pointerdown', handlePointerDown);
     // Keep the listener registered across parent renders: another document
     // listener can close the overflow menu during this very pointer dispatch.
-  }, [variant, docked]);
+  }, [layout]);
 
   // Debounced save of per-song settings — only after user changes, not on mount
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -525,302 +839,32 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
     }, 1000);
   }, [songTitle, songID, state.bpm, state.timeSignature, state.subdivisionFeel, state.beatLevels, state.hasUserOverride, state.catalogBpm, state.catalogTimeSig, setSongMetronomeSettings]);
 
-  // Three presentations. Floating (chart): a translucent panel over the chart,
-  // right-aligned, no scrim. Docked (#660): the same panel as an opaque
-  // full-height column on the right, the chart beside it. Editor: a centred
-  // modal over a scrim on paper.
-  const overlayClass = docked
-    ? 'fixed inset-y-0 right-0 z-[90] flex'
-    : `fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:justify-end sm:pr-6 ${variant === 'editor' ? 'bg-black/20' : 'pointer-events-none pt-40'}`;
-  const panelClass = docked
-    ? 'bg-panel border-l-2 border-line-strong h-full w-[420px] max-w-[95vw] overflow-y-auto'
-    : `${variant === 'editor' ? 'bg-panel max-h-[85vh]' : 'viewer-floating-ink-light bg-black/60 backdrop-blur-md pointer-events-auto max-h-[calc(100dvh-10rem)]'} w-full sm:w-[420px] sm:max-w-[95vw] sm:rounded-xl overflow-y-auto`;
+  // Three presentations of one body (`metronomePanelLayout`). Column (#660):
+  // an opaque full-height column on the right, the chart beside it. Modal
+  // (SongForge): a box over a scrim, on paper. Both take the header and the
+  // same everyday controls and fold.
+  const shell = PANEL_SHELL[layout];
 
   return createPortal(
     <div
       data-metronome-overlay
-      data-docked={docked ? 'true' : undefined}
-      role={docked ? 'complementary' : undefined}
-      aria-label={docked ? 'Metronome' : undefined}
-      data-ground={variant === 'editor' ? 'paper' : 'studio'}
-      className={overlayClass}
-      onClick={(e) => { if (variant === 'editor' && e.target === e.currentTarget) onClose(); }}
+      data-docked={layout === 'column' ? 'true' : undefined}
+      role={layout === 'column' ? 'complementary' : undefined}
+      aria-label={layout === 'column' ? COPY.panelName : undefined}
+      data-ground={layout === 'modal' ? 'paper' : 'studio'}
+      className={shell.outer}
+      onClick={(e) => { if (layout === 'modal' && e.target === e.currentTarget) onClose(); }}
     >
       <div
         data-metronome-panel
-        className={panelClass}
+        className={shell.box}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <div className="flex-1 min-w-0">
-            {state.tempoStyle && (
-              <p className={`text-sm truncate ${variant === 'editor' ? 'text-accent-ink' : 'text-ink'}`}>{state.tempoStyle}</p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {state.hasUserOverride && (
-              <button
-                type="button"
-                onClick={state.resetToDefaults}
-                className={`text-xs hover:text-ink-strong px-2 py-1 rounded transition-colors ${variant === 'editor' ? 'text-accent-ink' : 'text-ink'}`}
-              >
-                {COPY.reset}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={COPY.close}
-              className="p-1.5 text-ink-muted hover:text-ink-strong rounded-full hover:bg-black/20 transition-colors"
-            >
-              <PiXBold size={18} />
-            </button>
-          </div>
-        </div>
-
-        <div className="px-5 pb-5">
-          {/* Tempo Section */}
-          <div className="flex items-center justify-center gap-4 mb-5">
-            <button
-              type="button"
-              aria-label={COPY.slower}
-              onClick={() => state.adjustBpm(-1)}
-              className={`w-9 h-9 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/50 transition-colors ${variant === 'editor' ? 'text-on-accent' : 'text-ink'}`}
-            >
-              <PiMinusBold size={16} />
-            </button>
-            <div className="text-center">
-              <span className="text-5xl font-light text-ink-strong tabular-nums drop-shadow-lg">{state.bpm}</span>
-              <p className="text-xs text-ink-muted mt-0.5">{COPY.bpm}</p>
-              {/* #201: first tap must show current + song default together */}
-              {state.catalogBpm != null && state.bpm !== state.catalogBpm && (
-                <p className={`text-[11px] mt-0.5 tabular-nums ${variant === 'editor' ? 'text-accent-ink' : 'text-ink-muted'}`}>{COPY.songDefault(state.catalogBpm)}</p>
-              )}
-            </div>
-            <button
-              type="button"
-              aria-label={COPY.faster}
-              onClick={() => state.adjustBpm(1)}
-              className={`w-9 h-9 flex items-center justify-center rounded-full bg-black/30 hover:bg-black/50 transition-colors ${variant === 'editor' ? 'text-on-accent' : 'text-ink'}`}
-            >
-              <PiPlusBold size={16} />
-            </button>
-          </div>
-
-          {/* BPM Slider */}
-          <div className="mb-5">
-            <input
-              type="range"
-              aria-label={COPY.tempoSlider}
-              min={MIN_BPM}
-              max={MAX_BPM}
-              value={state.bpm}
-              onChange={(e) => state.setBpm(parseInt(e.target.value, 10))}
-              className="w-full h-1.5 bg-black/30 rounded-full appearance-none cursor-pointer accent-[rgb(255,128,0)]"
-            />
-          </div>
-
-          {/* Transport: Play or Stop, and Tap */}
-          <div className="flex items-center gap-3 mb-5">
-            {/* Play / Stop */}
-            <button
-              type="button"
-              onClick={state.toggle}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium text-sm transition-colors ${
-                state.isPlaying
-                  ? 'bg-[rgb(140,140,140)]/70 text-on-accent'
-                  : 'bg-[rgb(51,179,77)]/70 text-on-accent'
-              }`}
-            >
-              {state.isPlaying ? <PiPauseFill size={18} /> : <PiPlayFill size={18} />}
-              {state.isPlaying ? COPY.stop : COPY.play}
-            </button>
-
-            {/* Tap Tempo */}
-            <button
-              type="button"
-              onClick={state.tap}
-              className="relative w-16 h-16 flex flex-col items-center justify-center rounded-full border-2 border-line-hover bg-black/20 hover:bg-black/30 transition-colors"
-            >
-              {/* Concentric circles */}
-              <div className="absolute w-14 h-14 rounded-full border border-line" />
-              <div className="absolute w-10 h-10 rounded-full border border-white/8" />
-              <div className="absolute w-5 h-5 rounded-full bg-surface-raised" />
-              <span className="relative text-xs text-ink-hover font-medium mt-auto mb-2.5">{COPY.tap}</span>
-            </button>
-          </div>
-
-          {/* Volume Row */}
-          <div className="flex items-center gap-3 mb-5">
-            <button
-              type="button"
-              aria-label={COPY.mute}
-              onClick={() => state.setVolume(0)}
-              className="text-ink-muted hover:text-ink-strong transition-colors"
-            >
-              <PiSpeakerSimpleXFill size={16} />
-            </button>
-            <input
-              type="range"
-              aria-label={COPY.volumeSlider}
-              min={0}
-              max={100}
-              value={Math.round(state.volume * 100)}
-              onChange={(e) => state.setVolume(parseInt(e.target.value, 10) / 100)}
-              className="flex-1 h-1.5 bg-black/30 rounded-full appearance-none cursor-pointer accent-[rgb(255,128,0)]"
-            />
-            <button
-              type="button"
-              aria-label={COPY.fullVolume}
-              onClick={() => state.setVolume(1)}
-              className="text-ink-muted hover:text-ink-strong transition-colors"
-            >
-              <PiSpeakerSimpleHighFill size={16} />
-            </button>
-          </div>
-
-          {/* Time Signature */}
-          <div className="mb-4">
-            <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">{COPY.timeSignature}</label>
-            <div className="flex flex-wrap gap-1">
-              {TIME_SIGNATURES.map(ts => (
-                <button
-                  key={ts}
-                  type="button"
-                  aria-pressed={state.timeSignature === ts}
-                  onClick={() => state.setTimeSignature(ts)}
-                  className={`px-2.5 py-1.5 text-xs rounded-full border transition-all ${
-                    choiceClasses(state.timeSignature === ts)
-                  }`}
-                >
-                  {ts}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* The fold: the everyday controls are above, the settings below
-              open with this button (EVERYDAY_SECTIONS, then ADVANCED_SECTIONS,
-              in metronomePanelLogic.ts). */}
-          <button
-            type="button"
-            aria-expanded={showMore}
-            aria-controls={advancedId}
-            onClick={toggleShowMore}
-            className="w-full min-h-11 px-3 text-sm rounded-lg border border-line text-ink hover:text-ink-strong transition-colors"
-          >
-            {showMore ? COPY.showLess : COPY.showMore}
-          </button>
-
-          <div id={advancedId} hidden={!showMore} className="mt-4 [&>*:last-child]:mb-0">
-            {showMore && (
-              <>
-              {/* Feel */}
-              <PillRow
-                options={SUBDIVISION_FEELS}
-                value={state.subdivisionFeel}
-                onChange={state.setSubdivisionFeel}
-                label={COPY.feel}
-              />
-
-              {/* Sound */}
-              <PillRow
-                options={SOUND_TYPES}
-                value={state.soundType}
-                onChange={state.setSoundType}
-                label={COPY.sound}
-              />
-
-              {/* Visual Intensity */}
-              <PillRow
-                options={VISUAL_INTENSITIES}
-                value={state.visualIntensity}
-                onChange={state.setVisualIntensity}
-                label={COPY.visual}
-              />
-
-              {/* Count-In (#261) — global setting, not per-song, as in the retired iOS app's
-                  MetronomeSettingsView. 0 = off (song starts immediately). */}
-              <div className="mb-4">
-                <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">
-                  {COPY.countIn}
-                </label>
-                <div className="flex flex-wrap gap-1 mb-1">
-                  {Array.from({ length: MAX_COUNT_IN_BARS - MIN_COUNT_IN_BARS + 1 }, (_, i) => MIN_COUNT_IN_BARS + i).map(bars => (
-                    <button
-                      key={bars}
-                      type="button"
-                      aria-pressed={state.countInBars === bars}
-                      onClick={() => state.setCountInBars(bars)}
-                      data-testid={`count-in-bars-${bars}`}
-                      aria-label={COPY.countInBarsName(bars)}
-                      className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
-                        choiceClasses(state.countInBars === bars)
-                      }`}
-                    >
-                      {bars}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[11px] text-ink-muted">
-                  {state.countInBars === 0
-                    ? COPY.countInOff
-                    : COPY.countInLine(state.countInBars)}
-                </p>
-              </div>
-
-              {/* Beats — tappable per-beat accent/normal/mute (#200). Each tap
-                  cycles accent → normal → silent; muted beats stay hollow. */}
-              <div className="mb-5">
-                <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide text-center">
-                  {COPY.beats}
-                </label>
-                <div className="flex justify-center gap-2">
-                  {state.beatLevels.map((level, i) => {
-                    const isCurrent = state.isPlaying && i === state.currentBeat;
-                    const base =
-                      level === 'accent'
-                        ? 'bg-[rgb(51,204,77)]/80'
-                        : level === 'normal'
-                          ? 'bg-white/40'
-                          : 'border border-white/40 bg-transparent';
-                    const pulse = isCurrent
-                      ? level === 'mute'
-                        ? 'scale-110 border-white/70'
-                        : 'scale-125 brightness-125'
-                      : '';
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => state.cycleBeatLevel(i)}
-                        aria-label={COPY.beatName(i + 1, level)}
-                        title={COPY.beatLevel(level)}
-                        className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-black/20 transition-colors"
-                      >
-                        <span className={`w-4 h-4 rounded-full transition-all duration-75 ${base} ${pulse}`} />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Auto-Start Toggle */}
-              <label className="flex items-center gap-2.5 mb-5 cursor-pointer select-none">
-                <ToggleSwitch
-                  checked={!!metronomeAutoStart}
-                  onChange={setMetronomeAutoStart}
-                  onClass="bg-[rgb(255,128,0)]/70"
-                  offClass="bg-black/30"
-                />
-                <span className="text-sm text-ink">{COPY.autoStart}</span>
-              </label>
-
-              {previewSettings && <MetronomePreviewSettings />}
-              </>
-            )}
-          </div>
+        <PanelHeader state={state} songTitle={songTitle} onClose={onClose} />
+        <ColumnEveryday state={state} showMore={showMore} advancedId={advancedId} onToggleMore={toggleShowMore} />
+        {/* The settings behind the fold. Their contents mount only when open. */}
+        <div id={advancedId} hidden={!showMore} className="space-y-4 pt-4">
+          {showMore && <AdvancedSettings state={state} previewSettings={previewSettings} />}
         </div>
       </div>
     </div>,

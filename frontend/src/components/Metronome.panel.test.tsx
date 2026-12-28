@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MetronomeOverlay, useMetronome } from './Metronome';
+import { MetronomeOverlay, useMetronome, type MetronomeState } from './Metronome';
+import { TIME_SIGNATURES } from '@/lib/metronomeEngine';
 
 vi.mock('@/contexts/UserProfileContext', () => ({
   useUserProfile: () => ({
@@ -13,8 +14,18 @@ vi.mock('@/contexts/UserProfileContext', () => ({
   }),
 }));
 
-function Overlay(props: { previewSettings?: boolean; docked?: boolean; variant?: 'chart' | 'editor' }) {
-  return <MetronomeOverlay state={useMetronome()} onClose={() => {}} {...props} />;
+interface OverlayProps {
+  previewSettings?: boolean;
+  docked?: boolean;
+  variant?: 'chart' | 'editor';
+  songTitle?: string;
+  onClose?: () => void;
+  /** Fields laid over the real hook's state (a song default, a spy). */
+  over?: Partial<MetronomeState>;
+}
+
+function Overlay({ over, onClose = () => {}, ...props }: OverlayProps) {
+  return <MetronomeOverlay state={{ ...useMetronome(), ...over }} onClose={onClose} {...props} />;
 }
 
 const panel = () => document.querySelector('[data-metronome-panel]') as HTMLElement;
@@ -190,5 +201,129 @@ describe('MetronomeOverlay fold', () => {
       cleanup();
       localStorage.clear();
     }
+  });
+});
+
+const overlay = () => document.querySelector('[data-metronome-overlay]') as HTMLElement;
+
+const TARGET_44 = ['h-11', 'min-h-11', 'h-12', 'min-h-12'];
+
+/** Every button, menu and range input in the panel is at least 44 px tall. A
+ *  switch is small by design: its row, the `label`, is the target. */
+function expectTargets44() {
+  const controls = Array.from(panel().querySelectorAll('button, select, input[type="range"]'));
+  expect(controls.length).toBeGreaterThan(8);
+  for (const el of controls) {
+    const target = el.getAttribute('role') === 'switch' ? el.closest('label')! : el;
+    expect(target, el.outerHTML).not.toBeNull();
+    expect(TARGET_44.some((c) => target.classList.contains(c)), el.outerHTML).toBe(true);
+  }
+}
+
+describe('MetronomeOverlay column', () => {
+  it('is a complementary region named Metronome panel', () => {
+    render(<Overlay docked songTitle="Blue Monk" />);
+    const region = screen.getByRole('complementary', { name: 'Metronome panel' });
+    expect(region).toBe(overlay());
+    expect(region.getAttribute('data-docked')).toBe('true');
+  });
+
+  it('its header names the song, then Metronome, and stays at the top', () => {
+    render(<Overlay docked songTitle="Blue Monk" />);
+    const heading = screen.getByRole('heading', { name: 'Blue Monk' });
+    const subtitle = screen.getByText('Metronome');
+    expect(precedes(heading, subtitle)).toBe(true);
+    const header = heading.closest('.sticky')!;
+    expect(header).not.toBeNull();
+    expect(header.contains(subtitle)).toBe(true);
+    for (const c of ['sticky', 'top-0', 'bg-panel']) expect(header.classList.contains(c), c).toBe(true);
+  });
+
+  it('with no song title the headline is Metronome', () => {
+    render(<Overlay docked />);
+    expect(screen.getByRole('heading', { name: 'Metronome' })).toBeTruthy();
+    expect(screen.getAllByText('Metronome')).toHaveLength(1);
+  });
+
+  it('Reset shows only with an override', () => {
+    render(<Overlay docked songTitle="Blue Monk" />);
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+    cleanup();
+    const resetToDefaults = vi.fn();
+    render(<Overlay docked songTitle="Blue Monk" over={{ hasUserOverride: true, resetToDefaults }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(resetToDefaults).toHaveBeenCalledOnce();
+  });
+
+  it('the song default shows under the number only when the tempo differs', () => {
+    render(<Overlay docked over={{ catalogBpm: 112, bpm: 120 }} />);
+    expect(screen.getByText('song default 112')).toBeTruthy();
+    cleanup();
+    render(<Overlay docked over={{ catalogBpm: 120, bpm: 120 }} />);
+    expect(screen.queryByText(/song default/)).toBeNull();
+  });
+
+  it('the time signature is twelve buttons', () => {
+    render(<Overlay docked />);
+    expect(TIME_SIGNATURES).toHaveLength(12);
+    for (const ts of TIME_SIGNATURES) expect(screen.getByRole('button', { name: ts })).toBeTruthy();
+    expect(optionsUnder('Time Signature')).toHaveLength(12);
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('Play is a wide button with its word, Tap a button beside it', () => {
+    const tap = vi.fn();
+    render(<Overlay docked over={{ tap }} />);
+    const play = screen.getByRole('button', { name: 'Play' });
+    expect(play.textContent).toBe('Play');
+    expect(play.classList.contains('flex-1')).toBe(true);
+    const tapButton = screen.getByRole('button', { name: 'Tap' });
+    expect(tapButton.parentElement).toBe(play.parentElement);
+    expect(tapButton.classList.contains('rounded-full')).toBe(false);
+    fireEvent.click(tapButton);
+    expect(tap).toHaveBeenCalledOnce();
+    cleanup();
+    render(<Overlay docked over={{ isPlaying: true }} />);
+    expect(screen.getByRole('button', { name: 'Stop' }).textContent).toBe('Stop');
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  });
+
+  it('every control is at least 44 px', () => {
+    localStorage.setItem('metronome.showMore', 'true');
+    render(<Overlay docked previewSettings songTitle="Blue Monk" over={{ hasUserOverride: true, catalogBpm: 112 }} />);
+    expectTargets44();
+  });
+
+  it('does not draw the tempo style', () => {
+    localStorage.setItem('metronome.showMore', 'true');
+    render(<Overlay docked over={{ tempoStyle: 'Swing' }} />);
+    const swings = screen.getAllByText('Swing');
+    expect(swings).toHaveLength(1);
+    expect(swings[0].tagName).toBe('BUTTON');
+  });
+});
+
+describe('MetronomeOverlay modal (SongForge)', () => {
+  it('keeps its scrim and paper ground and takes the column\'s header and body', () => {
+    const onClose = vi.fn();
+    render(<Overlay variant="editor" songTitle="Blue Monk" onClose={onClose} />);
+    expect(overlay().getAttribute('data-ground')).toBe('paper');
+    expect(overlay().classList.contains('bg-black/20')).toBe(true);
+    expect(overlay().hasAttribute('data-docked')).toBe(false);
+    expect(panel().classList.contains('bg-panel')).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Blue Monk' })).toBeTruthy();
+    expect(optionsUnder('Time Signature')).toHaveLength(12);
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
+    fireEvent.click(panel());
+    fireEvent.click(screen.getByText('BPM'));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(overlay());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('every control is at least 44 px', () => {
+    localStorage.setItem('metronome.showMore', 'true');
+    render(<Overlay variant="editor" songTitle="Blue Monk" over={{ hasUserOverride: true }} />);
+    expectTargets44();
   });
 });

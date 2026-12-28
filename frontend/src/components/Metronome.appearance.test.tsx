@@ -14,9 +14,9 @@ vi.mock('@/contexts/UserProfileContext', () => ({
   }),
 }));
 
-function Overlay() {
+function Overlay({ docked }: { docked?: boolean }) {
   const state = useMetronome();
-  return <MetronomeOverlay state={state} onClose={() => {}} />;
+  return <MetronomeOverlay state={state} docked={docked} onClose={() => {}} />;
 }
 
 afterEach(() => {
@@ -37,53 +37,13 @@ describe('MetronomeOverlay appearance', () => {
     expect(overlay.firstElementChild!.classList.contains('viewer-floating-ink-light')).toBe(false);
   });
 
-  it.each([
-    ['chart', undefined, 'text-ink', 'text-accent-ink', 'text-ink-muted', 'text-accent-ink', 'text-ink', 'text-on-accent'],
-    ['editor', 'editor', 'text-accent-ink', 'text-ink', 'text-accent-ink', 'text-ink-muted', 'text-on-accent', 'text-ink'],
-  ] as const)(
-    'recolours tempo style, Reset, song-default and +/- for the %s variant only where intended',
-    (_label, variant, wantClass, notWantClass, songDefaultWant, songDefaultNotWant, plusMinusWant, plusMinusNotWant) => {
-      function ThisOverlay() {
-        const state = useMetronome();
-        return (
-          <MetronomeOverlay
-            state={{ ...state, tempoStyle: 'Swing', hasUserOverride: true, catalogBpm: 90 }}
-            variant={variant}
-            onClose={() => {}}
-          />
-        );
-      }
-      render(<ThisOverlay />);
-
-      const tempoStyle = screen.getByText('Swing', { selector: 'p' });
-      expect(tempoStyle.classList.contains(wantClass)).toBe(true);
-      expect(tempoStyle.classList.contains(notWantClass)).toBe(false);
-
-      const reset = screen.getByRole('button', { name: 'Reset' });
-      expect(reset.classList.contains(wantClass)).toBe(true);
-      expect(reset.classList.contains(notWantClass)).toBe(false);
-
-      const songDefault = screen.getByText(/song default/);
-      expect(songDefault.classList.contains(songDefaultWant)).toBe(true);
-      expect(songDefault.classList.contains(songDefaultNotWant)).toBe(false);
-
-      const plusMinusButtons = screen.getAllByRole('button').filter(
-        (b) => b.classList.contains('rounded-full') && b.classList.contains('bg-black/30')
-      );
-      expect(plusMinusButtons).toHaveLength(2);
-      for (const button of plusMinusButtons) {
-        expect(button.classList.contains(plusMinusWant), button.outerHTML).toBe(true);
-        expect(button.classList.contains(plusMinusNotWant), button.outerHTML).toBe(false);
-      }
-    }
-  );
-
-    it('outlines selected choices across every pill group', () => {
+  it('outlines selected choices across every pill group', () => {
     localStorage.setItem('metronome.showMore', 'true');
-    render(<Overlay />);
+    render(<Overlay docked />);
     for (const name of ['3/4', 'Cowbell', 'Count-in 1 bars', 'Swing', 'Dramatic']) {
       const choice = screen.getByRole('button', { name });
       fireEvent.click(choice);
+      expect(choice.getAttribute('aria-pressed'), name).toBe('true');
       expect(choice.classList.contains('outline-accent-strong'), name).toBe(true);
       expect(choice.classList.contains('font-semibold'), name).toBe(true);
     }
@@ -158,9 +118,12 @@ describe('MetronomeOverlay appearance', () => {
     expect(panel.classList.contains('bg-panel')).toBe(true);
     expect(panel.classList.contains('h-full')).toBe(true);
     expect(panel.classList.contains('w-[420px]')).toBe(true);
+    expect(panel.classList.contains('p-6')).toBe(true);
     expect(panel.classList.contains('bg-black/60')).toBe(false);
     expect(panel.classList.contains('backdrop-blur-md')).toBe(false);
     expect(panel.classList.contains('viewer-floating-ink-light')).toBe(false);
+    // A chart tap with the column open is the viewer's to handle
+    // (`chartTapAction`), not the panel's own pointer-down rule.
     fireEvent.pointerDown(document.body);
     expect(close).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Close metronome' }));
@@ -183,7 +146,7 @@ describe('MetronomeOverlay appearance', () => {
 
   it('uses appearance-aware ink for captions and unselected choices on its panel', () => {
     localStorage.setItem('metronome.showMore', 'true');
-    render(<Overlay />);
+    render(<Overlay docked />);
     for (const caption of ['Feel', 'Sound', 'Visual', 'Time Signature', 'Count-In', 'BPM']) {
       expect(screen.getByText(caption).classList.contains('text-ink-muted'), caption).toBe(true);
     }

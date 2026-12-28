@@ -8,6 +8,8 @@ export const PREVIEW_ON_OPEN_HELP =
 export const PREVIEW_AUDIO_LABEL = 'Audio';
 export const PREVIEW_VISUAL_LABEL = 'Visual';
 export const PREVIEW_MEASURES_CAPTION = 'Measures';
+/** The Measures option for zero: no preview. */
+export const PREVIEW_MEASURES_OFF = 'Off';
 
 /** Accessible names for the preview controls (the visible labels are shorter). */
 export const PREVIEW_AUDIO_ARIA_LABEL = 'Preview audio';
@@ -34,6 +36,8 @@ export const METRONOME_PANEL_COPY = {
   beats: 'Beats — tap to accent or silence',
   countInOff: 'Off — song starts immediately',
   songDefault: (bpm: number): string => `song default ${bpm}`,
+  /** Between "BPM" and the song default, on one line under the column's number. */
+  songDefaultJoin: ' · ',
   /** Accessible name of one Count-In option (the visible label is the number). */
   countInBarsName: (bars: number): string => `Count-in ${bars} bars`,
   countInLine: (bars: number): string => `${bars} bar${bars === 1 ? '' : 's'} before the song starts`,

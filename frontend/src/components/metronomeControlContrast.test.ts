@@ -120,36 +120,36 @@ describe('the metronome floating control readout (#710 ruling 2)', () => {
 });
 
 /**
- * The metronome overlay's own ember labels (readability sweep, final-review
- * fix wave): the tempo style, Reset and "song default" lines. The SongForge
- * editor variant draws them on its opaque `bg-panel` in the app's appearance
- * (no floating ink); they were the raw `text-[rgb(255,128,0)]`, about 2.3:1 on
- * Paper's panel. They now take `text-accent-ink`. The chart variant keeps
- * `text-ink` inside its `viewer-floating-ink-light` black/60 panel, measured
- * there too so the floating scope still reads.
+ * The metronome panel's text (metronome redesign 2026-12-27, call 16). The
+ * panel is opaque `bg-panel` in all three layouts and its text takes the
+ * plain ink tiers, with no ink of its own per variant: the SongForge modal
+ * reads them in the app's appearance, the sheet and the docked column on the
+ * viewer's studio ground.
  */
 describe('the metronome overlay labels', () => {
   const metronomeSource = readFileSync(resolve(process.cwd(), 'src/components/Metronome.tsx'), 'utf8');
+  const TIERS = [
+    ['text-ink-strong', '--mf-text-strong'],
+    ['text-ink', '--mf-text'],
+    ['text-ink-muted', '--mf-text-muted'],
+  ] as const;
 
-  it('the editor variant labels take the token ember, the chart variant the floating body ink', () => {
+  it('the panel has no raw ember text and no per-variant ink', () => {
     expect(metronomeSource).not.toContain('text-[rgb(255,128,0)]');
-    const pairs = metronomeSource.match(/variant === 'editor' \? 'text-accent-ink' : 'text-ink(?:-muted)?'/g) ?? [];
-    expect(pairs).toHaveLength(3);
+    expect(metronomeSource).not.toContain("variant === 'editor' ? 'text-");
   });
 
   for (const [appearance, selector] of APPEARANCES) {
-    it(`${appearance} appearance, editor variant on bg-panel: text-accent-ink clears AA`, () => {
-      const t = tokens(selector);
-      const ratio = contrastRatio(color(t['--mf-accent-ink'], '--mf-accent-ink'), color(t['--mf-panel'], '--mf-panel'));
-      expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_NORMAL);
-    });
-
-    it(`${appearance} appearance, chart variant on its black/60 panel over white: text-ink and text-ink-muted clear AA`, () => {
-      const t = { ...tokens(selector), ...tokens("[data-ground='studio']"), ...tokens('.viewer-floating-ink-light {') };
-      const panel = composite({ r: 0, g: 0, b: 0, a: 0.6 }, color('#ffffff', 'white'));
-      for (const tier of ['--mf-text', '--mf-text-muted']) {
-        const ratio = contrastRatio(color(t[tier], tier), panel);
-        expect(ratio, `${tier} ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_NORMAL);
+    it(`${appearance} appearance, panel text on bg-panel: text-ink-strong, text-ink and text-ink-muted clear AA`, () => {
+      const grounds = [
+        ['the SongForge modal', tokens(selector)],
+        ['the sheet and the column (studio ground)', { ...tokens(selector), ...tokens("[data-ground='studio']") }],
+      ] as const;
+      for (const [where, t] of grounds) {
+        for (const [utility, tier] of TIERS) {
+          const ratio = contrastRatio(color(t[tier], tier), color(t['--mf-panel'], '--mf-panel'));
+          expect(ratio, `${where}, ${utility} ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_NORMAL);
+        }
       }
     });
   }

@@ -17,7 +17,7 @@
   "frontend/src/components/HistoryView.tsx": 2,
   "frontend/src/components/HomePage.tsx": 1,
   "frontend/src/components/KeyChangeCapsule.tsx": 1,
-  "frontend/src/components/Metronome.tsx": 10,
+  "frontend/src/components/Metronome.tsx": 8,
   "frontend/src/components/OnboardingModal.tsx": 5,
   "frontend/src/components/PDFViewer.tsx": 9,
   "frontend/src/components/PianoKeyGrid.tsx": 4,
