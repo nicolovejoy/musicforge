@@ -9,6 +9,10 @@ describe('readViewParam', () => {
     expect(readViewParam('?view=pdf')).toBeNull();
     expect(readViewParam('?view=CHORDS')).toBeNull();
     expect(readViewParam('?view=')).toBeNull();
+    expect(readViewParam('?view')).toBeNull();
+  });
+  it('reads chords when any view entry says chords', () => {
+    expect(readViewParam('?view=pdf&view=chords')).toBe('chords');
   });
 });
 
@@ -22,6 +26,8 @@ describe('withViewParam', () => {
     expect(withViewParam('?view=chords', null)).toBe('');
     expect(withViewParam('?key=f&view=chords&v=x', null)).toBe('?key=f&v=x');
     expect(withViewParam('?key=f', null)).toBe('?key=f');
+    expect(withViewParam('?view&key=g', null)).toBe('?key=g');
+    expect(withViewParam('?view=pdf&view=chords', null)).toBe('');
   });
   it('never writes view twice', () => {
     expect(withViewParam('?view=chords&key=f', 'chords')).toBe('?key=f&view=chords');
@@ -76,6 +82,26 @@ describe('chordsAddressStep', () => {
   });
   it('does nothing while the address names another chart', () => {
     expect(chordsAddressStep({ ...base, pathname: '/song/other-song', search: '?view=chords' })).toEqual({ kind: 'none' });
+  });
+  it('reads a hand-typed address for the same chart as the canonical one, and keeps its pathname', () => {
+    for (const pathname of [
+      '/song/Cant-Help-Lovin-Dat-Man',
+      '/song/cant-help-lovin-dat-man/',
+      '/song/cant%2Dhelp%2Dlovin%2Ddat%2Dman',
+    ]) {
+      expect(chordsAddressStep({ ...base, pathname, search: '?view=chords' })).toEqual({ kind: 'open' });
+      expect(chordsAddressStep({ ...base, pathname, search: '?key=f&view=chords', available: false })).toEqual({ kind: 'write', search: '?key=f' });
+      expect(chordsAddressStep({ ...base, pathname, shown: 'chords', search: '?key=f' })).toEqual({ kind: 'write', search: '?key=f&view=chords' });
+    }
+  });
+  it('does nothing for a malformed escape, and does not throw', () => {
+    expect(chordsAddressStep({ ...base, pathname: '/song/%E0%A4%A', search: '?view=chords' })).toEqual({ kind: 'none' });
+    expect(chordsAddressStep({ ...base, pathname: '/song/%E0%A4%A', shown: 'chords' })).toEqual({ kind: 'none' });
+  });
+  it('does nothing for another chart or a setlist, however written', () => {
+    expect(chordsAddressStep({ ...base, pathname: '/song/other', search: '?view=chords' })).toEqual({ kind: 'none' });
+    expect(chordsAddressStep({ ...base, pathname: '/setlist/abc', search: '?view=chords' })).toEqual({ kind: 'none' });
+    expect(chordsAddressStep({ ...base, pathname: '/song/cant-help-lovin-dat-man/extra', search: '?view=chords' })).toEqual({ kind: 'none' });
   });
   it('does nothing with no chart shown', () => {
     expect(chordsAddressStep({ ...base, shown: null, search: '?view=chords' })).toEqual({ kind: 'none' });

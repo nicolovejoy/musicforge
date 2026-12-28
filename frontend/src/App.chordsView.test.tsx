@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useEffect } from 'react';
 import { render, act, waitFor, screen } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { toSongSlug } from '@/utils/songSlug';
 import { TERMS_VERSION } from '@/utils/consentGateLogic';
 import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
@@ -34,6 +34,7 @@ const h = vi.hoisted(() => ({
   following: false,
   location: '',
   navType: '',
+  navigate: null as null | ((to: string | number) => void),
 }));
 
 vi.mock('@/firebase', () => ({ auth: {}, db: {} }));
@@ -191,9 +192,11 @@ const SLUG = toSongSlug(TITLE); // 'cant-help-lovin-dat-man'
 function LocationProbe() {
   const loc = useLocation();
   const navType = useNavigationType();
+  const navigate = useNavigate();
   useEffect(() => {
     h.location = `${loc.pathname}${loc.search}`;
     h.navType = navType;
+    h.navigate = (to) => { if (typeof to === 'number') navigate(to); else navigate(to); };
   });
   return null;
 }
@@ -212,6 +215,7 @@ beforeEach(() => {
   h.following = false;
   h.location = '';
   h.navType = '';
+  h.navigate = null;
   h.viewer = pdfViewer;
   h.pdfProps = null;
   h.barstockProps = null;
@@ -364,6 +368,33 @@ describe('App: the chords view in the address (#68)', () => {
     expect(h.fetchForm).not.toHaveBeenCalled();
     expect(h.location).toBe(`/song/${SLUG}?view=chords`);
     expect(h.navType).toBe('POP');
+  });
+
+  it('(h) Back onto a view=chords entry after another chart opens the chords view again and keeps view', async () => {
+    const OTHER = 'Other Song';
+    const otherSlug = toSongSlug(OTHER);
+    h.catalog = [row(), row({ title: OTHER, song_id: 'song-other', chart_sha256: 'b'.repeat(64) })];
+    h.viewer = barstockViewer({ derived: true, sheetReturn: pdfViewer });
+    const { rerender } = render(ui(`/song/${SLUG}`));
+    await waitFor(() => expect(h.location).toBe(`/song/${SLUG}?view=chords`));
+
+    // Another chart opens by Spin or search: a push.
+    h.viewer = { ...pdfViewer, metadata: { ...pdfViewer.metadata, songTitle: OTHER, songID: 'song-other' } };
+    await act(async () => { h.navigate!(`/song/${otherSlug}`); });
+    rerender(ui(`/song/${SLUG}`));
+    await act(async () => {});
+    expect(h.location).toBe(`/song/${otherSlug}`);
+
+    // Back: the route reopens the first chart as its PDF, with view=chords in the address.
+    // The switch shows the derived viewer, as the real one does in the same render.
+    h.switchToDerivedChart.mockImplementation(() => { h.viewer = barstockViewer({ derived: true, sheetReturn: pdfViewer }); });
+    h.viewer = pdfViewer;
+    await act(async () => { h.navigate!(-1); });
+    rerender(ui(`/song/${SLUG}`));
+    await waitFor(() => expect(h.switchToDerivedChart).toHaveBeenCalledTimes(1));
+    expect(h.fetchForm).toHaveBeenCalledTimes(1);
+    expect(h.location).toBe(`/song/${SLUG}?view=chords`);
+    expect(screen.queryByText(copy.notAvailable)).toBeNull();
   });
 
   it('(g) a chart open from a setlist keeps the setlist address', async () => {
