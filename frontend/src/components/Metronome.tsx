@@ -6,6 +6,7 @@ import { PiPlayFill, PiPauseFill, PiMinusBold, PiPlusBold, PiXBold, PiCaretUpBol
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { ToggleSwitch } from './ToggleSwitch';
 import { MetronomePreviewSettings } from './MetronomePreviewSettings';
+import { METRONOME_PANEL_COPY as COPY } from './metronomeCopy';
 import { floatingSurfaceHost, isMetronomeDismissTap, swallowNextClick } from './metronomeDismissLogic';
 import {
   MetronomeEngine,
@@ -550,12 +551,12 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
                 onClick={state.resetToDefaults}
                 className={`text-xs hover:text-ink-strong px-2 py-1 rounded transition-colors ${variant === 'editor' ? 'text-accent-ink' : 'text-ink'}`}
               >
-                Reset
+                {COPY.reset}
               </button>
             )}
             <button
               onClick={onClose}
-              aria-label="Close metronome"
+              aria-label={COPY.close}
               className="p-1.5 text-ink-muted hover:text-ink-strong rounded-full hover:bg-black/20 transition-colors"
             >
               <PiXBold size={18} />
@@ -574,10 +575,10 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             </button>
             <div className="text-center">
               <span className="text-5xl font-light text-ink-strong tabular-nums drop-shadow-lg">{state.bpm}</span>
-              <p className="text-xs text-ink-muted mt-0.5">BPM</p>
+              <p className="text-xs text-ink-muted mt-0.5">{COPY.bpm}</p>
               {/* #201: first tap must show current + song default together */}
               {state.catalogBpm != null && state.bpm !== state.catalogBpm && (
-                <p className={`text-[11px] mt-0.5 tabular-nums ${variant === 'editor' ? 'text-accent-ink' : 'text-ink-muted'}`}>song default {state.catalogBpm}</p>
+                <p className={`text-[11px] mt-0.5 tabular-nums ${variant === 'editor' ? 'text-accent-ink' : 'text-ink-muted'}`}>{COPY.songDefault(state.catalogBpm)}</p>
               )}
             </div>
             <button
@@ -626,7 +627,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
 
           {/* Time Signature */}
           <div className="mb-4">
-            <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">Time Signature</label>
+            <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">{COPY.timeSignature}</label>
             <div className="flex flex-wrap gap-1">
               {TIME_SIGNATURES.map(ts => (
                 <button
@@ -647,7 +648,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             options={SUBDIVISION_FEELS}
             value={state.subdivisionFeel}
             onChange={state.setSubdivisionFeel}
-            label="Feel"
+            label={COPY.feel}
           />
 
           {/* Sound */}
@@ -655,7 +656,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             options={SOUND_TYPES}
             value={state.soundType}
             onChange={state.setSoundType}
-            label="Sound"
+            label={COPY.sound}
           />
 
           {/* Visual Intensity */}
@@ -663,14 +664,14 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             options={VISUAL_INTENSITIES}
             value={state.visualIntensity}
             onChange={state.setVisualIntensity}
-            label="Visual"
+            label={COPY.visual}
           />
 
           {/* Count-In (#261) — global setting, not per-song, as in the retired iOS app's
               MetronomeSettingsView. 0 = off (song starts immediately). */}
           <div className="mb-4">
             <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide">
-              Count-In
+              {COPY.countIn}
             </label>
             <div className="flex flex-wrap gap-1 mb-1">
               {Array.from({ length: MAX_COUNT_IN_BARS - MIN_COUNT_IN_BARS + 1 }, (_, i) => MIN_COUNT_IN_BARS + i).map(bars => (
@@ -678,7 +679,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
                   key={bars}
                   onClick={() => state.setCountInBars(bars)}
                   data-testid={`count-in-bars-${bars}`}
-                  aria-label={`Count-in ${bars} bars`}
+                  aria-label={COPY.countInBarsName(bars)}
                   className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
                     choiceClasses(state.countInBars === bars)
                   }`}
@@ -689,8 +690,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
             </div>
             <p className="text-[11px] text-ink-muted">
               {state.countInBars === 0
-                ? 'Off — song starts immediately'
-                : `${state.countInBars} bar${state.countInBars === 1 ? '' : 's'} before the song starts`}
+                ? COPY.countInOff
+                : COPY.countInLine(state.countInBars)}
             </p>
           </div>
 
@@ -702,7 +703,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               onClass="bg-[rgb(255,128,0)]/70"
               offClass="bg-black/30"
             />
-            <span className="text-sm text-ink">Auto-start with song</span>
+            <span className="text-sm text-ink">{COPY.autoStart}</span>
           </label>
 
           {previewSettings && <MetronomePreviewSettings />}
@@ -719,7 +720,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               }`}
             >
               {state.isPlaying ? <PiPauseFill size={18} /> : <PiPlayFill size={18} />}
-              {state.isPlaying ? 'Stop' : 'Play'}
+              {state.isPlaying ? COPY.stop : COPY.play}
             </button>
 
             {/* Tap Tempo */}
@@ -731,7 +732,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               <div className="absolute w-14 h-14 rounded-full border border-line" />
               <div className="absolute w-10 h-10 rounded-full border border-white/8" />
               <div className="absolute w-5 h-5 rounded-full bg-surface-raised" />
-              <span className="relative text-xs text-ink-hover font-medium mt-auto mb-2.5">Tap</span>
+              <span className="relative text-xs text-ink-hover font-medium mt-auto mb-2.5">{COPY.tap}</span>
             </button>
           </div>
 
@@ -739,7 +740,7 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
               cycles accent → normal → silent; muted beats stay hollow. */}
           <div className="mt-4">
             <label className="block text-xs text-ink-muted mb-1.5 uppercase tracking-wide text-center">
-              Beats — tap to accent or silence
+              {COPY.beats}
             </label>
             <div className="flex justify-center gap-2">
               {state.beatLevels.map((level, i) => {
@@ -759,8 +760,8 @@ export function MetronomeOverlay({ state, songTitle, songID, onClose, variant = 
                   <button
                     key={i}
                     onClick={() => state.cycleBeatLevel(i)}
-                    aria-label={`Beat ${i + 1}: ${level === 'mute' ? 'silent' : level} — tap to change`}
-                    title={level === 'mute' ? 'silent' : level}
+                    aria-label={COPY.beatName(i + 1, level)}
+                    title={COPY.beatLevel(level)}
                     className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-black/20 transition-colors"
                   >
                     <span className={`w-4 h-4 rounded-full transition-all duration-75 ${base} ${pulse}`} />
