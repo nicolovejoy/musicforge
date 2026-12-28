@@ -7,9 +7,8 @@ import { showViewerToolbar } from './viewerChrome.js';
  * #660 — landscape split view, both viewers. In landscape on a viewport at
  * least 1000px wide, opening the metronome or Chart Options docks the panel
  * as a full-height column on the right and the chart re-lays into the region
- * to its left; the metronome panel closes by its own X, Escape or the viewer
- * Close, never by a tap on the chart; Chart Options also closes on a chart tap
- * (#752). Under 1000px (and in portrait) the panel floats over
+ * to its left; either panel closes by its own X, Escape, the viewer Close or
+ * a tap on the chart (Chart Options #752, the metronome 2026-12-27). Under 1000px (and in portrait) the panel floats over
  * the chart and a tap outside dismisses it, exactly as before.
  *
  * Hermetic: runs under `vite --mode e2e`, all /api traffic mocked. The PDF
@@ -224,7 +223,7 @@ test.describe('PDF viewer, monitor (1920×1080): a docked panel leaves two pages
 test.describe('BarStock paged viewer, iPad landscape (1180×820): panels dock beside the chart', () => {
   test.use({ hasTouch: true });
 
-  test('metronome: the page narrows by the panel width, a chart tap does not close it, Escape does', async ({ page }) => {
+  test('metronome: the page narrows by the panel width, a chart tap closes it, Escape does too', async ({ page }) => {
     await openBarstock(page, IPAD_LANDSCAPE);
     const sheet = page.locator('.sbv-page-wrap');
     const wideWidth = (await sheet.boundingBox())!.width;
@@ -238,9 +237,14 @@ test.describe('BarStock paged viewer, iPad landscape (1180×820): panels dock be
     const narrow = (await sheet.boundingBox())!;
     expect(Math.round(narrow.x + narrow.width)).toBeLessThanOrEqual(IPAD_LANDSCAPE.width - PANEL_WIDTH);
     await expect(page.getByTestId('barstock-page-indicator')).toBeVisible();
-    // A tap on the chart leaves the panel open (ruling 2).
+    // A tap on the chart closes the panel (2026-12-27, amending ruling 2 for
+    // the metronome) and arms no row; reopened, Escape closes it too.
     await page.mouse.click(200, IPAD_LANDSCAPE.height / 2);
-    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveCount(0);
+    await expect(page.locator('.sbv-page .sb-dot-armed')).toHaveCount(0);
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.width)).toBe(Math.round(wideWidth));
+    await tapToolbar(page, 'Metronome');
+    await expect(overlay).toHaveAttribute('data-docked', 'true');
     await page.keyboard.press('Escape');
     await expect(overlay).toHaveCount(0);
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.width)).toBe(Math.round(wideWidth));
