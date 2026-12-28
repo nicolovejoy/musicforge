@@ -120,6 +120,8 @@ import { useSearchOpening } from '@/hooks/useSearchOpening';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useSongViewer, openLilypondChartAction, type UseSongViewerReturn } from './hooks/useSongViewer';
 import { useChordsView } from './hooks/useChordsView';
+import { useChordsViewAddress } from './hooks/useChordsViewAddress';
+import { chordsAddressShown } from './utils/chordsViewAddressLogic';
 import { resolveChordsViewLyrics, withChordsViewLyrics } from './utils/chordsViewLogic';
 import { useAnyDialogOpen } from './hooks/useAnyDialogOpen';
 import { SongRoute } from './routes/RouteHandlers';
@@ -580,6 +582,17 @@ function App() {
     onLyricsChange: (on) => {
       if (user) setBarstockDefaults(withChordsViewLyrics(profile?.barstockDefaults, on)).catch(console.error);
     },
+  });
+  // The address says when the chords view is open (#68), so a reload keeps it and a link opens it;
+  // every write replaces, and a follower's address is left alone.
+  useChordsViewAddress({
+    shown: chordsAddressShown(songViewer.viewer),
+    chartSlug: openSongTitle ? toSongSlug(openSongTitle) : null,
+    chartVersion: openChartVersion,
+    available: chordsView.available,
+    busy: chordsView.busy,
+    following: isFollowing,
+    openFromAddress: chordsView.openFromAddress,
   });
 
   // Render on device (Task 2.10): the hosted twin a Drive-won row names, from

@@ -8,8 +8,10 @@
 // App.viewerNotice.test.tsx.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useEffect } from 'react';
 import { render, act, waitFor, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
+import { toSongSlug } from '@/utils/songSlug';
 import { TERMS_VERSION } from '@/utils/consentGateLogic';
 import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
 import canthelp from '@/lib/__fixtures__/coreForms/canthelp.json';
@@ -29,6 +31,9 @@ const h = vi.hoisted(() => ({
   fetchForm: vi.fn(),
   setBarstockDefaults: vi.fn(),
   mirror: null as InMemoryScoreMirror | null,
+  following: false,
+  location: '',
+  navType: '',
 }));
 
 vi.mock('@/firebase', () => ({ auth: {}, db: {} }));
@@ -60,7 +65,7 @@ vi.mock('./contexts/StorageContext', () => ({
 vi.mock('./hooks/useDriveOAuthResult', () => ({ useDriveOAuthResult: () => ({ error: null, dismiss: vi.fn() }) }));
 vi.mock('./contexts/GrooveSyncContext', () => ({
   useGrooveSync: () => ({
-    isFollowing: false, activeSessions: [], startFollowing: vi.fn(), leadingGroupId: null,
+    isFollowing: h.following, activeSessions: [], startFollowing: vi.fn(), leadingGroupId: null,
     showFollowerView: false, returnToFollowerView: vi.fn(), followingSession: null,
     songChangeBanner: null, dismissSongChangeBanner: vi.fn(), sessionEndNotice: null,
   }),
@@ -102,6 +107,7 @@ vi.mock('./hooks/useSongViewer', async (importOriginal) => ({
     viewer: h.viewer, setlistNotice: null, isLoadingFromRoute: false,
     openFromCatalog: vi.fn(), openFromHistory: vi.fn(), openBrowseSong: vi.fn(), close: vi.fn(),
     openPdfUrl: vi.fn(), switchToDerivedChart: h.switchToDerivedChart, switchToSheet: vi.fn(),
+    openFromRoute: vi.fn(), setLoadingFromRoute: vi.fn(),
   }),
 }));
 vi.mock('./hooks/useViewerDelete', () => ({ useViewerDelete: () => ({}) }));
@@ -111,6 +117,11 @@ vi.mock('./services/deviceLibraryFetch', async (importOriginal) => ({
   fetchForm: (...args: unknown[]) => h.fetchForm(...args),
 }));
 vi.mock('./components/SpinOverlay', () => ({ SpinOverlay: () => null }));
+// Case (g) mounts /setlist/abc: its read never settles, so the route stays put.
+vi.mock('./services/setlistFirestoreService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./services/setlistFirestoreService')>()),
+  getSetlist: () => new Promise(() => {}),
+}));
 vi.mock('./hooks/useAnyDialogOpen', () => ({ useAnyDialogOpen: () => false }));
 
 // The two viewers record what App hands them and draw nothing.
@@ -175,7 +186,18 @@ const barstockViewer = (extra: Record<string, unknown>) => ({
   ...extra,
 });
 
-const ui = () => <MemoryRouter initialEntries={['/']}><App /></MemoryRouter>;
+const SLUG = toSongSlug(TITLE); // 'cant-help-lovin-dat-man'
+/** Records the address and how it was last reached, after each commit. */
+function LocationProbe() {
+  const loc = useLocation();
+  const navType = useNavigationType();
+  useEffect(() => {
+    h.location = `${loc.pathname}${loc.search}`;
+    h.navType = navType;
+  });
+  return null;
+}
+const ui = (at = '/') => <MemoryRouter initialEntries={[at]}><App /><LocationProbe /></MemoryRouter>;
 const pdf = () => h.pdfProps as { onOpenChordChart?: () => void; chordChartBusy?: boolean };
 const barstock = () => h.barstockProps as {
   chartContent: string;
@@ -187,6 +209,9 @@ beforeEach(() => {
   h.catalog = [row()];
   h.store = null;
   h.mirror = null;
+  h.following = false;
+  h.location = '';
+  h.navType = '';
   h.viewer = pdfViewer;
   h.pdfProps = null;
   h.barstockProps = null;
@@ -286,5 +311,65 @@ describe('App: the chords view', () => {
       expect(h.setBarstockDefaults).toHaveBeenCalledTimes(1);
       expect(h.setBarstockDefaults).toHaveBeenCalledWith({ pageTextStep: 2, chordsViewLyrics: false });
     });
+  });
+});
+
+describe('App: the chords view in the address (#68)', () => {
+  it('(a) a link with view=chords opens the chords view, saying nothing', async () => {
+    render(ui(`/song/${SLUG}?view=chords`));
+    await waitFor(() => expect(h.switchToDerivedChart).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(copy.notAvailable)).toBeNull();
+  });
+
+  it('(b) the chords view up puts view=chords in the address, replacing', async () => {
+    h.viewer = barstockViewer({ derived: true, sheetReturn: pdfViewer });
+    render(ui(`/song/${SLUG}?key=f`));
+    await waitFor(() => expect(h.location).toBe(`/song/${SLUG}?key=f&view=chords`));
+    expect(h.navType).toBe('REPLACE');
+  });
+
+  it('(c) Sheet music takes view out of the address, replacing, and does not reopen', async () => {
+    h.viewer = barstockViewer({ derived: true, sheetReturn: pdfViewer });
+    const { rerender } = render(ui(`/song/${SLUG}`));
+    await waitFor(() => expect(h.location).toBe(`/song/${SLUG}?view=chords`));
+    h.viewer = pdfViewer;
+    rerender(ui(`/song/${SLUG}`));
+    await waitFor(() => expect(h.location).toBe(`/song/${SLUG}`));
+    expect(h.navType).toBe('REPLACE');
+    expect(h.fetchForm).not.toHaveBeenCalled();
+    expect(h.switchToDerivedChart).not.toHaveBeenCalled();
+  });
+
+  it('(d) a link to a chart with no chords view opens the PDF, says nothing, and drops view', async () => {
+    h.catalog = [row({ chart_sha256: undefined })];
+    render(ui(`/song/${SLUG}?view=chords`));
+    await waitFor(() => expect(h.location).toBe(`/song/${SLUG}`));
+    expect(h.fetchForm).not.toHaveBeenCalled();
+    expect(h.switchToDerivedChart).not.toHaveBeenCalled();
+    expect(screen.queryByText(copy.notAvailable)).toBeNull();
+  });
+
+  it('(e) a link whose form does not come says nothing and drops view once the fetch settles', async () => {
+    h.fetchForm.mockResolvedValue(null);
+    render(ui(`/song/${SLUG}?view=chords`));
+    await waitFor(() => expect(h.location).toBe(`/song/${SLUG}`));
+    expect(h.fetchForm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(copy.notAvailable)).toBeNull();
+  });
+
+  it('(f) a follower: the address is neither read nor written', async () => {
+    h.following = true;
+    render(ui(`/song/${SLUG}?view=chords`));
+    await act(async () => {});
+    expect(h.fetchForm).not.toHaveBeenCalled();
+    expect(h.location).toBe(`/song/${SLUG}?view=chords`);
+    expect(h.navType).toBe('POP');
+  });
+
+  it('(g) a chart open from a setlist keeps the setlist address', async () => {
+    h.viewer = barstockViewer({ derived: true, sheetReturn: pdfViewer });
+    render(ui('/setlist/abc'));
+    await act(async () => {});
+    expect(h.location).toBe('/setlist/abc');
   });
 });
