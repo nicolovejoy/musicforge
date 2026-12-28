@@ -427,6 +427,35 @@ describe('MetronomeEngine after an audio interruption', () => {
     engine.stop();
   });
 
+  it('a time-signature change before the first click of a play does not flag that click; one after it does', () => {
+    vi.stubGlobal('AudioContext', class extends MockAudioContext {
+      constructor() {
+        super();
+        this.state = 'suspended';
+        mockCtx = this as unknown as MockAudioContext;
+      }
+    });
+    const engine = new MetronomeEngine();
+    engine.bpm = 120;
+    const events: { beat: number; restarted?: boolean }[] = [];
+    engine.onBeat = (e) => events.push({ beat: e.beat, restarted: e.restarted });
+    engine.start();
+    // The context is still waking: no beat has been scheduled yet.
+    expect(mockCtx.scheduled).toHaveLength(0);
+    engine.timeSignature = '3/4';
+    mockCtx.state = 'running';
+    play(1.2);
+    expect(events[0]).toEqual({ beat: 0, restarted: false });
+    expect(events.every((e) => !e.restarted)).toBe(true);
+
+    const before = events.length;
+    engine.timeSignature = '4/4';
+    play(1);
+    const after = events.slice(before).filter((e) => e.restarted);
+    expect(after).toEqual([{ beat: 0, restarted: true }]);
+    engine.stop();
+  });
+
   it('stop() then start() on a context still suspended does not flag the first beat of the new play', () => {
     const engine = startEngine();
     const events: { beat: number; restarted?: boolean }[] = [];

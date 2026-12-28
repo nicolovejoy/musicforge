@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toSongSlug, findSongBySlug } from './songSlug';
+import { toSongSlug, findSongBySlug, songSlugOfPath } from './songSlug';
 import type { SongSummary } from '@/types/catalog';
 
 describe('toSongSlug', () => {
@@ -80,5 +80,35 @@ describe('findSongBySlug', () => {
   it('finds single-word titles', () => {
     const song = findSongBySlug(catalog, 'misty');
     expect(song?.title).toBe('Misty');
+  });
+});
+
+describe('songSlugOfPath', () => {
+  it('reads the slug of a /song/:slug path', () => {
+    expect(songSlugOfPath('/song/mock-wave')).toBe('mock-wave');
+  });
+
+  it('lower-cases, as the catalog lookup does', () => {
+    expect(songSlugOfPath('/song/Mock-Wave')).toBe('mock-wave');
+  });
+
+  it('drops one trailing slash', () => {
+    expect(songSlugOfPath('/song/mock-wave/')).toBe('mock-wave');
+    expect(songSlugOfPath('/song/mock-wave//')).toBeNull();
+  });
+
+  it('decodes percent-escapes', () => {
+    expect(songSlugOfPath('/song/mock%2Dwave')).toBe('mock-wave');
+    expect(songSlugOfPath('/song/Fran%C3%A7ais')).toBe('français');
+  });
+
+  it('is null for a malformed escape, and does not throw', () => {
+    expect(songSlugOfPath('/song/%E0%A4%A')).toBeNull();
+  });
+
+  it('is null for any other path', () => {
+    for (const pathname of ['', '/', '/song', '/song/', '/songs/wave', '/song/wave/print', '/setlist/abc', '/browse', 'song/wave']) {
+      expect(songSlugOfPath(pathname)).toBeNull();
+    }
   });
 });

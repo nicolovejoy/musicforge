@@ -7,25 +7,11 @@
 // An old address kept in a bookmark still reads "Song not found": there is no
 // redirect store.
 
-import { toSongSlug } from '@/utils/songSlug';
+import { songSlugOfPath, toSongSlug } from '@/utils/songSlug';
 import { findRowForOpenSong } from '@/utils/chartHolding';
 import type { SongSummary } from '@/types/catalog';
 import type { SongGroup } from '@/utils/songVersionsLogic';
 import { versionParamFor, withVersionParam } from './songRouteLogic';
-
-const SONG_PATH = /^\/song\/([^/]+)\/?$/;
-
-/** The slug a `/song/:slug` pathname names, lower-cased as the catalog lookup reads it (findSongBySlug); null for any other path. */
-function songSlugOfPath(pathname: string): string | null {
-  const segment = SONG_PATH.exec(pathname)?.[1];
-  if (segment === undefined) return null;
-  try {
-    return decodeURIComponent(segment).toLowerCase();
-  } catch {
-    // A malformed percent-escape names no title.
-    return null;
-  }
-}
 
 /**
  * `?v=` for the open chart once it carries its new title: the rule every open follows (versionParamFor), asked of the
