@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseCoreForm, type CoreForm } from '@/lib/coreForm';
 import canthelp from '@/lib/__fixtures__/coreForms/canthelp.json';
 import {
-  chordsViewChart, chordsViewContent, isChordsViewAvailable, isChordsViewForm,
+  chordsFormVersions, chordsViewChart, chordsViewContent, isChordsViewAvailable, isChordsViewForm,
   resolveChordsViewLyrics, withChordsViewLyrics,
 } from './chordsViewLogic';
 
@@ -21,6 +21,25 @@ describe('isChordsViewAvailable', () => {
     expect(isChordsViewAvailable('neonscribe/x', H('B'))).toBe(false);
     expect(isChordsViewAvailable('musicforge/x', H('b'))).toBe(false);
     expect(isChordsViewAvailable(undefined, H('b'))).toBe(false);
+  });
+});
+
+describe('chordsFormVersions', () => {
+  it('is the row\'s own version alone with no hosted twin', () => {
+    expect(chordsFormVersions({ chart_sha256: H('a') })).toEqual([H('a')]);
+  });
+  it('is the row\'s own version alone when the twin has the same one, or none', () => {
+    expect(chordsFormVersions({ chart_sha256: H('a'), hosted_twin: { chart_sha256: H('a') } })).toEqual([H('a')]);
+    expect(chordsFormVersions({ chart_sha256: H('a'), hosted_twin: {} })).toEqual([H('a')]);
+  });
+  it('is the row\'s own version, then the twin\'s, when they differ', () => {
+    expect(chordsFormVersions({ chart_sha256: H('a'), hosted_twin: { chart_sha256: H('b') } })).toEqual([H('a'), H('b')]);
+  });
+  it('is the twin\'s version alone when the row has none, and empty with neither or no row', () => {
+    expect(chordsFormVersions({ hosted_twin: { chart_sha256: H('b') } })).toEqual([H('b')]);
+    expect(chordsFormVersions({ chart_sha256: '', hosted_twin: { chart_sha256: H('b') } })).toEqual([H('b')]);
+    expect(chordsFormVersions({})).toEqual([]);
+    expect(chordsFormVersions(undefined)).toEqual([]);
   });
 });
 

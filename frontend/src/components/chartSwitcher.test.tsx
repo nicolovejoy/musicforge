@@ -163,6 +163,27 @@ describe('derived chart -> sheet control', () => {
     expect(onBackToSheet).toHaveBeenCalledTimes(1);
   });
 
+  it('says the chords are from the current version, in ⋯ only and only when told so', () => {
+    const line = 'These chords are from the current version of this chart. Your copy is older.';
+    const first = renderChart({ derived: true, onBackToSheet: vi.fn() });
+    fireEvent.click(screen.getByLabelText('More options'));
+    expect(screen.queryByText(line)).toBeNull();
+    first.unmount();
+
+    renderChart({ derived: true, onBackToSheet: vi.fn(), chordsFromCurrentVersion: true });
+    expect(screen.queryByText(line)).toBeNull();
+    fireEvent.click(screen.getByLabelText('More options'));
+    const menu = screen.getByLabelText('More options').closest('[data-overflow-menu]') as HTMLElement;
+    expect(within(menu).getByText(line)).toBeTruthy();
+    expect(within(menu).getByText('Auto-converted')).toBeTruthy();
+  });
+
+  it('never shows that line on an authored chart', () => {
+    renderChart({ chordsFromCurrentVersion: true });
+    fireEvent.click(screen.getByLabelText('More options'));
+    expect(screen.queryByText(/from the current version/)).toBeNull();
+  });
+
   it('keeps a derived chart read-only even when the viewer would name the user as owner', () => {
     renderChart({ derived: true, onBackToSheet: vi.fn(), ownerId: 'u1', onDelete: vi.fn() });
     fireEvent.click(screen.getByLabelText('More options'));

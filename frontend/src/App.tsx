@@ -122,7 +122,7 @@ import { useSongViewer, openLilypondChartAction, type UseSongViewerReturn } from
 import { useChordsView } from './hooks/useChordsView';
 import { useChordsViewAddress } from './hooks/useChordsViewAddress';
 import { chordsAddressShown } from './utils/chordsViewAddressLogic';
-import { resolveChordsViewLyrics, withChordsViewLyrics } from './utils/chordsViewLogic';
+import { chordsFormVersions, resolveChordsViewLyrics, withChordsViewLyrics } from './utils/chordsViewLogic';
 import { useAnyDialogOpen } from './hooks/useAnyDialogOpen';
 import { SongRoute } from './routes/RouteHandlers';
 import { renderReadyForRoute, versionParamFor, withVersionParam } from './routes/songRouteLogic';
@@ -567,9 +567,15 @@ function App() {
   // when Chord chart is tapped (the device's copy first) and projected to BarStock text. The derived
   // viewer it opens keeps the sheet's title and songID, so the id and version
   // above stay the sheet's while it shows.
+  // An older held copy has no form file: its hosted twin's (the current catalog version's) is tried second.
+  const openFormVersions = useMemo(
+    () => chordsFormVersions(findOpenSongRow(catalog, openSongKey)),
+    [catalog, openSongKey],
+  );
   const chordsView = useChordsView({
     chartId: openChartId,
     chartVersion: openChartVersion,
+    formVersions: openFormVersions,
     viewer: songViewer.viewer,
     sheet: sheetMetadata,
     switchToDerivedChart: songViewer.switchToDerivedChart,
@@ -1916,6 +1922,7 @@ function App() {
           // Chart import Phase 3: not on the chords view, which has Sheet music.
           onShowVersions={offerVersions && !songViewer.viewer.derived ? () => setVersionsOpen(true) : undefined}
           chordsViewLyrics={chordsView.content !== null ? { on: chordsView.lyrics, onChange: chordsView.setLyrics } : undefined}
+          chordsFromCurrentVersion={chordsView.fromCurrentVersion}
           updatedAt={barstockUpdatedAt}
           setlistNav={songViewer.navigation}
           onClose={songViewer.close}

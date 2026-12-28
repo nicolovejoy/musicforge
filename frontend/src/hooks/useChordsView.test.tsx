@@ -41,6 +41,7 @@ const SHA = form.coreSha256;
 interface Args {
   chartId: string | undefined;
   chartVersion: string | undefined;
+  formVersions?: readonly string[];
   viewer: { kind: string; derived?: boolean; sheetReturn?: unknown } | null;
   storedLyrics?: boolean;
   mirror?: ScoreMirror | null;
@@ -316,6 +317,98 @@ describe('useChordsView', () => {
       await act(async () => { result.current.open(); });
       await waitFor(() => expect(switchToDerivedChart).toHaveBeenCalledTimes(1));
       expect(await mirror.getForm(SHA)).toEqual(form);
+    });
+  });
+
+  describe('an older held copy whose form is missing (the current version\'s form stands in)', () => {
+    const OLD = 'a'.repeat(64);
+    const SHOWN = { kind: 'barstock', derived: true, sheetReturn: {} };
+    const held = { chartId: 'neonscribe/Can_t_Help', chartVersion: OLD, formVersions: [OLD, SHA] };
+    const onlyCurrent = (sha: string) => Promise.resolve(sha === SHA ? form : null);
+
+    it('does not mark a form found for the row\'s own version', async () => {
+      fetchForm.mockResolvedValue(form);
+      const { result, rerender, switchToDerivedChart } = setup({ formVersions: [SHA, OLD] });
+      await act(async () => { result.current.open(); });
+      await waitFor(() => expect(switchToDerivedChart).toHaveBeenCalledTimes(1));
+      expect(fetchForm).toHaveBeenCalledTimes(1);
+      rerender({ chartId: 'neonscribe/Can_t_Help', chartVersion: SHA, formVersions: [SHA, OLD], viewer: SHOWN });
+      expect(result.current.content).toMatch(/^Title: /);
+      expect(result.current.fromCurrentVersion).toBe(false);
+    });
+
+    it('shows the current version\'s chords and marks them', async () => {
+      fetchForm.mockImplementation(onlyCurrent);
+      const { result, rerender, switchToDerivedChart, onUnavailable } = setup(held);
+      expect(result.current.fromCurrentVersion).toBe(false);
+      await act(async () => { result.current.open(); });
+      await waitFor(() => expect(switchToDerivedChart).toHaveBeenCalledTimes(1));
+      expect(fetchForm.mock.calls.map((c) => c[0])).toEqual([OLD, SHA]);
+      expect(switchToDerivedChart.mock.calls[0][0].docId).toBe(`form:${SHA}`);
+      expect(onUnavailable).not.toHaveBeenCalled();
+      // Not marked until the chords are on screen.
+      expect(result.current.fromCurrentVersion).toBe(false);
+      rerender({ ...held, viewer: SHOWN });
+      expect(result.current.content).toMatch(/^Title: /);
+      expect(result.current.fromCurrentVersion).toBe(true);
+      // Back on the sheet nothing is marked.
+      rerender({ ...held, viewer: PDF });
+      expect(result.current.fromCurrentVersion).toBe(false);
+    });
+
+    it('tries the current version when the read of the row\'s own rejects', async () => {
+      fetchForm.mockImplementation((sha: string) => (sha === SHA ? Promise.resolve(form) : Promise.reject(new Error('offline'))));
+      const { result, switchToDerivedChart, onUnavailable } = setup(held);
+      await act(async () => { result.current.open(); });
+      await waitFor(() => expect(switchToDerivedChart).toHaveBeenCalledTimes(1));
+      expect(onUnavailable).not.toHaveBeenCalled();
+    });
+
+    it('opens from the address the same way', async () => {
+      fetchForm.mockImplementation(onlyCurrent);
+      const { result, rerender, switchToDerivedChart } = setup(held);
+      await act(async () => { result.current.openFromAddress(); });
+      await waitFor(() => expect(switchToDerivedChart).toHaveBeenCalledTimes(1));
+      rerender({ ...held, viewer: SHOWN });
+      expect(result.current.fromCurrentVersion).toBe(true);
+    });
+
+    it('says not available when neither version has a form', async () => {
+      fetchForm.mockResolvedValue(null);
+      const { result, switchToDerivedChart, onUnavailable } = setup(held);
+      await act(async () => { result.current.open(); });
+      await waitFor(() => expect(result.current.busy).toBe(false));
+      expect(fetchForm.mock.calls.map((c) => c[0])).toEqual([OLD, SHA]);
+      expect(onUnavailable).toHaveBeenCalledTimes(1);
+      expect(onUnavailable).toHaveBeenCalledWith(copy.notAvailable);
+      expect(switchToDerivedChart).not.toHaveBeenCalled();
+    });
+
+    it('does not try another version for a form that is there but cannot be drawn', async () => {
+      fetchForm.mockResolvedValue({ ...form, unresolved: ['multi-score'] });
+      const { result, onUnavailable } = setup({ formVersions: [SHA, OLD] });
+      await act(async () => { result.current.open(); });
+      await waitFor(() => expect(result.current.busy).toBe(false));
+      expect(fetchForm).toHaveBeenCalledTimes(1);
+      expect(onUnavailable).toHaveBeenCalledWith(copy.notAvailable);
+    });
+
+    it('ignores a list that does not start with the open chart\'s version', async () => {
+      fetchForm.mockResolvedValue(null);
+      const { result } = setup({ formVersions: [OLD, 'c'.repeat(64)] });
+      await act(async () => { result.current.open(); });
+      await waitFor(() => expect(result.current.busy).toBe(false));
+      expect(fetchForm.mock.calls.map((c) => c[0])).toEqual([SHA]);
+    });
+
+    it('drops the held form when another chart opens', async () => {
+      fetchForm.mockImplementation(onlyCurrent);
+      const { result, rerender, switchToDerivedChart } = setup(held);
+      await act(async () => { result.current.open(); });
+      await waitFor(() => expect(switchToDerivedChart).toHaveBeenCalledTimes(1));
+      rerender({ chartId: 'neonscribe/Other', chartVersion: 'c'.repeat(64), viewer: SHOWN });
+      expect(result.current.content).toBeNull();
+      expect(result.current.fromCurrentVersion).toBe(false);
     });
   });
 
