@@ -94,7 +94,7 @@ describe('MetronomeOverlay appearance', () => {
       return <MetronomeOverlay state={useMetronome()} onClose={close} />;
     }
     render(<DismissibleOverlay />);
-    const overlay = screen.getByText('BPM').closest('.fixed')!;
+    const overlay = document.querySelector('[data-metronome-overlay]')!;
     expect(overlay).not.toBeNull();
     expect(overlay.parentElement).toBe(document.body);
     expect(overlay.getAttribute('data-ground')).toBe('studio');
@@ -172,7 +172,7 @@ describe('MetronomeOverlay appearance', () => {
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: fullscreen });
     try {
       render(<Overlay />);
-      expect(screen.getByText('BPM').closest('.fixed')!.parentElement).toBe(fullscreen);
+      expect(document.querySelector('[data-metronome-overlay]')!.parentElement).toBe(fullscreen);
     } finally {
       cleanup();
       Reflect.deleteProperty(document, 'fullscreenElement');

@@ -340,14 +340,14 @@ describe('BarstockViewer toolbar — tap on the chart hides it (#676)', () => {
   it('ruling 3: with the metronome open the toolbar still fades on the timer, and a chart tap hides it', () => {
     renderChart();
     act(() => { fireEvent.click(screen.getByLabelText('Metronome')); });
-    expect(screen.getByText('BPM')).toBeTruthy();
+    expect(document.querySelector('[data-metronome-overlay]')).toBeTruthy();
     // The base delay, not the toolbar-touch extension: opening a panel
     // restarts the timer and drops the extension the opening tap granted.
     act(() => { vi.advanceTimersByTime(NAV_HIDE_MS - 1); });
     expect(toolbarOpacity()).toContain('opacity-100');
     act(() => { vi.advanceTimersByTime(1); });
     expect(toolbarOpacity()).toContain('opacity-0');
-    expect(screen.getByText('BPM')).toBeTruthy();
+    expect(document.querySelector('[data-metronome-overlay]')).toBeTruthy();
 
     // Reveal, then hide, by tapping the chart. A click alone: the floating
     // metronome's dismissal is on pointerdown and swallows the click that
@@ -366,7 +366,7 @@ describe('BarstockViewer toolbar — tap on the chart hides it (#676)', () => {
       fireEvent.pointerDown(chart());
       fireEvent.click(chart());
     });
-    expect(screen.queryByText('BPM')).toBeNull();
+    expect(document.querySelector('[data-metronome-overlay]')).toBeNull();
     expect(toolbarOpacity()).toContain('opacity-100');
   });
 
@@ -430,16 +430,16 @@ describe('BarstockViewer floating layers (#624)', () => {
     renderChart();
     const button = screen.getByLabelText('Metronome');
     fireEvent.click(button);
-    expect(screen.getByText('BPM')).toBeTruthy();
+    expect(document.querySelector('[data-metronome-overlay]')).toBeTruthy();
     await act(async () => { fireEvent.click(button); });
     expect(button.querySelector('svg')!.classList.contains('text-[rgb(51,179,77)]')).toBe(true);
-    expect(screen.queryByText('BPM')).toBeNull();
+    expect(document.querySelector('[data-metronome-overlay]')).toBeNull();
   });
 
   it('portals the real metronome outside the viewer stacking context; the metronome stays translucent and the share menu is near-opaque', () => {
     renderChart();
     fireEvent.click(screen.getByLabelText('Metronome'));
-    const overlay = screen.getByText('BPM').closest('.fixed')!;
+    const overlay = document.querySelector('[data-metronome-overlay]')!;
     expect(overlay).not.toBeNull();
     expect(overlay.parentElement).toBe(document.body);
     expect(overlay.classList.contains('z-[90]')).toBe(true);
