@@ -3,6 +3,8 @@
 // (2) every other parameter keeps its raw text and order; (3) nothing here pushes a history entry (callers replace);
 // (4) a Groove Sync follower ignores the parameter; (5) a chart with no chords view drops the parameter and stays on the PDF.
 
+import { songSlugOfPath } from './songSlug';
+
 export type ChordsAddressShown = 'pdf' | 'chords' | null;
 
 export type ChordsAddressStep =
@@ -42,22 +44,6 @@ export function chordsAddressShown(
   if (viewer.kind === 'pdf') return 'pdf';
   if (viewer.kind === 'barstock' && viewer.derived && viewer.sheetReturn) return 'chords';
   return null;
-}
-
-const SONG_PATH = /^\/song\/([^/]+)\/?$/;
-
-/**
- * The slug a `/song/:slug` pathname names, read as the route reads it: one trailing slash dropped, percent-escapes
- * decoded, lower-cased (as `songSlugOfPath` in routes/renameAddressLogic.ts). Null for any other path or a malformed escape.
- */
-function songSlugOfPath(pathname: string): string | null {
-  const segment = SONG_PATH.exec(pathname)?.[1];
-  if (segment === undefined) return null;
-  try {
-    return decodeURIComponent(segment).toLowerCase();
-  } catch {
-    return null;
-  }
 }
 
 /** What the address and the viewer should do next, given where each stands. */
