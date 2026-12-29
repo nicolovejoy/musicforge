@@ -18,6 +18,7 @@
     "failed": "Couldn't save the details. Check your connection and try again."
   },
   "import": {
+    "headingOne": "Import 1 PDF",
     "headingMany": "Import {count} PDFs",
     "intro": "Details read from each file are filled in. Change anything, then import.",
     "pickHint": "Pick several PDFs to import them at once.",
