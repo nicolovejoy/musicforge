@@ -335,6 +335,7 @@ describe('useChordsView', () => {
       rerender({ chartId: 'neonscribe/Can_t_Help', chartVersion: SHA, formVersions: [SHA, OLD], viewer: SHOWN });
       expect(result.current.content).toMatch(/^Title: /);
       expect(result.current.fromCurrentVersion).toBe(false);
+      expect(result.current.formVersion).toBeUndefined();
     });
 
     it('shows the current version\'s chords and marks them', async () => {
@@ -351,9 +352,12 @@ describe('useChordsView', () => {
       rerender({ ...held, viewer: SHOWN });
       expect(result.current.content).toMatch(/^Title: /);
       expect(result.current.fromCurrentVersion).toBe(true);
+      // The form on screen is the current version's: a Groove Sync leader names it.
+      expect(result.current.formVersion).toBe(SHA);
       // Back on the sheet nothing is marked.
       rerender({ ...held, viewer: PDF });
       expect(result.current.fromCurrentVersion).toBe(false);
+      expect(result.current.formVersion).toBeUndefined();
     });
 
     it('tries the current version when the read of the row\'s own rejects', async () => {

@@ -117,6 +117,8 @@ export interface SharedSongCtx {
   pages?: string;
   /** The leader shows the chords view of the chart (#1087). */
   view?: 'chords';
+  /** On the chords view, the version whose form is on screen; written only when it is not `version`. */
+  formVersion?: string;
   /** The leader's resolved layout (#987): the level the leader's chart is
    *  drawn at. Not a rendition field: the preference half never enters a
    *  ChartRendition, so it rides the context like the page state. The caller
@@ -151,6 +153,7 @@ export function encodeSharedSong(r: ChartRendition, ctx: SharedSongCtx): SharedS
   if (ctx.userHeld === true) song.userHeld = true;
   if (ctx.pages) song.pages = ctx.pages;
   if (ctx.view === 'chords') song.view = 'chords';
+  if (ctx.view === 'chords' && ctx.formVersion && ctx.formVersion !== ctx.version) song.formVersion = ctx.formVersion;
   if (ctx.layout) song.layout = ctx.layout;
   return song;
 }

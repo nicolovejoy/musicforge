@@ -21,6 +21,8 @@ export interface ChordsView {
   content: string | null;
   /** The chords on screen are the current catalog version's: the held copy is older and has no form file. */
   fromCurrentVersion: boolean;
+  /** The version whose form is on screen when it stands in for the open chart's (a Groove Sync leader names it). */
+  formVersion: string | undefined;
   lyrics: boolean;
   setLyrics: (on: boolean) => void;
 }
@@ -46,7 +48,7 @@ interface Args {
 export function useChordsView(args: Args): ChordsView {
   const { chartId, chartVersion, viewer } = args;
   // The form held, the chart version it was opened for, and whether it is another version's form standing in.
-  const [held, setHeld] = useState<{ form: CoreForm; version: string; standIn: boolean } | null>(null);
+  const [held, setHeld] = useState<{ form: CoreForm; version: string; standIn: boolean; formVersion: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // The reader's own choice this session; until then the account's stored one (which may arrive late).
   const [lyricsChoice, setLyricsChoice] = useState<boolean | null>(null);
@@ -81,6 +83,7 @@ export function useChordsView(args: Args): ChordsView {
       const versions = listed && listed[0] === version ? listed : [version];
       let form: CoreForm | null = null;
       let standIn = false;
+      let formVersion = version;
       for (const tried of versions) {
         try {
           form = await readCoreForm(tried, latest.current.mirror ?? null, new AbortController().signal);
@@ -89,6 +92,7 @@ export function useChordsView(args: Args): ChordsView {
         }
         if (form) {
           standIn = tried !== version;
+          formVersion = tried;
           break;
         }
       }
@@ -105,7 +109,7 @@ export function useChordsView(args: Args): ChordsView {
         }
       }
       if (form && chart) {
-        setHeld({ form, version, standIn });
+        setHeld({ form, version, standIn, formVersion });
         latest.current.switchToDerivedChart(chart);
       } else if (!quiet) {
         latest.current.onUnavailable(copy.notAvailable);
@@ -123,5 +127,6 @@ export function useChordsView(args: Args): ChordsView {
     return chordsViewContent(form, viewer, form?.coreSha256, { lyrics });
   }, [held, viewer, chartVersion, lyrics]);
   const fromCurrentVersion = content !== null && !!held?.standIn;
-  return { available, busy, open, openFromAddress, content, fromCurrentVersion, lyrics, setLyrics };
+  const formVersion = fromCurrentVersion ? held?.formVersion : undefined;
+  return { available, busy, open, openFromAddress, content, fromCurrentVersion, formVersion, lyrics, setLyrics };
 }

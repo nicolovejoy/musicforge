@@ -1923,6 +1923,7 @@ function App() {
           onShowVersions={offerVersions && !songViewer.viewer.derived ? () => setVersionsOpen(true) : undefined}
           chordsViewLyrics={chordsView.content !== null ? { on: chordsView.lyrics, onChange: chordsView.setLyrics } : undefined}
           chordsFromCurrentVersion={chordsView.fromCurrentVersion}
+          chordsFormVersion={chordsView.formVersion}
           updatedAt={barstockUpdatedAt}
           setlistNav={songViewer.navigation}
           onClose={songViewer.close}

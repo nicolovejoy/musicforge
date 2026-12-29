@@ -96,12 +96,16 @@ vi.mock('./Metronome', async () => {
 
 const CHART = 'Title: All of Me\nKey: C\n\n[A]\n| C | C | E7 | E7 |\n^ You took my heart';
 
-const viewer = ({ songTitle = 'All of Me', chartId, derived }: { songTitle?: string; chartId?: string; derived?: boolean } = {}) => (
+const viewer = ({ songTitle = 'All of Me', chartId, chartVersion, derived, chordsFormVersion }: {
+  songTitle?: string; chartId?: string; chartVersion?: string; derived?: boolean; chordsFormVersion?: string;
+} = {}) => (
   <BarstockViewer
     chartContent={CHART}
     songTitle={songTitle}
     chartId={chartId}
+    chartVersion={chartVersion}
     derived={derived}
+    chordsFormVersion={chordsFormVersion}
     defaultKey="C"
     tempoBpm={null}
     tempoStyle={null}
@@ -179,6 +183,20 @@ describe('a BarStock Groove Sync leader names the song each playhead is for (#10
     render(viewer());
     await waitFor(() => expect(grooveSync.shareSong).toHaveBeenCalledTimes(1));
     expect(shareCalls()[0][1]).not.toHaveProperty('view');
+  });
+
+  it('the stand-in form version goes out on the chords view only, beside the copy\'s own version', async () => {
+    const own = 'a'.repeat(64);
+    const form = 'b'.repeat(64);
+    render(viewer({ chartId: 'neonscribe/all-of-me', chartVersion: own, derived: true, chordsFormVersion: form }));
+    await waitFor(() => expect(grooveSync.shareSong).toHaveBeenCalledTimes(1));
+    expect(shareCalls()[0][1]).toMatchObject({ view: 'chords', version: own, formVersion: form });
+    cleanup();
+    grooveSync.shareSong.mockClear();
+    render(viewer({ chartId: 'neonscribe/all-of-me', chartVersion: own, chordsFormVersion: form }));
+    await waitFor(() => expect(grooveSync.shareSong).toHaveBeenCalledTimes(1));
+    expect(shareCalls()[0][1]).toMatchObject({ version: own });
+    expect(shareCalls()[0][1]).not.toHaveProperty('formVersion');
   });
 
   it("a person's Share passes no option, so it may start a session", async () => {

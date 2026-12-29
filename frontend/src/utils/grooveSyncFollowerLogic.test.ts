@@ -435,6 +435,14 @@ describe('resolveFollowerChart: a leader on the chords view of a chart the follo
       fallback: { kind: 'render', entry: won, holdingKind: 'drive:lilypond', differs: true },
     });
   });
+  it("a leader showing the current version's form for an older copy: the form is read by that version, the copy still differs by its own", () => {
+    const W = 'b'.repeat(64);
+    const won = s({ ...driveLy, title: 'All of Me', chart_id: 'neonscribe/all-of-me', hosted_twin: { song_id: 'id-aom', title: 'All of Me' } });
+    expect(resolveFollowerChart(chordsView({ formVersion: W }), [won], true)).toEqual({
+      kind: 'chords', entry: won, sha256: W, holdingKind: 'drive:lilypond',
+      fallback: { kind: 'render', entry: won, holdingKind: 'drive:lilypond', differs: true },
+    });
+  });
   it('a BarStock row on the shelf stays native', () => {
     const leader = song({ title: 'Hosted Blues', source: 'barstock', view: 'chords', chartId: 'musicforge/hosted-blues', version: V });
     expect(outcome(resolveFollowerChart(leader, shelf, true))).toBe('native id-hb (hosted:barstock)');
@@ -479,6 +487,16 @@ describe('chordsViewShareHash', () => {
     ['no version', { version: undefined }],
   ])('is null with %s', (_name, o) => {
     expect(chordsViewShareHash({ ...share, ...o })).toBeNull();
+  });
+  it("is the form's version when the leader shows another version's form than its copy's", () => {
+    const W = 'b'.repeat(64);
+    expect(chordsViewShareHash({ ...share, formVersion: W })).toBe(W);
+  });
+  it('is the version when the form version is not a hash', () => {
+    expect(chordsViewShareHash({ ...share, formVersion: 'abc' })).toBe(V);
+  });
+  it('is null with a form version but no chords view', () => {
+    expect(chordsViewShareHash({ ...share, view: undefined, formVersion: 'b'.repeat(64) })).toBeNull();
   });
 });
 

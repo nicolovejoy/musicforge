@@ -1269,6 +1269,15 @@ describe('songSeq in equality and identity (#1073)', () => {
     ...overrides,
   });
 
+  it("sharedSongEqual tells songs apart by the chords view's formVersion, and absent equals absent", () => {
+    const A = 'a'.repeat(64);
+    const B = 'b'.repeat(64);
+    expect(sharedSongEqual(song({ view: 'chords', formVersion: A }), song({ view: 'chords', formVersion: B }))).toBe(false);
+    expect(sharedSongEqual(song({ view: 'chords', formVersion: A }), song({ view: 'chords' }))).toBe(false);
+    expect(sharedSongEqual(song({ view: 'chords', formVersion: A }), song({ view: 'chords', formVersion: A }))).toBe(true);
+    expect(sharedSongEqual(song({ view: 'chords' }), song({ view: 'chords' }))).toBe(true);
+  });
+
   it('sharedSongEqual tells songs apart by songSeq, and absent equals absent', () => {
     expect(sharedSongEqual(song({ songSeq: 1 }), song({ songSeq: 2 }))).toBe(false);
     expect(sharedSongEqual(song({ songSeq: 1 }), song())).toBe(false);
