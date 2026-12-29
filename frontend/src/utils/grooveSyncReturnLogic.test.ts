@@ -22,8 +22,7 @@ describe('showReturnToSession (#825)', () => {
 });
 
 describe('RETURN_TO_SESSION_COPY (#825)', () => {
-  it('keeps the nav pill word and the ⋯ menu row text', () => {
-    expect(RETURN_TO_SESSION_COPY.navText).toBe('Return');
+  it('keeps the ⋯ menu row text', () => {
     expect(RETURN_TO_SESSION_COPY.menuText).toBe('Return to session');
   });
 });

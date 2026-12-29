@@ -100,7 +100,7 @@ for (const viewport of VIEWPORTS) {
         await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
         await expect(page.locator('header').getByRole('button', { name: 'Import', exact: true })).toBeVisible();
         if (state === 'bandQr') await expect(page.getByRole('button', { name: 'Show band join QR' })).toBeVisible();
-        if (state === 'return' || state === 'bandQrReturn') await expect(page.getByTitle("Return to Eric's session")).toBeVisible();
+        if (state === 'return' || state === 'bandQrReturn') await expect(page.getByRole('button', { name: 'Groove Sync session' })).toBeVisible();
         if (state === 'bandQrReturn') await expect(page.getByRole('button', { name: 'Show band join QR' })).toBeHidden();
         await expectNoOverflow(page, `${viewport.width}-${state}`);
       });

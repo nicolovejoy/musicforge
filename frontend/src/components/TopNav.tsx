@@ -1,16 +1,14 @@
 import { Link, useLocation } from 'react-router-dom';
 import { PiHouseFill, PiListBulletsBold, PiClockFill, PiPencilSimpleFill, PiGearFill, PiQrCodeBold, PiUploadSimpleBold } from 'react-icons/pi';
 import { NAV_GAP_CLASS, NAV_MIN_TAP_HEIGHT_CLASS, isNavTabActive, navActionClass, navTabClass } from './topNavLayoutLogic';
-import { ReturnToSessionButton } from './ReturnToSessionButton';
-import { showReturnToSession } from '@/utils/grooveSyncReturnLogic';
+import { GrooveSyncSessionMenu, type GrooveSyncSessionMenuProps } from './GrooveSyncSessionMenu';
 import { HOME_TAB_STATE } from '@/utils/catalogAddress';
 import navCopy from '@/content/nav.json';
 
 interface TopNavProps {
-  isFollowing?: boolean;
-  showFollowerView?: boolean;
-  leaderName?: string;
-  onReturnToFollower?: () => void;
+  /** #179: the Groove Sync session control. Present while leading, following
+   *  or able to follow; absent draws nothing. */
+  session?: GrooveSyncSessionMenuProps | null;
   /** Present only when the current view is a setlist that belongs to a band —
    *  shows a QR button that opens the band's join QR (#252). */
   onShowBandQR?: () => void;
@@ -20,7 +18,7 @@ interface TopNavProps {
   uploadNeedsDrive?: boolean;
 }
 
-export function TopNav({ isFollowing, showFollowerView, leaderName, onReturnToFollower, onShowBandQR, onUploadPdf, uploadNeedsDrive = false }: TopNavProps) {
+export function TopNav({ session, onShowBandQR, onUploadPdf, uploadNeedsDrive = false }: TopNavProps) {
   const location = useLocation();
 
   const isActive = (path: string) => isNavTabActive(path, location.pathname);
@@ -45,13 +43,13 @@ export function TopNav({ isFollowing, showFollowerView, leaderName, onReturnToFo
   // Upload a PDF sits after the tabs and takes back the width Browse freed
   // (#1019 Phase 5); `nav-phone-width.spec.ts` measures it.
 
-  const showReturn = showReturnToSession(isFollowing, showFollowerView);
   // #635: a follower who steps out of the viewer onto a band setlist gets
-  // both the Band QR button and the Return pill, and at 390px that row is
-  // ~15px over (~30px at 375). The Return pill is transient and the one
-  // that matters while following, so below `md` the QR button yields to it
-  // and comes back as soon as the follower returns or the session ends.
-  const bandQrVisibility = showReturn ? 'hidden md:flex' : 'flex';
+  // both the Band QR button and the session pill (then the Return pill), and
+  // at 390px that row is ~15px over (~30px at 375). The pill is transient and
+  // the one that matters during a session, so below `md` the QR button yields
+  // to it and comes back as soon as the pill goes (#179: for a leader and
+  // for an offer to follow too, since the pill is the same width).
+  const bandQrVisibility = session ? 'hidden md:flex' : 'flex';
 
   // The header is opaque, with no backdrop-blur (#1142): in the installed app
   // it is the strip under the status bar, and iPadOS 26 blurs the top of the
@@ -106,9 +104,7 @@ export function TopNav({ isFollowing, showFollowerView, leaderName, onReturnToFo
           </button>
         )}
 
-        {showReturn && (
-          <ReturnToSessionButton variant="nav" leaderName={leaderName} onReturn={onReturnToFollower} />
-        )}
+        {session && <GrooveSyncSessionMenu {...session} />}
       </div>
     </header>
   );

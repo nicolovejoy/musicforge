@@ -1,7 +1,8 @@
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 
 /** #382: the join BADGE replaces the blocking join modal. It is a pure view
- *  of the joinable-session list — no dismissed state anywhere. It clears
+ *  of the list it is given: the joinable sessions less the dismissed offers
+ *  (#178, `undismissedOffers`). It clears
  *  when the user follows, starts leading, or the list empties (session
  *  ended / leader stale — `joinableSessions` already applies the 2-minute
  *  liveness rule). Home lists live sessions itself, so it is suppressed
