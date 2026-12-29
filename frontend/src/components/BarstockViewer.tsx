@@ -54,7 +54,7 @@ import type { CatalogTempo } from '@/types/renditionCodec';
 import { chartWireFields, sharedSongIdentity } from '@/utils/grooveSyncHelpers';
 import { barstockLeaderSong } from '@/utils/grooveSyncLeaderSongLogic';
 import type { ChartRendition } from '@/types/chartRendition';
-import { metronomeButtonAction, keyboardAction, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, pageIndicatorText } from './pdfViewerLogic';
+import { metronomeButtonAction, keyboardAction, normalizeViewerKey, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, pageIndicatorText } from './pdfViewerLogic';
 import { createPortal } from 'react-dom';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
@@ -903,7 +903,7 @@ export function BarstockViewer({
     // is swallowed, arrows still turn pages, as in the PDF viewer).
     // Space starts or stops the metronome (#725 ruling), as in the PDF
     // viewer; the decision, with its guards, lives in keyboardAction.
-    const result = keyboardAction(e.key, {
+    const result = keyboardAction(normalizeViewerKey(e), {
       currentPage: page + 1,
       numPages,
       isLandscape: false, // one page per view in both orientations

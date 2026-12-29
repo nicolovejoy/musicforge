@@ -7,6 +7,7 @@ import {
   rotationMemoAfterPageChange,
   metronomeButtonAction,
   keyboardAction,
+  normalizeViewerKey,
   isViewerCovered,
   pageIndicatorText,
   shouldShowPageIndicator,
@@ -819,5 +820,83 @@ describe('shouldRefitOnResize', () => {
 
   it('nothing fitted yet: re-fit', () => {
     expect(shouldRefitOnResize({ ...base, lastFitScale: null })).toBe(true);
+  });
+});
+
+// ============================================================================
+// normalizeViewerKey (page-turner pedals that send older or unnamed keys)
+// ============================================================================
+
+describe('normalizeViewerKey', () => {
+  it.each([
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Escape', 'f', 'F', ' ',
+  ])('passes a key the router knows through unchanged: %j', key => {
+    expect(normalizeViewerKey({ key, code: 'KeyZ', keyCode: 90 })).toBe(key);
+  });
+
+  it.each([
+    ['UIKeyInputLeftArrow', 'ArrowLeft'],
+    ['UIKeyInputRightArrow', 'ArrowRight'],
+    ['UIKeyInputUpArrow', 'ArrowUp'],
+    ['UIKeyInputDownArrow', 'ArrowDown'],
+    ['UIKeyInputPageUp', 'PageUp'],
+    ['UIKeyInputPageDown', 'PageDown'],
+    ['UIKeyInputEscape', 'Escape'],
+    ['Left', 'ArrowLeft'],
+    ['Right', 'ArrowRight'],
+    ['Up', 'ArrowUp'],
+    ['Down', 'ArrowDown'],
+  ])('maps the older name %j to %j', (key, expected) => {
+    expect(normalizeViewerKey({ key })).toBe(expected);
+  });
+
+  it.each([
+    ['ArrowLeft'], ['ArrowRight'], ['ArrowUp'], ['ArrowDown'], ['PageUp'], ['PageDown'],
+  ])('falls back to code %j when key is unnamed', code => {
+    expect(normalizeViewerKey({ key: 'Unidentified', code })).toBe(code);
+    expect(normalizeViewerKey({ key: '', code })).toBe(code);
+    expect(normalizeViewerKey({ key: undefined, code })).toBe(code);
+  });
+
+  it.each([
+    [37, 'ArrowLeft'], [38, 'ArrowUp'], [39, 'ArrowRight'], [40, 'ArrowDown'], [33, 'PageUp'], [34, 'PageDown'],
+  ])('falls back to keyCode %j when key and code are unnamed', (keyCode, expected) => {
+    expect(normalizeViewerKey({ key: 'Unidentified', code: '', keyCode })).toBe(expected);
+    expect(normalizeViewerKey({ key: '', code: 'Unidentified', keyCode })).toBe(expected);
+  });
+
+  it('prefers code over keyCode', () => {
+    expect(normalizeViewerKey({ key: 'Unidentified', code: 'PageDown', keyCode: 37 })).toBe('PageDown');
+  });
+
+  it('falls back only for the six navigation keys', () => {
+    // An unnamed key whose code or keyCode is Escape, Space or a letter stays unnamed.
+    expect(normalizeViewerKey({ key: 'Unidentified', code: 'Escape', keyCode: 27 })).toBe('Unidentified');
+    expect(normalizeViewerKey({ key: 'Unidentified', code: 'Space', keyCode: 32 })).toBe('Unidentified');
+    expect(normalizeViewerKey({ key: 'Unidentified', code: 'KeyF', keyCode: 70 })).toBe('Unidentified');
+    expect(normalizeViewerKey({ key: '', code: '', keyCode: 0 })).toBe('');
+  });
+
+  it.each([
+    ['a', 'ArrowLeft', 37],
+    ['%', 'Digit5', 37], // keyCode 37 is also the legacy code for "%"
+    ['(', 'Digit9', 40],
+    ['!', 'Digit1', 33],
+    ['"', 'Quote', 34],
+    ['x', 'PageDown', 34],
+    ['1', 'Numpad1', 35],
+  ])('never remaps a printable character %j', (key, code, keyCode) => {
+    expect(normalizeViewerKey({ key, code, keyCode })).toBe(key);
+  });
+
+  it('leaves other named keys alone', () => {
+    for (const key of ['Enter', 'Tab', 'Home', 'End', 'Dead', 'Process', 'Shift', 'MediaTrackNext']) {
+      expect(normalizeViewerKey({ key, code: 'ArrowRight', keyCode: 39 })).toBe(key);
+    }
+  });
+
+  it('an unnamed pedal key turns the page through keyboardAction', () => {
+    const key = normalizeViewerKey({ key: 'UIKeyInputRightArrow', code: '', keyCode: 0 });
+    expect(keyboardAction(key, { ...baseCtx, currentPage: 1, numPages: 3, pagesPerView: 1 })).toEqual({ action: 'next-page', page: 2 });
   });
 });
