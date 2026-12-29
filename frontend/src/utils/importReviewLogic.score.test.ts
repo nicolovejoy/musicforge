@@ -51,7 +51,9 @@ describe('importListHeading', () => {
     expect(importListHeading(3, true)).toBe('Import 3 files');
   });
 
-  it('counts PDFs when the list is PDFs only', () => {
+  it('counts PDFs when the list is PDFs only, one PDF in the singular', () => {
+    expect(importListHeading(1, false)).toBe('Import 1 PDF');
+    expect(importListHeading(2, false)).toBe('Import 2 PDFs');
     expect(importListHeading(3, false)).toBe('Import 3 PDFs');
   });
 });
