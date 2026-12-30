@@ -12,8 +12,9 @@ import {
   switchesConfirmed,
 } from './globalSwitchLogic';
 
-const OFF_LIB = { renderOnDevice: true, deviceLibrary: false };
-const OFF_RENDER = { renderOnDevice: false, deviceLibrary: true };
+const OFF_LIB = { renderOnDevice: true, deviceLibrary: false, heldCopyRefresh: true };
+const OFF_RENDER = { renderOnDevice: false, deviceLibrary: true, heldCopyRefresh: true };
+const OFF_HELD = { renderOnDevice: true, deviceLibrary: true, heldCopyRefresh: false };
 
 describe('globalSwitchesFromDoc', () => {
   it('names the doc', () => expect([...GLOBAL_SWITCHES_PATH]).toEqual(['catalogMeta', 'switches']));
@@ -21,8 +22,9 @@ describe('globalSwitchesFromDoc', () => {
   it('only the literal false is off', () => {
     expect(globalSwitchesFromDoc({ deviceLibrary: false })).toEqual(OFF_LIB);
     expect(globalSwitchesFromDoc({ renderOnDevice: false })).toEqual(OFF_RENDER);
+    expect(globalSwitchesFromDoc({ heldCopyRefresh: false })).toEqual(OFF_HELD);
     for (const bad of ['false', 0, null, 'off', {}, []]) {
-      expect(globalSwitchesFromDoc({ deviceLibrary: bad, renderOnDevice: bad })).toEqual(GLOBAL_SWITCHES_ON);
+      expect(globalSwitchesFromDoc({ deviceLibrary: bad, renderOnDevice: bad, heldCopyRefresh: bad })).toEqual(GLOBAL_SWITCHES_ON);
     }
   });
   it('a misspelled field changes nothing', () =>
@@ -155,7 +157,10 @@ describe('globalSwitchesLine', () => {
   it('names what is off', () => {
     expect(globalSwitchesLine(null, OFF_LIB)).toBe('[switch] off: device library');
     expect(globalSwitchesLine(GLOBAL_SWITCHES_ON, OFF_RENDER)).toBe('[switch] off: render on device');
-    expect(globalSwitchesLine(null, { renderOnDevice: false, deviceLibrary: false })).toBe('[switch] off: render on device, device library');
+    expect(globalSwitchesLine(null, { renderOnDevice: false, deviceLibrary: false, heldCopyRefresh: true })).toBe('[switch] off: render on device, device library');
+    expect(globalSwitchesLine(GLOBAL_SWITCHES_ON, OFF_HELD)).toBe('[switch] off: held copy refresh');
+    expect(globalSwitchesLine(OFF_LIB, { ...OFF_LIB, heldCopyRefresh: false })).toBe('[switch] off: device library, held copy refresh');
+    expect(globalSwitchesLine(OFF_HELD, GLOBAL_SWITCHES_ON)).toBe('[switch] all on');
   });
   it('says nothing for the same value twice', () => expect(globalSwitchesLine(OFF_LIB, OFF_LIB)).toBeNull());
   it('says when everything is back on', () => expect(globalSwitchesLine(OFF_LIB, GLOBAL_SWITCHES_ON)).toBe('[switch] all on'));

@@ -34,7 +34,7 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('./AuthContext', () => ({ useAuth: () => ({ user: h.user }) }));
 
 import { RenderSwitchProvider } from './RenderSwitchProvider';
-import { useDeviceLibrarySwitch, useRenderSwitch, useRenderSwitchKnown, useSwitchesConfirmed } from './RenderSwitchContext';
+import { useDeviceLibrarySwitch, useHeldCopyRefreshSwitch, useRenderSwitch, useRenderSwitchKnown, useSwitchesConfirmed } from './RenderSwitchContext';
 import { GLOBAL_SWITCH_WAIT_MS, OWN_SWITCH_DEFAULT } from './globalSwitchLogic';
 
 const wrapper = ({ children }: { children: ReactNode }) => <RenderSwitchProvider>{children}</RenderSwitchProvider>;
@@ -73,6 +73,43 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   localStorage.clear();
+});
+
+describe('the held copy refresh switch', () => {
+  const mountHeld = () => renderHook(() => ({ held: useHeldCopyRefreshSwitch(), render: useRenderSwitch(), library: useDeviceLibrarySwitch() }), { wrapper });
+
+  it('is on outside a provider', () => {
+    expect(renderHook(() => useHeldCopyRefreshSwitch()).result.current).toBe(true);
+  });
+  it('is on with no global doc, and before the doc arrives', () => {
+    const { result } = mountHeld();
+    expect(result.current.held).toBe(true);
+    act(() => own().next(snap({ renderOnDevice: true })));
+    act(() => global().next(snap(undefined)));
+    expect(result.current).toEqual({ held: true, render: true, library: true });
+  });
+  it('is off only on heldCopyRefresh: false, and leaves the other two switches alone', () => {
+    const { result } = mountHeld();
+    act(() => own().next(snap({ renderOnDevice: true })));
+    act(() => global().next(snap({ heldCopyRefresh: false })));
+    expect(result.current).toEqual({ held: false, render: true, library: true });
+    for (const notOff of ['false', 0, null, true]) {
+      act(() => global().next(snap({ heldCopyRefresh: notOff })));
+      expect(result.current.held).toBe(true);
+    }
+  });
+  it('a failed read of the global doc leaves it on', () => {
+    const { result } = mountHeld();
+    act(() => global().error(new Error('unavailable')));
+    expect(result.current.held).toBe(true);
+  });
+  it('is off in e2e, where nothing reads Firestore', () => {
+    h.isE2e = true;
+    h.forced = true;
+    const { result } = mountHeld();
+    expect(result.current.held).toBe(false);
+    expect(h.listeners).toHaveLength(0);
+  });
 });
 
 describe('forced-on e2e seam turns the switch on only in e2e mode', () => {

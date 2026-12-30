@@ -15,7 +15,8 @@
  * later takes over. So an account turned off by its own doc can read on for a
  * while: after that give-up, or from a device cache older than the doc.
  * `useDeviceLibrarySwitch()` follows the global doc alone and is on unless it
- * says `deviceLibrary: false`.
+ * says `deviceLibrary: false`. `useHeldCopyRefreshSwitch()` does the same for
+ * `heldCopyRefresh: false`.
  *
  * A failed read of the global doc never turns anything off: an error before
  * any value has arrived reads as on, and an error after a value keeps it. So
@@ -40,10 +41,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { useAuth } from './AuthContext';
-import { DeviceLibrarySwitchContext, RenderSwitchContext, RenderSwitchKnownContext, SwitchesConfirmedContext } from './RenderSwitchContext';
+import { DeviceLibrarySwitchContext, HeldCopyRefreshSwitchContext, RenderSwitchContext, RenderSwitchKnownContext, SwitchesConfirmedContext } from './RenderSwitchContext';
 import { subscribeWithRetry } from '@/utils/subscribeWithRetry';
 import { IS_E2E, e2eForcedDeviceLibraryOff, e2eForcedRenderSwitch } from '@/e2e/seam';
 import {
+  GLOBAL_SWITCHES_ON,
   GLOBAL_SWITCHES_PATH,
   globalSwitchesFromDoc,
   globalSwitchesLine,
@@ -222,13 +224,20 @@ export function RenderSwitchProvider({ children }: { children: ReactNode }) {
     ownFromServer: flag !== null && flag.uid === uid && flag.fromServer,
     globalFromServer: globalState !== null && globalState.uid === uid && globalState.fromServer,
   });
+  // The held copy refresh follows the global doc alone, as the device library
+  // does. e2e has no Firestore and no spec for it: off there, so no existing
+  // spec's seeded Drive chart is rewritten under it.
+  const heldCopyRefresh = !IS_E2E
+    && ((globalState !== null && globalState.uid === uid ? globalState.value : null) ?? GLOBAL_SWITCHES_ON).heldCopyRefresh;
   return (
     <DeviceLibrarySwitchContext.Provider value={resolved.deviceLibrary}>
-      <RenderSwitchContext.Provider value={resolved.renderOnDevice}>
-        <RenderSwitchKnownContext.Provider value={resolved.known}>
-          <SwitchesConfirmedContext.Provider value={confirmed}>{children}</SwitchesConfirmedContext.Provider>
-        </RenderSwitchKnownContext.Provider>
-      </RenderSwitchContext.Provider>
+      <HeldCopyRefreshSwitchContext.Provider value={heldCopyRefresh}>
+        <RenderSwitchContext.Provider value={resolved.renderOnDevice}>
+          <RenderSwitchKnownContext.Provider value={resolved.known}>
+            <SwitchesConfirmedContext.Provider value={confirmed}>{children}</SwitchesConfirmedContext.Provider>
+          </RenderSwitchKnownContext.Provider>
+        </RenderSwitchContext.Provider>
+      </HeldCopyRefreshSwitchContext.Provider>
     </DeviceLibrarySwitchContext.Provider>
   );
 }

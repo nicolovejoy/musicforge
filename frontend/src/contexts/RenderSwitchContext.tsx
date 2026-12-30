@@ -70,3 +70,17 @@ export const DeviceLibrarySwitchContext = createContext<boolean>(true);
 export function useDeviceLibrarySwitch(): boolean {
   return useContext(DeviceLibrarySwitchContext);
 }
+
+/**
+ * The held copy refresh's global switch (`catalogMeta/switches`,
+ * `heldCopyRefresh`): an unchanged Drive copy of a catalog chart follows the
+ * catalog. True outside a provider and unless the global doc says
+ * `heldCopyRefresh: false`; like the device library's switch it follows the
+ * global doc alone, and a failed read of the doc never turns it off. The
+ * refresh also needs render on device and the device library on.
+ */
+export const HeldCopyRefreshSwitchContext = createContext<boolean>(true);
+
+export function useHeldCopyRefreshSwitch(): boolean {
+  return useContext(HeldCopyRefreshSwitchContext);
+}

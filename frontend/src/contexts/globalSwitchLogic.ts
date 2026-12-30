@@ -32,9 +32,11 @@ export function ownSwitchFromDoc(data: unknown, fallback: boolean = OWN_SWITCH_D
 export interface GlobalSwitches {
   renderOnDevice: boolean;
   deviceLibrary: boolean;
+  /** The held copy refresh: an unchanged Drive copy of a catalog chart is rewritten with the catalog's current Core. */
+  heldCopyRefresh: boolean;
 }
 
-export const GLOBAL_SWITCHES_ON: GlobalSwitches = { renderOnDevice: true, deviceLibrary: true };
+export const GLOBAL_SWITCHES_ON: GlobalSwitches = { renderOnDevice: true, deviceLibrary: true, heldCopyRefresh: true };
 
 /**
  * Reads the global switches doc. Only the literal boolean `false` turns a
@@ -46,6 +48,7 @@ export function globalSwitchesFromDoc(data: unknown): GlobalSwitches {
   return {
     renderOnDevice: doc.renderOnDevice !== false,
     deviceLibrary: doc.deviceLibrary !== false,
+    heldCopyRefresh: doc.heldCopyRefresh !== false,
   };
 }
 
@@ -113,10 +116,11 @@ export function globalSwitchesLine(prev: GlobalSwitches | null, next: GlobalSwit
   const off: string[] = [];
   if (!next.renderOnDevice) off.push('render on device');
   if (!next.deviceLibrary) off.push('device library');
+  if (!next.heldCopyRefresh) off.push('held copy refresh');
   if (off.length > 0) {
-    if (prev && prev.renderOnDevice === next.renderOnDevice && prev.deviceLibrary === next.deviceLibrary) return null;
+    if (prev && prev.renderOnDevice === next.renderOnDevice && prev.deviceLibrary === next.deviceLibrary && prev.heldCopyRefresh === next.heldCopyRefresh) return null;
     return `[switch] off: ${off.join(', ')}`;
   }
-  if (prev && (!prev.renderOnDevice || !prev.deviceLibrary)) return '[switch] all on';
+  if (prev && (!prev.renderOnDevice || !prev.deviceLibrary || !prev.heldCopyRefresh)) return '[switch] all on';
   return null;
 }

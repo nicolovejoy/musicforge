@@ -20,8 +20,8 @@ const row = (event: TelemetryDoc['event'], iso: string, extra: Partial<Telemetry
   ...extra,
 });
 
-const ON: GlobalSwitches = { renderOnDevice: true, deviceLibrary: true };
-const OFF_FOR_EVERYONE: GlobalSwitches = { renderOnDevice: false, deviceLibrary: true };
+const ON: GlobalSwitches = { renderOnDevice: true, deviceLibrary: true, heldCopyRefresh: true };
+const OFF_FOR_EVERYONE: GlobalSwitches = { renderOnDevice: false, deviceLibrary: true, heldCopyRefresh: true };
 const CREATED = new Date('2026-09-01T00:00:00Z');
 const FLAG_ON = { on: true, set: true };
 const FLAG_OFF = { on: false, set: true };
@@ -237,7 +237,7 @@ describe.each([false, true])('with nothing known of the own flag, the default be
 describe('the path an account should be on', () => {
   const ownFlags = { u1: FLAG_ON };
   const profiles = { u1: profile({ lastImportedRelease: held() }) };
-  const libraryOff = { renderOnDevice: true, deviceLibrary: false };
+  const libraryOff = { renderOnDevice: true, deviceLibrary: false, heldCopyRefresh: true };
 
   it.each([
     ['on, nothing in Drive', { ownFlags }, 'device', 'device'],
