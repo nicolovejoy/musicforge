@@ -7,24 +7,32 @@
 // Drive's new time, so the next Drive listing finds the device current and the
 // sync downloads nothing.
 //
+// It overwrites a person's file with no prompt, so any doubt means no write:
+// the Drive file is read by id just before its write and left alone unless it
+// is still what the listing showed. A copy left alone costs nothing: a later
+// pass plans it again.
+//
 // It shows nothing and logs only a failed write: the loop that runs it
 // (useDeviceLibrary) owns the console line and the re-list of the shelf.
 
 import type { ChartStore } from '@/storage/chartStore';
-import { DriveError, type StoredChart } from '@/storage/driveTypes';
+import { DriveError, isDriveRateLimit, type StoredChart } from '@/storage/driveTypes';
 import { mirrorKeyOf, releaseKeyOf, type MirroredScore, type ScoreMirror } from '@/storage/scoreMirror';
 import { sha256Hex } from './bundleHash';
 import type { LibraryRow } from './deviceLibraryLogic';
 import {
-  heldCopyGatesOpen, isOpenChart, planHeldCopyRefresh,
+  heldCopyGatesOpen, heldCopyStillAsListed, isOpenChart, planHeldCopyRefresh,
   type HeldCopyGates, type HeldCopyRefreshResult, type HeldCopyRefreshStep, type OpenCharts,
 } from './heldCopyRefreshLogic';
 import { IMPORT_WRITE_CONCURRENCY, runPool } from './runPool';
 
+/** What the refresh asks of the Drive store: one file's state now, and the write. */
+export type HeldCopyStore = Pick<ChartStore, 'readChartNow' | 'updateImportedChart'>;
+
 export interface HeldCopyRefreshDeps {
-  store: Pick<ChartStore, 'updateImportedChart'>;
+  store: HeldCopyStore;
   mirror: ScoreMirror;
-  /** The Drive listing the shelf shows, from this session. */
+  /** The Drive listing the shelf shows, from this session. It may be old: each file is read again before its write. */
   listed: readonly StoredChart[];
   /** The catalog's library rows (libraryRowsOf over the hosted rows). */
   rows: readonly LibraryRow[];
@@ -43,13 +51,16 @@ const inFlight = new WeakMap<ScoreMirror, Promise<HeldCopyRefreshResult>>();
  */
 const refused = new WeakSet<ScoreMirror>();
 
-/** Drive said no to the write itself (401, 403): asking again in this page load would get the same answer. */
+/**
+ * Drive said no to the write itself (401, 403): asking again in this page load
+ * would get the same answer. A 403 that is a rate limit is not a no: it passes.
+ */
 function isRefusal(err: unknown): boolean {
-  return err instanceof DriveError && (err.kind === 'unauthorized' || err.kind === 'quota');
+  return err instanceof DriveError && (err.kind === 'unauthorized' || err.kind === 'quota') && !isDriveRateLimit(err);
 }
 
 const nothing = (stopped: HeldCopyRefreshResult['stopped']): HeldCopyRefreshResult =>
-  ({ refreshed: 0, failed: 0, edited: 0, untagged: 0, notReady: 0, open: 0, stopped });
+  ({ refreshed: 0, failed: 0, changed: 0, edited: 0, untagged: 0, notReady: 0, open: 0, stopped });
 
 /**
  * Rejects only when the mirror or the hash cannot be read before any write; a
@@ -84,16 +95,21 @@ async function refreshOnce(deps: HeldCopyRefreshDeps): Promise<HeldCopyRefreshRe
   }
   const plan = planWith(textHashes);
   const result: HeldCopyRefreshResult = {
-    refreshed: 0, failed: 0, edited: plan.edited, untagged: plan.untagged, notReady: plan.notReady, open: plan.open, stopped: null,
+    refreshed: 0, failed: 0, changed: 0, edited: plan.edited, untagged: plan.untagged, notReady: plan.notReady, open: plan.open, stopped: null,
   };
 
   // The listing the writes check against, kept current as they land.
   const known: StoredChart[] = [...listed];
+  /** Whether this step may still go on: the pass has not stopped, nothing asks it to, and the chart is not on screen. */
+  const mayGoOn = (step: HeldCopyRefreshStep): boolean => {
+    if (result.stopped) return false;
+    if (signal?.aborted) { result.stopped = 'aborted'; return false; }
+    if (!heldCopyGatesOpen(deps.gates())) { result.stopped = 'gate'; return false; }
+    if (isOpenChart(step, deps.open())) { result.open++; return false; }
+    return true;
+  };
   const refreshOne = async (step: HeldCopyRefreshStep): Promise<void> => {
-    if (result.stopped) return;
-    if (signal?.aborted) { result.stopped = 'aborted'; return; }
-    if (!heldCopyGatesOpen(deps.gates())) { result.stopped = 'gate'; return; }
-    if (isOpenChart(step, deps.open())) { result.open++; return; }
+    if (!mayGoOn(step)) return;
     const key = mirrorKeyOf({ id: step.fileId });
     try {
       const [release, prior] = await Promise.all([mirror.getScore(releaseKeyOf(step.chartId)), mirror.getScore(key)]);
@@ -102,10 +118,19 @@ async function refreshOnce(deps: HeldCopyRefreshDeps): Promise<HeldCopyRefreshRe
       const bytes = encoder.encode(release.text);
       // Never written unless it is the file the catalog names.
       if ((await sha256Hex(bytes)) !== step.toHash) throw new Error('the release score is not the Core its name says');
-      if (result.stopped) return; // Drive refused another write meanwhile
+      if (result.stopped) return; // Drive refused or throttled another request meanwhile
+      // The file itself, now: the listing may be days old, and an edit made in
+      // Drive since then shows nowhere else. A file that is gone (null) is
+      // left like any other that changed.
+      const at = known.findIndex((c) => c.id === step.fileId);
+      const now = await store.readChartNow(step.fileId);
+      if (!now || !heldCopyStillAsListed(step, known[at], now)) { result.changed++; return; }
+      // The read was a round trip: ask everything again before the write.
+      if (!mayGoOn(step)) return;
+      // The write takes its title from the chart as just read, not as listed.
+      known[at] = now.chart;
       const saved = await store.updateImportedChart(step.fileId, { bytes, identity: { chartId: step.chartId, sha256: step.toHash } }, { listed: known });
-      const at = known.findIndex((c) => c.id === saved.id);
-      if (at >= 0) known[at] = saved;
+      known[at] = saved;
       result.refreshed++;
       // The device's copy of the file, only while it is still the copy the plan
       // saw: one a sync rewrote meanwhile is the sync's. No bundle fields are
@@ -126,6 +151,13 @@ async function refreshOnce(deps: HeldCopyRefreshDeps): Promise<HeldCopyRefreshRe
       if (isRefusal(err)) {
         refused.add(mirror);
         result.stopped = 'refused';
+        return;
+      }
+      // The client already waited out its own retries for this answer: every
+      // file left would wait as long for the same one. Stop this pass only;
+      // nothing is latched, so the next pass tries again.
+      if (isDriveRateLimit(err)) {
+        result.stopped ??= 'throttled';
         return;
       }
       console.warn(`Could not refresh the held chart ${step.fileId}:`, err);

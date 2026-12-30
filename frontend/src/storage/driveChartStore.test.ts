@@ -5,7 +5,7 @@ import { collectionAppProperties, contentsAppProperties, contentsFileName, pdfUp
 import { parseContents, serializeContents } from './collectionLogic';
 import { TOMBSTONE_TTL_MS } from './driveTombstoneLogic';
 import type { DriveClient } from './driveClient';
-import type { DriveFileMeta } from './driveTypes';
+import { DriveError, type DriveFileMeta } from './driveTypes';
 
 /** The fake stores parents so a `'<id>' in parents` clause means something — #556
  *  turns on reading across two roots, and a parent-blind fake would pass either way. */
@@ -58,6 +58,12 @@ function fakeClient(files: FakeFile[] = []): FakeClient {
       return f;
     }),
     getText: vi.fn(async (id: string) => texts.get(id) ?? ''),
+    // As files.get answers: a trashed file is still there and says so; a file that is gone is a 404.
+    getMeta: vi.fn(async (id: string) => {
+      const f = files.find((x) => x.id === id);
+      if (!f) throw new DriveError('not_found', 'File not found', 404);
+      return { ...f, trashed: trashed.has(id) };
+    }),
     getBlob: vi.fn(async () => new Blob(['%PDF'])),
     // Models real Drive: a trashed file keeps showing up in `trashed = false`
     // listings until the search index catches up (seconds to minutes). The
@@ -241,6 +247,59 @@ describe('createDriveChartStore', () => {
     const [listed] = await store.listCharts();
     expect(listed.chartId).toBe('nico/blue');
     expect(listed).not.toHaveProperty('sha256');
+  });
+
+  describe('readChartNow', () => {
+    const importOne = async (store: ReturnType<typeof makeStore>) => store.saveImportedChart({
+      title: 'My Blue', format: 'lilypond', bytes: new TextEncoder().encode('v1'), identity: { chartId: 'nico/blue', sha256: 'h1' },
+    });
+
+    it('reads the one file by id, with no list request, as a listing would show it', async () => {
+      const store = makeStore(client);
+      const imported = await importOne(store);
+      vi.mocked(client.list).mockClear();
+      expect(await store.readChartNow(imported.id)).toEqual({ chart: imported, trashed: false });
+      expect(client.getMeta).toHaveBeenCalledWith(imported.id);
+      expect(client.list).not.toHaveBeenCalled();
+    });
+
+    it('shows a change made in Drive since the listing', async () => {
+      const store = makeStore(client);
+      const imported = await importOne(store);
+      const file = client.files.find((f) => f.id === imported.id)!;
+      file.modifiedTime = 'later';
+      file.appProperties = { ...file.appProperties, mfSha256: 'h9', mfChartId: 'nico/other', mfTitle: 'Renamed' };
+      expect((await store.readChartNow(imported.id))?.chart).toMatchObject({ updatedAt: 'later', sha256: 'h9', chartId: 'nico/other', title: 'Renamed' });
+    });
+
+    it('says a file in the trash is trashed, whoever put it there', async () => {
+      const store = makeStore(client);
+      const imported = await importOne(store);
+      await client.trash(imported.id);
+      expect(await store.readChartNow(imported.id)).toMatchObject({ trashed: true });
+    });
+
+    it('reads a file that does not say it is out of the trash as trashed', async () => {
+      const store = makeStore(client);
+      const imported = await importOne(store);
+      const { appProperties, name, modifiedTime, createdTime } = client.files.find((f) => f.id === imported.id)!;
+      vi.mocked(client.getMeta).mockResolvedValueOnce({ id: imported.id, name, appProperties, modifiedTime, createdTime });
+      expect(await store.readChartNow(imported.id)).toMatchObject({ trashed: true });
+    });
+
+    it('is null for a file that is gone, and for a file that is no longer a chart', async () => {
+      const store = makeStore(client);
+      const imported = await importOne(store);
+      expect(await store.readChartNow('missing')).toBeNull();
+      client.files.find((f) => f.id === imported.id)!.appProperties = { mfKind: 'draft' };
+      expect(await store.readChartNow(imported.id)).toBeNull();
+    });
+
+    it('any other failed read is thrown', async () => {
+      const store = makeStore(client);
+      vi.mocked(client.getMeta).mockRejectedValueOnce(new DriveError('network', 'offline'));
+      await expect(store.readChartNow('x')).rejects.toMatchObject({ kind: 'network' });
+    });
   });
 
   it('updateImportedChart overwrites the file in place with the new hash, keeping its title', async () => {

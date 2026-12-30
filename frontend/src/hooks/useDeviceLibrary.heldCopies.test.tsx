@@ -182,6 +182,17 @@ describe('useDeviceLibrary: the held copy refresh', () => {
     expect(await tagOf(2)).toBe(hashOf(newText(2)));
   });
 
+  it('leaves a copy whose Drive file changed since the listing, and the line says so', async () => {
+    const stale = listed.map((c) => ({ ...c }));
+    store.changeBehindListing('f1', { updatedAt: '2026-12-20T08:00:00.000Z' });
+    mount({ heldCopies: heldOf({ listed: stale }) });
+    await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(await tagOf(1)).toBe(hashOf(oldText(1)));
+    expect(await tagOf(2)).toBe(hashOf(newText(2)));
+    expect(heldLines()[0]).toMatch(/^\[held\] 1 refreshed, 0 failed, 0 edited, 0 untagged, 1 changed in Drive, /);
+  });
+
   it('leaves the chart on screen, read when the refresh runs', async () => {
     const open = (): OpenCharts => ({ fileIds: ['f1'], chartIds: [] });
     mount({ heldCopies: heldOf({ open }) });

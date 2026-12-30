@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createDriveClient } from './driveClient';
-import { DriveError } from './driveTypes';
+import { DriveError, isDriveRateLimit } from './driveTypes';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -34,6 +34,21 @@ describe('createDriveClient', () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({}, 401));
     const client = createDriveClient(async () => 't', fetchMock as unknown as typeof fetch);
     await expect(client.list('q')).rejects.toMatchObject({ name: 'DriveError', kind: 'unauthorized' });
+  });
+
+  it('getMeta reads one file by id, with the listing fields and trashed', async () => {
+    const meta = { id: 'a b', name: 'n', modifiedTime: 't', trashed: false, appProperties: { mfSha256: 'h' } };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(meta));
+    const client = createDriveClient(async () => 't', fetchMock as unknown as typeof fetch);
+    expect(await client.getMeta('a b')).toEqual(meta);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe('https://www.googleapis.com/drive/v3/files/a%20b?fields=id,name,mimeType,appProperties,modifiedTime,createdTime,size,trashed');
+    expect((init as RequestInit).method).toBe('GET');
+  });
+
+  it('getMeta of a file that is gone is not_found', async () => {
+    const client = createDriveClient(async () => 't', vi.fn().mockResolvedValue(jsonResponse({}, 404)) as unknown as typeof fetch);
+    await expect(client.getMeta('x')).rejects.toMatchObject({ kind: 'not_found', status: 404 });
   });
 
   it('maps 404 to not_found and 403 to quota', async () => {
@@ -278,6 +293,34 @@ describe('createDriveClient', () => {
       await expect(client.list('q')).rejects.toMatchObject({ kind: 'unknown', status: 429 });
       expect(fetchMock).toHaveBeenCalledTimes(6);
       expect(delays).toEqual([1500, 2500, 4500, 8500, 16500]);
+    });
+
+    it('a 403 rate limit that outlasts the retries keeps its kind and carries its reason', async () => {
+      const { fetchMock, client } = setup(Array.from({ length: 6 }, () => rate('userRateLimitExceeded')));
+      const err = await client.list('q').catch((e: unknown) => e);
+      expect(err).toMatchObject({ name: 'DriveError', kind: 'quota', status: 403, code: 'userRateLimitExceeded' });
+      expect(fetchMock).toHaveBeenCalledTimes(6);
+      expect(isDriveRateLimit(err)).toBe(true);
+    });
+
+    it('any other 403 carries no reason', async () => {
+      const { client } = setup([rate('dailyLimitExceeded')]);
+      const err = await client.list('q').catch((e: unknown) => e);
+      expect(err).toMatchObject({ kind: 'quota', status: 403 });
+      expect((err as DriveError).code).toBeUndefined();
+      expect(isDriveRateLimit(err)).toBe(false);
+    });
+
+    it('isDriveRateLimit: an exhausted 429 and a 403 with a rate-limit reason, nothing else', async () => {
+      const { client } = setup(Array.from({ length: 6 }, () => jsonResponse({}, 429)));
+      expect(isDriveRateLimit(await client.list('q').catch((e: unknown) => e))).toBe(true);
+      expect(isDriveRateLimit(new DriveError('quota', 'm', 403, 'rateLimitExceeded'))).toBe(true);
+      expect(isDriveRateLimit(new DriveError('quota', 'm', 403))).toBe(false);
+      expect(isDriveRateLimit(new DriveError('quota', 'm', 403, 'storageQuotaExceeded'))).toBe(false);
+      expect(isDriveRateLimit(new DriveError('unauthorized', 'm', 401))).toBe(false);
+      expect(isDriveRateLimit(new DriveError('unknown', 'm', 503))).toBe(false);
+      expect(isDriveRateLimit(new DriveError('network', 'm'))).toBe(false);
+      expect(isDriveRateLimit(new Error('429'))).toBe(false);
     });
 
     it('honours Retry-After in seconds', async () => {

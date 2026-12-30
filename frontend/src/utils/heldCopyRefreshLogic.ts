@@ -6,7 +6,7 @@
 // heldCopyRefreshPass.ts.
 
 import { isReleaseKey, mirrorKeyOf, releaseKeyOf, type MirrorHead } from '@/storage/scoreMirrorLogic';
-import type { StoredChart } from '@/storage/driveTypes';
+import type { ChartNow, StoredChart } from '@/storage/driveTypes';
 import type { SongSummary } from '@/types/catalog';
 import { driveFileIdOf } from '@/types/chartRef';
 import type { LibraryRow } from './deviceLibraryLogic';
@@ -112,6 +112,28 @@ export function planHeldCopyRefresh(input: {
   return plan;
 }
 
+/**
+ * The last check before a write: the Drive file, read by id a moment ago
+ * (`now`), is still the file the listing showed (`listed`) and the step was
+ * planned from. The listing can be days old in a tab left open, and the
+ * "nobody edited it" proof compares the device's copy with that same listing,
+ * so an edit made in Drive since then shows only here. All must hold: the file
+ * is there and not in the trash; it is a LilyPond chart; its modified time is
+ * the listing's (and not empty); its tag is the step's from-hash; its chart id
+ * and title are unchanged. Anything else leaves the file for a later pass,
+ * which plans from a newer listing.
+ */
+export function heldCopyStillAsListed(step: HeldCopyRefreshStep, listed: StoredChart | undefined, now: ChartNow | null): boolean {
+  if (!listed || !now || now.trashed) return false;
+  const { chart } = now;
+  return listed.id === step.fileId && chart.id === step.fileId
+    && chart.format === 'lilypond'
+    && listed.updatedAt !== '' && chart.updatedAt === listed.updatedAt
+    && listed.sha256 === step.fromHash && chart.sha256 === step.fromHash
+    && chart.chartId === step.chartId
+    && chart.title === listed.title;
+}
+
 /** Everything the refresh needs on to write: one false stops it. */
 export interface HeldCopyGates {
   /** Drive is connected for this account (a store exists). */
@@ -131,20 +153,24 @@ export interface HeldCopyRefreshResult {
   refreshed: number;
   /** Writes that failed, or a release score that was not the bytes its name says: left for the next pass. */
   failed: number;
+  /** Copies left because the Drive file, read just before its write, was not as the listing had it: changed, trashed or gone. */
+  changed: number;
   edited: number;
   untagged: number;
   notReady: number;
   open: number;
   /**
    * Why the pass ended early, else null: a gate was off, Drive refused a write
-   * (no more writes for this mirror in this page load), or the caller aborted.
+   * (no more writes for this mirror in this page load), Drive is throttling
+   * the account (the rest waits for the next pass, which may try again), or
+   * the caller aborted.
    */
-  stopped: 'gate' | 'refused' | 'aborted' | null;
+  stopped: 'gate' | 'refused' | 'throttled' | 'aborted' | null;
 }
 
-/** One line for a pass that wrote or failed something, null otherwise. */
+/** One line for a pass that wrote or failed something, or left a copy because its Drive file had changed; null otherwise. */
 export function heldCopyRefreshLine(result: HeldCopyRefreshResult, ms: number): string | null {
-  const { refreshed, failed, edited, untagged, stopped } = result;
-  if (refreshed === 0 && failed === 0) return null;
-  return `[held] ${refreshed} refreshed, ${failed} failed, ${edited} edited, ${untagged} untagged, ${(ms / 1000).toFixed(1)} s${stopped ? `, stopped: ${stopped}` : ''}`;
+  const { refreshed, failed, changed, edited, untagged, stopped } = result;
+  if (refreshed === 0 && failed === 0 && changed === 0) return null;
+  return `[held] ${refreshed} refreshed, ${failed} failed, ${edited} edited, ${untagged} untagged, ${changed} changed in Drive, ${(ms / 1000).toFixed(1)} s${stopped ? `, stopped: ${stopped}` : ''}`;
 }

@@ -3,7 +3,7 @@ import type { MirrorHead } from '@/storage/scoreMirrorLogic';
 import type { StoredChart } from '@/storage/driveTypes';
 import type { LibraryRow } from './deviceLibraryLogic';
 import {
-  NO_OPEN_CHARTS, heldCopyGatesOpen, heldCopyRefreshLine, isOpenChart, openChartsOf, planHeldCopyRefresh,
+  NO_OPEN_CHARTS, heldCopyGatesOpen, heldCopyRefreshLine, heldCopyStillAsListed, isOpenChart, openChartsOf, planHeldCopyRefresh,
   type HeldCopyGates, type HeldCopyRefreshResult,
 } from './heldCopyRefreshLogic';
 
@@ -144,19 +144,59 @@ describe('heldCopyGatesOpen', () => {
     expect(heldCopyGatesOpen({ ...ON, [gate]: false })).toBe(false));
 });
 
+// The last check before a write: the Drive file, read a moment ago, against
+// the listing the plan was made from. Anything that differs leaves the file.
+describe('heldCopyStillAsListed', () => {
+  const T = '2026-11-21T10:00:00.000Z';
+  const step = { fileId: 'f1', chartId: 'neonscribe/a', fromHash: 'old', toHash: 'new' };
+  const listed: StoredChart = { id: 'f1', title: 'A', format: 'lilypond', chartId: 'neonscribe/a', sha256: 'old', updatedAt: T, createdAt: T };
+  const now = (over: Partial<StoredChart> = {}, trashed = false) => ({ chart: { ...listed, ...over }, trashed });
+
+  it('holds when the file is as the listing had it', () => expect(heldCopyStillAsListed(step, listed, now())).toBe(true));
+  it.each([
+    ['the file is gone', null],
+    ['the file is in the trash', now({}, true)],
+    ['its modified time moved', now({ updatedAt: '2026-12-01T00:00:00.000Z' })],
+    ['it has no modified time', now({ updatedAt: '' })],
+    ['its tag moved', now({ sha256: 'other' })],
+    ['its tag is gone', now({ sha256: undefined })],
+    ['its chart id moved', now({ chartId: 'neonscribe/b' })],
+    ['its chart id is gone', now({ chartId: undefined })],
+    ['its title moved', now({ title: 'A (mine)' })],
+    ['it is no longer a LilyPond chart', now({ format: 'barstock' })],
+    ['it is another file', now({ id: 'f2' })],
+  ] as const)('fails when %s', (_name, fresh) => expect(heldCopyStillAsListed(step, listed, fresh)).toBe(false));
+  it('fails with no listed chart to compare, or one with no modified time', () => {
+    expect(heldCopyStillAsListed(step, undefined, now())).toBe(false);
+    expect(heldCopyStillAsListed(step, { ...listed, updatedAt: '' }, now({ updatedAt: '' }))).toBe(false);
+  });
+  it('fails when the listing itself is not the copy the step was planned from', () => {
+    expect(heldCopyStillAsListed(step, { ...listed, sha256: 'other' }, now({ sha256: 'other' }))).toBe(false);
+    expect(heldCopyStillAsListed({ ...step, fileId: 'f9' }, listed, now())).toBe(false);
+  });
+});
+
 describe('heldCopyRefreshLine', () => {
   const result = (over: Partial<HeldCopyRefreshResult> = {}): HeldCopyRefreshResult =>
-    ({ refreshed: 0, failed: 0, edited: 0, untagged: 0, notReady: 0, open: 0, stopped: null, ...over });
+    ({ refreshed: 0, failed: 0, changed: 0, edited: 0, untagged: 0, notReady: 0, open: 0, stopped: null, ...over });
   it('says nothing for a pass that wrote nothing and failed nothing', () => {
     expect(heldCopyRefreshLine(result({ edited: 3, untagged: 2, notReady: 1, open: 1 }), 10)).toBeNull();
     expect(heldCopyRefreshLine(result({ stopped: 'gate' }), 10)).toBeNull();
   });
   it('says what a pass did', () => {
     expect(heldCopyRefreshLine(result({ refreshed: 2, failed: 1, edited: 3, untagged: 4 }), 1234))
-      .toBe('[held] 2 refreshed, 1 failed, 3 edited, 4 untagged, 1.2 s');
+      .toBe('[held] 2 refreshed, 1 failed, 3 edited, 4 untagged, 0 changed in Drive, 1.2 s');
+  });
+  it('says when a copy was left because its Drive file had changed, even with nothing written', () => {
+    expect(heldCopyRefreshLine(result({ changed: 2 }), 300))
+      .toBe('[held] 0 refreshed, 0 failed, 0 edited, 0 untagged, 2 changed in Drive, 0.3 s');
+  });
+  it('says when Drive throttled the pass', () => {
+    expect(heldCopyRefreshLine(result({ refreshed: 3, failed: 1, stopped: 'throttled' }), 31000))
+      .toBe('[held] 3 refreshed, 1 failed, 0 edited, 0 untagged, 0 changed in Drive, 31.0 s, stopped: throttled');
   });
   it('says when Drive refused', () => {
     expect(heldCopyRefreshLine(result({ failed: 1, stopped: 'refused' }), 400))
-      .toBe('[held] 0 refreshed, 1 failed, 0 edited, 0 untagged, 0.4 s, stopped: refused');
+      .toBe('[held] 0 refreshed, 1 failed, 0 edited, 0 untagged, 0 changed in Drive, 0.4 s, stopped: refused');
   });
 });

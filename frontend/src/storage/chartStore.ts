@@ -1,5 +1,5 @@
 import type {
-  ChartIdentity, CollectionEntry, PdfDetails, StoredChart, StoredCollection, StoredDraft, StoredCatalogStatus, StoredFormat, StoredSource,
+  ChartIdentity, ChartNow, CollectionEntry, PdfDetails, StoredChart, StoredCollection, StoredDraft, StoredCatalogStatus, StoredFormat, StoredSource,
 } from './driveTypes';
 import { entryIds, sameSongOnPages } from './collectionLogic';
 import { parseHeaderFields } from '@/lib/chartParser';
@@ -333,6 +333,13 @@ export interface ChartStore {
    * unless one is given (same duplicate-title rule as every save).
    */
   updateImportedChart(id: string, input: { bytes: Uint8Array; identity: ChartIdentity; title?: string }, opts?: ImportWriteOptions): Promise<StoredChart>;
+  /**
+   * One chart as its file is now, read by id: never from a listing, which may
+   * be old. For a caller about to overwrite the file on the word of a listing.
+   * Null: the file is gone, or is no longer a chart. A file in the trash
+   * answers with `trashed` true. Any other failed read rejects.
+   */
+  readChartNow(id: string): Promise<ChartNow | null>;
   /** `count` fresh chart ids, issued ahead of the saves that will use them (count <= 0: none). */
   reserveIds(count: number): Promise<string[]>;
   /**
@@ -434,6 +441,7 @@ export class InMemoryChartStore implements ChartStore {
   private sources: StoredSource[] = []; // metadata only: nothing reads a source's bytes back
   private collections: StoredCollection[] = []; // a collection's PDF is in `blobs` under its id
   private sourceSaveFails = false;
+  private trashedIds = new Set<string>(); // still held and listed, as Drive's index shows a trashed file for a while
   private seq = 0;
   constructor(seed?: { charts?: StoredChart[]; drafts?: StoredDraft[] }) {
     this.charts = [...(seed?.charts ?? [])];
@@ -614,6 +622,21 @@ export class InMemoryChartStore implements ChartStore {
     this.bytes.set(id, input.bytes.slice());
     return { ...existing };
   }
+  async readChartNow(id: string): Promise<ChartNow | null> {
+    const c = this.charts.find((x) => x.id === id);
+    return c ? { chart: { ...c }, trashed: this.trashedIds.has(id) } : null;
+  }
+  /**
+   * For tests: the file changes in Drive after a listing was taken (an edit in
+   * Drive itself, another device), or goes to the trash. The record is
+   * replaced, never changed in place, so a listing handed out earlier stays as
+   * it was.
+   */
+  changeBehindListing(id: string, change: Partial<StoredChart> | 'trashed') {
+    if (!this.charts.some((c) => c.id === id)) throw new Error('not found');
+    if (change === 'trashed') { this.trashedIds.add(id); return; }
+    this.charts = this.charts.map((c) => (c.id === id ? { ...c, ...change } : c));
+  }
   async reserveIds(count: number) {
     return Array.from({ length: Math.max(0, count) }, () => this.nextId());
   }
@@ -644,6 +667,7 @@ export class InMemoryChartStore implements ChartStore {
   async deleteChart(id: string) {
     if (!this.charts.some((c) => c.id === id)) throw new Error('not found');
     this.charts = this.charts.filter((c) => c.id !== id);
+    this.trashedIds.delete(id);
     this.blobs.delete(id);
     this.bytes.delete(id);
     this.sources = this.sources.filter((s) => s.sourceOf !== id);

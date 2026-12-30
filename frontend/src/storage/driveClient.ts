@@ -1,4 +1,4 @@
-import { DriveError, FOLDER_MIME, type DriveFileMeta } from './driveTypes';
+import { DRIVE_RATE_LIMIT_REASONS, DriveError, FOLDER_MIME, type DriveFileMeta } from './driveTypes';
 import { buildMultipart } from './driveFileLogic';
 
 export type TokenGetter = (opts?: { forceRefresh?: boolean }) => Promise<string>;
@@ -18,6 +18,8 @@ export interface DriveClient {
   /** Updates metadata and content together in one multipart PATCH, so a mid-write failure can't leave the two out of sync. */
   /** An appProperties value of `null` deletes that key (Drive's own semantics). */
   updateFile(fileId: string, meta: { name?: string; appProperties?: Record<string, string | null> }, content: string | Blob, contentType: string): Promise<DriveFileMeta>;
+  /** One file's metadata as it is now, `trashed` included. A trashed file answers; a file that is gone is `not_found`. */
+  getMeta(fileId: string): Promise<DriveFileMeta>;
   /** `signal` (#1035) goes to the fetch: aborting it closes the request, and no retry follows. */
   getText(fileId: string, opts?: DriveReadOptions): Promise<string>;
   getBlob(fileId: string, opts?: DriveReadOptions): Promise<Blob>;
@@ -30,9 +32,11 @@ const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 export const FILE_FIELDS = 'id,name,mimeType,appProperties,modifiedTime,createdTime,size';
 
-function errorFor(status: number, message: string): DriveError {
+// A 403 keeps the kind every reader knows; a rate-limit reason rides along as
+// `code`, so a caller can tell a throttle from a refusal (`isDriveRateLimit`).
+function errorFor(status: number, message: string, reason?: string): DriveError {
   if (status === 401) return new DriveError('unauthorized', message, status);
-  if (status === 403) return new DriveError('quota', message, status);
+  if (status === 403) return new DriveError('quota', message, status, reason && DRIVE_RATE_LIMIT_REASONS.has(reason) ? reason : undefined);
   if (status === 404) return new DriveError('not_found', message, status);
   if (status === 400) return new DriveError('invalid', message, status);
   return new DriveError('unknown', message, status);
@@ -48,7 +52,6 @@ export interface DriveClientOptions {
 const MAX_THROTTLE_RETRIES = 5;
 const MAX_RETRY_AFTER_MS = 32_000;
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
-const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
 
 type DriveErrorBody = { error?: { message?: string; errors?: { reason?: string }[] } };
 
@@ -89,13 +92,14 @@ export function createDriveClient(
       let message = `Drive ${res.status}`;
       let body: DriveErrorBody | null = null;
       try { body = (await res.json()) as DriveErrorBody; message = body.error?.message ?? message; } catch { /* keep default */ }
+      const reason = body?.error?.errors?.[0]?.reason;
       const throttled = (res.status === 429 || (retryServerErrors && RETRY_STATUSES.has(res.status)))
-        || (res.status === 403 && RATE_LIMIT_REASONS.has(body?.error?.errors?.[0]?.reason ?? ''));
+        || (res.status === 403 && DRIVE_RATE_LIMIT_REASONS.has(reason ?? ''));
       if (throttled && throttleRetries < MAX_THROTTLE_RETRIES) {
         await sleep(retryDelay(res, throttleRetries));
         return request(url, init, retried, throttleRetries + 1, retryServerErrors);
       }
-      throw errorFor(res.status, message);
+      throw errorFor(res.status, message, reason);
     }
     return res;
   }
@@ -173,6 +177,10 @@ export function createDriveClient(
       const res = await request(`${UPLOAD}/files/${encodeURIComponent(fileId)}?uploadType=multipart&fields=${FILE_FIELDS}`, {
         method: 'PATCH', headers: { 'Content-Type': ct }, body,
       });
+      return json(res);
+    },
+    async getMeta(fileId) {
+      const res = await request(`${API}/files/${encodeURIComponent(fileId)}?fields=${FILE_FIELDS},trashed`, { method: 'GET' });
       return json(res);
     },
     async getText(fileId, opts) {

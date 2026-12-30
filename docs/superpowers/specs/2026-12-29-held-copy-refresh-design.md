@@ -39,6 +39,8 @@ Everything else is left alone: an edited copy, a copy with no tag, a chord chart
 - Drive: `updateImportedChart(fileId, { bytes, identity })`, the call the bundle import's `revise` step uses. Same file id, same title, new bytes, new `mfSha256`. Drive keeps the earlier revision.
 - Device: the `drv:<fileId>` score is written in the same step, so the next open draws the new text without waiting for the Drive sync.
 - Throttled as the import's writes are (`IMPORT_WRITE_CONCURRENCY`). One failed write is logged and tried again on the next pass.
+- Just before each write the file itself is read by id (`readChartNow`, Drive `files.get`), because the listing can be days old in a tab left open and the "nobody edited it" test compares the device's copy with that same listing. The write happens only if the file is not in the trash and its modified time, tag, chart id and title are what the listing showed; otherwise the copy is left and counted as `changed`. A file that is gone is left the same way. The write takes its title from that read.
+- A rate limit that outlasts the Drive client's own retries (a 429, or a 403 whose reason is a rate limit) stops the rest of that pass (`stopped: throttled`). Nothing is latched: the next pass tries again. A 401 or any other 403 still stops writes for the page load.
 
 ### What keeps working (from the findings, section 5)
 
@@ -60,7 +62,7 @@ Off switch: a new key `heldCopyRefresh` in Firestore `catalogMeta/switches`. In 
 ### Tests and proof
 
 - Unit tests on the planner for each of the five conditions, two held copies of one chart id, and the open chart.
-- A pass test with a fake store and mirror: the Drive write and the device write both happen; a failed write leaves the copy for the next pass.
+- A pass test with a fake store and mirror: the Drive write and the device write both happen; a failed write leaves the copy for the next pass; a file that changed, was trashed or is gone since the listing is not written; a rate limit stops the pass and the next pass runs.
 - Rig: the gmail account holds bundle 3 from 2026-11-07, so it carries old copies today. Branch build on the prod origin: load, wait for the pass, then Don't Think Twice and Wave open with the current text, the Drive file's id is unchanged and its revision count went up by one. Control on a build of main: both stay old.
 
 ## Not in this change

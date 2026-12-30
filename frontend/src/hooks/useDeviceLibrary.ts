@@ -31,14 +31,16 @@
 // refresh per settled Core pass, Drive listing, store and completed mirror sync, so
 // it also runs when Drive lists, or the sync catches up, after the Core pass; a
 // failed write waits for the next of those and is never retried by itself. It runs
-// only after this session's Drive listing, never on the kept one.
+// only after this session's Drive listing, never on the kept one. That listing can
+// still be old in a tab left open, so the refresh reads each file again before its
+// write and leaves one that changed; a pass Drive throttles stops there, and the
+// next of those tries again.
 
 import { useEffect, useRef, useState } from 'react';
 import type { ChartProviders } from '@/components/setlistPrefetch';
 import { useAuth } from '@/contexts/AuthContext';
 import { useScoreMirror } from '@/contexts/MirrorContext';
 import { fetchCore, fetchForm, fetchIncludeZip } from '@/services/deviceLibraryFetch';
-import type { ChartStore } from '@/storage/chartStore';
 import type { StoredChart } from '@/storage/driveTypes';
 import type { ScoreMirror } from '@/storage/scoreMirror';
 import type { SongSummary } from '@/types/catalog';
@@ -48,7 +50,7 @@ import {
 } from '@/utils/deviceLibraryLogic';
 import { LibraryPassAborted, runFormPass, runLibraryPass } from '@/utils/deviceLibraryPass';
 import { NO_OPEN_CHARTS, heldCopyRefreshLine, type OpenCharts } from '@/utils/heldCopyRefreshLogic';
-import { runHeldCopyRefresh } from '@/utils/heldCopyRefreshPass';
+import { runHeldCopyRefresh, type HeldCopyStore } from '@/utils/heldCopyRefreshPass';
 import type { CatalogStatus } from './catalogStatusLogic';
 
 export interface DeviceLibraryState {
@@ -80,7 +82,7 @@ export interface HeldCopiesInput {
   /** `catalogMeta/switches`, `heldCopyRefresh`. */
   switchOn: boolean;
   /** The connected Drive store, or null. */
-  store: Pick<ChartStore, 'updateImportedChart'> | null;
+  store: HeldCopyStore | null;
   /** This session's Drive listing for that store, or null before it. */
   listed: readonly StoredChart[] | null;
   /** Completed mirror syncs: a refresh that found the device behind Drive plans again after the next. */
