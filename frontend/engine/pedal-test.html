@@ -1,0 +1,78 @@
+<!doctype html>
+<!--
+  Pedal test page (public issue 156): shows what a Bluetooth page-turner pedal delivers to a web page
+  (key events at the window, key events in a focused field, caret movement, Gamepad API input), so a
+  musician can open it on an iPad and send one screenshot. A Vite entry (vite.config.ts
+  build.rollupOptions.input), served at /engine/pedal-test.html like soak.html and the spike pages.
+  Nothing in the app links to it, it imports nothing from the app, and it makes no request after load.
+  Every string it shows is in src/engine/pedalTest/pedalTestCopy.ts; the shell is pedalTestPage.ts.
+  Throwaway: delete it once the question is answered.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title></title>
+<style>
+  :root { color-scheme: light dark; --rule: color-mix(in srgb, currentColor 25%, transparent); }
+  body { font: 15px/1.35 system-ui, sans-serif; max-width: 60rem; margin: 0.75rem auto; padding: 0 1rem; background: Canvas; color: CanvasText; }
+  h1 { font-size: 1.25rem; margin: 0 0 0.25rem; }
+  h2 { font-size: 0.8rem; font-weight: 600; margin: 0; opacity: 0.8; }
+  ol { margin: 0 0 0.5rem; padding-left: 1.25rem; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 0.75rem; margin: 0 0 0.5rem; font-size: 0.8rem; }
+  dt { opacity: 0.7; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .counters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0 0 0.75rem; }
+  .counter { border: 1px solid var(--rule); border-radius: 0.5rem; padding: 0.4rem 0.6rem; min-width: 0; }
+  .count { font-size: 2.75rem; font-weight: 700; line-height: 1.1; margin: 0; }
+  .last { font: 0.8rem/1.3 ui-monospace, monospace; margin: 0; overflow-wrap: anywhere; min-height: 2.6em; }
+  .pad { font-size: 0.7rem; opacity: 0.75; margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+  .targets { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0 0 0.75rem; }
+  .targets input { font: inherit; padding: 0.4rem 0.6rem; width: 12rem; }
+  .box { border: 1px dashed currentColor; border-radius: 0.5rem; padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.25rem 0; }
+  .controls button { font: inherit; padding: 0.4rem 1rem; }
+  #pt-status { margin: 0; font-size: 0.8rem; min-height: 1.2em; }
+  #pt-log { font: 12px/1.35 ui-monospace, monospace; margin: 0; padding: 0.4rem 0.6rem; border: 1px solid var(--rule); border-radius: 0.5rem; min-height: 6rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  textarea { width: 100%; min-height: 8rem; font: 12px/1.4 ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1 id="pt-title"></h1>
+<ol id="pt-steps"></ol>
+<dl id="pt-env"></dl>
+<div class="counters">
+  <div class="counter" id="pt-window">
+    <h2></h2>
+    <p class="count">0</p>
+    <p class="last"></p>
+  </div>
+  <div class="counter" id="pt-field">
+    <h2></h2>
+    <p class="count">0</p>
+    <p class="last"></p>
+  </div>
+  <div class="counter" id="pt-gamepad">
+    <h2></h2>
+    <p class="count">0</p>
+    <p class="last"></p>
+    <p class="pad"></p>
+  </div>
+</div>
+<div class="targets">
+  <input id="pt-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div id="pt-box" class="box" tabindex="0"></div>
+</div>
+<div class="controls">
+  <h2 id="pt-log-heading"></h2>
+  <button id="pt-copy" type="button"></button>
+  <button id="pt-clear" type="button"></button>
+  <p id="pt-status" role="status" aria-live="polite"></p>
+</div>
+<pre id="pt-log"></pre>
+<textarea id="pt-fallback" readonly hidden></textarea>
+<script type="module" src="/src/engine/pedalTest/pedalTestPage.ts"></script>
+</body>
+</html>
