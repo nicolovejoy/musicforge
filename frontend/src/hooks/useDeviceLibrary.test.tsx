@@ -17,7 +17,7 @@ vi.mock('@/contexts/MirrorContext', () => ({ useScoreMirror: () => ctx.mirror })
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: ctx.user }) }));
 const fetchers = vi.hoisted(() => ({ fetchCore: vi.fn(), fetchIncludeZip: vi.fn(), fetchForm: vi.fn() }));
 vi.mock('@/services/deviceLibraryFetch', () => fetchers);
-const telemetry = vi.hoisted(() => ({ trackLibraryFill: vi.fn(), trackLibrarySkipped: vi.fn() }));
+const telemetry = vi.hoisted(() => ({ trackLibraryFill: vi.fn(), trackLibrarySkipped: vi.fn(), trackHeldCopyRefresh: vi.fn() }));
 vi.mock('@/services/telemetry', () => telemetry);
 // jsdom's Uint8Array is another realm's, and Node's SubtleCrypto.digest refuses it on
 // some Node versions (the useIncludeStamp.import.test.tsx failure on the laptop): the

@@ -66,7 +66,8 @@ export function sendTelemetry(
     | 'bundle_import_done'
     | 'bundle_import_failed'
     | 'library_fill'
-    | 'library_skipped',
+    | 'library_skipped'
+    | 'held_copy_refresh',
   fields: Record<string, string> = {},
   flags: TelemetryFlags = {},
 ): void {

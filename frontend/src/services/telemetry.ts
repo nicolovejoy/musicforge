@@ -181,6 +181,15 @@ export function trackLibrarySkipped(e: { message: string }): void {
   sendTelemetry('library_skipped', { message: e.message });
 }
 
+/**
+ * One held copy refresh pass finished. Beacon only. `fields` is
+ * heldCopyRefreshFields' answer: counts as strings and the reason the pass
+ * stopped early, nothing that names a chart or a file.
+ */
+export function trackHeldCopyRefresh(fields: Record<string, string>): void {
+  sendTelemetry('held_copy_refresh', fields);
+}
+
 /** A bundle import finished (#911). Beacon only, numbers stringified, an empty release omitted. */
 export function trackBundleImportDone(e: ImportDoneEvent): void {
   sendTelemetry('bundle_import_done', {

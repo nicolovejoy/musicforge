@@ -174,3 +174,31 @@ export function heldCopyRefreshLine(result: HeldCopyRefreshResult, ms: number): 
   if (refreshed === 0 && failed === 0 && changed === 0) return null;
   return `[held] ${refreshed} refreshed, ${failed} failed, ${edited} edited, ${untagged} untagged, ${changed} changed in Drive, ${(ms / 1000).toFixed(1)} s${stopped ? `, stopped: ${stopped}` : ''}`;
 }
+
+/**
+ * The `held_copy_refresh` beacon's fields for one finished pass: the seven
+ * counts as strings, and `stopped` only when the pass ended early. Each field
+ * is named here, so nothing else a result may come to carry is sent: no file
+ * id, no chart id, no title.
+ *
+ * Null (nothing sent) for a pass that never started: Drive lists no chart at
+ * all (`listedCount` 0), or the pass stopped with every count at zero (a gate
+ * off at its start, or a Drive refusal from an earlier pass of this page load).
+ * A pass that ran to its end with every count at zero is sent: it is the pass
+ * the console line never shows.
+ */
+export function heldCopyRefreshFields(result: HeldCopyRefreshResult, listedCount: number): Record<string, string> | null {
+  const { refreshed, failed, changed, edited, untagged, notReady, open, stopped } = result;
+  if (listedCount === 0) return null;
+  if (stopped && refreshed + failed + changed + edited + untagged + notReady + open === 0) return null;
+  return {
+    refreshed: String(refreshed),
+    failed: String(failed),
+    changed: String(changed),
+    edited: String(edited),
+    untagged: String(untagged),
+    notReady: String(notReady),
+    open: String(open),
+    ...(stopped ? { stopped } : {}),
+  };
+}
