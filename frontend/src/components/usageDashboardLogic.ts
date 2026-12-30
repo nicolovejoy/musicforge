@@ -20,6 +20,7 @@ export interface TelemetryDoc {
     | 'bundle_import_failed'
     | 'library_fill'
     | 'library_skipped'
+    | 'held_copy_refresh'
     | 'signin_done';
   anonId?: string;
   uid?: string;
@@ -101,6 +102,17 @@ export interface TelemetryDoc {
   missing?: string;
   includeFetched?: string;
   message?: string;
+  /** held_copy_refresh (one row per finished held copy refresh pass): seven
+   *  counts as strings, `changed` shared with library_fill above, and
+   *  `stopped` ('gate' | 'refused' | 'throttled' | 'aborted') only when the
+   *  pass ended early. No chart, file or title. */
+  refreshed?: string;
+  failed?: string;
+  edited?: string;
+  untagged?: string;
+  notReady?: string;
+  open?: string;
+  stopped?: string;
   /** signin_done (#479, stored since #815): 'apple' | 'google' | 'email' |
    *  'password'. Read by `newcomers` for its provider column. The row carries
    *  the verified uid like every beacon and counts as no activity. */

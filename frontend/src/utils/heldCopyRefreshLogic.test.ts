@@ -3,7 +3,7 @@ import type { MirrorHead } from '@/storage/scoreMirrorLogic';
 import type { StoredChart } from '@/storage/driveTypes';
 import type { LibraryRow } from './deviceLibraryLogic';
 import {
-  NO_OPEN_CHARTS, heldCopyGatesOpen, heldCopyRefreshLine, heldCopyStillAsListed, isOpenChart, openChartsOf, planHeldCopyRefresh,
+  NO_OPEN_CHARTS, heldCopyGatesOpen, heldCopyRefreshFields, heldCopyRefreshLine, heldCopyStillAsListed, isOpenChart, openChartsOf, planHeldCopyRefresh,
   type HeldCopyGates, type HeldCopyRefreshResult,
 } from './heldCopyRefreshLogic';
 
@@ -198,5 +198,39 @@ describe('heldCopyRefreshLine', () => {
   it('says when Drive refused', () => {
     expect(heldCopyRefreshLine(result({ failed: 1, stopped: 'refused' }), 400))
       .toBe('[held] 0 refreshed, 1 failed, 0 edited, 0 untagged, 0 changed in Drive, 0.4 s, stopped: refused');
+  });
+});
+
+describe('heldCopyRefreshFields', () => {
+  const result = (over: Partial<HeldCopyRefreshResult> = {}): HeldCopyRefreshResult =>
+    ({ refreshed: 0, failed: 0, changed: 0, edited: 0, untagged: 0, notReady: 0, open: 0, stopped: null, ...over });
+  const ZEROS = { refreshed: '0', failed: '0', changed: '0', edited: '0', untagged: '0', notReady: '0', open: '0' };
+
+  it('gives every count as a string, and no stopped field for a pass that ran to its end', () => {
+    expect(heldCopyRefreshFields(result({ refreshed: 12, failed: 1, changed: 2, edited: 3, untagged: 4, notReady: 5, open: 6 }), 40)).toEqual({
+      refreshed: '12', failed: '1', changed: '2', edited: '3', untagged: '4', notReady: '5', open: '6',
+    });
+  });
+  it('sends a pass that ran to its end with every count at zero', () => {
+    expect(heldCopyRefreshFields(result(), 3)).toEqual(ZEROS);
+  });
+  it('sends a pass the console line is silent about', () => {
+    expect(heldCopyRefreshLine(result({ edited: 3, notReady: 1 }), 10)).toBeNull();
+    expect(heldCopyRefreshFields(result({ edited: 3, notReady: 1 }), 9)).toEqual({ ...ZEROS, edited: '3', notReady: '1' });
+  });
+  it.each(['gate', 'refused', 'throttled', 'aborted'] as const)('carries the reason of a pass that stopped early: %s', (stopped) => {
+    expect(heldCopyRefreshFields(result({ failed: 1, stopped }), 5)).toEqual({ ...ZEROS, failed: '1', stopped });
+  });
+  it('sends nothing when Drive lists no chart', () => {
+    expect(heldCopyRefreshFields(result(), 0)).toBeNull();
+  });
+  it.each(['gate', 'refused', 'throttled', 'aborted'] as const)('sends nothing for a pass that stopped before it counted anything: %s', (stopped) => {
+    expect(heldCopyRefreshFields(result({ stopped }), 5)).toBeNull();
+  });
+  it('sends only the counts and the reason, whatever else the result carries', () => {
+    const wide = { ...result({ refreshed: 1, stopped: 'throttled' }), fileId: 'f1', chartId: 'neonscribe/x', title: 'Song' } as HeldCopyRefreshResult;
+    const fields = heldCopyRefreshFields(wide, 1)!;
+    expect(Object.keys(fields).sort()).toEqual(['changed', 'edited', 'failed', 'notReady', 'open', 'refreshed', 'stopped', 'untagged']);
+    for (const value of Object.values(fields)) expect(typeof value).toBe('string');
   });
 });

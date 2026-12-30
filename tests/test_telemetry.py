@@ -117,6 +117,7 @@ def test_whitelist_includes_general_landing_events():
         'signin_done',
         'engrave_fallback', 'bundle_import_done', 'bundle_import_failed',
         'library_fill', 'library_skipped',
+        'held_copy_refresh',
     }
 
 
@@ -772,3 +773,60 @@ def test_unknown_event_is_dropped_quietly_with_204(monkeypatch):
     resp = _post(client, {'event': 'library_not_a_real_event', 'mode': 'fill'})
     assert resp.status_code == 204
     assert not fake.collections.get('telemetry', FakeCollection()).added
+
+
+# Held copy refresh: one new event, seven new string fields, `changed` reused.
+HELD_COPY_LIMITS = {
+    'refreshed': 8, 'failed': 8, 'changed': 8, 'edited': 8, 'untagged': 8,
+    'notReady': 8, 'open': 8, 'stopped': 16,
+}
+HELD_COPY_ROW = {
+    'event': 'held_copy_refresh', 'refreshed': '12', 'failed': '1', 'changed': '2',
+    'edited': '3', 'untagged': '4', 'notReady': '5', 'open': '6', 'stopped': 'throttled'}
+
+
+def test_held_copy_refresh_is_whitelisted():
+    assert 'held_copy_refresh' in TELEMETRY_EVENT_WHITELIST
+    doc = sanitize_telemetry_event({'event': 'held_copy_refresh'})
+    assert doc == {'event': 'held_copy_refresh', 'platform': 'web'}
+
+
+def test_held_copy_refresh_fields_round_trip():
+    assert sanitize_telemetry_event(dict(HELD_COPY_ROW)) == {**HELD_COPY_ROW, 'platform': 'web'}
+
+
+def test_held_copy_refresh_all_zero_pass_keeps_every_count():
+    # '0' is a non-empty string: a pass that wrote nothing still stores its counts.
+    zeros = {field: '0' for field in HELD_COPY_LIMITS if field != 'stopped'}
+    doc = sanitize_telemetry_event({'event': 'held_copy_refresh', **zeros})
+    assert doc == {'event': 'held_copy_refresh', **zeros, 'platform': 'web'}
+    assert 'stopped' not in doc
+
+
+def test_held_copy_refresh_fields_truncated_at_their_limits():
+    for field, limit in HELD_COPY_LIMITS.items():
+        doc = sanitize_telemetry_event({'event': 'held_copy_refresh', field: 'x' * (limit + 50)})
+        assert doc[field] == 'x' * limit, field
+
+
+def test_held_copy_refresh_drops_unknown_fields():
+    doc = sanitize_telemetry_event({
+        **HELD_COPY_ROW, 'fileId': '1AbC', 'chartId': 'neonscribe/x', 'title': 'Song',
+        'chartName': 'Song', 'email': 'a@b.c', 'notAField': '1'})
+    assert doc == {**HELD_COPY_ROW, 'platform': 'web'}
+
+
+def test_held_copy_refresh_numeric_values_are_dropped_not_coerced():
+    doc = sanitize_telemetry_event({'event': 'held_copy_refresh', 'refreshed': 3, 'failed': '0'})
+    assert 'refreshed' not in doc and doc['failed'] == '0'
+
+
+def test_held_copy_refresh_is_stored(monkeypatch):
+    fake = FakeFirestore()
+    monkeypatch.setattr(app_module, 'firestore_db', fake)
+    client = app.test_client()
+    resp = _post(client, dict(HELD_COPY_ROW), headers={'User-Agent': 'RealUA'})
+    assert resp.status_code == 204
+    [doc] = fake.collections['telemetry'].added
+    assert doc['event'] == 'held_copy_refresh' and doc['refreshed'] == '12' and doc['stopped'] == 'throttled'
+    assert doc['userAgent'] == 'RealUA'

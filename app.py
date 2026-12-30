@@ -774,6 +774,9 @@ TELEMETRY_EVENT_WHITELIST = {
     # that did something (never a no-op update check); library_skipped = a
     # pass that gave up, with its error `message`.
     'library_fill', 'library_skipped',
+    # Held copy refresh: one row per finished pass, also one that wrote
+    # nothing. Counts and the reason it stopped early; nothing names a chart.
+    'held_copy_refresh',
 }
 TELEMETRY_MAX_BODY_BYTES = 8 * 1024
 TELEMETRY_FIELD_LIMITS = {
@@ -849,6 +852,16 @@ TELEMETRY_FIELD_LIMITS = {
     'missing': 8,
     'includeFetched': 8,
     'message': 160,
+    # held_copy_refresh. Seven client-stringified counts (`changed` is reused
+    # above) and `stopped`, a short fixed vocabulary ('gate', 'refused',
+    # 'throttled', 'aborted'), absent when the pass ran to its end.
+    'refreshed': 8,
+    'failed': 8,
+    'edited': 8,
+    'untagged': 8,
+    'notReady': 8,
+    'open': 8,
+    'stopped': 16,
 }
 # The one non-string value type: flags a row carries only when true, stored
 # as the boolean True (sanitize_telemetry_event drops any other value).

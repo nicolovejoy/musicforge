@@ -16,7 +16,8 @@ vi.mock('@/contexts/MirrorContext', () => ({ useScoreMirror: () => ctx.mirror })
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: ctx.user }) }));
 const fetchers = vi.hoisted(() => ({ fetchCore: vi.fn(), fetchIncludeZip: vi.fn(), fetchForm: vi.fn() }));
 vi.mock('@/services/deviceLibraryFetch', () => fetchers);
-vi.mock('@/services/telemetry', () => ({ trackLibraryFill: vi.fn(), trackLibrarySkipped: vi.fn() }));
+const telemetry = vi.hoisted(() => ({ trackLibraryFill: vi.fn(), trackLibrarySkipped: vi.fn(), trackHeldCopyRefresh: vi.fn() }));
+vi.mock('@/services/telemetry', () => telemetry);
 // As in useDeviceLibrary.test.tsx: jsdom's Uint8Array and Node's SubtleCrypto do not always agree.
 vi.mock('@/utils/bundleHash', () => ({
   sha256Hex: async (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex'),
@@ -67,6 +68,7 @@ describe('useDeviceLibrary: the held copy refresh', () => {
     update = vi.spyOn(store, 'updateImportedChart');
     info = vi.spyOn(console, 'info').mockImplementation(() => {});
     onRefreshed = vi.fn<() => void>();
+    telemetry.trackHeldCopyRefresh.mockReset();
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -215,5 +217,93 @@ describe('useDeviceLibrary: the held copy refresh', () => {
     await settle();
     expect(onRefreshed).not.toHaveBeenCalled();
     expect(heldLines()).toEqual([]);
+  });
+  describe('the held_copy_refresh beacon', () => {
+    const ZEROS = { refreshed: '0', failed: '0', changed: '0', edited: '0', untagged: '0', notReady: '0', open: '0' };
+    const sent = () => telemetry.trackHeldCopyRefresh.mock.calls.map((c) => c[0]);
+
+    it('sends one per finished pass: the counts as strings, nothing that names a chart', async () => {
+      mount();
+      await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+      await settle();
+      expect(sent()).toEqual([{ ...ZEROS, refreshed: '2' }]);
+      expect(JSON.stringify(sent())).not.toMatch(/f1|f2|Song|neonscribe/);
+    });
+
+    it('sends a pass that wrote nothing, which logs no line', async () => {
+      // Both copies already carry the catalog's hash.
+      listed = listed.map((c, i) => ({ ...c, sha256: hashOf(newText(i + 1)) }));
+      mount({ heldCopies: heldOf({ listed }) });
+      await waitFor(() => expect(sent()).toEqual([ZEROS]));
+      expect(update).not.toHaveBeenCalled();
+      expect(heldLines()).toEqual([]);
+    });
+
+    it('sends the copies left alone', async () => {
+      const open = (): OpenCharts => ({ fileIds: ['f1'], chartIds: [] });
+      mount({ heldCopies: heldOf({ open }) });
+      await waitFor(() => expect(sent()).toEqual([{ ...ZEROS, refreshed: '1', open: '1' }]));
+    });
+
+    it('sends the reason of a pass Drive refused, then nothing for the passes that no longer start', async () => {
+      const { DriveError } = await import('@/storage/driveTypes');
+      update.mockRejectedValue(new DriveError('unauthorized', 'no'));
+      const { rerender } = mount();
+      await waitFor(() => expect(sent()).toHaveLength(1));
+      expect(sent()[0]).toMatchObject({ refreshed: '0', stopped: 'refused' });
+      expect(Number(sent()[0].failed)).toBeGreaterThan(0);
+      rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf({ syncCount: 2 }) });
+      await settle();
+      expect(sent()).toHaveLength(1);
+    });
+
+    it.each([
+      ['the heldCopyRefresh switch off', { switchOn: false }],
+      ['render on device off', { renderOnDevice: false }],
+      ['Drive not connected', { store: null }],
+      ['no Drive listing from this session', { listed: null }],
+      ['a Drive that lists no chart', { listed: [] }],
+    ] as const)('sends nothing with %s', async (_name, over) => {
+      mount({ heldCopies: heldOf(over) });
+      await settle();
+      expect(sent()).toEqual([]);
+    });
+
+    it('sends nothing when the caller hands it no Drive, or the device library is off', async () => {
+      mount({ heldCopies: undefined });
+      mount({ enabled: false });
+      await settle();
+      expect(sent()).toEqual([]);
+    });
+
+    it('sends nothing for a pass that could not read the device', async () => {
+      const { rerender } = mount({ heldCopies: heldOf({ listed: null }) });
+      await settle(); // the Core pass, and no refresh yet
+      vi.spyOn(mirror, 'listHeads').mockRejectedValue(new Error('idb'));
+      rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf() });
+      await waitFor(() => expect(info.mock.calls.map((c) => String(c[0]))).toContain('[held] skipped: idb'));
+      expect(sent()).toEqual([]);
+    });
+
+    it('sends nothing after a sign-out during the refresh', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => { release = r; });
+      const real = InMemoryChartStore.prototype.updateImportedChart.bind(store);
+      update.mockImplementation(async (id, input, opts) => { await gate; return real(id, input, opts); });
+      const { rerender } = mount();
+      await waitFor(() => expect(update).toHaveBeenCalled());
+      ctx.user = null;
+      rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf() });
+      release();
+      await settle();
+      expect(sent()).toEqual([]);
+    });
+
+    it('a beacon that throws is never the refresh\'s failure', async () => {
+      telemetry.trackHeldCopyRefresh.mockImplementation(() => { throw new Error('beacon'); });
+      mount();
+      await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+      expect(update).toHaveBeenCalledTimes(2);
+    });
   });
 });

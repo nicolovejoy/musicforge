@@ -30,7 +30,9 @@
 // `rel:` score. It is no part of the Core pass and never an attempt of one. One
 // refresh per settled Core pass, Drive listing, store and completed mirror sync, so
 // it also runs when Drive lists, or the sync catches up, after the Core pass; a
-// failed write waits for the next of those and is never retried by itself. It runs
+// failed write waits for the next of those and is never retried by itself. Each
+// refresh that finishes sends one `held_copy_refresh` beacon, counts only, also when
+// it wrote nothing (heldCopyRefreshFields says which passes send none). It runs
 // only after this session's Drive listing, never on the kept one. That listing can
 // still be old in a tab left open, so the refresh reads each file again before its
 // write and leaves one that changed; a pass Drive throttles stops there, and the
@@ -44,12 +46,12 @@ import { fetchCore, fetchForm, fetchIncludeZip } from '@/services/deviceLibraryF
 import type { StoredChart } from '@/storage/driveTypes';
 import type { ScoreMirror } from '@/storage/scoreMirror';
 import type { SongSummary } from '@/types/catalog';
-import { trackLibraryFill, trackLibrarySkipped } from '@/services/telemetry';
+import { trackHeldCopyRefresh, trackLibraryFill, trackLibrarySkipped } from '@/services/telemetry';
 import {
   formPassLine, libraryIncludeVersionOf, libraryPassEvent, libraryPassLine, libraryRowsOf, librarySkipEvent, localStorageMissingMemory, type LibraryPassResult, type LibraryRow,
 } from '@/utils/deviceLibraryLogic';
 import { LibraryPassAborted, runFormPass, runLibraryPass } from '@/utils/deviceLibraryPass';
-import { NO_OPEN_CHARTS, heldCopyRefreshLine, type OpenCharts } from '@/utils/heldCopyRefreshLogic';
+import { NO_OPEN_CHARTS, heldCopyRefreshFields, heldCopyRefreshLine, type OpenCharts } from '@/utils/heldCopyRefreshLogic';
 import { runHeldCopyRefresh, type HeldCopyStore } from '@/utils/heldCopyRefreshPass';
 import type { CatalogStatus } from './catalogStatusLogic';
 
@@ -187,6 +189,11 @@ export function useDeviceLibrary(input: {
         });
         if (signal.aborted) return;
         logLine(() => heldCopyRefreshLine(result, performance.now() - startedAt));
+        // One beacon per finished pass, counts only; a pass that never started sends none.
+        beacon(() => {
+          const fields = heldCopyRefreshFields(result, listed.length);
+          if (fields) trackHeldCopyRefresh(fields);
+        });
         if (result.refreshed > 0) heldCallbacks.current.onRefreshed?.();
       } catch (err) {
         if (!signal.aborted) logLine(() => heldSkippedLine(err));

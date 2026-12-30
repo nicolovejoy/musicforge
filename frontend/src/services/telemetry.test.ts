@@ -6,6 +6,7 @@ import {
   trackPdfLoadRetried,
   trackPdfLoadOk,
   trackEngraveFallback,
+  trackHeldCopyRefresh,
   trackLibraryFill,
   trackLibrarySkipped,
   reportPdfLoadOk,
@@ -304,6 +305,28 @@ describe('library_fill and library_skipped (device library crumbs)', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     expect(() => trackLibraryFill({ mode: 'update', fetched: 1, changed: 0, restamped: 0, removed: 0, missing: 0, includeVersion: 'iv', includeFetched: false, ms: 1 })).not.toThrow();
     expect(() => trackLibrarySkipped({ message: 'x' })).not.toThrow();
+  });
+});
+
+describe('held_copy_refresh (one beacon per held copy refresh pass)', () => {
+  it('reaches the usage beacon only, with the fields it was given and nothing about a chart', () => {
+    vi.stubEnv('PROD', true);
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchSpy);
+    const calls = captureSink();
+
+    trackHeldCopyRefresh({ refreshed: '2', failed: '1', changed: '0', edited: '0', untagged: '0', notReady: '0', open: '0', stopped: 'throttled' });
+
+    expect(calls).toEqual([]);
+    const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body).toMatchObject({ event: 'held_copy_refresh', refreshed: '2', failed: '1', stopped: 'throttled' });
+    for (const field of ['songTitle', 'title', 'fileId', 'chartId', 'uid', 'email']) expect(field in body).toBe(false);
+  });
+
+  it('a failing fetch never surfaces', () => {
+    vi.stubEnv('PROD', true);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    expect(() => trackHeldCopyRefresh({ refreshed: '0' })).not.toThrow();
   });
 });
 
