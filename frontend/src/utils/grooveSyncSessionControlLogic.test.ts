@@ -86,9 +86,23 @@ describe('sessionControlRows', () => {
     expect(sessionControlState({ ...none, joinable: [a] })).toBe('offer');
   });
 
-  it('offers no Follow while following, and puts a leader\'s Stop first', () => {
+  it('offers no Follow while following', () => {
     const a = session();
     expect(sessionControlRows('nav', { ...none, following: { viewUp: false }, joinable: [a] }).map(r => r.kind)).toEqual(['return', 'leave']);
-    expect(sessionControlRows('nav', { leading: { groupName: null }, following: null, joinable: [a] }).map(r => r.kind)).toEqual(['stop', 'follow']);
+  });
+
+  it('offers a leader no Follow for another band\'s session, on either surface', () => {
+    const other = session({ groupId: 'g2', leaderId: 'ana', leaderName: 'Ana', docId: 'ana', leadId: 'lead-x' });
+    const input = { leading: { groupName: 'The Band' }, following: null, joinable: [other] };
+    expect(sessionControlRows('nav', input)).toEqual([{ kind: 'stop', label: 'Stop Sharing with The Band' }]);
+    expect(sessionControlRows('viewer', input)).toEqual([{ kind: 'stop', label: 'Stop Sharing with The Band' }]);
+    expect(sessionControlState(input)).toBe('leading');
+  });
+
+  it('reads Leading, with Stop first, for a leader who is also following', () => {
+    const input = { leading: { groupName: null }, following: { viewUp: false }, joinable: [session()] };
+    expect(sessionControlRows('nav', input).map(r => r.kind)).toEqual(['stop', 'return', 'leave']);
+    expect(sessionControlRows('viewer', input).map(r => r.kind)).toEqual(['stop', 'leave']);
+    expect(sessionControlState(input)).toBe('leading');
   });
 });

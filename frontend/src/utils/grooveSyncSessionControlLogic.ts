@@ -49,7 +49,7 @@ export interface SessionControlInput {
 }
 
 /** The control's rows. A viewer's toolbar already has Return (#825), so ⋯
- *  gets the rest. */
+ *  gets the rest. A leader gets Stop Sharing and no Follow. */
 export function sessionControlRows(surface: 'nav' | 'viewer', input: SessionControlInput): SessionControlRow[] {
   const rows: SessionControlRow[] = [];
   if (input.leading) {
@@ -59,7 +59,9 @@ export function sessionControlRows(surface: 'nav' | 'viewer', input: SessionCont
   if (input.following) {
     if (surface === 'nav' && !input.following.viewUp) rows.push({ kind: 'return', label: RETURN_TO_SESSION_COPY.menuText });
     rows.push({ kind: 'leave', label: copy.control.leave });
-  } else {
+  } else if (!input.leading) {
+    // No Follow while leading: following stops the leader's own heartbeat,
+    // and their session goes stale for their followers.
     for (const session of input.joinable) {
       rows.push({ kind: 'follow', label: copy.control.follow.replace('{leader}', leaderOf(session)), session });
     }
@@ -69,10 +71,11 @@ export function sessionControlRows(surface: 'nav' | 'viewer', input: SessionCont
 
 export type SessionControlState = 'leading' | 'following' | 'offer' | null;
 
-/** What the nav pill says; null draws no pill. */
+/** What the nav pill says; null draws no pill. Leading comes first: a pill
+ *  that lists Stop Sharing never reads "Following". */
 export function sessionControlState(input: SessionControlInput): SessionControlState {
-  if (input.following) return 'following';
   if (input.leading) return 'leading';
+  if (input.following) return 'following';
   return input.joinable.length > 0 ? 'offer' : null;
 }
 
