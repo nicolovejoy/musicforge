@@ -33,8 +33,11 @@ export const MAIN_TOP_PAD_CLASS = 'pt-[calc(5rem+env(safe-area-inset-top))]';
 export const MAIN_TOP_PAD_NO_NAV_CLASS = 'pt-[calc(1rem+env(safe-area-inset-top))]';
 export const STICKY_UNDER_NAV_TOP_CLASS = 'top-[calc(5rem+env(safe-area-inset-top))]';
 
+/** Between `md` and `lg` a labelled tab is `px-2.5`, not `px-3`: at 768 the
+ *  five labelled tabs, Upload and the icon-only session pill were 15px over
+ *  and the end of Settings was cut. */
 export function navTabClass(active: boolean): string {
-  return `flex items-center gap-1.5 shrink-0 px-1.5 md:px-3 py-3 ${NAV_MIN_TAP_HEIGHT_CLASS} rounded-none transition-colors ${
+  return `flex items-center gap-1.5 shrink-0 px-1.5 md:px-2.5 lg:px-3 py-3 ${NAV_MIN_TAP_HEIGHT_CLASS} rounded-none transition-colors ${
     active
       ? 'text-accent bg-accent-tint'
       : 'text-ink-dim hover:text-ink-hover hover:bg-surface'

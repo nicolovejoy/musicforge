@@ -25,7 +25,7 @@ describe('TopNav', () => {
     expect(button.className).toBe(
       'flex items-center gap-1.5 px-2 lg:px-3 py-1.5 min-h-[44px] bg-live-tint border border-live-line hover:border-live rounded-full text-live transition-colors',
     );
-    expect(button.parentElement?.className).toBe('relative shrink-0 ml-1 mr-1 md:mr-2');
+    expect(button.parentElement?.className).toBe('relative shrink-0 ml-1 mr-1 lg:mr-2');
     expect(button.textContent).toBe('Following');
     expect([...button.classList].some((cls) => cls.includes('green-'))).toBe(false);
   });

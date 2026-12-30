@@ -52,7 +52,7 @@ export function GrooveSyncSessionMenu({ state, rows, onRow, onOpenChange, covere
   const pill = sessionPill(state, rows);
 
   return (
-    <div ref={rootRef} className="relative shrink-0 ml-1 mr-1 md:mr-2">
+    <div ref={rootRef} className="relative shrink-0 ml-1 mr-1 lg:mr-2">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
