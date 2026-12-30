@@ -23,7 +23,7 @@ describe('TopNav', () => {
     );
     const button = screen.getByRole('button', { name: 'Groove Sync session' });
     expect(button.className).toBe(
-      'flex items-center gap-1.5 px-2 md:px-3 py-1.5 min-h-[44px] bg-live-tint border border-live-line hover:border-live rounded-full text-live transition-colors',
+      'flex items-center gap-1.5 px-2 lg:px-3 py-1.5 min-h-[44px] bg-live-tint border border-live-line hover:border-live rounded-full text-live transition-colors',
     );
     expect(button.parentElement?.className).toBe('relative shrink-0 ml-1 mr-1 md:mr-2');
     expect(button.textContent).toBe('Following');
@@ -94,10 +94,10 @@ describe('TopNav', () => {
     );
     const button = screen.getByRole('button', { name: 'Follow Eric' });
     expect(button.className).toBe(
-      'flex items-center gap-1.5 px-2 md:px-3 py-1.5 min-h-[44px] bg-accent-strong border border-accent-strong hover:bg-accent-press rounded-full text-on-accent transition-colors',
+      'flex items-center gap-1.5 px-2 lg:px-3 py-1.5 min-h-[44px] bg-accent-strong border border-accent-strong hover:bg-accent-press rounded-full text-on-accent transition-colors',
     );
     expect(button.textContent).toBe('Follow Eric');
-    expect(button.querySelector('span')?.className).toBe('text-xs font-medium hidden md:inline-block max-w-[8rem] truncate');
+    expect(button.querySelector('span')?.className).toBe('text-xs font-medium hidden lg:inline-block max-w-[8rem] truncate');
     fireEvent.click(button);
     expect(onRow).not.toHaveBeenCalled();
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Follow Eric']);
