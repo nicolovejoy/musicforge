@@ -256,6 +256,11 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     return Array.from(letters).sort();
   }, [catalog]);
 
+  // This session's listing for the connected store, or null before it: never the
+  // kept listing, and never a list that outlived its store. The held copy refresh
+  // writes over these files, so it waits for a listing Drive gave just now.
+  const sessionDriveCharts = store && listedStore === store && listedThisSession ? driveCharts : null;
+
   const mirrorSyncs = useMemo<MirrorSyncs>(
     () => (mirrorSyncState.mirror === mirror
       ? { count: mirrorSyncState.count, fetchedKeys: mirrorSyncState.fetchedKeys }
@@ -263,5 +268,5 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     [mirrorSyncState, mirror],
   );
 
-  return { catalog, hostedRows, availableLetters, providers, status, retry, retrying, driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs };
+  return { catalog, hostedRows, availableLetters, providers, status, retry, retrying, driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs, sessionDriveCharts };
 }

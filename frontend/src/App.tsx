@@ -98,7 +98,8 @@ import { KeptPdfsProvider } from './contexts/KeptPdfsContext';
 import { useIncludeStamp, useReleaseSeed } from './hooks/useIncludeFill';
 import { useDeviceLibrary } from './hooks/useDeviceLibrary';
 import { libraryIncludeVersionOf } from './utils/deviceLibraryLogic';
-import { useDeviceLibrarySwitch, useRenderSwitch, useRenderSwitchKnown, useSwitchesConfirmed } from './contexts/RenderSwitchContext';
+import { useDeviceLibrarySwitch, useHeldCopyRefreshSwitch, useRenderSwitch, useRenderSwitchKnown, useSwitchesConfirmed } from './contexts/RenderSwitchContext';
+import { NO_OPEN_CHARTS, openChartsOf, type OpenCharts } from './utils/heldCopyRefreshLogic';
 import { useDriveOAuthResult } from './hooks/useDriveOAuthResult';
 import { useUploadPdf } from './hooks/useUploadPdf';
 import { pdfDropAction, uploadIntentLive } from './storage/uploadAfterConnectLogic';
@@ -327,7 +328,7 @@ function App() {
   const {
     catalog, hostedRows, availableLetters, providers,
     status: catalogStatus, retry: retryCatalog, retrying: catalogRetrying,
-    driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs,
+    driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs, sessionDriveCharts,
   } = useCatalog(instrument, { seedMirror });
   // LilyPond scores a sync fetched take the release's Include set (only those are read, #916).
   useIncludeStamp(mirrorSyncs);
@@ -370,11 +371,35 @@ function App() {
     hasProfile: profile !== null,
     need: consentGateNeed,
   });
+  // The per-user switch (Task 2.8).
+  const renderSwitch = useRenderSwitch();
+  // An unchanged Drive copy of a library chart follows the catalog (the held
+  // copy refresh, docs/superpowers/specs/2026-12-29-held-copy-refresh-design.md):
+  // after each device library pass, silently. It leaves the charts on screen
+  // alone (set below, once the open chart's row is known) and, after a pass that
+  // wrote, re-lists Drive the way every other Drive write does, so the shelf's
+  // rows carry the new versions.
+  const heldCopyRefreshOn = useHeldCopyRefreshSwitch();
+  const openChartsRef = useRef<OpenCharts>(NO_OPEN_CHARTS);
+  const readOpenCharts = useCallback(() => openChartsRef.current, []);
+  const { mutate: mutateDrive } = storage;
+  const relistDrive = useCallback(() => {
+    void mutateDrive(async () => undefined).catch(() => { /* Drive went away meanwhile: the next connection lists */ });
+  }, [mutateDrive]);
   const { lastFetch: libraryLastFetch } = useDeviceLibrary({
     hostedRows,
     providers,
     status: catalogStatus,
     enabled: deviceLibraryOn && libraryFetchAllowed,
+    heldCopies: {
+      renderOnDevice: renderSwitch,
+      switchOn: heldCopyRefreshOn,
+      store: storage.store,
+      listed: sessionDriveCharts,
+      syncCount: mirrorSyncs.count,
+      open: readOpenCharts,
+      onRefreshed: relistDrive,
+    },
   });
   // #291 — Browse's three states. `useSongBrowser.isLoading` is
   // `catalog.length === 0`, which cannot tell "still coming" from "not coming";
@@ -401,13 +426,12 @@ function App() {
   catalogRef.current = catalog;
   const providersRef = useRef(providers);
   providersRef.current = providers;
-  // The per-user switch (Task 2.8), read through a ref so the installed
-  // renderer sees a flip at its next render without being reinstalled. The
-  // mirror is gated on the same switch, so off also tears the renderer down.
-  const renderSwitch = useRenderSwitch();
   const renderSwitchKnown = useRenderSwitchKnown();
   // For the device-render notice alone: the values are the server's, as Firestore reports it, not only a cache's or a give-up's.
   const switchesAreConfirmed = useSwitchesConfirmed();
+  // The per-user switch, read through a ref so the installed renderer sees a
+  // flip at its next render without being reinstalled. The mirror is gated on
+  // the same switch, so off also tears the renderer down.
   const renderSwitchRef = useRef(renderSwitch);
   renderSwitchRef.current = renderSwitch;
   // Task 2.9: the fallback notice, once per signed-in user across renderers;
@@ -613,6 +637,13 @@ function App() {
     () => findOpenSongRow(catalog, openSongKey),
     [catalog, openSongKey],
   );
+  // What the held copy refresh must leave alone: the chart in the viewer, by its
+  // Drive file and its chart id, and the chart a Groove Sync follower's view is on.
+  openChartsRef.current = openChartsOf({
+    songId: openSongID,
+    row: openEntry,
+    followerChartId: viewerCovered ? followingSession?.currentSong?.chartId : undefined,
+  });
   // The row Edit details and Delete act on: a song of a PDF with many songs by its entry id (none once
   // that entry has left the shelf), else told apart by title; when it cannot be, neither action is offered.
   const actionEntry = useMemo(
