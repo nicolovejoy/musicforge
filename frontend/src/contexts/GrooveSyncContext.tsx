@@ -101,7 +101,9 @@ interface GrooveSyncContextType {
   hasJoinableSession: boolean;
 }
 
-const GrooveSyncContext = createContext<GrooveSyncContextType | null>(null);
+// Exported for the e2e follower harness (src/e2e/GrooveSyncFollowerHarness.tsx), which hands the real follower
+// view a session with no Firestore. Everything else reads it through useGrooveSync.
+export const GrooveSyncContext = createContext<GrooveSyncContextType | null>(null);
 
 export function GrooveSyncProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
