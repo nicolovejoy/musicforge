@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  Range-read spike page (docs/superpowers/specs/2026-11-30-chart-import-design.md, "a half-day spike
+  of range reads from Drive"): opens one large PDF with pdf.js by HTTP range requests and reports the
+  requests, bytes, times and memory, to learn whether the 20 MB import limit can rise. A Vite entry
+  (vite.config.ts build.rollupOptions.input), served at /engine/range-read-spike.html like the other
+  spike pages. Every string it shows is in src/spike/rangeReadSpikeCopy.ts; the shell is
+  rangeReadSpikePage.ts. The local range server, the PDF generator and the measuring run are in
+  tools/spike/range-read/. A spike: delete it once the question is answered.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title></title>
+<style>
+  :root { color-scheme: light dark; --rule: color-mix(in srgb, currentColor 20%, transparent); }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 1.5rem auto; padding: 0 1rem; background: Canvas; color: CanvasText; }
+  .fields { display: grid; grid-template-columns: minmax(10rem, 16rem) 1fr; gap: 0.5rem 0.75rem; align-items: center; margin: 1rem 0; }
+  .fields input[type="text"], .fields input[type="password"], .fields select { font: inherit; padding: 0.3rem 0.4rem; width: 100%; box-sizing: border-box; }
+  .fields small { grid-column: 2; margin-top: -0.4rem; opacity: 0.75; }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 1rem 0; }
+  .controls button { font: inherit; padding: 0.4rem 1rem; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; width: 40%; }
+  textarea { width: 100%; min-height: 12rem; font: 12px/1.4 ui-monospace, monospace; box-sizing: border-box; }
+  canvas { max-width: 100%; height: auto; border: 1px solid var(--rule); margin-top: 1rem; }
+</style>
+</head>
+<body data-spike="idle">
+<h1 id="spike-title"></h1>
+<p id="spike-intro"></p>
+<p id="spike-privacy"></p>
+<div class="fields">
+  <label id="spike-url-label" for="spike-url"></label>
+  <input id="spike-url" type="text" inputmode="url" autocomplete="off" spellcheck="false">
+  <small id="spike-url-hint"></small>
+  <label id="spike-token-label" for="spike-token"></label>
+  <input id="spike-token" type="password" autocomplete="off" spellcheck="false">
+  <label id="spike-mode-label" for="spike-mode"></label>
+  <select id="spike-mode"></select>
+  <label id="spike-page-label" for="spike-page"></label>
+  <input id="spike-page" type="text" inputmode="numeric" autocomplete="off">
+  <label id="spike-chunk-label" for="spike-chunk"></label>
+  <input id="spike-chunk" type="text" inputmode="numeric" autocomplete="off">
+  <label id="spike-size-label" for="spike-size"></label>
+  <input id="spike-size" type="text" inputmode="numeric" autocomplete="off">
+  <small id="spike-size-hint"></small>
+</div>
+<div class="controls">
+  <input id="spike-memory" type="checkbox">
+  <label id="spike-memory-label" for="spike-memory"></label>
+</div>
+<div class="controls">
+  <button id="spike-start" type="button"></button>
+  <button id="spike-copy" type="button" disabled></button>
+</div>
+<p id="spike-status" role="status" aria-live="polite"></p>
+<table>
+  <tbody id="spike-rows"></tbody>
+</table>
+<textarea id="spike-json" readonly hidden></textarea>
+<canvas id="spike-canvas" width="1" height="1"></canvas>
+<script type="module" src="/src/spike/rangeReadSpikePage.ts"></script>
+</body>
+</html>

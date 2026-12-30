@@ -114,6 +114,8 @@ export default defineConfig({
         'engine-book-spike': path.resolve(__dirname, 'engine/book-spike.html'),
         // The melody spike (#1105), the same kind of page; it goes when the spike is answered.
         'engine-melody-spike': path.resolve(__dirname, 'engine/melody-spike.html'),
+        // The range-read spike (chart import spec, the size limit), the same kind of page; it goes when the spike is answered.
+        'engine-range-read-spike': path.resolve(__dirname, 'engine/range-read-spike.html'),
       },
     },
   },
