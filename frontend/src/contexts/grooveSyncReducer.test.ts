@@ -562,6 +562,7 @@ describe('RESET', () => {
       keyChangeNotification: 'Key: G',
       octaveChangeNotification: 'Octave: +1',
       songChangeBanner: { title: 'Test', leaderName: 'Nico' },
+      sessionRowsOpen: true,
       sessionEndNotice: 'Session ended: leader offline',
     };
 
@@ -1532,5 +1533,52 @@ describe('a Share on another device of the same account replaces the session (#1
     state = dispatch(state, { type: 'STARTED_LEADING', groupId: 'group1', leadId: 'lead-c' });
     expect(state).toMatchObject({ leadId: 'lead-c', leadSeen: false });
     expect(dispatch(state, { type: 'STOPPED_LEADING' })).toMatchObject({ leadingGroupId: null, leadId: null, leadSeen: false });
+  });
+});
+
+describe('auto-return waits while the nav session rows are open (#179)', () => {
+  const browsing = (): GrooveSyncState =>
+    ({ ...grooveSyncReducer(initialState, { type: 'START_FOLLOWING', session: makeSession({ currentSong: makeSong() }), userId: 'user1', userName: 'Me' }).state, showFollowerView: false });
+  const songChange = (state: GrooveSyncState) => grooveSyncReducer(state, {
+    type: 'SESSIONS_UPDATED', sessions: [makeSession({ currentSong: makeSong({ title: 'Autumn Leaves' }) })], userId: 'user1',
+  });
+  const open = (state: GrooveSyncState) => grooveSyncReducer(state, { type: 'SESSION_ROWS_OPENED' });
+  const close = (state: GrooveSyncState) => grooveSyncReducer(state, { type: 'SESSION_ROWS_CLOSED' });
+
+  it('a song change under open rows keeps the banner pending and starts no countdown', () => {
+    const { state, effects } = songChange(open(browsing()).state);
+    expect(state.songChangeBanner).toEqual({ title: 'Autumn Leaves', leaderName: 'Nico' });
+    expect(effects.filter((e) => e.type === 'SCHEDULE_AUTO_RETURN')).toEqual([]);
+  });
+
+  it('closing the rows with a change pending starts the 5 s countdown then', () => {
+    const closed = close(songChange(open(browsing()).state).state);
+    expect(closed.state.songChangeBanner).not.toBeNull();
+    expect(closed.effects).toEqual([{ type: 'SCHEDULE_AUTO_RETURN', delayMs: 5000 }]);
+  });
+
+  it('opening the rows stops a countdown already running, and closing starts it over', () => {
+    const opened = open(songChange(browsing()).state);
+    expect(opened.effects).toEqual([{ type: 'CANCEL_AUTO_RETURN' }]);
+    expect(opened.state.songChangeBanner).not.toBeNull();
+    expect(close(opened.state).effects).toEqual([{ type: 'SCHEDULE_AUTO_RETURN', delayMs: 5000 }]);
+  });
+
+  it('closing the rows with nothing pending does nothing', () => {
+    expect(close(open(browsing()).state).effects).toEqual([]);
+  });
+
+  it('Leave or Return from the rows leaves nothing to resume when they close', () => {
+    const pending = songChange(open(browsing()).state).state;
+    const left = grooveSyncReducer(pending, { type: 'STOP_FOLLOWING', userId: 'user1' }).state;
+    expect(close(left).effects).toEqual([]);
+    const returned = grooveSyncReducer(pending, { type: 'RETURN_TO_FOLLOWER_VIEW' }).state;
+    expect(returned.showFollowerView).toBe(true);
+    expect(close(returned).effects).toEqual([]);
+  });
+
+  it('a song change after the rows closed counts down as before', () => {
+    const { effects } = songChange(close(open(browsing()).state).state);
+    expect(effects).toContainEqual({ type: 'SCHEDULE_AUTO_RETURN', delayMs: 5000 });
   });
 });

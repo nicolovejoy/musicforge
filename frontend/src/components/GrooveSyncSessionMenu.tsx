@@ -11,14 +11,18 @@ export interface GrooveSyncSessionMenuProps {
   /** The rows opened or closed: App takes the join badge and the song-change
    *  banner, which share this corner on a phone, out from over them. */
   onOpenChange?: (open: boolean) => void;
+  /** The follower view is up, over the nav: the rows are shut and stay shut
+   *  after the next Minimize. */
+  covered?: boolean;
 }
 
 /** #179: the one Groove Sync session control on a page, in TopNav where the
  *  Return pill was (#825), with that pill's size and colours. A tap opens its
  *  rows (Stop Sharing, Return, Leave, Follow); it never opens by itself.
  *  Opaque: TopNav is not drawn over a chart. */
-export function GrooveSyncSessionMenu({ state, rows, onRow, onOpenChange }: GrooveSyncSessionMenuProps) {
+export function GrooveSyncSessionMenu({ state, rows, onRow, onOpenChange, covered = false }: GrooveSyncSessionMenuProps) {
   const [open, setOpen] = useState(false);
+  if (covered && open) setOpen(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

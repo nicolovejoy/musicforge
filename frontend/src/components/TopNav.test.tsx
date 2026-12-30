@@ -63,6 +63,24 @@ describe('TopNav', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  it('shuts its rows when the follower view comes up, and they stay shut after it goes', () => {
+    const onOpenChange = vi.fn();
+    const session = { ...followerSession(), onOpenChange };
+    const nav = (covered: boolean) => (
+      <BrowserRouter>
+        <TopNav session={{ ...session, covered }} />
+      </BrowserRouter>
+    );
+    const { rerender } = render(nav(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Groove Sync session' }));
+    expect(screen.queryByRole('menu')).not.toBeNull();
+    rerender(nav(true));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    rerender(nav(false));
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('says Leading for a leader, and draws nothing with no session', () => {
     const { unmount } = render(
       <BrowserRouter>

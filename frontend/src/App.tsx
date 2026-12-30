@@ -314,7 +314,7 @@ function App() {
   const {
     isFollowing, activeSessions, startFollowing, stopFollowing, stopSharing, leadingGroupId,
     showFollowerView, returnToFollowerView, followingSession,
-    songChangeBanner, dismissSongChangeBanner, sessionEndNotice,
+    songChangeBanner, dismissSongChangeBanner, sessionEndNotice, setSessionRowsOpen,
   } = useGrooveSync();
   const { groups } = useGroups();
   // #830: the follower view is up over any open chart viewer.
@@ -1323,11 +1323,20 @@ function App() {
   }, [stopSharing, returnToFollowerView, stopFollowing, startFollowing]);
   const sessionState = sessionControlState(sessionInput);
   const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
+  // While the rows are open the banner steps aside, so its auto-return waits
+  // too (the reducer holds the countdown until they close).
+  const onSessionMenuOpenChange = useCallback((open: boolean) => {
+    setSessionMenuOpen(open);
+    setSessionRowsOpen(open);
+  }, [setSessionRowsOpen]);
   const navSession = useMemo(
     () => (sessionState
-      ? { state: sessionState, rows: sessionControlRows('nav', sessionInput), onRow: runSessionRow, onOpenChange: setSessionMenuOpen }
+      ? {
+        state: sessionState, rows: sessionControlRows('nav', sessionInput), onRow: runSessionRow,
+        onOpenChange: onSessionMenuOpenChange, covered: isFollowing && showFollowerView,
+      }
       : null),
-    [sessionState, sessionInput, runSessionRow],
+    [sessionState, sessionInput, runSessionRow, onSessionMenuOpenChange, isFollowing, showFollowerView],
   );
   const viewerSessionRows = useMemo(
     () => sessionControlRows('viewer', sessionInput).map((row) => ({

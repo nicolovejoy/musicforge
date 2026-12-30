@@ -90,6 +90,9 @@ interface GrooveSyncContextType {
    *  No-op when not leading. Identity-stable so leader effects can depend on it. */
   updatePlayhead: (playhead: Playhead | null, forSong: SharedSong) => void;
   dismissSongChangeBanner: () => void;
+  /** #179: the nav's session rows opened or closed. Open, the auto-return to
+   *  the follower view waits; see SESSION_ROWS_CLOSED in the reducer. */
+  setSessionRowsOpen: (open: boolean) => void;
 
   // Get session for a specific group (if any)
   getSessionForGroup: (groupId: string) => GrooveSyncSession | null;
@@ -626,6 +629,10 @@ export function GrooveSyncProvider({ children }: { children: ReactNode }) {
     dispatchAction({ type: 'DISMISS_SONG_BANNER' });
   }, [dispatchAction]);
 
+  const setSessionRowsOpen = useCallback((open: boolean) => {
+    dispatchAction({ type: open ? 'SESSION_ROWS_OPENED' : 'SESSION_ROWS_CLOSED' });
+  }, [dispatchAction]);
+
   const getSessionForGroup = useCallback(
     (groupId: string): GrooveSyncSession | null => {
       return state.activeSessions.find((s) => s.groupId === groupId) ?? null;
@@ -663,6 +670,7 @@ export function GrooveSyncProvider({ children }: { children: ReactNode }) {
     sessionEndNotice: state.sessionEndNotice,
     updatePlayhead,
     dismissSongChangeBanner,
+    setSessionRowsOpen,
     getSessionForGroup,
     hasJoinableSession,
   }), [
@@ -687,6 +695,7 @@ export function GrooveSyncProvider({ children }: { children: ReactNode }) {
     state.sessionEndNotice,
     updatePlayhead,
     dismissSongChangeBanner,
+    setSessionRowsOpen,
     getSessionForGroup,
     hasJoinableSession,
   ]);
