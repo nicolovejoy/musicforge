@@ -91,6 +91,18 @@ test.describe('pedal test page', () => {
     expect(fits.bottom).toBeLessThanOrEqual(fits.height);
 
     if (process.env.PEDAL_TEST_SCREENSHOT) await page.screenshot({ path: process.env.PEDAL_TEST_SCREENSHOT });
+
+    // Copy log carries the counters above the log; a refused clipboard leaves the text selected in the box.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('refused')) }, configurable: true });
+    });
+    await page.getByRole('button', { name: 'Copy log' }).click();
+    const copied = page.locator('#pt-fallback');
+    await expect(copied).toBeVisible();
+    await expect(copied).toHaveValue(/Keys at the window: 1 \(ArrowRight \/ ArrowRight \/ 39\)\nKeys in a field: 1 .*\nGamepad: 1 \(button 14\)\n\nLog, newest first\n/);
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await expect(copied).toBeHidden();
+
     expect(problems).toEqual([]);
   });
 });

@@ -19,6 +19,7 @@ export const PEDAL_TEST_COPY = {
   fieldLabel: 'Keys in a field',
   gamepadLabel: 'Gamepad',
   none: 'nothing yet',
+  noTarget: 'nothing',
   noPad: 'no pad seen',
   padLine: (id: string, mapping: string) => `${id} (mapping: ${mapping || 'none'})`,
   fieldName: { input: 'text field', box: 'focusable box', textarea: 'copy box', other: 'a field' },

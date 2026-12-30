@@ -97,3 +97,20 @@ export function logLine(msSinceLoad: number, text: string): string {
 export function appendLog(lines: readonly string[], line: string, cap = LOG_CAP): string[] {
   return [line, ...lines].slice(0, cap)
 }
+
+/** The text Copy log writes: the environment, the counters with their last values, then the log. */
+export function buildReport(parts: {
+  environment: readonly (readonly [string, string])[]
+  counters: readonly { label: string; count: number; last: string }[]
+  logHeading: string
+  lines: readonly string[]
+}): string {
+  return [
+    ...parts.environment.map(([name, value]) => `${name}: ${value}`),
+    '',
+    ...parts.counters.map((c) => `${c.label}: ${c.count} (${c.last})`),
+    '',
+    parts.logHeading,
+    ...parts.lines,
+  ].join('\n')
+}

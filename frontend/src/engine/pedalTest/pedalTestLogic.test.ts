@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   appendLog,
+  buildReport,
   countsAsPress,
   describeKey,
   diffGamepad,
@@ -103,6 +104,11 @@ describe('diffGamepad', () => {
     expect(diffGamepad(pad([], [-0.9]), pad([], [0.9]))).toEqual([{ type: 'axis', index: 0, value: 0.9 }])
   })
 
+  it('reports a button the pad stopped listing as released only if it was held', () => {
+    expect(diffGamepad(pad([true, true, false]), pad([true]))).toEqual([{ type: 'buttonup', index: 1 }])
+    expect(diffGamepad(pad([true, false]), pad([true]))).toEqual([])
+  })
+
   it('reads a pad that gained buttons or axes as if the missing ones were at rest', () => {
     expect(diffGamepad(pad([true]), pad([true, true], [0, 0.8]))).toEqual([
       { type: 'buttondown', index: 1 },
@@ -155,5 +161,35 @@ describe('appendLog', () => {
 
   it('takes a smaller cap', () => {
     expect(appendLog(['b', 'a'], 'c', 2)).toEqual(['c', 'b'])
+  })
+})
+
+describe('buildReport', () => {
+  it('puts the environment, then the counters with their last values, then the log', () => {
+    const text = buildReport({
+      environment: [
+        ['Browser', 'Safari'],
+        ['Build', 'abc123'],
+      ],
+      counters: [
+        { label: 'Keys at the window', count: 2, last: 'ArrowRight / ArrowRight / 39' },
+        { label: 'Gamepad', count: 0, last: 'nothing yet' },
+      ],
+      logHeading: 'Log, newest first',
+      lines: ['0.2 keyup', '0.1 keydown'],
+    })
+    expect(text).toBe(
+      [
+        'Browser: Safari',
+        'Build: abc123',
+        '',
+        'Keys at the window: 2 (ArrowRight / ArrowRight / 39)',
+        'Gamepad: 0 (nothing yet)',
+        '',
+        'Log, newest first',
+        '0.2 keyup',
+        '0.1 keydown',
+      ].join('\n'),
+    )
   })
 })

@@ -6,6 +6,7 @@
 import { PEDAL_TEST_COPY as COPY } from './pedalTestCopy'
 import {
   appendLog,
+  buildReport,
   countsAsPress,
   describeKey,
   diffGamepad,
@@ -142,7 +143,7 @@ window.addEventListener(
 
 document.addEventListener('focusin', (e) => {
   const target = e.target as Element | null
-  log(COPY.logFocusin(target ? `${target.tagName}${target.id ? `#${target.id}` : ''}` : 'none'))
+  log(COPY.logFocusin(target ? `${target.tagName}${target.id ? `#${target.id}` : ''}` : COPY.noTarget))
 })
 
 // The caret moving with no key event shows as its own line. The event fires on the document in every
@@ -154,19 +155,21 @@ document.addEventListener('selectionchange', () => {
 
 // --- Gamepad ---------------------------------------------------------------------------------------
 
+/** The last snapshot of each pad, by index, to read edges against. */
+const previous = new Map<number, PadSnapshot>()
+
 window.addEventListener('gamepadconnected', (e) => {
   log(COPY.logPadConnected(e.gamepad.index, e.gamepad.id, e.gamepad.mapping))
   showPad(e.gamepad)
 })
 window.addEventListener('gamepaddisconnected', (e) => {
   log(COPY.logPadDisconnected(e.gamepad.index, e.gamepad.id))
+  previous.delete(e.gamepad.index)
 })
 
 function showPad(pad: Gamepad) {
   padKeys.pad!.textContent = COPY.padLine(pad.id, pad.mapping)
 }
-
-const previous = new Map<number, PadSnapshot>()
 
 function snapshot(pad: Gamepad): PadSnapshot {
   return { buttons: pad.buttons.map((b) => b.pressed), axes: Array.from(pad.axes) }
@@ -201,14 +204,22 @@ function startPolling() {
   requestAnimationFrame(poll)
 }
 
-document.addEventListener('visibilitychange', startPolling)
+// A pad's state from before the page was hidden is stale: forget it, so nothing logs as an edge on return.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) previous.clear()
+  startPolling()
+})
 startPolling()
 
 // --- Copy and clear --------------------------------------------------------------------------------
 
 function reportText(): string {
-  const env = environment.map(([name, value]) => `${name}: ${value}`)
-  return [...env, '', COPY.logHeading, ...lines].join('\n')
+  const counters = [
+    { label: COPY.windowLabel, c: windowKeys },
+    { label: COPY.fieldLabel, c: fieldKeys },
+    { label: COPY.gamepadLabel, c: padKeys },
+  ].map(({ label, c }) => ({ label, count: c.n, last: c.last.textContent ?? '' }))
+  return buildReport({ environment, counters, logHeading: COPY.logHeading, lines })
 }
 
 byId('pt-copy').addEventListener('click', async () => {
@@ -220,7 +231,10 @@ byId('pt-copy').addEventListener('click', async () => {
   } catch {
     fallback.hidden = false
     fallback.value = text
+    // iOS Safari ignores select() on a read-only textarea unless it is focused and given a range.
+    fallback.focus()
     fallback.select()
+    fallback.setSelectionRange(0, text.length)
     statusEl.textContent = COPY.copyFailed
   }
 })
