@@ -307,9 +307,11 @@ test.describe('top controls clear the status bar of a phone with a notch', () =>
     expect(pillTop, 'BarStock toolbar pill: 24px below the inset').toBeCloseTo(INSET + 24, 0);
   });
 
-  test('the Groove Sync join badge sits below the status bar and over the menu bar', async ({ page }) => {
+  test('the Groove Sync join badge sits below the status bar', async ({ page }) => {
     // The badge needs a live leader the e2e seam cannot produce, so the real
-    // badge is rendered next to the real TopNav in a standalone fixture.
+    // badge is rendered in a standalone fixture. It shows only where no nav
+    // is drawn (on a page the nav's session pill is the offer), so the
+    // fixture draws it alone, in the slot it takes in the open SongForge editor.
     await page.goto('/e2e/fixtures/top-nav.html?state=badge');
     await expect(page.getByTestId('groove-join-badge')).toBeVisible();
     await requireNotch(page);

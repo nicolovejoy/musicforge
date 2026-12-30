@@ -80,3 +80,18 @@ export function sessionControlState(input: SessionControlInput): SessionControlS
 }
 
 export const SESSION_CONTROL_COPY = copy.control;
+
+/** What the nav pill reads. On a page with the nav the pill is the offer to
+ *  follow (the floating capsule shows only over a chart), so an offer is
+ *  drawn prominent and names its one leader; with two or more it reads
+ *  Follow and the rows name them. Leading and following stay quiet. `name`
+ *  is the accessible name: below 768px the pill is an icon alone. */
+export function sessionPill(
+  state: Exclude<SessionControlState, null>,
+  rows: readonly SessionControlRow[],
+): { text: string; name: string; prominent: boolean } {
+  if (state !== 'offer') return { text: copy.control[state], name: copy.control.name, prominent: false };
+  const follows = rows.filter((row) => row.kind === 'follow');
+  if (follows.length === 1) return { text: follows[0].label, name: follows[0].label, prominent: true };
+  return { text: copy.control.offer, name: copy.control.offerManyName, prominent: true };
+}

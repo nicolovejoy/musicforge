@@ -55,7 +55,7 @@ import { SongVersionsDialog } from './components/SongVersionsDialog';
 import { groupOf } from '@/utils/songVersionsLogic';
 import versionsCopy from '@/content/songVersions.json';
 import { feedbackLauncherVisible, feedbackLauncherOffsetClass, feedbackLauncherClearanceClass } from '@/utils/feedbackLauncherLogic';
-import { joinBadgeState } from './components/joinBadgeLogic';
+import { isNavDrawn, joinBadgeState } from './components/joinBadgeLogic';
 import { GrooveSyncReturnBanner } from './components/GrooveSyncReturnBanner';
 import { WhatsNewModal } from './components/WhatsNewModal';
 import { LibraryBadge } from './components/LibraryBadge';
@@ -1345,7 +1345,13 @@ function App() {
     [sessionInput, runSessionRow],
   );
 
-  // #382: the join badge is a pure view of the list it is given. Hidden on Home, which lists live sessions itself, and (#418) while
+  // Derive songwriter editing state scoped to route
+  const isSongwriterEditing = location.pathname.startsWith('/songforge') && songwriterEditing;
+  // TopNav is drawn on every page, and not over a chart or the open SongForge editor.
+  const navDrawn = isNavDrawn({ viewerOpen: songViewer.viewer !== null, songwriterEditing: isSongwriterEditing });
+
+  // #382: the join badge is a pure view of the list it is given. Hidden where the nav is drawn, whose session pill
+  // carries the offer there (so it shows over a chart), and (#418) while
   // any dialog is open — it is mounted after <Routes>, so DOM order used to
   // paint it over every sheet and modal on the same z-50 layer.
   const anyDialogOpen = useAnyDialogOpen();
@@ -1355,8 +1361,8 @@ function App() {
   const joinBadge = joinBadgeState(offeredSessions, {
     isLeading: leadingGroupId !== null,
     isFollowing,
-    onHome: location.pathname === '/',
-    dialogOpen: anyDialogOpen || sessionMenuOpen,
+    navDrawn,
+    dialogOpen: anyDialogOpen,
   });
 
   const handleShowWhatsNew = useCallback(() => setShowWhatsNew('manual'), []);
@@ -1375,9 +1381,6 @@ function App() {
   // Home's section links — plain route pushes, same destinations as the nav.
   const handleHomeOpenHistory = useCallback(() => navigate('/history'), [navigate]);
   const handleHomeOpenSetlists = useCallback(() => navigate('/setlists'), [navigate]);
-
-  // Derive songwriter editing state scoped to route
-  const isSongwriterEditing = location.pathname.startsWith('/songforge') && songwriterEditing;
 
   // "Upload a PDF" is in the menu bar on every page (#1019 Phase 5); without Drive connected it connects first, then
   // opens the upload (ruled 11-27; `useUploadPdf`). Absent only in a build with no Drive client.
@@ -1658,7 +1661,7 @@ function App() {
       )}
 
       {/* Top Navigation - Hidden in PDF Viewer and Songwriter editor */}
-      {!songViewer.viewer && !isSongwriterEditing && (
+      {navDrawn && (
         <TopNav
           session={navSession}
           onShowBandQR={currentSetlistGroupId ? handleShowBandQR : undefined}

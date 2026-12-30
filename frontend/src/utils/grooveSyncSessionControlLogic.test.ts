@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 import {
-  offerKey, undismissedOffers, withDismissed, dismissOfferLabel, sessionControlRows, sessionControlState,
+  offerKey, undismissedOffers, withDismissed, dismissOfferLabel, sessionControlRows, sessionControlState, sessionPill,
 } from './grooveSyncSessionControlLogic';
 
 const session = (over: Partial<GrooveSyncSession> = {}): GrooveSyncSession => ({
@@ -104,5 +104,22 @@ describe('sessionControlRows', () => {
     expect(sessionControlRows('nav', input).map(r => r.kind)).toEqual(['stop', 'return', 'leave']);
     expect(sessionControlRows('viewer', input).map(r => r.kind)).toEqual(['stop', 'leave']);
     expect(sessionControlState(input)).toBe('leading');
+  });
+});
+
+describe('sessionPill', () => {
+  const follow = (leaderName: string) => ({ kind: 'follow' as const, label: `Follow ${leaderName}`, session: session({ leaderName }) });
+
+  it('is quiet and keeps the control\'s name while leading or following', () => {
+    expect(sessionPill('leading', [{ kind: 'stop', label: 'Stop Sharing' }])).toEqual({ text: 'Leading', name: 'Groove Sync session', prominent: false });
+    expect(sessionPill('following', [{ kind: 'leave', label: 'Leave session' }])).toEqual({ text: 'Following', name: 'Groove Sync session', prominent: false });
+  });
+
+  it('is prominent for an offer and names the one leader, in its text and its accessible name', () => {
+    expect(sessionPill('offer', [follow('Eric')])).toEqual({ text: 'Follow Eric', name: 'Follow Eric', prominent: true });
+  });
+
+  it('reads Follow for two or more leaders, with a name that says what it offers', () => {
+    expect(sessionPill('offer', [follow('Eric'), follow('Ana')])).toEqual({ text: 'Follow', name: 'Follow a leader', prominent: true });
   });
 });

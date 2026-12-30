@@ -5,8 +5,16 @@ import type { GrooveSyncSession } from '@/services/grooveSyncService';
  *  (#178, `undismissedOffers`). It clears
  *  when the user follows, starts leading, or the list empties (session
  *  ended / leader stale — `joinableSessions` already applies the 2-minute
- *  liveness rule). Home lists live sessions itself, so it is suppressed
- *  there. */
+ *  liveness rule). It shows only where no nav is drawn (over a chart, and in
+ *  the open SongForge editor): on a page with the nav, the nav's session
+ *  pill is the offer, and a capsule there covered the page's own buttons. */
+
+/** Whether TopNav is drawn: on every page, and not over an open chart or the
+ *  open SongForge editor. App mounts TopNav by this, and the badge yields by it. */
+export function isNavDrawn(at: { viewerOpen: boolean; songwriterEditing: boolean }): boolean {
+  return !at.viewerOpen && !at.songwriterEditing;
+}
+
 export type JoinBadgeState =
   | { kind: 'single'; session: GrooveSyncSession }
   | { kind: 'multi'; count: number }
@@ -17,7 +25,8 @@ export function joinBadgeState(
   opts: {
     isLeading: boolean;
     isFollowing: boolean;
-    onHome: boolean;
+    /** `isNavDrawn`: the nav's session pill carries the offer there. */
+    navDrawn: boolean;
     /** #418: the badge is `fixed z-50` and mounted after `<Routes>`, so DOM
      *  order painted it over every modal that shares that layer. It hides
      *  while any dialog is on the modal stack rather than moving layers: a
@@ -26,7 +35,7 @@ export function joinBadgeState(
     dialogOpen: boolean;
   },
 ): JoinBadgeState {
-  if (opts.isLeading || opts.isFollowing || opts.onHome || opts.dialogOpen) return null;
+  if (opts.isLeading || opts.isFollowing || opts.navDrawn || opts.dialogOpen) return null;
   if (joinable.length === 0) return null;
   if (joinable.length === 1) return { kind: 'single', session: joinable[0] };
   return { kind: 'multi', count: joinable.length };

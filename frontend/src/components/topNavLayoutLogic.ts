@@ -58,3 +58,23 @@ export function isNavTabActive(tabPath: string, pathname: string): boolean {
   if (tabPath === '/settings' && isPublicPagePath(pathname)) return true;
   return pathname.startsWith(tabPath);
 }
+
+/** The Groove Sync session pill (#179). Quiet in the live colours while
+ *  leading or following. Prominent for an offer to follow: filled in the
+ *  accent, the same tokens as the app's primary buttons, since on a page
+ *  with the nav the pill is the offer. Both are one size, so the row's width
+ *  below `md`, where the pill is an icon alone, does not depend on which. */
+export function sessionPillClass(prominent: boolean): string {
+  const colours = prominent
+    ? 'bg-accent-strong border border-accent-strong hover:bg-accent-press rounded-full text-on-accent'
+    : 'bg-live-tint border border-live-line hover:border-live rounded-full text-live';
+  return `flex items-center gap-1.5 px-2 md:px-3 py-1.5 ${NAV_MIN_TAP_HEIGHT_CLASS} ${colours} transition-colors`;
+}
+
+/** The pill's words, from `md` up. An offer names its leader, so it is cut
+ *  short with an ellipsis at 8rem: a long name must not widen the row. */
+export function sessionPillLabelClass(prominent: boolean): string {
+  return prominent
+    ? 'text-xs font-medium hidden md:inline-block max-w-[8rem] truncate'
+    : 'text-xs font-medium hidden md:inline';
+}

@@ -81,6 +81,40 @@ describe('TopNav', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  // On a page the pill is the offer to follow (the floating capsule shows
+  // only over a chart): filled in the accent, naming the one leader, cut
+  // short when the name is long. A tap opens the rows; it does not follow.
+  it('draws an offer in the accent with the leader\'s name, and a tap opens its rows without following', () => {
+    const onRow = vi.fn();
+    const follow = { kind: 'follow' as const, label: 'Follow Eric', session: {} as never };
+    render(
+      <BrowserRouter>
+        <TopNav session={{ state: 'offer', rows: [follow], onRow }} />
+      </BrowserRouter>,
+    );
+    const button = screen.getByRole('button', { name: 'Follow Eric' });
+    expect(button.className).toBe(
+      'flex items-center gap-1.5 px-2 md:px-3 py-1.5 min-h-[44px] bg-accent-strong border border-accent-strong hover:bg-accent-press rounded-full text-on-accent transition-colors',
+    );
+    expect(button.textContent).toBe('Follow Eric');
+    expect(button.querySelector('span')?.className).toBe('text-xs font-medium hidden md:inline-block max-w-[8rem] truncate');
+    fireEvent.click(button);
+    expect(onRow).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Follow Eric']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Follow Eric' }));
+    expect(onRow).toHaveBeenCalledWith(follow);
+  });
+
+  it('reads Follow for two or more leaders', () => {
+    const rows = ['Eric', 'Ana'].map((n) => ({ kind: 'follow' as const, label: `Follow ${n}`, session: {} as never }));
+    render(
+      <BrowserRouter>
+        <TopNav session={{ state: 'offer', rows, onRow: vi.fn() }} />
+      </BrowserRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Follow a leader' }).textContent).toBe('Follow');
+  });
+
   it('says Leading for a leader, and draws nothing with no session', () => {
     const { unmount } = render(
       <BrowserRouter>

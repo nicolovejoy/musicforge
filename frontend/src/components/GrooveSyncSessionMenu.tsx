@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { PiBroadcastFill } from 'react-icons/pi';
-import { NAV_MIN_TAP_HEIGHT_CLASS } from './topNavLayoutLogic';
+import { NAV_MIN_TAP_HEIGHT_CLASS, sessionPillClass, sessionPillLabelClass } from './topNavLayoutLogic';
 import { SESSION_ROW_ICON, sessionRowTone } from './sessionControlIcons';
-import { SESSION_CONTROL_COPY, type SessionControlRow, type SessionControlState } from '@/utils/grooveSyncSessionControlLogic';
+import { sessionPill, type SessionControlRow, type SessionControlState } from '@/utils/grooveSyncSessionControlLogic';
 
 export interface GrooveSyncSessionMenuProps {
   state: Exclude<SessionControlState, null>;
   rows: readonly SessionControlRow[];
   onRow: (row: SessionControlRow) => void;
-  /** The rows opened or closed: App takes the join badge and the song-change
-   *  banner, which share this corner on a phone, out from over them. */
+  /** The rows opened or closed: App takes the song-change banner, which
+   *  shares this corner on a phone, out from over them. */
   onOpenChange?: (open: boolean) => void;
   /** The follower view is up, over the nav: the rows are shut and stay shut
    *  after the next Minimize. */
@@ -19,6 +19,8 @@ export interface GrooveSyncSessionMenuProps {
 /** #179: the one Groove Sync session control on a page, in TopNav where the
  *  Return pill was (#825), with that pill's size and colours. A tap opens its
  *  rows (Stop Sharing, Return, Leave, Follow); it never opens by itself.
+ *  An offer to follow is drawn in the accent and names its leader: on a page
+ *  with the nav the pill is the offer, and the floating capsule is not shown.
  *  Opaque: TopNav is not drawn over a chart. */
 export function GrooveSyncSessionMenu({ state, rows, onRow, onOpenChange, covered = false }: GrooveSyncSessionMenuProps) {
   const [open, setOpen] = useState(false);
@@ -47,20 +49,23 @@ export function GrooveSyncSessionMenu({ state, rows, onRow, onOpenChange, covere
     };
   }, [open]);
 
+  const pill = sessionPill(state, rows);
+
   return (
     <div ref={rootRef} className="relative shrink-0 ml-1 mr-1 md:mr-2">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-1.5 px-2 md:px-3 py-1.5 ${NAV_MIN_TAP_HEIGHT_CLASS} bg-live-tint border border-live-line hover:border-live rounded-full text-live transition-colors`}
-        aria-label={SESSION_CONTROL_COPY.name}
-        title={SESSION_CONTROL_COPY.name}
+        className={sessionPillClass(pill.prominent)}
+        aria-label={pill.name}
+        title={pill.name}
         aria-haspopup="menu"
         aria-expanded={open}
         data-testid="groove-session-control"
+        data-session-state={state}
       >
-        <PiBroadcastFill className="text-sm" />
-        <span className="text-xs font-medium hidden md:inline">{SESSION_CONTROL_COPY[state]}</span>
+        <PiBroadcastFill className="text-sm shrink-0" />
+        <span className={sessionPillLabelClass(pill.prominent)}>{pill.text}</span>
       </button>
       {open && (
         <div role="menu" className="absolute top-full right-0 mt-1 z-50 min-w-[220px] bg-panel border-2 border-line-strong shadow-xl">

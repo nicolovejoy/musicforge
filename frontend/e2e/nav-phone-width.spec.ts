@@ -94,14 +94,18 @@ for (const viewport of VIEWPORTS) {
     // out of the viewer onto a band setlist). Below `md` the Band QR button
     // yields to the Return pill, so the row fits and the QR button is simply
     // absent, not clipped.
-    for (const state of ['plain', 'bandQr', 'return', 'bandQrReturn'] as const) {
+    // `offer` and `bandQrOffer`: the pill as the offer to follow. Below `md`
+    // it is an icon alone, the same width as the Return pill, whatever the
+    // leader's name (the harness gives it a long one).
+    for (const state of ['plain', 'bandQr', 'return', 'bandQrReturn', 'offer', 'bandQrOffer'] as const) {
       test(`nav fits with no horizontal scroll: ${state}`, async ({ page }) => {
         await page.goto(`/e2e/fixtures/top-nav.html?state=${state}`);
         await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
         await expect(page.locator('header').getByRole('button', { name: 'Import', exact: true })).toBeVisible();
         if (state === 'bandQr') await expect(page.getByRole('button', { name: 'Show band join QR' })).toBeVisible();
         if (state === 'return' || state === 'bandQrReturn') await expect(page.getByRole('button', { name: 'Groove Sync session' })).toBeVisible();
-        if (state === 'bandQrReturn') await expect(page.getByRole('button', { name: 'Show band join QR' })).toBeHidden();
+        if (state === 'offer' || state === 'bandQrOffer') await expect(page.getByRole('button', { name: /^Follow Bartholomew/ })).toBeVisible();
+        if (state === 'bandQrReturn' || state === 'bandQrOffer') await expect(page.getByRole('button', { name: 'Show band join QR' })).toBeHidden();
         await expectNoOverflow(page, `${viewport.width}-${state}`);
       });
     }

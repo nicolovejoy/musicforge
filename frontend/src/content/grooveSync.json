@@ -9,6 +9,7 @@
     "leading": "Leading",
     "following": "Following",
     "offer": "Follow",
+    "offerManyName": "Follow a leader",
     "leave": "Leave session",
     "stop": "Stop Sharing",
     "stopBand": "Stop Sharing with {band}",
