@@ -24,6 +24,9 @@ export interface GrooveSyncState {
   keyChangeNotification: string | null;
   octaveChangeNotification: string | null;
   songChangeBanner: SongChangeBanner | null;
+  /** #179: the nav's session rows are open. The banner steps aside for them,
+   *  so its auto-return waits: no countdown starts or runs until they close. */
+  sessionRowsOpen: boolean;
   /** #55: the toast after a followed session ended under you (leader
    *  timeout), or null. #1073: the same slot says a leader's reload resumed. */
   sessionEndNotice: string | null;
@@ -42,8 +45,11 @@ export const initialState: GrooveSyncState = {
   keyChangeNotification: null,
   octaveChangeNotification: null,
   songChangeBanner: null,
+  sessionRowsOpen: false,
   sessionEndNotice: null,
 };
+
+const AUTO_RETURN_MS = 5000;
 
 const SESSION_END_NOTICE_MS = 5000;
 
@@ -82,6 +88,11 @@ export type GrooveSyncAction =
   | { type: 'RESUMED_LEADING'; groupId: string; notice: string; leadId?: string }
   | { type: 'CLEAR_FOLLOWING_FOR_LEAD'; userId: string }
   | { type: 'DISMISS_SONG_BANNER' }
+  /** #179: the nav's session rows opened or closed. Open, the auto-return is
+   *  held; closed with a song change still pending, its countdown starts
+   *  then. Leave and Return clear the pending change, so nothing follows them. */
+  | { type: 'SESSION_ROWS_OPENED' }
+  | { type: 'SESSION_ROWS_CLOSED' }
   | { type: 'CLEAR_KEY_NOTIFICATION' }
   | { type: 'CLEAR_OCTAVE_NOTIFICATION' }
   | { type: 'RESET' };
@@ -222,6 +233,22 @@ export function grooveSyncReducer(state: GrooveSyncState, action: GrooveSyncActi
         effects: [{ type: 'CANCEL_AUTO_RETURN' }],
       };
 
+    case 'SESSION_ROWS_OPENED':
+      if (state.sessionRowsOpen) return { state, effects: [] };
+      return {
+        state: { ...state, sessionRowsOpen: true },
+        effects: state.songChangeBanner ? [{ type: 'CANCEL_AUTO_RETURN' }] : [],
+      };
+
+    case 'SESSION_ROWS_CLOSED': {
+      if (!state.sessionRowsOpen) return { state, effects: [] };
+      const pending = state.isFollowing && !state.showFollowerView && state.songChangeBanner !== null;
+      return {
+        state: { ...state, sessionRowsOpen: false },
+        effects: pending ? [{ type: 'SCHEDULE_AUTO_RETURN', delayMs: AUTO_RETURN_MS }] : [],
+      };
+    }
+
     case 'CLEAR_KEY_NOTIFICATION':
       return { state: { ...state, keyChangeNotification: null }, effects: [] };
 
@@ -286,7 +313,8 @@ function handleSessionsUpdate(
           title: changes.songChanged,
           leaderName: stillActive.leaderName,
         };
-        effects.push({ type: 'SCHEDULE_AUTO_RETURN', delayMs: 5000 });
+        // Under the nav's open session rows the countdown waits (#179).
+        if (!state.sessionRowsOpen) effects.push({ type: 'SCHEDULE_AUTO_RETURN', delayMs: AUTO_RETURN_MS });
       }
 
       newState.prevSong = stillActive.currentSong;

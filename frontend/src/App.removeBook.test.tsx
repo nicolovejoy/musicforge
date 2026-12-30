@@ -65,7 +65,7 @@ vi.mock('./contexts/GrooveSyncContext', () => ({
   useGrooveSync: () => ({
     isFollowing: h.isFollowing, activeSessions: [], startFollowing: vi.fn(), leadingGroupId: null,
     showFollowerView: false, returnToFollowerView: vi.fn(), followingSession: null,
-    songChangeBanner: null, dismissSongChangeBanner: vi.fn(), sessionEndNotice: null,
+    songChangeBanner: null, dismissSongChangeBanner: vi.fn(), setSessionRowsOpen: vi.fn(), sessionEndNotice: null,
   }),
 }));
 vi.mock('./hooks/useHistory', () => ({

@@ -1,0 +1,18 @@
+{
+  "offer": {
+    "dismissOne": "Dismiss the offer to follow {leader}",
+    "dismissMany": "Dismiss the offers to follow",
+    "someone": "Someone"
+  },
+  "control": {
+    "name": "Groove Sync session",
+    "leading": "Leading",
+    "following": "Following",
+    "offer": "Follow",
+    "offerManyName": "Follow a leader",
+    "leave": "Leave session",
+    "stop": "Stop Sharing",
+    "stopBand": "Stop Sharing with {band}",
+    "follow": "Follow {leader}"
+  }
+}

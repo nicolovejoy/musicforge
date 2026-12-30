@@ -81,7 +81,7 @@ import { capturesArrowKeys } from '@/utils/textEntry';
 import { hasCommandModifier } from '@/utils/keyModifiers';
 import { showReturnToSession } from '@/utils/grooveSyncReturnLogic';
 import { closeTapAction, showsSongPosition, viewerChromeLayout, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
-import { ViewerToolbar } from './ViewerToolbar';
+import { ViewerToolbar, type ViewerToolbarProps } from './ViewerToolbar';
 import { ViewerSharePanel } from './ViewerSharePanel';
 
 interface BarstockViewerProps {
@@ -157,6 +157,8 @@ interface BarstockViewerProps {
   /** #391: hides the "Send feedback" toolbar button while the viewer is
    *  rendering during a Groove Sync follow (ruling 4). */
   isFollowing?: boolean;
+  /** #179: the Groove Sync session rows for ⋯ (App builds them). */
+  sessionRows?: ViewerToolbarProps['sessionRows'];
   /** #825: with `isFollowing`, whether the follower view is up. Minimized
    *  (false), the pill carries Return to the session before Share. */
   showFollowerView?: boolean;
@@ -207,6 +209,7 @@ export function BarstockViewer({
   rendition,
   catalogTempo,
   isFollowing,
+  sessionRows,
   showFollowerView,
   covered,
   leaderName,
@@ -1172,6 +1175,7 @@ export function BarstockViewer({
         // #825: Return to a minimized Groove Sync session, before Share. It
         // brings the follower view up over this viewer, which stays open.
         returnToSession={returnToSession && onReturnToFollower ? { leaderName, onReturn: onReturnToFollower } : null}
+        sessionRows={sessionRows}
         // Groove Sync Share, on every chart (#683): a Drive-held chart goes
         // out by reference. #309: click-latched, never hover; an outside tap
         // (the data-share-menu effect) or Escape closes it.

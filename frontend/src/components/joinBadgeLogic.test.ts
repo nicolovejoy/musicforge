@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { joinBadgeState, joinBadgeLabel, joinBadgeAriaLabel, joinBadgeTopClass, VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
+import { isNavDrawn, joinBadgeState, joinBadgeLabel, joinBadgeAriaLabel, joinBadgeTopClass, VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 
 const session = (leaderId: string, leaderName: string): GrooveSyncSession => ({
@@ -13,7 +13,7 @@ const session = (leaderId: string, leaderName: string): GrooveSyncSession => ({
   participants: {},
 } as unknown as GrooveSyncSession);
 
-const idle = { isLeading: false, isFollowing: false, onHome: false, dialogOpen: false };
+const idle = { isLeading: false, isFollowing: false, navDrawn: false, dialogOpen: false };
 
 describe('joinBadgeState', () => {
   it('is null with nothing joinable', () => {
@@ -30,11 +30,18 @@ describe('joinBadgeState', () => {
     expect(state).toEqual({ kind: 'multi', count: 2 });
   });
 
-  it('hides while following, while leading, and on Home', () => {
+  it('hides while following, while leading, and on every page that draws the nav, whose pill carries the offer', () => {
     const eric = session('eric', 'Eric');
     expect(joinBadgeState([eric], { ...idle, isFollowing: true })).toBeNull();
     expect(joinBadgeState([eric], { ...idle, isLeading: true })).toBeNull();
-    expect(joinBadgeState([eric], { ...idle, onHome: true })).toBeNull();
+    expect(joinBadgeState([eric], { ...idle, navDrawn: true })).toBeNull();
+    expect(joinBadgeState([eric, session('chris', 'Chris')], { ...idle, navDrawn: true })).toBeNull();
+  });
+
+  it('the nav is drawn on a page, and not over an open chart or the open SongForge editor', () => {
+    expect(isNavDrawn({ viewerOpen: false, songwriterEditing: false })).toBe(true);
+    expect(isNavDrawn({ viewerOpen: true, songwriterEditing: false })).toBe(false);
+    expect(isNavDrawn({ viewerOpen: false, songwriterEditing: true })).toBe(false);
   });
 
   // #418: it used to paint across the top of every sheet and modal.

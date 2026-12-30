@@ -34,7 +34,13 @@ import { InstrumentPickerModal } from './components/InstrumentPickerModal';
 import { JoinBandModal } from './components/JoinBandModal';
 import { GrooveSyncFollower } from './components/GrooveSyncFollower';
 import { followerShelfReady } from '@/utils/grooveSyncFollowerLogic';
+import { SESSION_ROW_ICON, sessionRowTone } from './components/sessionControlIcons';
+import {
+  dismissOfferLabel, sessionControlRows, sessionControlState, undismissedOffers, withDismissed,
+  type SessionControlInput, type SessionControlRow,
+} from './utils/grooveSyncSessionControlLogic';
 import { GrooveSyncJoinBadge } from './components/GrooveSyncJoinBadge';
+import { useGroups } from './contexts/GroupsContext';
 import { FeedbackLauncher } from './components/FeedbackLauncher';
 import { FeedbackModal } from './components/FeedbackModal';
 import { DeviceRenderNotice } from './components/DeviceRenderNotice';
@@ -49,7 +55,7 @@ import { SongVersionsDialog } from './components/SongVersionsDialog';
 import { groupOf } from '@/utils/songVersionsLogic';
 import versionsCopy from '@/content/songVersions.json';
 import { feedbackLauncherVisible, feedbackLauncherOffsetClass, feedbackLauncherClearanceClass } from '@/utils/feedbackLauncherLogic';
-import { joinBadgeState } from './components/joinBadgeLogic';
+import { isNavDrawn, joinBadgeState } from './components/joinBadgeLogic';
 import { GrooveSyncReturnBanner } from './components/GrooveSyncReturnBanner';
 import { WhatsNewModal } from './components/WhatsNewModal';
 import { LibraryBadge } from './components/LibraryBadge';
@@ -306,10 +312,11 @@ function App() {
   const { createSetlistFromItems, setlists } = useSetlists();
   const driveOAuthResult = useDriveOAuthResult();
   const {
-    isFollowing, activeSessions, startFollowing, leadingGroupId,
+    isFollowing, activeSessions, startFollowing, stopFollowing, stopSharing, leadingGroupId,
     showFollowerView, returnToFollowerView, followingSession,
-    songChangeBanner, dismissSongChangeBanner, sessionEndNotice,
+    songChangeBanner, dismissSongChangeBanner, sessionEndNotice, setSessionRowsOpen,
   } = useGrooveSync();
+  const { groups } = useGroups();
   // #830: the follower view is up over any open chart viewer.
   const viewerCovered = isViewerCovered(isFollowing, showFollowerView);
   // #320: history is per-user — thread the signed-in uid so the hook reads and
@@ -1297,18 +1304,64 @@ function App() {
     [activeSessions, user?.uid, leadingGroupId],
   );
 
-  // #382: the join badge is a pure view of the joinable list (no dismissed
-  // state). Hidden on Home, which lists live sessions itself, and (#418) while
+  // #178: a dismissed offer stays away until that leader starts a new session
+  // (`offerKey`). Held here, so a reload forgets it.
+  const [dismissedOffers, setDismissedOffers] = useState<ReadonlySet<string>>(() => new Set());
+  const offeredSessions = useMemo(() => undismissedOffers(homeSessions, dismissedOffers), [homeSessions, dismissedOffers]);
+  // #179: the one session control: TopNav's pill on a page, rows in ⋯ over a
+  // chart. Follow stays here after a dismiss, so it lists every joinable session.
+  const sessionInput = useMemo<SessionControlInput>(() => ({
+    leading: leadingGroupId !== null ? { groupName: groups.find((g) => g.id === leadingGroupId)?.name ?? null } : null,
+    following: isFollowing ? { viewUp: showFollowerView } : null,
+    joinable: homeSessions,
+  }), [leadingGroupId, groups, isFollowing, showFollowerView, homeSessions]);
+  const runSessionRow = useCallback((row: SessionControlRow) => {
+    if (row.kind === 'stop') stopSharing().catch((err) => console.error('[GrooveSync] Failed to stop sharing:', err));
+    else if (row.kind === 'return') returnToFollowerView();
+    else if (row.kind === 'leave') stopFollowing();
+    else if (row.kind === 'follow') startFollowing(row.session);
+  }, [stopSharing, returnToFollowerView, stopFollowing, startFollowing]);
+  const sessionState = sessionControlState(sessionInput);
+  const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
+  // While the rows are open the banner steps aside, so its auto-return waits
+  // too (the reducer holds the countdown until they close).
+  const onSessionMenuOpenChange = useCallback((open: boolean) => {
+    setSessionMenuOpen(open);
+    setSessionRowsOpen(open);
+  }, [setSessionRowsOpen]);
+  const navSession = useMemo(
+    () => (sessionState
+      ? {
+        state: sessionState, rows: sessionControlRows('nav', sessionInput), onRow: runSessionRow,
+        onOpenChange: onSessionMenuOpenChange, covered: isFollowing && showFollowerView,
+      }
+      : null),
+    [sessionState, sessionInput, runSessionRow, onSessionMenuOpenChange, isFollowing, showFollowerView],
+  );
+  const viewerSessionRows = useMemo(
+    () => sessionControlRows('viewer', sessionInput).map((row) => ({
+      label: row.label, icon: SESSION_ROW_ICON[row.kind], tone: sessionRowTone(row.kind), onPress: () => runSessionRow(row),
+    })),
+    [sessionInput, runSessionRow],
+  );
+
+  // Derive songwriter editing state scoped to route
+  const isSongwriterEditing = location.pathname.startsWith('/songforge') && songwriterEditing;
+  // TopNav is drawn on every page, and not over a chart or the open SongForge editor.
+  const navDrawn = isNavDrawn({ viewerOpen: songViewer.viewer !== null, songwriterEditing: isSongwriterEditing });
+
+  // #382: the join badge is a pure view of the list it is given. Hidden where the nav is drawn, whose session pill
+  // carries the offer there (so it shows over a chart), and (#418) while
   // any dialog is open — it is mounted after <Routes>, so DOM order used to
   // paint it over every sheet and modal on the same z-50 layer.
   const anyDialogOpen = useAnyDialogOpen();
   // Any modal dialog but the device-render notice itself, whoever owns it
   // (App, a page, a viewer): the notice never stacks on one (ruled 2026-11-21).
   const dialogOtherThanNoticeOpen = useOtherDialogOpen(DEVICE_RENDER_NOTICE_DIALOG_ID);
-  const joinBadge = joinBadgeState(homeSessions, {
+  const joinBadge = joinBadgeState(offeredSessions, {
     isLeading: leadingGroupId !== null,
     isFollowing,
-    onHome: location.pathname === '/',
+    navDrawn,
     dialogOpen: anyDialogOpen,
   });
 
@@ -1328,9 +1381,6 @@ function App() {
   // Home's section links — plain route pushes, same destinations as the nav.
   const handleHomeOpenHistory = useCallback(() => navigate('/history'), [navigate]);
   const handleHomeOpenSetlists = useCallback(() => navigate('/setlists'), [navigate]);
-
-  // Derive songwriter editing state scoped to route
-  const isSongwriterEditing = location.pathname.startsWith('/songforge') && songwriterEditing;
 
   // "Upload a PDF" is in the menu bar on every page (#1019 Phase 5); without Drive connected it connects first, then
   // opens the upload (ruled 11-27; `useUploadPdf`). Absent only in a build with no Drive client.
@@ -1611,12 +1661,9 @@ function App() {
       )}
 
       {/* Top Navigation - Hidden in PDF Viewer and Songwriter editor */}
-      {!songViewer.viewer && !isSongwriterEditing && (
+      {navDrawn && (
         <TopNav
-          isFollowing={isFollowing}
-          showFollowerView={showFollowerView}
-          leaderName={followingSession?.leaderName}
-          onReturnToFollower={returnToFollowerView}
+          session={navSession}
           onShowBandQR={currentSetlistGroupId ? handleShowBandQR : undefined}
           onUploadPdf={handleUploadPdf}
           uploadNeedsDrive={uploadNeedsDrive}
@@ -1865,6 +1912,7 @@ function App() {
           onOpenChordChart={chordsView.available ? chordsView.open : undefined}
           chordChartBusy={chordsView.busy}
           isFollowing={isFollowing}
+          sessionRows={viewerSessionRows}
           // #825: Return to a minimized session, in the viewer's own row
           // (TopNav, which carries it elsewhere, is under the viewer).
           showFollowerView={showFollowerView}
@@ -1941,6 +1989,7 @@ function App() {
           rendition={songViewer.viewer.rendition}
           catalogTempo={openCatalogTempo}
           isFollowing={isFollowing}
+          sessionRows={viewerSessionRows}
           // #825: Return to a minimized session, in the viewer's own row
           // (TopNav, which carries it elsewhere, is under the viewer).
           showFollowerView={showFollowerView}
@@ -2157,7 +2206,7 @@ function App() {
       )}
 
       {/* Groove Sync Return Banner (browsing while following) */}
-      {isFollowing && !showFollowerView && songChangeBanner && (
+      {isFollowing && !showFollowerView && songChangeBanner && !sessionMenuOpen && (
         <GrooveSyncReturnBanner
           banner={songChangeBanner}
           onReturn={returnToFollowerView}
@@ -2173,6 +2222,8 @@ function App() {
           state={joinBadge}
           onFollow={startFollowing}
           onChoose={() => navigate('/')}
+          onDismiss={() => setDismissedOffers((d) => withDismissed(d, offeredSessions))}
+          dismissLabel={dismissOfferLabel(offeredSessions)}
           inViewer={songViewer.viewer !== null}
         />
       )}

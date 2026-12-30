@@ -94,6 +94,8 @@ export interface ViewerToolbarProps {
     header?: ReactNode;
   };
   menuItems: ViewerMenuItems;
+  /** #179: the Groove Sync session rows (Stop Sharing, Leave session, Follow), first in ⋯. */
+  sessionRows?: readonly (ViewerMenuAction & { tone?: string })[];
   tail: {
     fullscreen: { active: boolean; onToggle: () => void } | null;
     download: ViewerMenuAction | null;
@@ -203,7 +205,7 @@ const actionControl = (a: ViewerMenuAction): Control => ({
  * stays dark.
  */
 export function ViewerToolbar(props: ViewerToolbarProps) {
-  const { testIdPrefix, layout, count, songNav, keyChip, returnToSession, share, metronome, print, addToSetlist, menu, menuItems, tail } = props;
+  const { testIdPrefix, layout, count, songNav, keyChip, returnToSession, share, metronome, print, addToSetlist, menu, menuItems, sessionRows = [], tail } = props;
   // Taken apart up front: the refs lint treats every read of an object that
   // holds a ref as a ref read during render.
   const { open: menuOpen, onToggle: toggleMenu, onClose: closeMenu, triggerRef, panelRef, header: menuHeader } = menu;
@@ -411,6 +413,10 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
               className={`absolute top-full right-0 mt-1 z-[60] viewer-floating-ink ${VIEWER_MENU_SURFACE} border-2 border-line-strong rounded-none shadow-xl min-w-[220px] max-h-[75vh] overflow-y-auto`}
             >
               {menuHeader}
+              {sessionRows.map((a, i) => (
+                <MenuButton key={`session-${i}`} closeMenu={closeMenu} c={{ ...actionControl(a), menuTone: a.tone }} />
+              ))}
+              {sessionRows.length > 0 && rows.length > 0 && <div data-menu-divider className="border-t border-line" />}
               {rows.map(renderRow)}
             </div>
           )}

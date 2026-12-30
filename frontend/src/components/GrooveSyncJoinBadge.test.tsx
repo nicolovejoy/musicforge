@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { GrooveSyncJoinBadge } from './GrooveSyncJoinBadge';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 
@@ -24,6 +24,8 @@ describe('GrooveSyncJoinBadge', () => {
         onFollow={vi.fn()}
         onChoose={vi.fn()}
         inViewer={false}
+        onDismiss={vi.fn()}
+        dismissLabel="Dismiss the offer to follow Eric"
       />,
     );
 
@@ -41,6 +43,8 @@ describe('GrooveSyncJoinBadge', () => {
         onFollow={vi.fn()}
         onChoose={vi.fn()}
         inViewer={false}
+        onDismiss={vi.fn()}
+        dismissLabel="Dismiss the offer to follow Eric"
       />,
     );
 
@@ -54,9 +58,48 @@ describe('GrooveSyncJoinBadge', () => {
         onFollow={vi.fn()}
         onChoose={vi.fn()}
         inViewer={false}
+        onDismiss={vi.fn()}
+        dismissLabel="Dismiss the offer to follow Eric"
       />,
     );
 
     expect(screen.getByRole('button', { name: 'Choose a leader' })).toBeTruthy();
+  });
+
+  // #178: the dismiss is its own 44px button beside Follow; it never follows.
+  it('dismisses without following', () => {
+    const onFollow = vi.fn();
+    const onDismiss = vi.fn();
+    render(
+      <GrooveSyncJoinBadge
+        state={{ kind: 'single', session }}
+        onFollow={onFollow}
+        onChoose={vi.fn()}
+        inViewer
+        onDismiss={onDismiss}
+        dismissLabel="Dismiss the offer to follow Eric"
+      />,
+    );
+    const dismiss = screen.getByRole('button', { name: 'Dismiss the offer to follow Eric' });
+    expect(dismiss.classList.contains('min-h-[44px]')).toBe(true);
+    expect(dismiss.classList.contains('min-w-[44px]')).toBe(true);
+    fireEvent.click(dismiss);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onFollow).not.toHaveBeenCalled();
+  });
+
+  // Chrome over a chart stays translucent.
+  it('keeps the capsule translucent', () => {
+    render(
+      <GrooveSyncJoinBadge
+        state={{ kind: 'single', session }}
+        onFollow={vi.fn()}
+        onChoose={vi.fn()}
+        inViewer
+        onDismiss={vi.fn()}
+        dismissLabel="Dismiss the offer to follow Eric"
+      />,
+    );
+    expect(screen.getByTestId('groove-join-badge').parentElement?.classList.contains('bg-black/60')).toBe(true);
   });
 });

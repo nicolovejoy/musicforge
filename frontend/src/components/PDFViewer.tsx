@@ -18,7 +18,7 @@ import versionsCopy from '@/content/songVersions.json';
 import manySongsPdfCopy from '@/content/manySongsPdf.json';
 import removeBookCopy from '@/content/removeBook.json';
 import { closeTapAction, showsSongPosition, viewerChromeLayout, VIEWER_CHROME_BACKDROP, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
-import { ViewerToolbar } from './ViewerToolbar';
+import { ViewerToolbar, type ViewerToolbarProps } from './ViewerToolbar';
 import { ViewerSharePanel } from './ViewerSharePanel';
 import { useViewportWidth, useViewportHeight, useRootFontPx } from '@/hooks/useViewportWidth';
 import { keyChipParts, keyChipTooltip } from '@/utils/keyChipLogic';
@@ -128,6 +128,8 @@ interface PDFViewerProps {
   /** #391: hides the ⋯ menu's "Send feedback" row while the viewer is
    *  rendering during a Groove Sync follow (ruling 4). */
   isFollowing?: boolean;
+  /** #179: the Groove Sync session rows for ⋯ (App builds them). */
+  sessionRows?: ViewerToolbarProps['sessionRows'];
   /** #825: with `isFollowing`, whether the follower view is up. Minimized
    *  (false), the row carries Return to the session before Share. */
   showFollowerView?: boolean;
@@ -159,7 +161,7 @@ interface PDFViewerProps {
   notice?: { text: string; tone: 'ink' | 'danger' } | null;
 }
 
-export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onRemoveBook, removeBookConfirmText, onShowVersions, notice }: PDFViewerProps) {
+export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, sessionRows, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onRemoveBook, removeBookConfirmText, onShowVersions, notice }: PDFViewerProps) {
   const coveredRef = useRef(!!covered);
   coveredRef.current = !!covered;
   // Rendition propagation review, fix 1: the one rendition this viewer shows.
@@ -1347,6 +1349,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         // #825: Return to a minimized Groove Sync session, before Share. It
         // brings the follower view up over this viewer, which stays open.
         returnToSession={returnToSession && onReturnToFollower ? { leaderName, onReturn: onReturnToFollower } : null}
+        sessionRows={sessionRows}
         // Groove Sync Share, on every chart (#683). A user-held chart (an
         // uploaded PDF, a Drive-held LilyPond chart) goes out by reference;
         // each follower opens their own copy or is told they do not hold it.

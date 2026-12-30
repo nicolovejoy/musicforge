@@ -2,14 +2,13 @@
  *
  *  A follower who Minimizes the follower view and opens their own chart used
  *  to lose the way back: Return lived only in TopNav, which a full-screen
- *  viewer covers. One control (`ReturnToSessionButton`) now sits in TopNav
- *  and in both viewers' toolbars, and every word it says comes from here.
+ *  viewer covers. One control (`ReturnToSessionButton`) sits in both
+ *  viewers' toolbars (on a page it is a row of TopNav's session control, #179), and every word it says comes from here.
  */
 
 export const RETURN_TO_SESSION_COPY = {
-  /** The visible word on the TopNav pill from `md` up. */
-  navText: 'Return',
-  /** The viewer ⋯ menu row, where the control folds at narrow widths. */
+  /** The viewer ⋯ menu row, where the control folds at narrow widths, and
+   *  the row in TopNav's session control (#179). */
   menuText: 'Return to session',
 } as const;
 
