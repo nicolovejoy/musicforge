@@ -6,6 +6,7 @@ import type { GrooveSyncSession } from '@/services/grooveSyncService';
 import {
   recentSongs,
   recentSetlists,
+  homeJoinRows,
   joinableSessions,
   liveSessionLabel,
   whatsNewLine,
@@ -182,6 +183,57 @@ describe('joinableSessions', () => {
       livenessFor: () => ({ lastActivityAt: new Date(now - 5_000), leaderHeartbeatAt: null }),
     });
     expect(result).toHaveLength(1);
+  });
+});
+
+describe('homeJoinRows', () => {
+  const sessions = [
+    session({ groupId: 'g1', leaderId: 'eric' }),
+    session({ groupId: 'g2', leaderId: 'bob', leaderName: 'Bob' }),
+  ];
+  const keys = (rows: GrooveSyncSession[]) => rows.map((s) => `${s.groupId}:${s.leaderId}`);
+
+  it('following nothing: every joinable session has a row', () => {
+    expect(keys(homeJoinRows(sessions, null))).toEqual(['g1:eric', 'g2:bob']);
+  });
+
+  it('drops the session the account already follows and keeps the others', () => {
+    expect(keys(homeJoinRows(sessions, { groupId: 'g1', leaderId: 'eric' }))).toEqual(['g2:bob']);
+  });
+
+  it('matches by band and leader, not by name or by the object: a fresh snapshot of the followed session is still dropped', () => {
+    const followed = session({ groupId: 'g2', leaderId: 'bob', leaderName: 'Robert', lastActivityAt: new Date(1) });
+    expect(keys(homeJoinRows(sessions, followed))).toEqual(['g1:eric']);
+  });
+
+  it('following a session that is not in the list changes nothing', () => {
+    expect(keys(homeJoinRows(sessions, { groupId: 'g9', leaderId: 'zed' }))).toEqual(['g1:eric', 'g2:bob']);
+  });
+
+  it('the followed leader’s session in another band keeps its row', () => {
+    const both = [session({ groupId: 'g1', leaderId: 'eric' }), session({ groupId: 'g2', leaderId: 'eric' })];
+    expect(keys(homeJoinRows(both, { groupId: 'g1', leaderId: 'eric' }))).toEqual(['g2:eric']);
+  });
+
+  it('another leader in the followed band keeps their row', () => {
+    const both = [session({ groupId: 'g1', leaderId: 'eric' }), session({ groupId: 'g1', leaderId: 'bob' })];
+    expect(keys(homeJoinRows(both, { groupId: 'g1', leaderId: 'eric' }))).toEqual(['g1:bob']);
+  });
+
+  it('following one’s own session from a second device (#1073): its row goes too', () => {
+    const own = joinableSessions([session({ groupId: 'g1', leaderId: 'me' }), ...sessions.slice(1)], 'me', null);
+    expect(keys(homeJoinRows(own, { groupId: 'g1', leaderId: 'me' }))).toEqual(['g2:bob']);
+  });
+
+  it('a device that leads follows nothing: the leading rules of joinableSessions stand unchanged', () => {
+    const all = [...sessions, session({ groupId: 'g3', leaderId: 'me' }), session({ groupId: 'g3', leaderId: 'amy' })];
+    expect(keys(homeJoinRows(joinableSessions(all, 'me', 'g3'), null))).toEqual(['g1:eric', 'g2:bob']);
+  });
+
+  it('does not change the list it is given', () => {
+    const before = sessions.slice();
+    homeJoinRows(sessions, { groupId: 'g1', leaderId: 'eric' });
+    expect(sessions).toEqual(before);
   });
 });
 

@@ -14,6 +14,7 @@ import homeCopy from '@/content/home.json';
 import {
   recentSongs,
   recentSetlists,
+  homeJoinRows,
   liveSessionLabel,
   whatsNewLine,
   getHomeSearchKeyAction,
@@ -64,6 +65,8 @@ interface HomePageProps {
   setlists: Setlist[];
   /** Already filtered to sessions this user could join (see `joinableSessions`). */
   sessions: GrooveSyncSession[];
+  /** The session this account follows, if any: it gets no Join row (see `homeJoinRows`). */
+  followingSession?: GrooveSyncSession | null;
   changes: CatalogChanges | null;
   onOpenHistoryEntry: (entry: HistoryEntry) => void;
   onOpenSetlist: (setlist: Setlist) => void;
@@ -140,6 +143,7 @@ export function HomePage({
   history,
   setlists,
   sessions,
+  followingSession = null,
   changes,
   onOpenHistoryEntry,
   onOpenSetlist,
@@ -283,7 +287,8 @@ export function HomePage({
     : 'grid grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[1000px]:grid-cols-4';
   // On wide Home the left pane's first block has no top margin (the hero is no longer above it). A live row
   // flushes itself; a section does only when no live row precedes it.
-  const sectionTop = sessions.length === 0 ? 'mt-10 md:mt-12 lg:first:mt-0' : 'mt-10 md:mt-12';
+  const joinRows = useMemo(() => homeJoinRows(sessions, followingSession), [sessions, followingSession]);
+  const sectionTop = joinRows.length === 0 ? 'mt-10 md:mt-12 lg:first:mt-0' : 'mt-10 md:mt-12';
 
   const hero = (
       <div className="relative">
@@ -345,7 +350,7 @@ export function HomePage({
   const below = (
       <div data-testid="home-below">
         {/* Live Groove Sync — the most time-critical thing the app can say */}
-        {sessions.map((session) => (
+        {joinRows.map((session) => (
           <div
             key={`${session.groupId}:${session.leaderId}`}
             className="mt-[18px] flex flex-wrap lg:first:mt-0 items-center gap-3.5 rounded border-2 border-live-line bg-live-tint px-[18px] py-3.5"
