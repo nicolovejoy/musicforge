@@ -1,6 +1,6 @@
 # A held copy of a catalog chart follows the catalog
 
-Date: 2026-12-29. Status: draft, four picks to confirm (end of file). Issue: https://github.com/nicolovejoy/musicforge/issues/180. Findings this builds on: the first comment on that issue (code read at `e28db19`); the claims marked "checked" below were read again in the code on 2026-12-29.
+Date: 2026-12-29. Status: the four picks at the end were confirmed by Nico on 2026-12-29. Issue: https://github.com/nicolovejoy/musicforge/issues/180. Findings this builds on: the first comment on that issue (code read at `e28db19`); the claims marked "checked" below were read again in the code on 2026-12-29.
 
 ## The problem
 
@@ -71,7 +71,7 @@ Off switch: a new key `heldCopyRefresh` in Firestore `catalogMeta/switches`, off
 4. Whether an import of a non-release bundle may replace a current copy with an older one. After this change the next pass puts it right.
 5. Not writing catalog charts to Drive at all. It would remove the problem at the root, and it undoes the render-on-device import design; a separate question.
 
-## Picks to confirm
+## Picks, confirmed 2026-12-29
 
 1. The refresh is silent and writes to the holder's Drive without asking. It follows the device library, which already updates its own copies this way, and the rulings that nothing is offered on load and nothing opens over a chart.
 2. An edited copy is never touched and, for now, nothing says it is behind.
