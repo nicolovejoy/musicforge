@@ -243,6 +243,27 @@ describe('HomePage', () => {
     expect(props.onJoinSession).toHaveBeenCalledWith(session);
   });
 
+  it('draws no Join row for the session the account already follows; another leader’s row stays', () => {
+    const live = (groupId: string, leaderId: string, leaderName: string) => ({
+      groupId, leaderId, leaderName, docId: leaderId,
+      startedAt: new Date(0), lastActivityAt: new Date(0),
+      currentSong: null, participants: {}, songStartedAt: null,
+    } as GrooveSyncSession);
+    const followed = live('g1', 'eric', 'Eric');
+    const other = live('g2', 'bob', 'Bob');
+    const props = renderHome({
+      sessions: [followed, other],
+      // A later snapshot of the same session: another object, the same band and leader.
+      followingSession: { ...followed },
+      catalogPane: pane(),
+    });
+    expect(screen.queryByText('Eric is leading a session')).toBeNull();
+    expect(screen.getByText('Bob is leading a session')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Join session' }));
+    expect(props.onJoinSession).toHaveBeenCalledWith(other);
+  });
+
   // #683: an uploaded PDF has no key to show; a transposable chart keeps its key.
   it('a live session on an uploaded PDF shows no key', () => {
     const live = (leaderId: string, leaderName: string, currentSong: GrooveSyncSession['currentSong']) => ({

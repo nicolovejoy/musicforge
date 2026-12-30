@@ -108,6 +108,24 @@ export function joinableSessions(
   );
 }
 
+/** The identity of one live session: one leader in one band. A leader has one
+ *  session doc per band (the doc id is the leader's uid), and the reducer finds
+ *  the followed session in a snapshot by this same pair. */
+export type SessionIdentity = Pick<GrooveSyncSession, 'groupId' | 'leaderId'>;
+
+/** The live rows Home draws: the joinable sessions less the one this account
+ *  already follows, which the nav's session pill speaks for (Return, Leave).
+ *  Matched by band and leader, never by name: the followed leader's session in
+ *  another band, and another leader's in the followed band, keep their rows.
+ *  The follower view being up or minimized does not enter: up, it covers Home. */
+export function homeJoinRows(
+  joinable: readonly GrooveSyncSession[],
+  following: SessionIdentity | null,
+): GrooveSyncSession[] {
+  if (!following) return joinable.slice();
+  return joinable.filter((s) => s.groupId !== following.groupId || s.leaderId !== following.leaderId);
+}
+
 /** One-line description of a live session. Falls back when the leader has a
  *  session open but no chart on screen yet. */
 export function liveSessionLabel(session: GrooveSyncSession): string {

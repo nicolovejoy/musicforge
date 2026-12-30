@@ -1758,6 +1758,7 @@ function App() {
               catalog={catalog}
               history={history}
               sessions={homeSessions}
+              followingSession={followingSession}
               changes={catalogChanges}
               onOpenHistoryEntry={handleHomeOpenHistoryEntry}
               onOpenSetlist={handleSelectSetlist}
