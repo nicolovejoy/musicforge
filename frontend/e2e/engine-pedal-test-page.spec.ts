@@ -25,6 +25,11 @@ test.describe('pedal test page', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
     await expect(page.locator('#pt-env')).toContainText('Gamepad API');
     await expect(page.getByLabel('Text field')).toHaveValue('0123456789');
+    // The no-keyboard field takes focus by code on load; the read-only field is there to tap.
+    await expect(page.getByLabel('No keyboard')).toHaveAttribute('inputmode', 'none');
+    await expect(page.getByLabel('No keyboard')).toBeFocused();
+    await expect(page.getByLabel('Read-only')).toHaveAttribute('readonly', '');
+    await expect(page.locator('#pt-log')).toContainText('focus by code on the no-keyboard field: took');
     await expect(page.locator('#pt-box')).toHaveAttribute('tabindex', '0');
     for (const id of ['pt-window', 'pt-field', 'pt-gamepad']) await expect(counter(page, id).count).toHaveText('0');
 
@@ -59,18 +64,32 @@ test.describe('pedal test page', () => {
     const gamepad = counter(page, 'pt-gamepad');
     const log = page.locator('#pt-log');
 
+    // Before any tap the no-keyboard field holds focus by code: a key counts there, under its name.
+    await page.keyboard.press('ArrowLeft');
+    await expect(fieldKeys.count).toHaveText('1');
+    await expect(fieldKeys.last).toHaveText('ArrowLeft / ArrowLeft / 37 in no-keyboard field');
+    await expect(windowKeys.count).toHaveText('0');
+
+    // A key in the read-only field counts there too.
+    await page.getByLabel('Read-only').click();
+    await page.keyboard.press('ArrowLeft');
+    await expect(fieldKeys.count).toHaveText('2');
+    await expect(fieldKeys.last).toContainText('in read-only field');
+    await expect(log).toContainText('focusout INPUT#pt-none');
+
     // A key with nothing focused counts at the window only.
+    await page.getByLabel('Read-only').blur();
     await page.keyboard.press('ArrowRight');
     await expect(windowKeys.count).toHaveText('1');
     await expect(windowKeys.last).toHaveText('ArrowRight / ArrowRight / 39');
-    await expect(fieldKeys.count).toHaveText('0');
+    await expect(fieldKeys.count).toHaveText('2');
 
     // A key in the text field counts there, and the caret move shows as its own line.
     await page.getByLabel('Text field').click();
     await page.keyboard.press('ArrowLeft');
-    await expect(fieldKeys.count).toHaveText('1');
+    await expect(fieldKeys.count).toHaveText('3');
     await expect(fieldKeys.last).toContainText('ArrowLeft / ArrowLeft / 37');
-    await expect(fieldKeys.last).toContainText('text field');
+    await expect(fieldKeys.last).toContainText('in text field');
     await expect(windowKeys.count).toHaveText('1');
     await expect(log).toContainText('selectionchange in text field, caret at 9');
 
@@ -99,7 +118,7 @@ test.describe('pedal test page', () => {
     await page.getByRole('button', { name: 'Copy log' }).click();
     const copied = page.locator('#pt-fallback');
     await expect(copied).toBeVisible();
-    await expect(copied).toHaveValue(/Keys at the window: 1 \(ArrowRight \/ ArrowRight \/ 39\)\nKeys in a field: 1 .*\nGamepad: 1 \(button 14\)\n\nLog, newest first\n/);
+    await expect(copied).toHaveValue(/Keys at the window: 1 \(ArrowRight \/ ArrowRight \/ 39\)\nKeys in a field: 3 .*\nGamepad: 1 \(button 14\)\n\nLog, newest first\n/);
     await page.getByRole('button', { name: 'Clear' }).click();
     await expect(copied).toBeHidden();
 
