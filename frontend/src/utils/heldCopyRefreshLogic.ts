@@ -118,7 +118,7 @@ export interface HeldCopyGates {
   driveConnected: boolean;
   renderOnDevice: boolean;
   deviceLibrary: boolean;
-  /** `catalogMeta/switches`, `heldCopyRefresh`: off only on the literal false. */
+  /** `catalogMeta/switches`, `heldCopyRefresh`: on only when the server said so in this page load (`heldCopyRefreshSwitchOn`). */
   heldCopyRefresh: boolean;
   online: boolean;
 }

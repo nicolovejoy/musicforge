@@ -6,6 +6,7 @@ import {
   OWN_SWITCH_DEFAULT,
   globalSwitchesFromDoc,
   globalSwitchesLine,
+  heldCopyRefreshSwitchOn,
   ownFlagGiveUpLine,
   ownSwitchFromDoc,
   resolveSwitches,
@@ -147,6 +148,36 @@ describe('switchesConfirmed', () => {
   });
   it('signed out there is nothing to confirm', () =>
     expect(switchesConfirmed({ signedIn: false, ownFromServer: false, globalFromServer: false })).toBe(true));
+});
+
+// The one switch that fails closed: the refresh writes to a person's Drive with
+// no prompt, so only the server's own answer in this page load turns it on.
+describe('heldCopyRefreshSwitchOn', () => {
+  const server = (value: typeof GLOBAL_SWITCHES_ON | null, over: object = {}) => ({ uid: 'u1', value, failed: false, fromServer: true, ...over });
+  const on = (global: Parameters<typeof heldCopyRefreshSwitchOn>[0]['global'], uid: string | null = 'u1') => heldCopyRefreshSwitchOn({ uid, global });
+
+  it('is off with no value yet', () => expect(on(null)).toBe(false));
+  it('is off after a failed read or a give-up', () =>
+    expect(on(server(null, { failed: true, fromServer: false }))).toBe(false));
+  it('is off on a value only the device cache gave, on or off', () => {
+    expect(on(server(GLOBAL_SWITCHES_ON, { fromServer: false }))).toBe(false);
+    expect(on(server(OFF_HELD, { fromServer: false }))).toBe(false);
+  });
+  it('is on when the server says on', () => expect(on(server(GLOBAL_SWITCHES_ON))).toBe(true));
+  it('is off when the server says off', () => expect(on(server(OFF_HELD))).toBe(false));
+  it('a server doc without the key, or no doc on the server, is on', () => {
+    expect(on(server(globalSwitchesFromDoc({ deviceLibrary: false })))).toBe(true);
+    expect(on(server(globalSwitchesFromDoc(undefined)))).toBe(true);
+  });
+  it('the other two keys do not turn it off', () => {
+    expect(on(server(OFF_LIB))).toBe(true);
+    expect(on(server(OFF_RENDER))).toBe(true);
+  });
+  it("is off on another person's value, and signed out", () => {
+    expect(on(server(GLOBAL_SWITCHES_ON), 'u2')).toBe(false);
+    expect(on(server(GLOBAL_SWITCHES_ON), null)).toBe(false);
+  });
+  it('is off on a server flag with no value beside it', () => expect(on(server(null))).toBe(false));
 });
 
 describe('globalSwitchesLine', () => {

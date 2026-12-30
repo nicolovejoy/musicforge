@@ -106,6 +106,26 @@ export function switchesConfirmed(input: { signedIn: boolean; ownFromServer: boo
   return !input.signedIn || (input.ownFromServer && input.globalFromServer);
 }
 
+/**
+ * Whether the held copy refresh may run. Unlike the other two switches it
+ * fails closed: it writes to a person's Drive with no prompt, so it is on only
+ * when the server has answered for this person in this page load (`fromServer`)
+ * and that answer leaves `heldCopyRefresh` on. No value, a failed or silent
+ * read, a value only the device cache gave (it may predate a flip to off),
+ * another person's value and signed out are all off. A copy left alone is
+ * refreshed on a later pass, so off costs nothing. In the server's own doc a
+ * missing key is still on: only the literal `false` is off.
+ */
+export function heldCopyRefreshSwitchOn(input: {
+  uid: string | null;
+  /** The global doc as the provider holds it; null before anything arrived. */
+  global: { uid: string; value: GlobalSwitches | null; fromServer: boolean } | null;
+}): boolean {
+  const { uid, global } = input;
+  return uid !== null && global !== null && global.uid === uid && global.fromServer
+    && global.value !== null && global.value.heldCopyRefresh;
+}
+
 /** The console line for the account's own flag giving up with no value; it ends with what the flag then reads as. */
 export function ownFlagGiveUpLine(fallback: boolean = OWN_SWITCH_DEFAULT): string {
   return `[switch] own flag: no value after ${GLOBAL_SWITCH_WAIT_MS / 1000} s, reading ${fallback ? 'on' : 'off'}`;

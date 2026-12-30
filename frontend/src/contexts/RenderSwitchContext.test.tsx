@@ -78,17 +78,18 @@ afterEach(() => {
 describe('the held copy refresh switch', () => {
   const mountHeld = () => renderHook(() => ({ held: useHeldCopyRefreshSwitch(), render: useRenderSwitch(), library: useDeviceLibrarySwitch() }), { wrapper });
 
-  it('is on outside a provider', () => {
-    expect(renderHook(() => useHeldCopyRefreshSwitch()).result.current).toBe(true);
+  it('is off outside a provider', () => {
+    expect(renderHook(() => useHeldCopyRefreshSwitch()).result.current).toBe(false);
   });
-  it('is on with no global doc, and before the doc arrives', () => {
+  it('is off before the doc arrives, and on once the server says there is no doc', () => {
     const { result } = mountHeld();
-    expect(result.current.held).toBe(true);
+    expect(result.current.held).toBe(false);
     act(() => own().next(snap({ renderOnDevice: true })));
+    expect(result.current.held).toBe(false);
     act(() => global().next(snap(undefined)));
     expect(result.current).toEqual({ held: true, render: true, library: true });
   });
-  it('is off only on heldCopyRefresh: false, and leaves the other two switches alone', () => {
+  it('is off only on heldCopyRefresh: false from the server, and leaves the other two switches alone', () => {
     const { result } = mountHeld();
     act(() => own().next(snap({ renderOnDevice: true })));
     act(() => global().next(snap({ heldCopyRefresh: false })));
@@ -98,10 +99,66 @@ describe('the held copy refresh switch', () => {
       expect(result.current.held).toBe(true);
     }
   });
-  it('a failed read of the global doc leaves it on', () => {
+  it('a failed read of the global doc leaves it off, while the other two read on', () => {
     const { result } = mountHeld();
+    act(() => own().next(snap({ renderOnDevice: true })));
+    act(() => global().error(new Error('unavailable')));
+    expect(result.current).toEqual({ held: false, render: true, library: true });
+  });
+  it('a silent read leaves it off after the give-up, and a late server value turns it on', () => {
+    vi.useFakeTimers();
+    const { result } = mountHeld();
+    act(() => own().next(snap({ renderOnDevice: true })));
+    act(() => { vi.advanceTimersByTime(GLOBAL_SWITCH_WAIT_MS); });
+    expect(result.current).toEqual({ held: false, render: true, library: true });
+    act(() => global().next(snap({})));
+    expect(result.current.held).toBe(true);
+  });
+  it('a value from the device cache alone is off, whatever it says', () => {
+    const { result } = mountHeld();
+    act(() => own().next(snap({ renderOnDevice: true })));
+    act(() => global().next(cached({ heldCopyRefresh: true })));
+    expect(result.current).toEqual({ held: false, render: true, library: true });
+    act(() => global().next(cached(undefined)));
+    expect(result.current.held).toBe(false);
+    // The server repeats the cached value: now it is the server's.
+    act(() => global().next(snap({ heldCopyRefresh: true })));
+    expect(result.current.held).toBe(true);
+  });
+  it('a cached on that the server turns off never reads on', () => {
+    const helds: boolean[] = [];
+    const { result } = renderHook(() => { const held = useHeldCopyRefreshSwitch(); helds.push(held); return held; }, { wrapper });
+    act(() => global().next(cached({})));
+    act(() => global().next(snap({ heldCopyRefresh: false })));
+    expect(result.current).toBe(false);
+    expect(helds).not.toContain(true);
+  });
+  it('stays on through a dropped connection once the server has answered', () => {
+    vi.useFakeTimers();
+    const { result } = mountHeld();
+    act(() => global().next(snap({})));
     act(() => global().error(new Error('unavailable')));
     expect(result.current.held).toBe(true);
+    act(() => { vi.advanceTimersByTime(1000); });
+    act(() => global().next(cached(undefined)));
+    act(() => global().next(cached({})));
+    expect(result.current.held).toBe(true);
+  });
+  it("the next person does not inherit the last person's server answer", () => {
+    const { result, rerender } = mountHeld();
+    act(() => global().next(snap({})));
+    expect(result.current.held).toBe(true);
+    h.user = { uid: 'u2' };
+    rerender();
+    expect(result.current.held).toBe(false);
+    act(() => global().next(cached({})));
+    expect(result.current.held).toBe(false);
+    act(() => global().next(snap({})));
+    expect(result.current.held).toBe(true);
+  });
+  it('is off signed out', () => {
+    h.user = null;
+    expect(mountHeld().result.current.held).toBe(false);
   });
   it('is off in e2e, where nothing reads Firestore', () => {
     h.isE2e = true;

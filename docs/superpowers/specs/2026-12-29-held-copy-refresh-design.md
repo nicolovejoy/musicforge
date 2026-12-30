@@ -48,7 +48,7 @@ A refresh in place keeps the file id, so setlist items, notes, per-song preferen
 
 Only with: Drive connected and writable, render on device on, the device library on, online. It rides the device library pass, so it runs in the background on load and whenever that pass runs, with no offer and nothing over an open chart.
 
-Off switch: a new key `heldCopyRefresh` in Firestore `catalogMeta/switches`, off only on the literal `false`, as the two existing keys are.
+Off switch: a new key `heldCopyRefresh` in Firestore `catalogMeta/switches`. In the doc as the server sends it, only the literal `false` is off, as for the two existing keys. Unlike them it fails closed: the refresh is on only once the server has answered for this account in this page load, so it is off before the doc arrives, after a failed or silent read, offline, and on a value that came only from the device's Firestore cache. The reason: it writes to a person's Drive with no prompt, a cached value may predate a flip to off, and a copy left alone is refreshed on a later pass at no cost.
 
 ### Code shape
 
