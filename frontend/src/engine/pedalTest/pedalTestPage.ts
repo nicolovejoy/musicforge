@@ -20,6 +20,10 @@ declare const __BUILD_ID__: string
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const input = byId<HTMLInputElement>('pt-input')
+const noneField = byId<HTMLInputElement>('pt-none')
+const readonlyField = byId<HTMLInputElement>('pt-readonly')
+/** The three text fields: each logs its keys and caret under its own name. */
+const textFields = [input, noneField, readonlyField]
 const box = byId<HTMLDivElement>('pt-box')
 const logEl = byId<HTMLPreElement>('pt-log')
 const statusEl = byId<HTMLParagraphElement>('pt-status')
@@ -72,8 +76,10 @@ byId('pt-steps').replaceChildren(
     return li
   }),
 )
-input.value = COPY.inputValue
-input.setAttribute('aria-label', COPY.inputLabel)
+for (const field of textFields) field.value = COPY.inputValue
+byId('pt-input-label').textContent = COPY.inputLabel
+byId('pt-none-label').textContent = COPY.noneLabel
+byId('pt-readonly-label').textContent = COPY.readonlyLabel
 box.textContent = COPY.boxLabel
 byId('pt-log-heading').textContent = COPY.logHeading
 byId('pt-copy').textContent = COPY.copyLog
@@ -101,6 +107,8 @@ envEl.replaceChildren(
 
 function elementName(el: Element | null): string {
   if (el === input) return COPY.fieldName.input
+  if (el === noneField) return COPY.fieldName.none
+  if (el === readonlyField) return COPY.fieldName.readonly
   if (el === box) return COPY.fieldName.box
   if (el === fallback) return COPY.fieldName.textarea
   return COPY.fieldName.other
@@ -149,9 +157,29 @@ document.addEventListener('focusin', (e) => {
 // The caret moving with no key event shows as its own line. The event fires on the document in every
 // browser; it counts when the text field has focus.
 document.addEventListener('selectionchange', () => {
-  if (document.activeElement !== input) return
-  log(COPY.logSelection(input.selectionStart))
+  const active = textFields.find((field) => field === document.activeElement)
+  if (!active) return
+  log(COPY.logSelection(elementName(active), active.selectionStart))
 })
+
+document.addEventListener('focusout', (e) => {
+  const target = e.target as Element | null
+  log(COPY.logFocusout(target ? `${target.tagName}${target.id ? `#${target.id}` : ''}` : COPY.noTarget))
+})
+
+// The on-screen keyboard coming up shrinks the visible height; each new height is one line.
+let lastHeight = Math.round(window.visualViewport?.height ?? window.innerHeight)
+window.visualViewport?.addEventListener('resize', () => {
+  const height = Math.round(window.visualViewport!.height)
+  if (height === lastHeight) return
+  lastHeight = height
+  log(COPY.logViewport(height))
+})
+
+// Step 1: the no-keyboard field takes focus by code, with no tap, so a press before any touch shows
+// whether a field focused this way receives the pedal's keys.
+noneField.focus({ preventScroll: true })
+log(COPY.logCodeFocus(document.activeElement === noneField))
 
 // --- Gamepad ---------------------------------------------------------------------------------------
 
