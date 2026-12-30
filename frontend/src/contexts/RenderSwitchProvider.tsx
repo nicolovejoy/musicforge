@@ -15,9 +15,12 @@
  * later takes over. So an account turned off by its own doc can read on for a
  * while: after that give-up, or from a device cache older than the doc.
  * `useDeviceLibrarySwitch()` follows the global doc alone and is on unless it
- * says `deviceLibrary: false`.
+ * says `deviceLibrary: false`. `useHeldCopyRefreshSwitch()` reads the same doc
+ * and fails closed (`heldCopyRefreshSwitchOn`): on only once the server has
+ * answered in this page load and did not say `heldCopyRefresh: false`.
  *
- * A failed read of the global doc never turns anything off: an error before
+ * A failed read of the global doc never turns render on device or the device
+ * library off: an error before
  * any value has arrived reads as on, and an error after a value keeps it. So
  * does silence: with no value and no error after GLOBAL_SWITCH_WAIT_MS (a hung
  * connection and nothing cached) the read counts as failed, so an offline or
@@ -40,7 +43,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { useAuth } from './AuthContext';
-import { DeviceLibrarySwitchContext, RenderSwitchContext, RenderSwitchKnownContext, SwitchesConfirmedContext } from './RenderSwitchContext';
+import { DeviceLibrarySwitchContext, HeldCopyRefreshSwitchContext, RenderSwitchContext, RenderSwitchKnownContext, SwitchesConfirmedContext } from './RenderSwitchContext';
 import { subscribeWithRetry } from '@/utils/subscribeWithRetry';
 import { IS_E2E, e2eForcedDeviceLibraryOff, e2eForcedRenderSwitch } from '@/e2e/seam';
 import {
@@ -48,6 +51,7 @@ import {
   globalSwitchesFromDoc,
   globalSwitchesLine,
   GLOBAL_SWITCH_WAIT_MS,
+  heldCopyRefreshSwitchOn,
   ownFlagGiveUpLine,
   ownSwitchFromDoc,
   resolveSwitches,
@@ -222,13 +226,21 @@ export function RenderSwitchProvider({ children }: { children: ReactNode }) {
     ownFromServer: flag !== null && flag.uid === uid && flag.fromServer,
     globalFromServer: globalState !== null && globalState.uid === uid && globalState.fromServer,
   });
+  // The held copy refresh follows the global doc alone, as the device library
+  // does, but only the server's own answer turns it on: before the doc
+  // arrives, after a failed read or the give-up, and on a value from the
+  // device cache it is off. e2e has no Firestore and no spec for it: off
+  // there, so no existing spec's seeded Drive chart is rewritten under it.
+  const heldCopyRefresh = !IS_E2E && heldCopyRefreshSwitchOn({ uid, global: globalState });
   return (
     <DeviceLibrarySwitchContext.Provider value={resolved.deviceLibrary}>
-      <RenderSwitchContext.Provider value={resolved.renderOnDevice}>
-        <RenderSwitchKnownContext.Provider value={resolved.known}>
-          <SwitchesConfirmedContext.Provider value={confirmed}>{children}</SwitchesConfirmedContext.Provider>
-        </RenderSwitchKnownContext.Provider>
-      </RenderSwitchContext.Provider>
+      <HeldCopyRefreshSwitchContext.Provider value={heldCopyRefresh}>
+        <RenderSwitchContext.Provider value={resolved.renderOnDevice}>
+          <RenderSwitchKnownContext.Provider value={resolved.known}>
+            <SwitchesConfirmedContext.Provider value={confirmed}>{children}</SwitchesConfirmedContext.Provider>
+          </RenderSwitchKnownContext.Provider>
+        </RenderSwitchContext.Provider>
+      </HeldCopyRefreshSwitchContext.Provider>
     </DeviceLibrarySwitchContext.Provider>
   );
 }

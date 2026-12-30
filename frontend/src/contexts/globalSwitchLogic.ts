@@ -32,9 +32,11 @@ export function ownSwitchFromDoc(data: unknown, fallback: boolean = OWN_SWITCH_D
 export interface GlobalSwitches {
   renderOnDevice: boolean;
   deviceLibrary: boolean;
+  /** The held copy refresh: an unchanged Drive copy of a catalog chart is rewritten with the catalog's current Core. */
+  heldCopyRefresh: boolean;
 }
 
-export const GLOBAL_SWITCHES_ON: GlobalSwitches = { renderOnDevice: true, deviceLibrary: true };
+export const GLOBAL_SWITCHES_ON: GlobalSwitches = { renderOnDevice: true, deviceLibrary: true, heldCopyRefresh: true };
 
 /**
  * Reads the global switches doc. Only the literal boolean `false` turns a
@@ -46,6 +48,7 @@ export function globalSwitchesFromDoc(data: unknown): GlobalSwitches {
   return {
     renderOnDevice: doc.renderOnDevice !== false,
     deviceLibrary: doc.deviceLibrary !== false,
+    heldCopyRefresh: doc.heldCopyRefresh !== false,
   };
 }
 
@@ -103,6 +106,26 @@ export function switchesConfirmed(input: { signedIn: boolean; ownFromServer: boo
   return !input.signedIn || (input.ownFromServer && input.globalFromServer);
 }
 
+/**
+ * Whether the held copy refresh may run. Unlike the other two switches it
+ * fails closed: it writes to a person's Drive with no prompt, so it is on only
+ * when the server has answered for this person in this page load (`fromServer`)
+ * and that answer leaves `heldCopyRefresh` on. No value, a failed or silent
+ * read, a value only the device cache gave (it may predate a flip to off),
+ * another person's value and signed out are all off. A copy left alone is
+ * refreshed on a later pass, so off costs nothing. In the server's own doc a
+ * missing key is still on: only the literal `false` is off.
+ */
+export function heldCopyRefreshSwitchOn(input: {
+  uid: string | null;
+  /** The global doc as the provider holds it; null before anything arrived. */
+  global: { uid: string; value: GlobalSwitches | null; fromServer: boolean } | null;
+}): boolean {
+  const { uid, global } = input;
+  return uid !== null && global !== null && global.uid === uid && global.fromServer
+    && global.value !== null && global.value.heldCopyRefresh;
+}
+
 /** The console line for the account's own flag giving up with no value; it ends with what the flag then reads as. */
 export function ownFlagGiveUpLine(fallback: boolean = OWN_SWITCH_DEFAULT): string {
   return `[switch] own flag: no value after ${GLOBAL_SWITCH_WAIT_MS / 1000} s, reading ${fallback ? 'on' : 'off'}`;
@@ -113,10 +136,11 @@ export function globalSwitchesLine(prev: GlobalSwitches | null, next: GlobalSwit
   const off: string[] = [];
   if (!next.renderOnDevice) off.push('render on device');
   if (!next.deviceLibrary) off.push('device library');
+  if (!next.heldCopyRefresh) off.push('held copy refresh');
   if (off.length > 0) {
-    if (prev && prev.renderOnDevice === next.renderOnDevice && prev.deviceLibrary === next.deviceLibrary) return null;
+    if (prev && prev.renderOnDevice === next.renderOnDevice && prev.deviceLibrary === next.deviceLibrary && prev.heldCopyRefresh === next.heldCopyRefresh) return null;
     return `[switch] off: ${off.join(', ')}`;
   }
-  if (prev && (!prev.renderOnDevice || !prev.deviceLibrary)) return '[switch] all on';
+  if (prev && (!prev.renderOnDevice || !prev.deviceLibrary || !prev.heldCopyRefresh)) return '[switch] all on';
   return null;
 }

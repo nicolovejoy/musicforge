@@ -97,6 +97,15 @@ export interface DriveFileMeta {
   modifiedTime?: string;
   createdTime?: string;
   size?: string;
+  /** In Drive's trash. Only a read that asks for it carries it (`getMeta`); a listing does not. */
+  trashed?: boolean;
+}
+
+/** One chart as its file is now, read by id and not from a listing. */
+export interface ChartNow {
+  chart: StoredChart;
+  /** In Drive's trash, or the read did not say it is not. */
+  trashed: boolean;
 }
 
 export type DriveErrorKind = 'unauthorized' | 'not_found' | 'quota' | 'network' | 'invalid' | 'unknown';
@@ -109,7 +118,8 @@ export class DriveError extends Error {
    * GIS's `error` field, distinct from `error_description`). #484 review:
    * classification (such as `isRevokedGrant`) should prefer this over
    * substring-matching the human-readable `message`, which does not always
-   * contain the code's own text.
+   * contain the code's own text. A Drive 403 carries its `reason` here only
+   * when that reason is a rate limit (`DRIVE_RATE_LIMIT_REASONS`).
    */
   readonly code?: string;
   /** `cause`: what the browser threw, kept as the object so a TypeError and a DOMException stay distinguishable (#1035). */
@@ -120,6 +130,20 @@ export class DriveError extends Error {
     this.status = status;
     this.code = code;
   }
+}
+
+/** The `reason` of a Drive 403 that is a rate limit and not a refusal: it passes with time. */
+export const DRIVE_RATE_LIMIT_REASONS: ReadonlySet<string> = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
+
+/**
+ * Drive is throttling the account: a 429, or a 403 whose reason is a rate
+ * limit. The client has already retried with backoff before it throws one, so
+ * a caller with more requests queued should stop and not wait that out again
+ * per request. Any other 403 (no grant, storage full) is not this.
+ */
+export function isDriveRateLimit(err: unknown): boolean {
+  if (!(err instanceof DriveError)) return false;
+  return err.status === 429 || (err.status === 403 && DRIVE_RATE_LIMIT_REASONS.has(err.code ?? ''));
 }
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';

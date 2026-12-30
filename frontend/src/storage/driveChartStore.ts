@@ -1,5 +1,5 @@
 import type { DriveClient } from './driveClient';
-import { MF_FOLDER_NAME, type CollectionEntry, type StoredChart, type StoredCollection, type StoredDraft, type StoredSource } from './driveTypes';
+import { DriveError, MF_FOLDER_NAME, type CollectionEntry, type StoredChart, type StoredCollection, type StoredDraft, type StoredSource } from './driveTypes';
 import {
   rootFolderQuery, kindQuery, metaToChart, metaToDraft, chartFileName, draftFileName, chartAppProperties, draftAppProperties,
   fitAppPropertyValue, pdfUploadAppProperties, pdfDetailsProperties, sourceQuery, sourceAppProperties, metaToSource, sourceMimeType,
@@ -461,6 +461,17 @@ export function createDriveChartStore(client: DriveClient, opts: DriveChartStore
         return { ...saved, content };
       }
       return saved;
+    },
+
+    async readChartNow(id) {
+      let meta;
+      try { meta = await client.getMeta(id); } catch (e) {
+        if (e instanceof DriveError && e.kind === 'not_found') return null;
+        throw e;
+      }
+      const chart = metaToChart(meta);
+      // Only an explicit "not trashed" counts: this read guards an overwrite.
+      return chart ? { chart, trashed: meta.trashed !== false } : null;
     },
 
     reserveIds: (count) => client.generateIds(count),

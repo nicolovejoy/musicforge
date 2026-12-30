@@ -1,0 +1,219 @@
+// @vitest-environment jsdom
+// The held copy refresh as the device library loop runs it: after a Core pass
+// that resolved, with everything on, and once per pass, listing, store and sync.
+import { createHash } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { InMemoryChartStore } from '@/storage/chartStore';
+import type { StoredChart } from '@/storage/driveTypes';
+import { InMemoryScoreMirror } from '@/storage/scoreMirror';
+import type { ChartProviders } from '@/components/setlistPrefetch';
+import type { SongSummary } from '@/types/catalog';
+import { NO_OPEN_CHARTS, type OpenCharts } from '@/utils/heldCopyRefreshLogic';
+
+const ctx = vi.hoisted(() => ({ mirror: null as unknown, user: { uid: 'uid-1' } as { uid: string } | null }));
+vi.mock('@/contexts/MirrorContext', () => ({ useScoreMirror: () => ctx.mirror }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: ctx.user }) }));
+const fetchers = vi.hoisted(() => ({ fetchCore: vi.fn(), fetchIncludeZip: vi.fn(), fetchForm: vi.fn() }));
+vi.mock('@/services/deviceLibraryFetch', () => fetchers);
+vi.mock('@/services/telemetry', () => ({ trackLibraryFill: vi.fn(), trackLibrarySkipped: vi.fn() }));
+// As in useDeviceLibrary.test.tsx: jsdom's Uint8Array and Node's SubtleCrypto do not always agree.
+vi.mock('@/utils/bundleHash', () => ({
+  sha256Hex: async (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex'),
+}));
+
+import { useDeviceLibrary, type HeldCopiesInput } from './useDeviceLibrary';
+
+const IV = 'aaaaaaaaaaa1';
+const AT = '2026-11-21T10:00:00.000Z';
+const hashOf = (s: string) => createHash('sha256').update(s).digest('hex');
+const oldText = (n: number) => `% song ${n}, as imported\n`;
+const newText = (n: number) => `% song ${n}, corrected\n`;
+const chartIdOf = (n: number) => `neonscribe/song-${n}`;
+const row = (n: number): SongSummary =>
+  ({ title: `Song ${n}`, chart_id: chartIdOf(n), chart_sha256: hashOf(newText(n)) } as unknown as SongSummary);
+const ROWS = [row(1), row(2)];
+const providers = { standard: { includeVersion: IV } } as ChartProviders;
+
+describe('useDeviceLibrary: the held copy refresh', () => {
+  let mirror: InMemoryScoreMirror;
+  let store: InMemoryChartStore;
+  let listed: StoredChart[];
+  let update: MockInstance<InMemoryChartStore['updateImportedChart']>;
+  let info: MockInstance<typeof console.info>;
+  let onRefreshed: ReturnType<typeof vi.fn<() => void>>;
+  const heldLines = () => info.mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith('[held]'));
+
+  beforeEach(async () => {
+    mirror = new InMemoryScoreMirror();
+    await mirror.putInclude({ includeVersion: IV, files: { 'Include/a.ily': 'a' } });
+    listed = [1, 2].map((n) => ({
+      id: `f${n}`, title: `Song ${n}`, format: 'lilypond' as const, chartId: chartIdOf(n), sha256: hashOf(oldText(n)), updatedAt: AT, createdAt: AT,
+    }));
+    store = new InMemoryChartStore({ charts: listed });
+    // The device's own copies, as the Drive sync left them.
+    await mirror.putScores([1, 2].map((n) => ({
+      key: `drv:f${n}`, chartId: chartIdOf(n), fileId: `f${n}`, form: 'lilypond' as const, version: hashOf(oldText(n)), updatedAt: AT, text: oldText(n),
+    })));
+    ctx.mirror = mirror;
+    ctx.user = { uid: 'uid-1' };
+    fetchers.fetchCore.mockReset().mockImplementation(async (sha: string) => {
+      const n = [1, 2].find((i) => hashOf(newText(i)) === sha);
+      return n ? new TextEncoder().encode(newText(n)) : null;
+    });
+    fetchers.fetchIncludeZip.mockReset().mockResolvedValue(null);
+    fetchers.fetchForm.mockReset().mockResolvedValue(null);
+    localStorage.clear();
+    update = vi.spyOn(store, 'updateImportedChart');
+    info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    onRefreshed = vi.fn<() => void>();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const heldOf = (over: Partial<HeldCopiesInput> = {}): HeldCopiesInput => ({
+    renderOnDevice: true, switchOn: true, store, listed, syncCount: 1, open: () => NO_OPEN_CHARTS, onRefreshed, ...over,
+  });
+  interface Props { hostedRows: readonly SongSummary[]; enabled: boolean; heldCopies?: HeldCopiesInput }
+  const mount = (initial: Partial<Props> = {}) =>
+    renderHook((p: Props) => useDeviceLibrary({ ...p, providers, status: 'live' }), {
+      initialProps: { hostedRows: ROWS, enabled: true, heldCopies: heldOf(), ...initial },
+    });
+  const settle = () => act(() => new Promise((r) => setTimeout(r, 20)));
+  const tagOf = async (n: number) => (await store.listCharts())[n - 1].sha256;
+
+  it('after the Core pass, rewrites the unchanged copies, logs one line and asks for a re-list once', async () => {
+    mount();
+    await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(await store.getChartText('f1')).toBe(newText(1));
+    expect(await tagOf(2)).toBe(hashOf(newText(2)));
+    expect(await mirror.getScore('drv:f1')).toMatchObject({ version: hashOf(newText(1)), text: newText(1), includeVersion: IV });
+    expect(heldLines()).toHaveLength(1);
+    expect(heldLines()[0]).toMatch(/^\[held\] 2 refreshed, 0 failed, 0 edited, 0 untagged, /);
+  });
+
+  it('runs nothing when the caller hands it no Drive', async () => {
+    mount({ heldCopies: undefined });
+    await settle();
+    expect(update).not.toHaveBeenCalled();
+    expect(heldLines()).toEqual([]);
+  });
+
+  it.each([
+    ['the heldCopyRefresh switch off', { switchOn: false }],
+    ['render on device off', { renderOnDevice: false }],
+    ['Drive not connected', { store: null }],
+    ['no Drive listing from this session', { listed: null }],
+  ] as const)('runs nothing with %s', async (_name, over) => {
+    const listHeads = vi.spyOn(mirror, 'listHeads');
+    mount({ heldCopies: heldOf(over) });
+    await settle();
+    expect(update).not.toHaveBeenCalled();
+    expect(onRefreshed).not.toHaveBeenCalled();
+    expect(listHeads).toHaveBeenCalledTimes(1); // the Core pass's own
+  });
+
+  it('runs nothing with the device library off', async () => {
+    mount({ enabled: false });
+    await settle();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('runs nothing after a Core pass that failed', async () => {
+    fetchers.fetchIncludeZip.mockResolvedValue(null);
+    await mirror.putInclude({ includeVersion: 'ffffffffffff', files: {} });
+    const bare = new InMemoryScoreMirror(); // no Include set: the pass throws
+    await bare.putScores([{ key: 'drv:f1', chartId: chartIdOf(1), fileId: 'f1', form: 'lilypond', version: hashOf(oldText(1)), updatedAt: AT, text: oldText(1) }]);
+    ctx.mirror = bare;
+    mount();
+    await settle();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('runs when Drive lists after the Core pass has settled', async () => {
+    const { rerender } = mount({ heldCopies: heldOf({ listed: null }) });
+    await settle();
+    expect(update).not.toHaveBeenCalled();
+    rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf() });
+    await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(fetchers.fetchCore).toHaveBeenCalledTimes(2); // no second Core pass
+  });
+
+  it('runs again after the next mirror sync, for a device copy that was behind Drive', async () => {
+    // The device has not caught up with f2's listed file yet.
+    await mirror.putScores([{ ...(await mirror.getScore('drv:f2'))!, updatedAt: '2026-11-01T00:00:00.000Z' }]);
+    const { rerender } = mount();
+    await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(await tagOf(2)).toBe(hashOf(oldText(2)));
+    // The sync brings f2 in, and the count goes up.
+    await mirror.putScores([{ ...(await mirror.getScore('drv:f2'))!, updatedAt: AT }]);
+    rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf({ syncCount: 2 }) });
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(await tagOf(2)).toBe(hashOf(newText(2)));
+  });
+
+  it('does not run twice for the same pass, listing, store and sync count', async () => {
+    const held = heldOf();
+    const { rerender } = mount({ heldCopies: held });
+    await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+    const listHeads = vi.spyOn(mirror, 'listHeads');
+    rerender({ hostedRows: ROWS, enabled: true, heldCopies: { ...held } });
+    rerender({ hostedRows: ROWS, enabled: true, heldCopies: { ...held, open: () => NO_OPEN_CHARTS } });
+    await settle();
+    expect(listHeads).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed write is not tried again until something changes, then is', async () => {
+    update.mockRejectedValueOnce(new Error('network error'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { rerender } = mount();
+    await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(heldLines()[0]).toMatch(/^\[held\] 1 refreshed, 1 failed, /);
+    // The re-list the refresh asked for: the copy that failed is written, and nothing else.
+    rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf({ listed: await store.listCharts() }) });
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(3));
+    expect(await tagOf(1)).toBe(hashOf(newText(1)));
+    expect(await tagOf(2)).toBe(hashOf(newText(2)));
+  });
+
+  it('leaves a copy whose Drive file changed since the listing, and the line says so', async () => {
+    const stale = listed.map((c) => ({ ...c }));
+    store.changeBehindListing('f1', { updatedAt: '2026-12-20T08:00:00.000Z' });
+    mount({ heldCopies: heldOf({ listed: stale }) });
+    await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(await tagOf(1)).toBe(hashOf(oldText(1)));
+    expect(await tagOf(2)).toBe(hashOf(newText(2)));
+    expect(heldLines()[0]).toMatch(/^\[held\] 1 refreshed, 0 failed, 0 edited, 0 untagged, 1 changed in Drive, /);
+  });
+
+  it('leaves the chart on screen, read when the refresh runs', async () => {
+    const open = (): OpenCharts => ({ fileIds: ['f1'], chartIds: [] });
+    mount({ heldCopies: heldOf({ open }) });
+    await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(await tagOf(1)).toBe(hashOf(oldText(1)));
+    expect(await tagOf(2)).toBe(hashOf(newText(2)));
+  });
+
+  it('a sign-out during the refresh logs nothing and asks for no re-list', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const real = InMemoryChartStore.prototype.updateImportedChart.bind(store); // `store.updateImportedChart` is the spy
+    update.mockImplementation(async (id, input, opts) => { await gate; return real(id, input, opts); });
+    const { rerender } = mount();
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    ctx.user = null;
+    rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf() });
+    release();
+    await settle();
+    expect(onRefreshed).not.toHaveBeenCalled();
+    expect(heldLines()).toEqual([]);
+  });
+});

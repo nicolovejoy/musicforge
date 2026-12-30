@@ -169,6 +169,25 @@ describe('InMemoryChartStore imported charts (bundle redesign)', () => {
     await expect(store.updateImportedChart(a.id, { bytes: new Uint8Array(), identity: {} }, { listed: [] })).rejects.toThrow('not found');
   });
 
+  it('readChartNow answers from the store itself, never from a listing taken earlier', async () => {
+    const s = new InMemoryChartStore();
+    const saved = await s.saveImportedChart({ title: 'A', format: 'lilypond', bytes: new TextEncoder().encode('v1'), identity: { chartId: 'nico/a', sha256: 'h1' } });
+    const listed = await s.listCharts();
+    expect(await s.readChartNow(saved.id)).toEqual({ chart: saved, trashed: false });
+    expect(await s.readChartNow('nope')).toBeNull();
+
+    s.changeBehindListing(saved.id, { updatedAt: 'later', sha256: 'h2' });
+    expect((await s.readChartNow(saved.id))?.chart).toMatchObject({ updatedAt: 'later', sha256: 'h2', chartId: 'nico/a' });
+    // The listing taken before the change is as it was.
+    expect(listed[0]).toMatchObject({ updatedAt: saved.updatedAt, sha256: 'h1' });
+
+    s.changeBehindListing(saved.id, 'trashed');
+    expect(await s.readChartNow(saved.id)).toMatchObject({ trashed: true });
+    await s.deleteChart(saved.id);
+    expect(await s.readChartNow(saved.id)).toBeNull();
+    expect(() => s.changeBehindListing('nope', 'trashed')).toThrow('not found');
+  });
+
   it('updateImportedChart throws on an unknown id', async () => {
     const s = new InMemoryChartStore();
     await expect(s.updateImportedChart('nope', { bytes: new Uint8Array(), identity: {} })).rejects.toThrow('not found');

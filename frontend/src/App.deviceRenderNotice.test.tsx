@@ -84,6 +84,7 @@ vi.mock('./contexts/RenderSwitchContext', () => ({
   useRenderSwitchKnown: () => true,
   useSwitchesConfirmed: () => h.switchesConfirmed,
   useDeviceLibrarySwitch: () => h.libraryOn,
+  useHeldCopyRefreshSwitch: () => false,
 }));
 vi.mock('./contexts/MirrorContext', () => ({ useScoreMirror: () => null }));
 vi.mock('./hooks/useWhatsNew', () => ({
