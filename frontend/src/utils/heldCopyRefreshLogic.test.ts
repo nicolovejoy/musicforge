@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import type { MirrorHead } from '@/storage/scoreMirrorLogic';
+import type { StoredChart } from '@/storage/driveTypes';
+import type { LibraryRow } from './deviceLibraryLogic';
+import {
+  NO_OPEN_CHARTS, heldCopyGatesOpen, heldCopyRefreshLine, isOpenChart, openChartsOf, planHeldCopyRefresh,
+  type HeldCopyGates, type HeldCopyRefreshResult,
+} from './heldCopyRefreshLogic';
+
+const OLD = 'a'.repeat(64);
+const NEW = 'b'.repeat(64);
+const OTHER = 'c'.repeat(64);
+const AT = '2026-11-21T10:00:00.000Z';
+
+const chart = (over: Partial<StoredChart> = {}): StoredChart => ({
+  id: 'f1', title: "Don't Think Twice", format: 'lilypond', chartId: 'neonscribe/dont-think-twice', sha256: OLD,
+  updatedAt: AT, createdAt: AT, ...over,
+});
+const drvHead = (over: Partial<MirrorHead> = {}): MirrorHead => ({ key: 'drv:f1', fileId: 'f1', version: OLD, updatedAt: AT, ...over });
+const relHead = (chartId = 'neonscribe/dont-think-twice', version = NEW): MirrorHead => ({ key: `rel:${chartId}`, fileId: '', version, updatedAt: '' });
+const ROWS: LibraryRow[] = [{ chartId: 'neonscribe/dont-think-twice', sha256: NEW }];
+const hashes = (entries: Record<string, string> = { 'drv:f1': OLD }) => new Map(Object.entries(entries));
+
+const plan = (over: Partial<Parameters<typeof planHeldCopyRefresh>[0]> = {}) => planHeldCopyRefresh({
+  held: [chart()], heads: [drvHead(), relHead()], rows: ROWS, open: NO_OPEN_CHARTS, textHashes: hashes(), ...over,
+});
+const NOTHING = { refresh: [], unhashed: [], edited: 0, untagged: 0, notReady: 0, open: 0 };
+
+describe('planHeldCopyRefresh', () => {
+  it('refreshes an unchanged held copy that differs from the catalog', () => {
+    expect(plan()).toEqual({
+      ...NOTHING,
+      refresh: [{ fileId: 'f1', chartId: 'neonscribe/dont-think-twice', fromHash: OLD, toHash: NEW }],
+    });
+  });
+
+  describe('condition 1: a LilyPond chart with a chart id a catalog row carries', () => {
+    it('leaves a chord chart alone', () => expect(plan({ held: [chart({ format: 'barstock' })] })).toEqual(NOTHING));
+    it('leaves an uploaded PDF alone', () => expect(plan({ held: [chart({ format: 'pdf-upload' })] })).toEqual(NOTHING));
+    it('leaves a chart with no chart id alone', () => expect(plan({ held: [chart({ chartId: undefined })] })).toEqual(NOTHING));
+    it('leaves a chart with no catalog twin alone', () =>
+      expect(plan({ held: [chart({ chartId: 'someone/else' })] })).toEqual(NOTHING));
+  });
+
+  describe('condition 2: a tag, and the text on the device hashes to it', () => {
+    it('counts a copy with no tag and leaves it alone', () =>
+      expect(plan({ held: [chart({ sha256: undefined })] })).toEqual({ ...NOTHING, untagged: 1 }));
+    it('counts a copy whose text no longer hashes to its tag and leaves it alone', () =>
+      expect(plan({ textHashes: hashes({ 'drv:f1': OTHER }) })).toEqual({ ...NOTHING, edited: 1 }));
+    it('names a copy whose text hash it was not given, and plans nothing for it', () =>
+      expect(plan({ textHashes: new Map() })).toEqual({ ...NOTHING, unhashed: ['drv:f1'] }));
+    it('asks for no hash when another condition already rules the copy out', () => {
+      expect(plan({ textHashes: new Map(), heads: [drvHead()] }).unhashed).toEqual([]);
+      expect(plan({ textHashes: new Map(), open: { fileIds: ['f1'], chartIds: [] } }).unhashed).toEqual([]);
+      expect(plan({ textHashes: new Map(), held: [chart({ sha256: NEW })] }).unhashed).toEqual([]);
+    });
+    it('waits for a device copy that is not the listed file: none, another version, another time, or no time', () => {
+      for (const heads of [
+        [relHead()],
+        [drvHead({ version: OTHER }), relHead()],
+        [drvHead({ updatedAt: '2026-11-22T10:00:00.000Z' }), relHead()],
+        [drvHead({ updatedAt: '' }), relHead()],
+      ]) {
+        expect(plan({ heads })).toEqual({ ...NOTHING, notReady: 1 });
+      }
+      expect(plan({ held: [chart({ updatedAt: '' })], heads: [drvHead({ updatedAt: '' }), relHead()] })).toEqual({ ...NOTHING, notReady: 1 });
+    });
+  });
+
+  it('condition 3: leaves a copy whose tag is the catalog hash alone, edited or not', () => {
+    expect(plan({ held: [chart({ sha256: NEW })], heads: [drvHead({ version: NEW }), relHead()], textHashes: hashes({ 'drv:f1': OTHER }) })).toEqual(NOTHING);
+  });
+
+  describe('condition 4: the device holds the release score at the catalog hash', () => {
+    it('waits when there is no release score', () => expect(plan({ heads: [drvHead()] })).toEqual({ ...NOTHING, notReady: 1 }));
+    it('waits when the release score is another version', () =>
+      expect(plan({ heads: [drvHead(), relHead(undefined, OLD)] })).toEqual({ ...NOTHING, notReady: 1 }));
+  });
+
+  describe('condition 5: not the chart open on screen', () => {
+    it('leaves a copy open by its file id', () =>
+      expect(plan({ open: { fileIds: ['f1'], chartIds: [] } })).toEqual({ ...NOTHING, open: 1 }));
+    it('leaves a copy open by its chart id', () =>
+      expect(plan({ open: { fileIds: [], chartIds: ['neonscribe/dont-think-twice'] } })).toEqual({ ...NOTHING, open: 1 }));
+    it('refreshes it when another chart is open', () =>
+      expect(plan({ open: { fileIds: ['f9'], chartIds: ['neonscribe/wave'] } }).refresh).toHaveLength(1));
+  });
+
+  it('plans two held copies of one chart id each by its own file', () => {
+    const result = plan({
+      held: [chart(), chart({ id: 'f2', title: "Don't Think Twice (2)" })],
+      heads: [drvHead(), drvHead({ key: 'drv:f2', fileId: 'f2' }), relHead()],
+      textHashes: hashes({ 'drv:f1': OLD, 'drv:f2': OLD }),
+    });
+    expect(result.refresh).toEqual([
+      { fileId: 'f1', chartId: 'neonscribe/dont-think-twice', fromHash: OLD, toHash: NEW },
+      { fileId: 'f2', chartId: 'neonscribe/dont-think-twice', fromHash: OLD, toHash: NEW },
+    ]);
+  });
+
+  it('of two held copies of one chart id, refreshes the unchanged one and counts the edited and the untagged', () => {
+    const result = plan({
+      held: [chart(), chart({ id: 'f2' }), chart({ id: 'f3', sha256: undefined })],
+      heads: [drvHead(), drvHead({ key: 'drv:f2', fileId: 'f2' }), drvHead({ key: 'drv:f3', fileId: 'f3', version: '' }), relHead()],
+      textHashes: hashes({ 'drv:f1': OLD, 'drv:f2': OTHER }),
+    });
+    expect(result).toEqual({
+      ...NOTHING, edited: 1, untagged: 1,
+      refresh: [{ fileId: 'f1', chartId: 'neonscribe/dont-think-twice', fromHash: OLD, toHash: NEW }],
+    });
+  });
+
+  it('plans nothing from empty inputs', () => expect(plan({ held: [], heads: [], rows: [] })).toEqual(NOTHING));
+});
+
+describe('openChartsOf, isOpenChart', () => {
+  it('names nothing with no chart open', () => expect(openChartsOf({})).toEqual(NO_OPEN_CHARTS));
+  it('names a Drive chart by its file id and its chart id', () => {
+    expect(openChartsOf({ songId: 'drv:f1', row: { song_id: 'drv:f1', chart_id: 'neonscribe/wave' } }))
+      .toEqual({ fileIds: ['f1'], chartIds: ['neonscribe/wave'] });
+  });
+  it('names a chart opened under its hosted id by the row the shelf shows for it', () => {
+    expect(openChartsOf({ songId: 'wave', row: { song_id: 'drv:f1', chart_id: 'neonscribe/wave' } }))
+      .toEqual({ fileIds: ['f1'], chartIds: ['neonscribe/wave'] });
+  });
+  it('names a Drive chart the shelf has no row for', () =>
+    expect(openChartsOf({ songId: 'drv:f7#Old title' })).toEqual({ fileIds: ['f7'], chartIds: [] }));
+  it('adds the chart a Groove Sync follower is on', () => {
+    expect(openChartsOf({ songId: 'drv:f1', row: { song_id: 'drv:f1', chart_id: 'neonscribe/wave' }, followerChartId: 'neonscribe/all-of-me' }))
+      .toEqual({ fileIds: ['f1'], chartIds: ['neonscribe/wave', 'neonscribe/all-of-me'] });
+  });
+  it('matches by file id or chart id', () => {
+    const open = { fileIds: ['f1'], chartIds: ['neonscribe/wave'] };
+    expect(isOpenChart({ fileId: 'f1', chartId: 'x/y' }, open)).toBe(true);
+    expect(isOpenChart({ fileId: 'f2', chartId: 'neonscribe/wave' }, open)).toBe(true);
+    expect(isOpenChart({ fileId: 'f2', chartId: 'x/y' }, open)).toBe(false);
+  });
+});
+
+describe('heldCopyGatesOpen', () => {
+  const ON: HeldCopyGates = { driveConnected: true, renderOnDevice: true, deviceLibrary: true, heldCopyRefresh: true, online: true };
+  it('is open with every gate on', () => expect(heldCopyGatesOpen(ON)).toBe(true));
+  it.each(Object.keys(ON) as (keyof HeldCopyGates)[])('is closed with %s off', (gate) =>
+    expect(heldCopyGatesOpen({ ...ON, [gate]: false })).toBe(false));
+});
+
+describe('heldCopyRefreshLine', () => {
+  const result = (over: Partial<HeldCopyRefreshResult> = {}): HeldCopyRefreshResult =>
+    ({ refreshed: 0, failed: 0, edited: 0, untagged: 0, notReady: 0, open: 0, stopped: null, ...over });
+  it('says nothing for a pass that wrote nothing and failed nothing', () => {
+    expect(heldCopyRefreshLine(result({ edited: 3, untagged: 2, notReady: 1, open: 1 }), 10)).toBeNull();
+    expect(heldCopyRefreshLine(result({ stopped: 'gate' }), 10)).toBeNull();
+  });
+  it('says what a pass did', () => {
+    expect(heldCopyRefreshLine(result({ refreshed: 2, failed: 1, edited: 3, untagged: 4 }), 1234))
+      .toBe('[held] 2 refreshed, 1 failed, 3 edited, 4 untagged, 1.2 s');
+  });
+  it('says when Drive refused', () => {
+    expect(heldCopyRefreshLine(result({ failed: 1, stopped: 'refused' }), 400))
+      .toBe('[held] 0 refreshed, 1 failed, 0 edited, 0 untagged, 0.4 s, stopped: refused');
+  });
+});
