@@ -171,6 +171,7 @@ import { e2eNoteSetlist } from '@/e2e/setlistNoteFixture';
 import { PianoKeyGridHarness } from '@/e2e/PianoKeyGridHarness';
 import { SetlistRowLayoutHarness } from '@/e2e/SetlistRowLayoutHarness';
 import { GrooveSyncEndHarness } from '@/e2e/GrooveSyncEndHarness';
+import { GrooveSyncFollowerHarness } from '@/e2e/GrooveSyncFollowerHarness';
 import { installE2eRasterize } from '@/e2e/rasterizeSeam';
 
 declare const __BUILD_TIME__: string;
@@ -1873,6 +1874,7 @@ function App() {
               <Route path="/e2e/setlist-row-layout" element={<SetlistRowLayoutHarness />} />
               <Route path="/e2e/setlist-row-layout-long" element={<SetlistRowLayoutHarness variant="long" />} />
               <Route path="/e2e/groove-sync-end" element={<GrooveSyncEndHarness />} />
+              <Route path="/e2e/groove-sync-follower" element={<GrooveSyncFollowerHarness />} />
             </>
           )}
 

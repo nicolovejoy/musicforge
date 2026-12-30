@@ -2521,6 +2521,11 @@ describe('GrooveSyncFollower: page clamp, differs note, no key for a PDF, tempo 
     for (const cls of ['bg-black/60', 'backdrop-blur-md', 'border-2', 'border-line', 'text-ink-strong', 'pointer-events-none', 'whitespace-nowrap']) {
       expect(note.classList.contains(cls)).toBe(true);
     }
+    // #183: laid out after the toolbar row in the row's own column, so it sits under the row whatever height the
+    // row wraps to; never at a fixed distance from the top of the screen (geometry: groove-sync-follower-notes.spec.ts).
+    expect(note.previousElementSibling?.hasAttribute('data-viewer-toolbar')).toBe(true);
+    expect(note.classList.contains('absolute')).toBe(false);
+    expect(note.style.top).toBe('');
     // Only the stand-in line wraps (chart import Phase 3, Part B); this note is unchanged.
     expect(note.classList.contains('max-w-[calc(100vw-2rem)]')).toBe(false);
     expect(note.classList.contains('whitespace-normal')).toBe(false);

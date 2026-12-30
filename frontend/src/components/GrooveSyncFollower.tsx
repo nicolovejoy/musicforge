@@ -92,9 +92,11 @@ const PAGE2_MODE_KEY = 'musicforge_page2_mode';
 // The standing notes over the chart (differs, stand-in): top-centre under the
 // toolbar row, in the follower's translucent chrome (chrome over a chart stays
 // translucent, CLAUDE.md), and never taking a tap. One place, so they cannot drift.
+// They are laid out in the same column as the toolbar row, after it (#183): the
+// row grows when its pills wrap (a phone, a long leader name), and a note at a
+// fixed distance from the top then sat across the pill and the Metronome button.
 const FOLLOWER_NOTE_CLASSES =
-  'absolute left-1/2 -translate-x-1/2 z-50 px-3 py-1 rounded-full pointer-events-none bg-black/60 backdrop-blur-md border-2 border-line text-ink-strong text-xs';
-const FOLLOWER_NOTE_STYLE = { top: 'calc(env(safe-area-inset-top, 0px) + 4rem)' };
+  'mt-2 px-3 py-1 rounded-full pointer-events-none bg-black/60 backdrop-blur-md border-2 border-line text-ink-strong text-xs';
 
 // Set up worker
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -1111,14 +1113,18 @@ export function GrooveSyncFollower({
           metronome's outside-tap check (#626): it holds the opener, so a
           pointerdown here must not close the overlay for the click to reopen. */}
       <div
-        data-viewer-toolbar
-        className={`absolute top-4 left-4 right-4 flex items-center justify-between z-50 transition-opacity duration-300 ${
-          showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
+        data-testid="follower-top-chrome"
+        className="absolute top-4 left-4 right-4 z-50 flex flex-col items-center pointer-events-none"
         style={{ top: 'calc(env(safe-area-inset-top, 0px) + 1rem)' }}
       >
+      <div
+        data-viewer-toolbar
+        className={`self-stretch flex items-center justify-between transition-opacity duration-300 ${
+          showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
         {/* Leader info + participant count */}
-        <div className="flex items-center gap-2 px-3 py-2 bg-black/60 backdrop-blur-md rounded-full border-2 border-line">
+        <div data-testid="follower-leader-pill" className="flex items-center gap-2 px-3 py-2 bg-black/60 backdrop-blur-md rounded-full border-2 border-line">
           <PiUserFill className={leaderIsStale ? 'text-amber-400' : 'text-accent'} />
           <span className="text-ink-strong text-sm">
             {leaderIsStale ? (
@@ -1222,15 +1228,15 @@ export function GrooveSyncFollower({
       </div>
 
       {/* #683 ruling 4: a standing note that the follower's own copy differs
-          from the leader's. Not gated on showControls — it stays when the
-          controls auto-hide. Top-centre under the toolbar row, in the
-          follower's translucent chrome (chrome over a chart stays
-          translucent, CLAUDE.md), and never takes a tap. */}
+          from the leader's. Not gated on showControls: it stays when the
+          controls auto-hide, and stays where it is (the hidden row keeps its
+          height). Centred under the toolbar row, whatever height the row has
+          (#183), in the follower's translucent chrome (chrome over a chart
+          stays translucent, CLAUDE.md), and never takes a tap. */}
       {showDiffersNote && (
         <div
           data-testid="follower-differs"
           className={`${FOLLOWER_NOTE_CLASSES} whitespace-nowrap`}
-          style={FOLLOWER_NOTE_STYLE}
         >
           {FOLLOWER_COPY.differs}
         </div>
@@ -1239,18 +1245,16 @@ export function GrooveSyncFollower({
       {/* Rule 6: the follower's own chart of the song stands in for the
           leader's. Where the differs note sits (never both: a stand-in never
           differs), in the same translucent chrome, and never takes a tap. Its
-          two-key line is long, so it wraps inside the screen on a phone: w-max
-          sizes it to its text (absolute at left-1/2, a width of auto would
-          shrink to the half of the screen to its right), so max-w binds. */}
+          two-key line is long, so it wraps inside the screen on a phone (max-w). */}
       {standInNote && (
         <div
           data-testid="follower-stand-in"
           className={`${FOLLOWER_NOTE_CLASSES} w-max max-w-[calc(100vw-2rem)] whitespace-normal text-center`}
-          style={FOLLOWER_NOTE_STYLE}
         >
           {standInNote}
         </div>
       )}
+      </div>
 
       {/* Current song info. Visible on recent activity (showControls) OR
           briefly after the followed song changes (recentSongChange) — a

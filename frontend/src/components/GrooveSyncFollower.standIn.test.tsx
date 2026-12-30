@@ -101,12 +101,14 @@ describe('GrooveSyncFollower: a stand-in for a chart the follower does not hold 
     const { findByTestId } = render(<GrooveSyncFollower catalog={[ownPdf]} shelfReady readUploadedPdf={readUploadedPdf} />);
     const pill = await findByTestId('follower-stand-in');
     expect(pill.textContent).toBe('Your own chart of Autumn Leaves');
-    // The follower's translucent chart chrome, never taking a tap, and wrapping inside a phone's width: w-max so its
-    // width is its text's, not shrink-to-fit against the half of the screen right of left-1/2; max-w then binds.
+    // The follower's translucent chart chrome, never taking a tap, and wrapping inside a phone's width (max-w).
     for (const cls of ['bg-black/60', 'backdrop-blur-md', 'border-2', 'border-line', 'text-ink-strong', 'pointer-events-none', 'w-max', 'max-w-[calc(100vw-2rem)]', 'whitespace-normal', 'text-center']) {
       expect(pill.classList.contains(cls)).toBe(true);
     }
     expect(pill.classList.contains('whitespace-nowrap')).toBe(false);
+    // #183: the differs note's slot, after the toolbar row in the row's own column.
+    expect(pill.previousElementSibling?.hasAttribute('data-viewer-toolbar')).toBe(true);
+    expect(pill.classList.contains('absolute')).toBe(false);
     expect(readUploadedPdf).toHaveBeenCalledWith(ownPdf, { report: false });
     expect((await findByTestId('pdf-doc')).getAttribute('data-file')).toBe('blob:drv:al');
   });
