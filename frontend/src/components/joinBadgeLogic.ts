@@ -5,14 +5,24 @@ import type { GrooveSyncSession } from '@/services/grooveSyncService';
  *  (#178, `undismissedOffers`). It clears
  *  when the user follows, starts leading, or the list empties (session
  *  ended / leader stale — `joinableSessions` already applies the 2-minute
- *  liveness rule). It shows only where no nav is drawn (over a chart, and in
- *  the open SongForge editor): on a page with the nav, the nav's session
- *  pill is the offer, and a capsule there covered the page's own buttons. */
+ *  liveness rule). It shows only over a chart: on a page with the nav, the
+ *  nav's session pill is the offer, and a capsule there covered the page's
+ *  own buttons; in the open SongForge editor, which draws no nav, no offer is
+ *  drawn at all (#185, `isEditorInView`). */
 
 /** Whether TopNav is drawn: on every page, and not over an open chart or the
  *  open SongForge editor. App mounts TopNav by this, and the badge yields by it. */
 export function isNavDrawn(at: { viewerOpen: boolean; songwriterEditing: boolean }): boolean {
   return !at.viewerOpen && !at.songwriterEditing;
+}
+
+/** #185: whether the SongForge editor is what the user is looking at: open,
+ *  with no chart over it. The capsule sat on the editor's own header there,
+ *  so no offer is drawn while editing; it is back when the editor closes (the
+ *  nav pill on the drafts list). A chart opened from the editor covers it,
+ *  and is "over a chart" like any other. */
+export function isEditorInView(at: { viewerOpen: boolean; songwriterEditing: boolean }): boolean {
+  return at.songwriterEditing && !at.viewerOpen;
 }
 
 export type JoinBadgeState =
@@ -27,6 +37,9 @@ export function joinBadgeState(
     isFollowing: boolean;
     /** `isNavDrawn`: the nav's session pill carries the offer there. */
     navDrawn: boolean;
+    /** `isEditorInView`: no offer while editing in SongForge (#185). This only
+     *  hides: a dismissal lives in the list the caller passes, untouched here. */
+    editorInView: boolean;
     /** #418: the badge is `fixed z-50` and mounted after `<Routes>`, so DOM
      *  order painted it over every modal that shares that layer. It hides
      *  while any dialog is on the modal stack rather than moving layers: a
@@ -35,7 +48,7 @@ export function joinBadgeState(
     dialogOpen: boolean;
   },
 ): JoinBadgeState {
-  if (opts.isLeading || opts.isFollowing || opts.navDrawn || opts.dialogOpen) return null;
+  if (opts.isLeading || opts.isFollowing || opts.navDrawn || opts.editorInView || opts.dialogOpen) return null;
   if (joinable.length === 0) return null;
   if (joinable.length === 1) return { kind: 'single', session: joinable[0] };
   return { kind: 'multi', count: joinable.length };
