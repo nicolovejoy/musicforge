@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { isNavDrawn, joinBadgeState, joinBadgeLabel, joinBadgeAriaLabel, joinBadgeTopClass, VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
+import { isNavDrawn, isEditorInView, joinBadgeState, joinBadgeLabel, joinBadgeAriaLabel, joinBadgeTopClass, VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
+import { undismissedOffers, withDismissed } from '@/utils/grooveSyncSessionControlLogic';
 
 const session = (leaderId: string, leaderName: string): GrooveSyncSession => ({
   groupId: `g-${leaderId}`,
@@ -13,7 +14,7 @@ const session = (leaderId: string, leaderName: string): GrooveSyncSession => ({
   participants: {},
 } as unknown as GrooveSyncSession);
 
-const idle = { isLeading: false, isFollowing: false, navDrawn: false, dialogOpen: false };
+const idle = { isLeading: false, isFollowing: false, navDrawn: false, editorInView: false, dialogOpen: false };
 
 describe('joinBadgeState', () => {
   it('is null with nothing joinable', () => {
@@ -42,6 +43,60 @@ describe('joinBadgeState', () => {
     expect(isNavDrawn({ viewerOpen: false, songwriterEditing: false })).toBe(true);
     expect(isNavDrawn({ viewerOpen: true, songwriterEditing: false })).toBe(false);
     expect(isNavDrawn({ viewerOpen: false, songwriterEditing: true })).toBe(false);
+  });
+
+  // #185: the capsule sat over the editor's own header. No offer while editing.
+  it('the SongForge editor is in view while it is open with no chart over it', () => {
+    expect(isEditorInView({ viewerOpen: false, songwriterEditing: true })).toBe(true);
+    expect(isEditorInView({ viewerOpen: false, songwriterEditing: false })).toBe(false);
+    // A chart opened from the editor covers it: that is "over a chart".
+    expect(isEditorInView({ viewerOpen: true, songwriterEditing: true })).toBe(false);
+    expect(isEditorInView({ viewerOpen: true, songwriterEditing: false })).toBe(false);
+  });
+
+  it('draws no offer while the SongForge editor is in view, single or multi', () => {
+    const eric = session('eric', 'Eric');
+    const chris = session('chris', 'Chris');
+    expect(joinBadgeState([eric], { ...idle, editorInView: true })).toBeNull();
+    expect(joinBadgeState([eric, chris], { ...idle, editorInView: true })).toBeNull();
+  });
+
+  it('comes back when the editor closes, as whatever it would have been', () => {
+    const eric = session('eric', 'Eric');
+    const chris = session('chris', 'Chris');
+    // Closing the editor returns to the drafts list, which draws the nav: the nav pill is the offer there.
+    const drafts = { viewerOpen: false, songwriterEditing: false };
+    expect(joinBadgeState([eric], { ...idle, navDrawn: isNavDrawn(drafts), editorInView: isEditorInView(drafts) })).toBeNull();
+    // Over a chart, with the editor closed or under the chart, the capsule is the offer.
+    for (const songwriterEditing of [false, true]) {
+      const chart = { viewerOpen: true, songwriterEditing };
+      const opts = { ...idle, navDrawn: isNavDrawn(chart), editorInView: isEditorInView(chart) };
+      expect(joinBadgeState([eric], opts)).toEqual({ kind: 'single', session: eric });
+      expect(joinBadgeState([eric, chris], opts)).toEqual({ kind: 'multi', count: 2 });
+    }
+  });
+
+  it('the editor changes nothing for someone following or leading: no offer either way', () => {
+    const eric = session('eric', 'Eric');
+    for (const editorInView of [false, true]) {
+      expect(joinBadgeState([eric], { ...idle, isFollowing: true, editorInView })).toBeNull();
+      expect(joinBadgeState([eric], { ...idle, isLeading: true, editorInView })).toBeNull();
+    }
+  });
+
+  it('an offer dismissed before the editor opened stays dismissed after it closes, and one not dismissed is still on offer', () => {
+    // The badge is a pure view of the list it is given: the dismissed set is
+    // App's, changed only by the X (`withDismissed`), and the editor neither adds to it nor clears it.
+    const eric = session('eric', 'Eric');
+    const chart = { ...idle, navDrawn: false, editorInView: false };
+    const editor = { ...idle, navDrawn: false, editorInView: true };
+    const dismissed = withDismissed(new Set(), [eric]);
+    for (const opts of [chart, editor, chart]) {
+      expect(joinBadgeState(undismissedOffers([eric], dismissed), opts)).toBeNull();
+    }
+    const none: ReadonlySet<string> = new Set();
+    expect(joinBadgeState(undismissedOffers([eric], none), editor)).toBeNull();
+    expect(joinBadgeState(undismissedOffers([eric], none), chart)).toEqual({ kind: 'single', session: eric });
   });
 
   // #418: it used to paint across the top of every sheet and modal.

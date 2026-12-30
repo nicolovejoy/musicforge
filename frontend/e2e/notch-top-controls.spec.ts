@@ -311,7 +311,8 @@ test.describe('top controls clear the status bar of a phone with a notch', () =>
     // The badge needs a live leader the e2e seam cannot produce, so the real
     // badge is rendered in a standalone fixture. It shows only where no nav
     // is drawn (on a page the nav's session pill is the offer), so the
-    // fixture draws it alone, in the slot it takes in the open SongForge editor.
+    // fixture draws it alone, in the `top-14` slot. Since #185 the app draws
+    // no offer in the open SongForge editor, the one place that used this slot.
     await page.goto('/e2e/fixtures/top-nav.html?state=badge');
     await expect(page.getByTestId('groove-join-badge')).toBeVisible();
     await requireNotch(page);

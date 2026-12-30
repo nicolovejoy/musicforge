@@ -55,7 +55,7 @@ import { SongVersionsDialog } from './components/SongVersionsDialog';
 import { groupOf } from '@/utils/songVersionsLogic';
 import versionsCopy from '@/content/songVersions.json';
 import { feedbackLauncherVisible, feedbackLauncherOffsetClass, feedbackLauncherClearanceClass } from '@/utils/feedbackLauncherLogic';
-import { isNavDrawn, joinBadgeState } from './components/joinBadgeLogic';
+import { isEditorInView, isNavDrawn, joinBadgeState } from './components/joinBadgeLogic';
 import { GrooveSyncReturnBanner } from './components/GrooveSyncReturnBanner';
 import { WhatsNewModal } from './components/WhatsNewModal';
 import { LibraryBadge } from './components/LibraryBadge';
@@ -1379,10 +1379,11 @@ function App() {
   // Derive songwriter editing state scoped to route
   const isSongwriterEditing = location.pathname.startsWith('/songforge') && songwriterEditing;
   // TopNav is drawn on every page, and not over a chart or the open SongForge editor.
-  const navDrawn = isNavDrawn({ viewerOpen: songViewer.viewer !== null, songwriterEditing: isSongwriterEditing });
+  const surface = { viewerOpen: songViewer.viewer !== null, songwriterEditing: isSongwriterEditing };
+  const navDrawn = isNavDrawn(surface);
 
   // #382: the join badge is a pure view of the list it is given. Hidden where the nav is drawn, whose session pill
-  // carries the offer there (so it shows over a chart), and (#418) while
+  // carries the offer there (so it shows over a chart), in the open SongForge editor (#185), and (#418) while
   // any dialog is open — it is mounted after <Routes>, so DOM order used to
   // paint it over every sheet and modal on the same z-50 layer.
   const anyDialogOpen = useAnyDialogOpen();
@@ -1393,6 +1394,7 @@ function App() {
     isLeading: leadingGroupId !== null,
     isFollowing,
     navDrawn,
+    editorInView: isEditorInView(surface),
     dialogOpen: anyDialogOpen,
   });
 
