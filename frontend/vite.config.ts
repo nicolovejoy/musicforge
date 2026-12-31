@@ -114,8 +114,6 @@ export default defineConfig({
         'engine-book-spike': path.resolve(__dirname, 'engine/book-spike.html'),
         // The melody spike (#1105), the same kind of page; it goes when the spike is answered.
         'engine-melody-spike': path.resolve(__dirname, 'engine/melody-spike.html'),
-        // The pedal test page (public issue 156), the same kind of page; it goes when the question is answered.
-        'engine-pedal-test': path.resolve(__dirname, 'engine/pedal-test.html'),
       },
     },
   },

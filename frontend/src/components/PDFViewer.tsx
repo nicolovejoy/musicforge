@@ -441,19 +441,6 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const pinchingRef = useRef(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
-  const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
-  // The slide class lasts 200 ms. One pending timer at a time, cleared on
-  // unmount so it cannot set state after the viewer is gone.
-  const swipeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (swipeTimerRef.current) clearTimeout(swipeTimerRef.current); }, []);
-  const flashSwipe = useCallback((direction: 'left' | 'right') => {
-    if (swipeTimerRef.current) clearTimeout(swipeTimerRef.current);
-    setSwipeDirection(direction);
-    swipeTimerRef.current = setTimeout(() => {
-      swipeTimerRef.current = null;
-      setSwipeDirection(null);
-    }, 200);
-  }, []);
   const [lastPinchDistance, setLastPinchDistance] = useState<number | null>(null);
   pinchingRef.current = lastPinchDistance !== null;
 
@@ -658,8 +645,9 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // useViewerChrome (#853, shared with BarstockViewer) owns the listeners: a
   // click on the chart toggles the toolbar, mouse movement and key presses
   // never reveal it, and Tab onto a toolbar control shows and keeps it. Page
-  // turns stay silent: a swipe fires no click, and the keyboard switch below
-  // does not call resetInactivityTimer() for prev-page/next-page.
+  // and song changes stay silent (public issue 156: a pedal press must not put
+  // the toolbar over the top of the page): a swipe fires no click, and the
+  // keyboard switch below never calls resetInactivityTimer().
   // 2026-12-23: nor while the ⋯ menu or the share menu is open (BarStock's
   // canHideToolbar has the same two).
   const overflowMenuOpenRef = useRef(false);
@@ -776,20 +764,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         case 'swallow':
           break;
         case 'prev-page':
-          flashSwipe('right');
           setCurrentPage(result.page);
           break;
         case 'next-page':
-          flashSwipe('left');
           setCurrentPage(result.page);
           break;
         case 'prev-song':
           setlistNav?.onPrevSong();
-          resetInactivityTimer();
           break;
         case 'next-song':
           setlistNav?.onNextSong();
-          resetInactivityTimer();
           break;
         case 'close-overlay':
           setShowMetronomeOverlay(false);
@@ -822,7 +806,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       window.removeEventListener('keydown', handleKeyPress);
     };
   }, [focusArrivedBy, currentPage, numPages, isLandscape, pagesPerView, isFullscreen, onClose, setlistNav, toggleFullscreen, exitFullscreen, metronome, showMetronomeOverlay,
-      showChartOptionsModal, showOverflowMenu, showAddToSetlistModal, showShareMenu, showNotePanel, setShowNotePanel, showFeedbackModal, modalOpen, resetInactivityTimer, isFollowing, covered, flashSwipe]);
+      showChartOptionsModal, showOverflowMenu, showAddToSetlistModal, showShareMenu, showNotePanel, setShowNotePanel, showFeedbackModal, modalOpen, isFollowing, covered]);
 
   function onDocumentLoadSuccess(doc: PDFDocumentProxy) {
     const { numPages } = doc;
@@ -1052,12 +1036,10 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (!canSwipePages) return;
 
     if (isLeftSwipe && currentPage + pagesPerView <= numPages) {
-      flashSwipe('left');
       setCurrentPage((prev) => Math.min(prev + pagesPerView, numPages - pagesPerView + 1));
     }
 
     if (isRightSwipe && currentPage > 1) {
-      flashSwipe('right');
       setCurrentPage((prev) => Math.max(prev - pagesPerView, 1));
     }
   };
@@ -1553,9 +1535,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
                   <p role="status" className="text-ink-hover text-lg text-center max-w-md px-6">{manySongsPdfCopy.pagesMissing}</p>
                 ) : (
                 <div
-                  className={`flex ${isLandscape ? 'flex-row' : 'flex-col'} items-center justify-center transition-all duration-200 ${
-                    swipeDirection === 'left' ? 'animate-slide-left' : swipeDirection === 'right' ? 'animate-slide-right' : ''
-                  }`}
+                  className={`flex ${isLandscape ? 'flex-row' : 'flex-col'} items-center justify-center`}
                 >
                   <Page
                     key={`page_${currentPage}`}
