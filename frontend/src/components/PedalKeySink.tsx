@@ -22,6 +22,15 @@ function park(el: HTMLInputElement) {
   el.setSelectionRange(SINK_CARET, SINK_CARET);
 }
 
+/** Value, then focus, then the caret, once: older Safari focuses an input on
+ *  setSelectionRange, without preventScroll, so the selection is never touched
+ *  before the focus call. */
+function focusAndPark(el: HTMLInputElement) {
+  if (el.value !== SINK_VALUE) el.value = SINK_VALUE;
+  el.focus({ preventScroll: true });
+  el.setSelectionRange(SINK_CARET, SINK_CARET);
+}
+
 /** A hidden text field that holds focus when nothing else does, so a
  *  gamepad-class page-turner pedal (which a web page hears only while a text
  *  field has focus) reaches the viewer's window key listener. Routes nothing
@@ -76,26 +85,49 @@ export function PedalKeySink({ enabled }: { enabled: boolean }) {
         focusIsFree: !active || active === document.body || sinkHasFocus || mayTake,
         pageVisible: document.visibilityState === 'visible',
       });
-      if (hold && !sinkHasFocus) {
-        park(el);
-        el.focus({ preventScroll: true });
-        park(el);
-      }
+      if (hold && !sinkHasFocus) focusAndPark(el);
     };
 
-    const onFocusOut = () => {
+    // Back from another app: iPadOS may have dropped the key session while the
+    // sink stayed document.activeElement, so blur and focus it again. Only on
+    // this event, never on an ordinary sync.
+    const onVisibility = () => {
+      const stillHolds =
+        document.activeElement === el &&
+        sinkShouldHoldFocus({
+          touchDevice: navigator.maxTouchPoints > 0,
+          enabled,
+          focusIsFree: true,
+          pageVisible: document.visibilityState === 'visible',
+        });
+      if (!stillHolds) {
+        sync();
+        return;
+      }
+      el.blur();
+      focusAndPark(el);
+    };
+
+    // Deferred, because document.activeElement is still the old element during
+    // focusout. A pointerup schedules the same sync: WebKit fires no focusout
+    // when the focused element is removed from the DOM, so a tap is the next
+    // chance to notice that focus reached body. Sync takes focus only when
+    // focus is free, so no control loses it to this listener.
+    const scheduleSync = () => {
       clearTimeout(timer);
       timer = setTimeout(sync, 0);
     };
 
     sync();
     window.addEventListener('focus', sync);
-    document.addEventListener('visibilitychange', sync);
-    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('focusout', scheduleSync);
+    document.addEventListener('pointerup', scheduleSync, true);
     return () => {
       window.removeEventListener('focus', sync);
-      document.removeEventListener('visibilitychange', sync);
-      document.removeEventListener('focusout', onFocusOut);
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('focusout', scheduleSync);
+      document.removeEventListener('pointerup', scheduleSync, true);
       clearTimeout(timer);
     };
   }, [enabled]);
@@ -115,6 +147,9 @@ export function PedalKeySink({ enabled }: { enabled: boolean }) {
       style={SINK_STYLE}
       onInput={e => park(e.currentTarget)}
       onKeyUp={e => park(e.currentTarget)}
+      data-1p-ignore
+      data-lpignore="true"
+      data-form-type="other"
       {...sinkAttrs}
     />
   );

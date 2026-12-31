@@ -214,9 +214,12 @@ export function SongNoteBadge({
           </div>
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
               send('closeTapped');
-              markRef.current?.focus();
+              // Back to the mark only when the keyboard closed it (a keyboard
+              // click has detail 0). A pointer close leaves focus with the
+              // browser, on body, where the pedal key sink takes it.
+              if (e.detail === 0) markRef.current?.focus();
             }}
             aria-label={BADGE_CLOSE_LABEL}
             className="absolute right-1 top-1 flex h-[30px] w-[30px] items-center justify-center rounded-full"

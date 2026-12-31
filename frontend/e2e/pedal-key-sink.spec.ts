@@ -127,6 +127,20 @@ for (const viewer of VIEWERS) {
       await expect(page.getByTestId(viewer.indicator)).toHaveText(/^\(page 2 of \d+\)$/);
     });
 
+    test('the ⋯ menu opened by a tap and closed by a tap on the chart hands focus back to the sink, and the arrow turns the page', async ({ page }) => {
+      await viewer.open(page);
+      await expect.poll(() => sinkIsActive(page)).toBe(true);
+      const more = page.getByRole('button', { name: 'More options', exact: true });
+      await tapElement(page, more);
+      await expect(more).toHaveAttribute('aria-expanded', 'true');
+      expect(await sinkIsActive(page)).toBe(false);
+      await tapChart(page, viewer.chart);
+      await expect(more).toHaveAttribute('aria-expanded', 'false');
+      await expect.poll(() => sinkIsActive(page)).toBe(true);
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId(viewer.indicator)).toHaveText(/^\(page 2 of \d+\)$/);
+    });
+
     test('taking focus neither scrolls the page nor zooms the viewport', async ({ page }) => {
       await viewer.open(page);
       await expect.poll(() => sinkIsActive(page)).toBe(true);

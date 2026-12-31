@@ -9,7 +9,9 @@ export interface SinkFocusInput {
   touchDevice: boolean;
   /** The viewer's say: false under a modal, a menu or the follower view. */
   enabled: boolean;
-  /** document.activeElement is body, null, or the sink itself. */
+  /** document.activeElement is body, null or the sink itself, or the viewer
+   *  was just re-enabled by a tap and a control that is not an arrow-key field
+   *  holds focus (see `sinkMayTakeFromControl`). */
   focusIsFree: boolean;
   /** document.visibilityState === 'visible' */
   pageVisible: boolean;

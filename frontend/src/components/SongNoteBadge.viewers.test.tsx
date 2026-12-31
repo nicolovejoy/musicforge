@@ -397,6 +397,32 @@ describe.each([
     expect(document.activeElement).toBe(mark());
   });
 
+  it('closing the card with a pointer tap on X leaves the pedal key sink holding focus', () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
+    try {
+      seedBandNote(NOTE);
+      renderViewer();
+      const sink = screen.getByLabelText('Page turner');
+      expect(document.activeElement).toBe(sink);
+      fireEvent.click(mark());
+      const close = within(badge()!).getByRole('button', { name: 'Close the note' });
+      // A tap on X: the browser focuses it, the card unmounts it, and the
+      // viewer's pointerup is the next chance the sink has to notice.
+      act(() => { close.focus(); });
+      fireEvent.click(close, { detail: 1 });
+      expect(stage()).toBe('mark');
+      expect(document.activeElement).not.toBe(mark());
+      act(() => {
+        document.dispatchEvent(new Event('pointerup', { bubbles: true }));
+        vi.runAllTimers();
+      });
+      expect(document.activeElement).toBe(sink);
+    } finally {
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: 0, configurable: true });
+    }
+  });
+
   it('after the note panel closes the mark is back, closed', () => {
     seedBandNote(NOTE);
     renderViewer();
