@@ -2260,7 +2260,6 @@ function App() {
           onChoose={() => navigate('/')}
           onDismiss={() => setDismissedOffers((d) => withDismissed(d, offeredSessions))}
           dismissLabel={dismissOfferLabel(offeredSessions)}
-          inViewer={songViewer.viewer !== null}
         />
       )}
 

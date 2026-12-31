@@ -23,7 +23,6 @@ describe('GrooveSyncJoinBadge', () => {
         state={{ kind: 'single', session }}
         onFollow={vi.fn()}
         onChoose={vi.fn()}
-        inViewer={false}
         onDismiss={vi.fn()}
         dismissLabel="Dismiss the offer to follow Eric"
       />,
@@ -42,7 +41,6 @@ describe('GrooveSyncJoinBadge', () => {
         state={{ kind: 'single', session }}
         onFollow={vi.fn()}
         onChoose={vi.fn()}
-        inViewer={false}
         onDismiss={vi.fn()}
         dismissLabel="Dismiss the offer to follow Eric"
       />,
@@ -57,7 +55,6 @@ describe('GrooveSyncJoinBadge', () => {
         state={{ kind: 'multi', count: 2 }}
         onFollow={vi.fn()}
         onChoose={vi.fn()}
-        inViewer={false}
         onDismiss={vi.fn()}
         dismissLabel="Dismiss the offer to follow Eric"
       />,
@@ -75,7 +72,6 @@ describe('GrooveSyncJoinBadge', () => {
         state={{ kind: 'single', session }}
         onFollow={onFollow}
         onChoose={vi.fn()}
-        inViewer
         onDismiss={onDismiss}
         dismissLabel="Dismiss the offer to follow Eric"
       />,
@@ -95,7 +91,6 @@ describe('GrooveSyncJoinBadge', () => {
         state={{ kind: 'single', session }}
         onFollow={vi.fn()}
         onChoose={vi.fn()}
-        inViewer
         onDismiss={vi.fn()}
         dismissLabel="Dismiss the offer to follow Eric"
       />,

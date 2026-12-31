@@ -66,8 +66,8 @@ export function joinBadgeAriaLabel(state: Exclude<JoinBadgeState, null>): string
   return 'Choose a leader';
 }
 
-/** Vertical slot: under the fixed TopNav on ordinary pages; below the
- *  toolbar pill inside the chart viewer (#382 follow-up). Since 2026-12-08
+/** Vertical slot: below the toolbar pill inside the chart viewer, the only
+ *  place the badge is drawn (#382 follow-up). Since 2026-12-08
  *  (round 2) the pill starts 24px (1.5rem) below the safe area and is 68px
  *  tall (a 56px button, 4px padding and a 2px border each side), so it
  *  covers 24 to 92px, in the PDF viewer and, since PR 2, in BarStock (the
@@ -76,10 +76,6 @@ export function joinBadgeAriaLabel(state: Exclude<JoinBadgeState, null>): string
  *  key capsule (KeyChangeCapsule) takes the same slot,
  *  VIEWER_BELOW_PILL_TOP_CLASS, so the two still share one place. */
 export const VIEWER_BELOW_PILL_TOP_CLASS = 'top-[6.25rem]';
-
-export function joinBadgeTopClass(inViewer: boolean): string {
-  return inViewer ? VIEWER_BELOW_PILL_TOP_CLASS : 'top-14';
-}
 
 /** #554: the badge's button is the only tap target it has, so it carries
  *  its own minimum hit size (44x44 CSS px, matching iOS/Android touch
