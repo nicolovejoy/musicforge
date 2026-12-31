@@ -257,6 +257,32 @@ describe('PDFViewer toolbar linger — page turns stay silent', () => {
     expect(isVisible(toolbar)).toBe(false);
   });
 
+  // Public issue 156 (Eric): a pedal at the end of a chart goes on to the next
+  // song, and the toolbar must not come up over the top of the new page.
+  it('a song change by key (ArrowRight at the last page, ArrowLeft at the first) leaves the toolbar hidden', () => {
+    const onNextSong = vi.fn();
+    const onPrevSong = vi.fn();
+    const utils = render(
+      <PDFViewer
+        pdfUrl="blob:test"
+        metadata={METADATA}
+        onClose={vi.fn()}
+        setlistNav={{ currentIndex: 1, totalSongs: 3, onNextSong, onPrevSong }}
+      />,
+    );
+    const toolbar = utils.getByTestId('pdf-toolbar');
+    tick(NAV_HIDE_MS);
+    expect(isVisible(toolbar)).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(onNextSong).toHaveBeenCalledTimes(1);
+    expect(isVisible(toolbar)).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(onPrevSong).toHaveBeenCalledTimes(1);
+    expect(isVisible(toolbar)).toBe(false);
+  });
+
   it('a swipe page turn leaves the toolbar hidden', () => {
     const { toolbar, content } = mount();
     tick(NAV_HIDE_MS);
