@@ -89,6 +89,10 @@ interface PDFViewerProps {
   pdfUrl: string;
   metadata?: PdfMetadata | null;
   setlistNav?: SetlistNavigation | null;
+  /** Book-style page back: this chart was reached by paging back; open it on its last view. */
+  arriveAtEnd?: boolean;
+  /** Called once the viewer has applied (or, following, dropped) `arriveAtEnd`. */
+  onArrivalConsumed?: () => void;
   isTransitioning?: boolean;
   /** The words under the transition spinner; "Loading next song..." when absent. */
   transitionLabel?: string;

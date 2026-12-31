@@ -135,6 +135,10 @@ interface BarstockViewerProps {
   chordsFormVersion?: string;
   updatedAt?: string;
   setlistNav?: SetlistNavigation | null;
+  /** Book-style page back: this chart was reached by paging back; open it on its last page. */
+  arriveAtEnd?: boolean;
+  /** Called once the viewer has applied (or, following, dropped) `arriveAtEnd`. */
+  onArrivalConsumed?: () => void;
   onClose: () => void;
   onDelete?: () => void;
   /** #718: the confirm question for Delete, from App's viewerDeletePlan — a

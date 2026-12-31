@@ -153,7 +153,7 @@ import { getGroup } from './services/groupService';
 import { BandQRModal } from './components/BandQRModal';
 import type { Group } from '@/types/group';
 import type { Setlist } from '@/types/setlist';
-import type { PdfMetadata, SetlistNavigation } from '@/types/app';
+import type { PdfMetadata, SetlistNavigation, SongNavOptions } from '@/types/app';
 import { api } from './services/api';
 import { installChartRenderer, createSessionChartRenderer, mirroredCoreText, releaseOwnedUrl, renderChart } from './services/renderChart';
 import { getInstrumentById, isBarstockSong, isDriveLilypondSong, isUploadedPdfSong, type Instrument, type SongSummary } from '@/types/catalog';
@@ -194,7 +194,7 @@ interface SetlistDetailProps {
   providers?: ChartProviders;
   onOpenPdfUrl: (url: string, metadata?: PdfMetadata, octaveOffset?: number, params?: Record<string, string | boolean>) => void;
   onOpenBarstock?: (song: SongSummary, concertKey: string, sourceOverride?: import('@/hooks/songViewerReducer').OpenSource, tempoOverrides?: { bpm: number | null; timeSignature: string | null }) => void;
-  onSetlistNav: (nav: SetlistNavigation | null) => void;
+  onSetlistNav: (nav: SetlistNavigation | null, opts?: SongNavOptions) => void;
   onRenderLilypond?: SetlistViewerRenderLilypond;
   onOpenUploadedPdf?: SetlistViewerOpenUploadedPdf;
   /** Save offline keeps the setlist's uploaded PDFs on the device. Absent: they are not kept. */
@@ -1928,6 +1928,8 @@ function App() {
           pdfUrl={songViewer.viewer.pdfUrl}
           metadata={songViewer.viewer.metadata}
           setlistNav={songViewer.navigation}
+          arriveAtEnd={songViewer.arriveAtEnd}
+          onArrivalConsumed={songViewer.consumeArrival}
           isTransitioning={songViewer.isTransitioning || swapping}
           transitionLabel={swapping ? versionsCopy.opening : undefined}
           onClose={songViewer.close}
@@ -2009,6 +2011,8 @@ function App() {
           chordsFormVersion={chordsView.formVersion}
           updatedAt={barstockUpdatedAt}
           setlistNav={songViewer.navigation}
+          arriveAtEnd={songViewer.arriveAtEnd}
+          onArrivalConsumed={songViewer.consumeArrival}
           onClose={songViewer.close}
           onDelete={viewerDelete.onDelete}
           deleteConfirmText={viewerDelete.confirmText}
