@@ -22,7 +22,8 @@ import { patchMetadataWithCatalogTempo } from '@/components/buildMetadata';
 import { resolveCatalogEntry } from '@/utils/catalogResolve';
 import { findRowForOpenSong, sameShelfRow } from '@/utils/chartHolding';
 import { buildSongViewRecord } from '@/utils/songViewRecord';
-import type { PdfMetadata, SetlistNavigation } from '@/types/app';
+import type { PdfMetadata, SetlistNavigation, SongNavOptions } from '@/types/app';
+import { NO_ARRIVAL, issueArrival, redeemArrival, voidArrival, type ArrivalTickets } from './songArrivalLogic';
 import type { HistoryEntry } from '@/types/history';
 import { renditionToGenerateParams, type ChartRendition } from '@/types/chartRendition';
 import { encodeSetlistItemPatch } from '@/types/renditionCodec';
@@ -333,6 +334,10 @@ export interface UseSongViewerReturn {
   navigation: SetlistNavigation | null;
   /** The last setlist write outcome, for the viewer toast (#886). */
   setlistNotice: SetlistWriteNotice | null;
+  /** Book-style page back: the open chart was reached by paging back, so it opens on its last page. */
+  arriveAtEnd: boolean;
+  /** The viewer applied (or, following, dropped) `arriveAtEnd`. Stable. */
+  consumeArrival: () => void;
 
   // Open songs
   /** `sourceOverride` lets a caller that is not the Browse grid say where CLOSE
@@ -392,7 +397,8 @@ export interface UseSongViewerReturn {
   switchToSheet: () => void;
 
   // External integration
-  setSetlistNav: (nav: SetlistNavigation | null) => void;
+  /** `opts` is the committing load's: its `arrivalTicket`, handed back. */
+  setSetlistNav: (nav: SetlistNavigation | null, opts?: SongNavOptions) => void;
   setLoadingFromRoute: (loading: boolean) => void;
   /** Render a Drive-held LilyPond setlist item at its overlay (Task 10). A
    *  failure is reported through `onOpenError` unless `report` is false: the
@@ -439,9 +445,37 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
   // song" bug. navigation's closures read the ref at call time, so freshness is
   // preserved without any state churn.
   const setlistCallbacksRef = useRef<{
-    onPrevSong: () => void;
+    onPrevSong: (opts?: SongNavOptions) => void;
     onNextSong: () => void;
   } | null>(null);
+
+  // Book-style page back: the ticket of a page-back whose chart has not opened
+  // yet (songArrivalLogic.ts), and whether the setlist's next open redeemed it.
+  const arrivalRef = useRef<ArrivalTickets>(NO_ARRIVAL);
+  const nextOpenArrivesRef = useRef(false);
+
+  /** A previous-song call. Only an explicit `arriveAtEnd: true` issues a ticket:
+   *  the toolbar's button can hand a click event in as `opts`. */
+  const beginPrevSong = useCallback((opts?: SongNavOptions): number | undefined => {
+    if (opts?.arriveAtEnd === true) {
+      const { tickets, ticket } = issueArrival(arrivalRef.current);
+      arrivalRef.current = tickets;
+      return ticket;
+    }
+    arrivalRef.current = voidArrival(arrivalRef.current);
+    return undefined;
+  }, []);
+
+  /** True only when `ticket` is the live one, which is then spent. */
+  const redeemTicket = useCallback((ticket: number | undefined): boolean => {
+    const { tickets, arriveAtEnd } = redeemArrival(arrivalRef.current, ticket);
+    arrivalRef.current = tickets;
+    return arriveAtEnd;
+  }, []);
+
+  const voidTicket = useCallback((): void => {
+    arrivalRef.current = voidArrival(arrivalRef.current);
+  }, []);
 
   // Sync refs for values accessed in callbacks (must be current, not stale from closure).
   // useLayoutEffect fires synchronously after render, before child effects — prevents
@@ -856,6 +890,8 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       openEpochRef.current += 1;
       // A swap in flight is over for the chart on screen, whatever its read does later.
       setSwapping(false);
+      // Every open, close and chart switch ends a page-back still in flight.
+      voidTicket();
     }
     setState(prev => {
       const { state: newState, effects } = songViewerReducer(prev, action);
@@ -865,7 +901,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       }
       return newState;
     });
-  }, [executeSideEffects, clearSetlistNotice]);
+  }, [executeSideEffects, clearSetlistNotice, voidTicket]);
 
   useLayoutEffect(() => { dispatchActionRef.current = dispatchAction; }, [dispatchAction]);
 
@@ -1223,6 +1259,8 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
 
   // `opts` is openBrowseSong's (a version swap replaces the address); the hook's callers never pass it.
   const openPdfUrl = useCallback((url: string, metadata?: PdfMetadata, catalogIndex?: number, sourceOverride?: OpenSource, octaveOffset?: number, params?: Record<string, string | boolean>, opts?: { replaceUrl?: boolean }) => {
+    const arriveAtEnd = nextOpenArrivesRef.current;
+    nextOpenArrivesRef.current = false;
     const cat = catalogRef.current;
     const slInfo = setlistInfoRef.current;
     // Also check URL path — SetlistViewer calls onOpenPdfUrl before onSetlistNav
@@ -1265,11 +1303,14 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       catalogIndex: effectiveCatalogIndex,
       catalogTotal: cat.length,
       ...(opts?.replaceUrl ? { replaceUrl: true } : {}),
+      ...(arriveAtEnd ? { arriveAtEnd: true } : {}),
     });
   }, [dispatchAction, location.pathname]);
 
   // `opts`: as on openPdfUrl.
   const openBarstock = useCallback((song: SongSummary, concertKey: string, sourceOverride?: OpenSource, tempoOverrides?: { bpm: number | null; timeSignature: string | null }, opts?: { replaceUrl?: boolean }) => {
+    const arriveAtEnd = nextOpenArrivesRef.current;
+    nextOpenArrivesRef.current = false;
     if (!song.chart_content) {
       bailOut('no chart text', `format: ${song.format}`);
       return false;
@@ -1293,7 +1334,11 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       cat.length,
       tempoOverrides,
     );
-    dispatchAction(opts?.replaceUrl ? { ...action, replaceUrl: true } : action);
+    dispatchAction({
+      ...action,
+      ...(opts?.replaceUrl ? { replaceUrl: true } : {}),
+      ...(arriveAtEnd ? { arriveAtEnd: true } : {}),
+    });
     return true;
   }, [dispatchAction, buildBarstockAction, bailOut, location.pathname]);
 
@@ -1473,22 +1518,30 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     const viewer = state.viewer;
     if (viewer?.kind !== 'pdf') return;
     const { metadata } = viewer;
+    // The viewer keeps a page-back's intent across this refresh, so the fresh
+    // document opens on its last page. A refresh that brings no fresh URL drops
+    // it, unless another chart has opened since (that open owns the flag now).
+    const epoch = openEpochRef.current;
+    const dropArrival = () => {
+      if (openEpochRef.current === epoch) dispatchAction({ type: 'ARRIVAL_CONSUMED' });
+    };
 
     // Uploaded PDFs (#drv) have no backend render to re-request — this is
     // the recovery path PDFViewer's onDocumentLoadError calls for a stale
     // blob: URL (blob URLs get revoked when the page backgrounds), so the
     // fix here has to re-fetch the SAME blob from storage, not generatePDF.
     if (metadata.uploaded) {
-      if (!storeRef.current && !mirrorRef.current) return; // Nothing to dispatch — the viewer's existing error UI stands.
+      if (!storeRef.current && !mirrorRef.current) { dropArrival(); return; } // Nothing to dispatch — the viewer's existing error UI stands.
       const catalogEntry = catalogRef.current.find((sg) => sg.song_id === metadata.songID);
       const fileId = catalogEntry?.pdf_file_id ?? driveFileIdOf(metadata.songID) ?? undefined;
-      if (!fileId) return;
+      if (!fileId) { dropArrival(); return; }
       try {
         const { blob } = await readPdfBlob(fileId, catalogEntry?.chart_sha256 ?? undefined, catalogEntry ? keptPdfTitleOf(catalogEntry) : undefined);
         const pdfUrl = URL.createObjectURL(blob);
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
       } catch (error) {
         console.error('Failed to refresh uploaded chart:', error);
+        dropArrival();
       }
       return;
     }
@@ -1501,12 +1554,13 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
       } catch {
         // Logged and reported by rerenderLilypond; the viewer's error UI stands.
+        dropArrival();
       }
       return;
     }
 
     const inst = instrumentRef.current;
-    if (!inst) return;
+    if (!inst) { dropArrival(); return; }
 
     // R-1f: source params from canonical rendition.
     const apiParams = renditionToGenerateParams(viewer.rendition);
@@ -1527,6 +1581,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       });
     } catch (error) {
       console.error('Failed to refresh PDF:', error);
+      dropArrival();
     }
   }, [dispatchAction, state.viewer, rerenderLilypond, readPdfBlob]);
 
@@ -1633,7 +1688,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
   // Catalog navigation (prev/next)
   // -----------------------------------------------------------------------
 
-  const navigateCatalog = useCallback(async (newIndex: number) => {
+  const navigateCatalog = useCallback(async (newIndex: number, arrivalTicket?: number) => {
     const inst = instrumentRef.current;
     const cat = catalogRef.current;
     if (!inst || cat.length === 0) return;
@@ -1658,6 +1713,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         composer: song.composer ?? null,
         ownerId: song.owner_id,
         newIndex,
+        arriveAtEnd: redeemTicket(arrivalTicket),
         catalogTotal: cat.length,
       });
       return;
@@ -1672,6 +1728,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
           pdfUrl: built.pdfUrl,
           metadata: built.metadata,
           newIndex,
+          arriveAtEnd: redeemTicket(arrivalTicket),
           catalogTotal: cat.length,
         });
       } catch (error) {
@@ -1692,6 +1749,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
           pdfUrl: built.pdfUrl,
           metadata: built.metadata,
           newIndex,
+          arriveAtEnd: redeemTicket(arrivalTicket),
           catalogTotal: cat.length,
         });
       } catch {
@@ -1714,6 +1772,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         pdfUrl: result.url,
         metadata,
         newIndex,
+        arriveAtEnd: redeemTicket(arrivalTicket),
         catalogTotal: cat.length,
       });
     } catch (error) {
@@ -1721,7 +1780,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       // Clear transition state on error
       dispatchAction({ type: 'CATALOG_NAV_FAILED' });
     }
-  }, [dispatchAction, buildMetadata, buildLilypondOpen, readPdfBlob]);
+  }, [dispatchAction, buildMetadata, buildLilypondOpen, readPdfBlob, redeemTicket]);
 
   // -----------------------------------------------------------------------
   // Computed navigation
@@ -1739,8 +1798,17 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         totalSongs: state.setlistInfo.totalSongs,
         bookBound: state.setlistInfo.bookBound,
         canWriteItem: state.setlistInfo.canWriteItem,
-        onPrevSong: () => setlistCallbacksRef.current?.onPrevSong(),
-        onNextSong: () => setlistCallbacksRef.current?.onNextSong(),
+        // A page-back's ticket goes out to SetlistViewer and comes back through
+        // setSetlistNav when that load commits.
+        onPrevSong: (opts) => {
+          const ticket = beginPrevSong(opts);
+          setlistCallbacksRef.current?.onPrevSong(ticket !== undefined ? { arriveAtEnd: true, arrivalTicket: ticket } : undefined);
+        },
+        onNextSong: () => {
+          voidTicket();
+          setlistCallbacksRef.current?.onNextSong();
+        },
+        onPageTurn: voidTicket,
       };
     }
 
@@ -1749,19 +1817,28 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       return {
         currentIndex: state.catalogIndex,
         totalSongs: state.catalogTotal,
-        onPrevSong: () => navigateCatalog(state.catalogIndex! - 1),
-        onNextSong: () => navigateCatalog(state.catalogIndex! + 1),
+        onPrevSong: (opts) => navigateCatalog(state.catalogIndex! - 1, beginPrevSong(opts)),
+        onNextSong: () => {
+          voidTicket();
+          return navigateCatalog(state.catalogIndex! + 1);
+        },
+        onPageTurn: voidTicket,
       };
     }
 
     return null;
-  }, [state.setlistInfo, state.catalogIndex, state.catalogTotal, navigateCatalog]);
+  }, [state.setlistInfo, state.catalogIndex, state.catalogTotal, navigateCatalog, beginPrevSong, voidTicket]);
 
   // -----------------------------------------------------------------------
   // External integration
   // -----------------------------------------------------------------------
 
-  const setSetlistNav = useCallback((nav: SetlistNavigation | null) => {
+  const setSetlistNav = useCallback((nav: SetlistNavigation | null, opts?: SongNavOptions) => {
+    // The commit of a load, on the line before its open: the open that follows
+    // arrives at the end only if this load carries the live ticket. Before the
+    // value-equal return below; the keep-fresh re-send passes no opts, so it
+    // clears the flag and spends nothing.
+    nextOpenArrivesRef.current = nav ? redeemTicket(opts?.arrivalTicket) : false;
     // Idempotent by design: SetlistViewer re-sends nav on every parent render.
     // Callbacks always land in the ref (no render); the dispatch fires only
     // when the info VALUES changed. A value-equal call is a complete no-op, so
@@ -1807,6 +1884,10 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       setlistInfoRef.current = null;
       dispatchAction({ type: 'SET_SETLIST_INFO', info: null });
     }
+  }, [dispatchAction, redeemTicket]);
+
+  const consumeArrival = useCallback(() => {
+    dispatchAction({ type: 'ARRIVAL_CONSUMED' });
   }, [dispatchAction]);
 
   const setLoadingFromRoute = useCallback((loading: boolean) => {
@@ -1872,6 +1953,8 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     isLoadingFromRoute: state.isLoadingFromRoute,
     navigation,
     setlistNotice,
+    arriveAtEnd: state.arriveAtEnd,
+    consumeArrival,
 
     openFromCatalog,
     openBrowseSong,

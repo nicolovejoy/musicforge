@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  PHONE_PAGE_TYPE_SCALE, barstockViewerMode, clampPage, pageForAnchor, pageForMeasure, pageForRow, pagedViewerFits, swipeCloseBlocked, swipeCloses, swipeDirection,
+  LAST_PAGE, PHONE_PAGE_TYPE_SCALE, barstockViewerMode, clampPage, pageForAnchor, pageForMeasure, pageForRow, pagedViewerFits, swipeCloseBlocked, swipeCloses, swipeDirection,
   topRowOf, turnPage, pagedChromeGround, pagedChromeInk, pagedPillGround,
 } from './barstockPagedLogic';
 import { letterboxBelowPage, viewerGeometry } from '@/lib/songbookGeometry';
@@ -59,6 +59,13 @@ describe('barstockPagedLogic', () => {
     expect(clampPage(-1, 3)).toBe(0);
     expect(clampPage(2, 0)).toBe(0);
     expect(clampPage(NaN, 3)).toBe(0);
+  });
+
+  it('clampPage turns the LAST_PAGE sentinel into the real last page', () => {
+    expect(clampPage(LAST_PAGE, 3)).toBe(2);
+    expect(clampPage(LAST_PAGE, 1)).toBe(0);
+    expect(clampPage(LAST_PAGE, 0)).toBe(0);
+    expect(topRowOf([[0, 1], [2], [3, 4]], LAST_PAGE)).toBe(3);
   });
 
   it('turnPage stops at the edges', () => {

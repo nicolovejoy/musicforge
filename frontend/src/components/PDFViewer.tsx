@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, arrivalPage, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap } from './toolbarVisibilityLogic';
@@ -89,6 +89,10 @@ interface PDFViewerProps {
   pdfUrl: string;
   metadata?: PdfMetadata | null;
   setlistNav?: SetlistNavigation | null;
+  /** Book-style page back: this chart was reached by paging back; open it on its last view. */
+  arriveAtEnd?: boolean;
+  /** Called once the viewer has applied (or, following, dropped) `arriveAtEnd`. */
+  onArrivalConsumed?: () => void;
   isTransitioning?: boolean;
   /** The words under the transition spinner; "Loading next song..." when absent. */
   transitionLabel?: string;
@@ -162,9 +166,14 @@ interface PDFViewerProps {
   notice?: { text: string; tone: 'ink' | 'danger' } | null;
 }
 
-export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, sessionRows, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onRemoveBook, removeBookConfirmText, onShowVersions, notice }: PDFViewerProps) {
+export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, sessionRows, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onRemoveBook, removeBookConfirmText, onShowVersions, notice, arriveAtEnd, onArrivalConsumed }: PDFViewerProps) {
   const coveredRef = useRef(!!covered);
   coveredRef.current = !!covered;
+  // Book-style page back: read by the load callbacks, which may be built in an earlier render.
+  const arriveAtEndRef = useRef(!!arriveAtEnd);
+  arriveAtEndRef.current = !!arriveAtEnd;
+  const onArrivalConsumedRef = useRef(onArrivalConsumed);
+  onArrivalConsumedRef.current = onArrivalConsumed;
   // Rendition propagation review, fix 1: the one rendition this viewer shows.
   // Memoised so a bare render (no `rendition` prop) keeps a stable identity.
   const viewRendition = useMemo<ChartRendition>(
@@ -425,8 +434,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     chartKey: pdfUrl,
     numPages: countedUrl === pdfUrl ? numPages : 0,
     visiblePages: pagesPerView,
+    onFirstPage: currentPage === 1,
     page: currentPage,
   });
+  // Book-style page back: a chart reached by paging back opens on its last view.
+  // A follower drops the intent without moving.
+  const applyArrival = (count: number) => {
+    const target = arrivalPage({ arriveAtEnd: true, isFollowing: !!isFollowing, numPages: count, pagesPerView });
+    if (target !== null) setCurrentPage(target);
+    onArrivalConsumedRef.current?.();
+  };
   // Read by handlers whose closures are built once (resize). The layout is
   // worked out from the window at the moment of the call, not from the last
   // render: a resize handler can run before React has re-rendered.
@@ -491,9 +508,18 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   }, [pdfUrl]);
 
   // Another song of the same PDF on the same URL: back to its first page.
-  useEffect(() => {
+  // A layout effect, as is the arrival below and in this order, so a page-back
+  // between two songs of one PDF (no load fires) never paints page one.
+  useLayoutEffect(() => {
     setCurrentPage(1);
   }, [pageRange?.first, pageRange?.last]);
+
+  // The intent reaching a document whose count is already known: another song
+  // of the same PDF, or the same chart opened again. On a load
+  // onDocumentLoadSuccess applies it and the prop is false by the time this runs.
+  useLayoutEffect(() => {
+    if (arriveAtEnd && countedUrl === pdfUrl && docPages > 0) applyArrival(numPages);
+  }, [arriveAtEnd, countedUrl, pdfUrl, docPages]); // eslint-disable-line react-hooks/exhaustive-deps -- applies once per intent; numPages and pagesPerView are read at that moment
 
   // Refresh-once latch (#drv refresh loop guard): onDocumentLoadError's
   // blob: fallback below calls onRefresh() to mint a fresh object URL for a
@@ -765,12 +791,14 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
           break;
         case 'prev-page':
           setCurrentPage(result.page);
+          setlistNav?.onPageTurn?.();
           break;
         case 'next-page':
           setCurrentPage(result.page);
+          setlistNav?.onPageTurn?.();
           break;
         case 'prev-song':
-          setlistNav?.onPrevSong();
+          setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing });
           break;
         case 'next-song':
           setlistNav?.onNextSong();
@@ -814,6 +842,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     setPrintDocument(doc);
     setDocPages(numPages);
     setCountedUrl(pdfUrl);
+    // In the same commit as the count, so the new chart's first page is never drawn.
+    if (arriveAtEndRef.current) applyArrival(rangePageCount(pageRange, numPages));
     setError(null);
     // Success-path timing (docs/archive.md). Once per open:
     // the entry is consumed here, so the `${pdfUrl}-${retryCount}` remount
@@ -827,6 +857,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   }
 
   function onDocumentLoadError(error: Error) {
+    // A load error the reader sees drops the intent, so Retry opens on page one.
+    // The silent refresh and the one automatic retry keep it: the reloaded
+    // document arrives on its last page through onDocumentLoadSuccess.
+    const showError = (message: string) => {
+      if (arriveAtEndRef.current) onArrivalConsumedRef.current?.();
+      setError(message);
+    };
     setPrintDocument(null);
     console.error('[PDFViewer] Error loading PDF:', error);
     if (pdfUrl.startsWith('blob:')) {
@@ -836,7 +873,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         // the file itself won't load, not a stale/revoked URL. See the
         // refresh-once latch comment above.
         console.log('[PDFViewer] Blob refresh already attempted for this song, not retrying again');
-        setError('PDF expired. Close and reopen the song to reload.');
+        showError('PDF expired. Close and reopen the song to reload.');
         return;
       }
       // Blob URLs can't be retried — they get revoked when the page backgrounds
@@ -847,7 +884,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         onRefresh();
         return;
       }
-      setError('PDF expired. Close and reopen the song to reload.');
+      showError('PDF expired. Close and reopen the song to reload.');
       return;
     }
     if (retryCount < 1) {
@@ -856,7 +893,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       setPrintDocument(null);
       setRetryCount(c => c + 1);
     } else {
-      setError(error.message);
+      showError(error.message);
     }
   }
 
@@ -1023,7 +1060,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (setlistNav) {
       if (isRightSwipe && isAtFirstPage) {
         // Swipe right at first page -> previous song
-        setlistNav.onPrevSong();
+        setlistNav.onPrevSong({ arriveAtEnd: !isFollowing });
         return;
       }
       if (isLeftSwipe && isAtLastPage) {
@@ -1037,10 +1074,12 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
     if (isLeftSwipe && currentPage + pagesPerView <= numPages) {
       setCurrentPage((prev) => Math.min(prev + pagesPerView, numPages - pagesPerView + 1));
+      setlistNav?.onPageTurn?.();
     }
 
     if (isRightSwipe && currentPage > 1) {
       setCurrentPage((prev) => Math.max(prev - pagesPerView, 1));
+      setlistNav?.onPageTurn?.();
     }
   };
 
@@ -1324,7 +1363,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         onInteract={extendNavLinger}
         layout={layout}
         count={songPositionNav ? { n: songPositionNav.currentIndex + 1, of: songPositionNav.totalSongs } : null}
-        songNav={songPositionNav ? { onPrev: songPositionNav.onPrevSong, onNext: songPositionNav.onNextSong } : null}
+        songNav={songPositionNav ? { onPrev: () => songPositionNav.onPrevSong(), onNext: () => songPositionNav.onNextSong() } : null}
         // The key chip opens Chart Options ("Chart Options" everywhere
         // user-facing). An uploaded PDF has no key and no chip.
         keyChip={showsKeyChip && keyChip && metadata ? {

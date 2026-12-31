@@ -84,6 +84,19 @@ describe('decidePageCountToast (#883)', () => {
     // Once the count lands, the open is decided as usual.
     expect(decidePageCountToast(unknown.memo, { chartKey: 'All of Me', numPages: 2, visiblePages: 1 }).show).toBe(true);
   });
+
+  it('does not show when the chart opens off its first page, and marks it decided', () => {
+    const off = decidePageCountToast(INITIAL_PAGE_COUNT_MEMO, { chartKey: 'Monday', numPages: 3, visiblePages: 1, onFirstPage: false });
+    expect(off.show).toBe(false);
+    expect(off.memo).toEqual({ decidedKey: 'Monday' });
+    // The same chart on its first page afterwards is already decided.
+    expect(decidePageCountToast(off.memo, { chartKey: 'Monday', numPages: 3, visiblePages: 1, onFirstPage: true }).show).toBe(false);
+  });
+
+  it('treats an omitted onFirstPage as on the first page', () => {
+    expect(decidePageCountToast(INITIAL_PAGE_COUNT_MEMO, { chartKey: 'Monday', numPages: 3, visiblePages: 1 }).show).toBe(true);
+    expect(decidePageCountToast(INITIAL_PAGE_COUNT_MEMO, { chartKey: 'Monday', numPages: 3, visiblePages: 1, onFirstPage: true }).show).toBe(true);
+  });
 });
 
 describe('pageCountToastPhase (#883)', () => {

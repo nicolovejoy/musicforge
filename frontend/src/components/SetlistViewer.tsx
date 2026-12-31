@@ -19,7 +19,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useGroups } from '@/contexts/GroupsContext';
 import { useUserProfile } from '@/contexts/UserProfileContext';
 import { formatKey, isBarstockSong, normalizeAvailableOptions, type Instrument, type SongSummary } from '@/types/catalog';
-import type { PdfMetadata, SetlistNavigation } from '@/types/app';
+import type { PdfMetadata, SetlistNavigation, SongNavOptions } from '@/types/app';
 import { getCachedPdf, putCachedPdf, listCachedPdfKeys, sweepPdfCache, requestPersistentStorage } from './pdfCacheStorage';
 import type { Setlist, SetlistItem } from '@/types/setlist';
 import { resolveItemKey, resolveItemLyricsLanguage, resolveItemTempoBpm, resolveItemTimeSignature, resolveItemPdfConfig, resolveItemOctaveOffset, isBookBound } from '@/types/setlist';
@@ -210,7 +210,7 @@ interface SetlistViewerProps {
   providers?: ChartProviders;
   onOpenPdfUrl: (url: string, metadata?: PdfMetadata, octaveOffset?: number, params?: Record<string, string | boolean>) => void;
   onOpenBarstock?: (song: SongSummary, concertKey: string, sourceOverride?: import('@/hooks/songViewerReducer').OpenSource, tempoOverrides?: { bpm: number | null; timeSignature: string | null }) => void;
-  onSetlistNav: (nav: SetlistNavigation | null) => void;
+  onSetlistNav: (nav: SetlistNavigation | null, opts?: SongNavOptions) => void;
   /**
    * Renders a Drive-held LilyPond item (bundle redesign Task 10) at the
    * item's overlay through the render route. Rejects with the route's
@@ -1122,7 +1122,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
 
   // loadSong and the nav payload's prev/next closures reference each other;
   // the ref breaks the cycle. Kept current by the layout effect below loadSong.
-  const loadSongRef = useRef<(index: number, canContinue?: () => boolean) => Promise<void>>(async () => {});
+  const loadSongRef = useRef<(index: number, canContinue?: () => boolean, opts?: SongNavOptions) => Promise<void>>(async () => {});
 
   /**
    * The `SetlistNavigation` payload for one item — shared by loadSong (which
@@ -1153,9 +1153,10 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
       setlistName: setlist.name,
       ownerName: isOwner ? null : (ownerName ?? undefined),
       canWriteItem: isOwner,
-      onPrevSong: () => {
+      // `opts` carries a page-back's ticket; loadSong hands it back when it commits.
+      onPrevSong: (opts) => {
         if (currentSongPosition > 0) {
-          loadSongRef.current(orderedSongIndices[currentSongPosition - 1]);
+          loadSongRef.current(orderedSongIndices[currentSongPosition - 1], undefined, opts);
         }
       },
       onNextSong: () => {
@@ -1166,7 +1167,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
     };
   }, [items, orderedSongIndices, setlist.id, setlist.name, bookBound, isOwner, ownerName]);
 
-  const loadSong = useCallback(async (index: number, canContinue: () => boolean = () => true) => {
+  const loadSong = useCallback(async (index: number, canContinue: () => boolean = () => true, opts?: SongNavOptions) => {
     if (!canContinue() || index < 0 || index >= items.length) return;
 
     const item = items[index];
@@ -1199,7 +1200,7 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
       setCurrentIndex(index);
       // A load can finish after ownership changes. Preserve the loaded item's
       // identity, but never restore the permission captured before the await.
-      onSetlistNav({ ...buildSetlistNav(index), canWriteItem: canWriteItemRef.current });
+      onSetlistNav({ ...buildSetlistNav(index), canWriteItem: canWriteItemRef.current }, opts);
     };
 
     // Barstock songs render client-side — open directly

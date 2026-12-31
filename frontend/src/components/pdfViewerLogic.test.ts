@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  arrivalPage,
   calculateOptimalScale,
   computeNextPage,
   pageForOrientation,
@@ -898,5 +899,40 @@ describe('normalizeViewerKey', () => {
   it('an unnamed pedal key turns the page through keyboardAction', () => {
     const key = normalizeViewerKey({ key: 'UIKeyInputRightArrow', code: '', keyCode: 0 });
     expect(keyboardAction(key, { ...baseCtx, currentPage: 1, numPages: 3, pagesPerView: 1 })).toEqual({ action: 'next-page', page: 2 });
+  });
+});
+
+describe('arrivalPage', () => {
+  const base = { arriveAtEnd: true, isFollowing: false, numPages: 4, pagesPerView: 1 };
+
+  it('is null with no intent', () => {
+    expect(arrivalPage({ ...base, arriveAtEnd: false })).toBeNull();
+  });
+
+  it('is null for a following user', () => {
+    expect(arrivalPage({ ...base, isFollowing: true })).toBeNull();
+  });
+
+  it('is null when no pages are counted', () => {
+    expect(arrivalPage({ ...base, numPages: 0 })).toBeNull();
+  });
+
+  it.each([
+    [1, 1, 1],
+    [4, 1, 4],
+    [4, 2, 3],
+    [3, 2, 2],
+    [2, 2, 1],
+    [1, 2, 1],
+  ])('%i pages, %i per view: the left page of the last view is %i', (numPages, pagesPerView, expected) => {
+    expect(arrivalPage({ ...base, numPages, pagesPerView })).toBe(expected);
+  });
+
+  it.each([1, 2])('for 2 to 6 pages at %i per view, equals where repeated forward turns end', (pagesPerView) => {
+    for (let numPages = 2; numPages <= 6; numPages++) {
+      let page = 1;
+      for (let i = 0; i < numPages; i++) page = computeNextPage(page, numPages, pagesPerView, 'forward');
+      expect(arrivalPage({ ...base, numPages, pagesPerView })).toBe(page);
+    }
   });
 });
