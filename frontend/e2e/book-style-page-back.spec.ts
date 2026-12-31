@@ -2,24 +2,29 @@ import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NAV_HIDE_MS } from '../src/components/pdfViewerLogic';
+import { ALL_OF_ME_CHANGES, ALL_OF_ME_CHANGES_TITLE, EVERY_MORNING_SONG, EVERY_MORNING_TITLE } from './fixtures/barstockSongs';
 
 /**
  * Book-style page back, both viewers (asked by Nico and Eric, 2026-12-31):
  * paging back from the first page of a chart opens the previous chart on its
  * last page; paging forward still opens the next chart on its first page.
  *
- * Driven by catalog paging: a chart opened from /browse pages through the
- * catalog by key and swipe with no setlist. The toolbar's Previous song button
- * (and the ⋯ menu's row) exists only from a setlist, so its "opens page one"
- * rule is proved by the unit tests of Tasks 2 to 4, not here.
+ * Mostly driven by catalog paging: a chart opened from /browse pages through
+ * the catalog by key and swipe with no setlist. The last test opens the
+ * hermetic shared setlist (src/e2e/setlistNoteFixture.ts, as
+ * viewer-note-mark.spec.ts does) with its rows served as PDFs, for the pedal's
+ * main use and for the ⋯ menu's Previous song, which shows only from a setlist.
  *
  * Hermetic: runs under `vite --mode e2e`, all /api traffic mocked. The catalog
  * is three songs in this order: a BarStock chart of three or more portrait
- * pages, then two four-page PDFs, each served at its own URL.
+ * pages, then two four-page PDFs, each served at its own URL. Test 1 serves the
+ * second PDF from the one-page fixture, so its page indicator cannot be read as
+ * the first PDF's "(page 1 of 4)".
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FOUR_PAGES = path.join(here, 'fixtures/mock-4pages.pdf');
+const ONE_PAGE = path.join(here, 'fixtures/mock.pdf');
 const PORTRAIT = { width: 768, height: 1024 };
 const LANDSCAPE = { width: 1180, height: 820 };
 
@@ -49,7 +54,8 @@ const SONGS = [BARSTOCK_SONG, pdfSong(PDF_B), pdfSong(PDF_C)];
 
 const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
-async function mockCatalog(page: Page) {
+/** `onePageC`: the second PDF (Cc) is served from the one-page fixture. */
+async function mockCatalog(page: Page, { onePageC = false } = {}) {
   // The paged BarStock viewer scales from the device's short side; pin an iPad's.
   await page.addInitScript(() => {
     Object.defineProperty(Screen.prototype, 'width', { get: () => 768, configurable: true });
@@ -64,7 +70,10 @@ async function mockCatalog(page: Page) {
     const body = route.request().postDataJSON?.() as { song?: string } | undefined;
     return route.fulfill({ json: { url: `/page-back-${slug(body?.song ?? 'unknown')}.pdf`, cached: true, generation_time_ms: 1 } });
   });
-  await page.route('**/page-back-*.pdf', route => route.fulfill({ path: FOUR_PAGES, contentType: 'application/pdf' }));
+  await page.route('**/page-back-*.pdf', route => route.fulfill({
+    path: onePageC && route.request().url().endsWith(`/page-back-${slug(PDF_C)}.pdf`) ? ONE_PAGE : FOUR_PAGES,
+    contentType: 'application/pdf',
+  }));
 }
 
 const pdfIndicator = (page: Page) => page.getByTestId('page-indicator');
@@ -73,15 +82,17 @@ const pdfTitle = (page: Page) => page.getByTestId('pdf-chart-region').getByRole(
 const barstockRoot = (page: Page) => page.getByTestId('barstock-viewer-root');
 const pdfToolbar = (page: Page) => page.getByTestId('pdf-toolbar');
 
-async function openPdf(page: Page, title: string, size = PORTRAIT) {
-  await mockCatalog(page);
+async function openPdf(page: Page, title: string, size = PORTRAIT, { onePageC = false } = {}) {
+  await mockCatalog(page, { onePageC });
   await page.setViewportSize(size);
   await page.goto('/browse');
   await page.getByRole('heading', { name: title }).click();
   await expect(pdfTitle(page)).toHaveText(title);
   await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
-  await expect(pdfIndicator(page)).toHaveText('(page 1 of 4)');
+  await expect(pdfIndicator(page)).toHaveText(onePageC && title === PDF_C ? '(1 page)' : '(page 1 of 4)');
 }
+
+const pageCountToast = (page: Page) => page.getByTestId('page-count-toast');
 
 /** Reads "(page N of M)" into its two numbers. */
 async function readBarstockIndicator(page: Page): Promise<{ page: number; of: number }> {
@@ -149,10 +160,15 @@ const readLog = (page: Page) =>
  * Test 1's journey: open Cc, optionally wait out the toolbar, record, press the
  * key on page 1, and land on Bb at page 4 of 4. Returns the record.
  */
-async function pageBackPdfToPdf(page: Page, key: string, opts: { waitForToolbarHide?: boolean } = {}) {
-  await openPdf(page, PDF_C);
-  // The opening toast for Cc goes first, so a toast seen after the press is the arrival's.
-  await expect(page.getByText(/^Page 1 of \d+$/)).toHaveCount(0);
+async function pageBackPdfToPdf(page: Page, key: string, opts: { waitForToolbarHide?: boolean; onePageC?: boolean } = {}) {
+  await openPdf(page, PDF_C, PORTRAIT, { onePageC: opts.onePageC });
+  // The opening toast for Cc goes first, so a toast seen after the press is the
+  // arrival's: it mounts after the count is known, so wait for it, then for it
+  // to go. A one-page Cc shows none.
+  if (!opts.onePageC) {
+    await expect(pageCountToast(page)).toBeVisible();
+    await expect(pageCountToast(page)).toHaveCount(0);
+  }
   if (opts.waitForToolbarHide) {
     await expect(pdfToolbar(page)).toHaveClass(/\bopacity-0\b/, { timeout: NAV_HIDE_MS + 1500 });
   }
@@ -165,17 +181,21 @@ async function pageBackPdfToPdf(page: Page, key: string, opts: { waitForToolbarH
 }
 
 /**
- * The indicator never read page 1 for Bb. Cc was on "(page 1 of 4)" too, and
+ * The indicator never read page 1 for Bb. When Cc was on "(page 1 of 4)" too,
  * the title (metadata) changes one commit before the viewer drops the old
  * document's count, so the record's first Bb entries can still carry Cc's own
  * "(page 1 of 4)". The song has changed for the indicator once it first leaves
  * Cc's text (it goes blank while Bb's document loads): from there on it must
- * never read page 1, and it must end on Bb's last page.
+ * never read page 1, and it must end on Bb's last page. With a one-page Cc
+ * (`from` is "(1 page)") nothing in the record may read "(page 1 of 4)".
  */
-function expectNoFirstPageForB(log: Snapshot[], last = '(page 4 of 4)') {
+function expectNoFirstPageForB(log: Snapshot[], last = '(page 4 of 4)', from = '(page 1 of 4)') {
   const old = log[0];
   expect(old.title).toBe(PDF_C);
-  expect(old.pdfIndicator).toBe('(page 1 of 4)');
+  expect(old.pdfIndicator).toBe(from);
+  if (from !== '(page 1 of 4)') {
+    expect(log.map(s => s.pdfIndicator), JSON.stringify(log)).not.toContain('(page 1 of 4)');
+  }
   const left = log.findIndex(s => s.pdfIndicator !== old.pdfIndicator);
   expect(left, JSON.stringify(log)).toBeGreaterThan(0);
   const after = log.slice(left);
@@ -188,8 +208,8 @@ function expectNoFirstPageForB(log: Snapshot[], last = '(page 4 of 4)') {
 
 test.describe('PDF to PDF, portrait', () => {
   test('1. ArrowLeft on page 1 opens the previous PDF on its last page, never showing its page 1', async ({ page }) => {
-    const log = await pageBackPdfToPdf(page, 'ArrowLeft');
-    expectNoFirstPageForB(log);
+    const log = await pageBackPdfToPdf(page, 'ArrowLeft', { onePageC: true });
+    expectNoFirstPageForB(log, '(page 4 of 4)', '(1 page)');
     test.info().annotations.push({ type: 'indicator record', description: JSON.stringify(log.map(s => [s.title, s.pdfIndicator])) });
   });
 
@@ -314,5 +334,54 @@ test.describe('touch', () => {
     await fire('touchend', 600);
     await expect(pdfTitle(page)).toHaveText(PDF_B);
     await expect(pdfIndicator(page)).toHaveText('(page 4 of 4)');
+  });
+});
+
+test.describe('from a setlist', () => {
+  // The shared setlist's rows (All of Me Changes, Every Morning, All of Me
+  // Changes) served as PDFs: Every Morning from the one-page fixture, All of Me
+  // Changes from the four-page one, so the two indicators never read alike.
+  async function openSetlistRow(page: Page) {
+    const songs = [ALL_OF_ME_CHANGES, EVERY_MORNING_SONG].map(s => ({ ...s, format: 'standard' }));
+    await page.setViewportSize(PORTRAIT);
+    await page.route('https://va.vercel-scripts.com/**', route =>
+      route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs, total: songs.length } }));
+    await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs, total: songs.length, limit: 50, offset: 0 } }));
+    await page.route('**/api/v2/generate', route => {
+      const body = route.request().postDataJSON?.() as { song?: string } | undefined;
+      return route.fulfill({ json: { url: `/page-back-setlist-${slug(body?.song ?? 'unknown')}.pdf`, cached: true, generation_time_ms: 1 } });
+    });
+    await page.route('**/page-back-setlist-*.pdf', route => route.fulfill({
+      path: route.request().url().endsWith(`/page-back-setlist-${slug(EVERY_MORNING_TITLE)}.pdf`) ? ONE_PAGE : FOUR_PAGES,
+      contentType: 'application/pdf',
+    }));
+    await page.goto('/setlist/e2e-setlist-note-shared');
+    await page.getByText(EVERY_MORNING_TITLE, { exact: true }).first().click();
+    await expect(pdfTitle(page)).toHaveText(EVERY_MORNING_TITLE);
+    await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+    await expect(pdfIndicator(page)).toHaveText('(1 page)');
+  }
+
+  test('11. ArrowLeft on page 1 opens the previous setlist song on its last page; the ⋯ menu\'s Previous song opens page one', async ({ page }) => {
+    await openSetlistRow(page);
+    await startRecorder(page);
+    await page.keyboard.press('ArrowLeft');
+    await expect(pdfTitle(page)).toHaveText(ALL_OF_ME_CHANGES_TITLE);
+    await expect(pdfIndicator(page)).toHaveText('(page 4 of 4)');
+    await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+    const log = await readLog(page);
+    expect(log.map(s => s.pdfIndicator), JSON.stringify(log)).not.toContain('(page 1 of 4)');
+
+    // Forward to Every Morning, then back through the menu row: page one.
+    await page.keyboard.press('ArrowRight');
+    await expect(pdfTitle(page)).toHaveText(EVERY_MORNING_TITLE);
+    await expect(pdfIndicator(page)).toHaveText('(1 page)');
+    const more = page.getByRole('button', { name: 'More options' });
+    await more.dispatchEvent('click');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('[data-overflow-menu]').getByRole('button', { name: 'Previous song', exact: true }).click();
+    await expect(pdfTitle(page)).toHaveText(ALL_OF_ME_CHANGES_TITLE);
+    await expect(pdfIndicator(page)).toHaveText('(page 1 of 4)');
   });
 });
