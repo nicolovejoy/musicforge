@@ -8,9 +8,10 @@
 // Previous song does not. Mocks follow PDFViewer.pageRange.test.tsx and
 // PDFViewer.navLinger.test.tsx; the react-pdf Document loads (or fails) per
 // file on a timer, after the viewer's own reset-on-URL effect.
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach, onTestFinished } from 'vitest';
 import React, { useState } from 'react';
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
+import { createRoot } from 'react-dom/client';
 import { PDFViewer } from './PDFViewer';
 import { NAV_HIDE_MS, pageIndicatorText } from './pdfViewerLogic';
 import type { PdfMetadata, SetlistNavigation } from '@/types/app';
@@ -250,6 +251,46 @@ describe('PDFViewer: arriving at the end of a chart', () => {
   });
 });
 
+describe('PDFViewer: paging back between two songs of one PDF', () => {
+  // The songs share a URL, so the document stays mounted and no load fires.
+  // A render alone cannot show a flash (a layout-effect fix re-renders too),
+  // so this reads what the screen holds when the commit's task ends: a
+  // MutationObserver callback runs in the microtask after the commit, before
+  // the scheduler's next task (passive effects) and before a browser paints.
+  it('17. from pages 3 to 5 back to pages 1 to 2 of the same PDF: lands on page 2, page 1 is never on screen', async () => {
+    pdfDocs.pages['url-col'] = 10;
+    const songOf = (first: number, last: number) => metaOf(`Song ${first}`, { uploaded: true, songID: `drv:col#p${first}-${last}`, pageRange: { first, last } });
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    onTestFinished(async () => {
+      await act(async () => { root.unmount(); });
+      container.remove();
+    });
+    await act(async () => { root.render(<Harness pdfUrl="url-col" metadata={songOf(3, 5)} />); });
+    await waitIndicator('(page 1 of 3)');
+
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      const el = container.querySelector('[data-testid="page-indicator"]');
+      if (el) seen.push(el.textContent ?? '');
+    });
+    observer.observe(container, { subtree: true, childList: true, characterData: true });
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      root.render(<Harness pdfUrl="url-col" metadata={songOf(1, 2)} arriveAtEnd />);
+      await waitFor(() => expect(container.querySelector('[data-testid="page-indicator"]')?.textContent).toBe('(page 2 of 2)'));
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+      observer.disconnect();
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter((t) => t !== '(page 2 of 2)')).toEqual([]);
+    expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('PDFViewer: who asks for the arrival', () => {
   it('10. ArrowLeft on page 1 asks for it; while following it does not', async () => {
     const setlistNav = nav();
@@ -350,6 +391,6 @@ describe('PDFViewer: what an arrival shows', () => {
       .map((c) => c[1] as { title: string; currentPage: number; pageCount?: number })
       .filter((s) => s.title === 'B');
     expect(songsForB.length).toBeGreaterThan(0);
-    for (const s of songsForB) expect(!!s.pageCount && s.currentPage === 0).toBe(false);
+    expect(songsForB.filter((s) => !!s.pageCount && s.currentPage === 0)).toEqual([]);
   });
 });

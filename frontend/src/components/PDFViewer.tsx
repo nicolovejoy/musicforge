@@ -508,14 +508,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   }, [pdfUrl]);
 
   // Another song of the same PDF on the same URL: back to its first page.
-  useEffect(() => {
+  // A layout effect, as is the arrival below and in this order, so a page-back
+  // between two songs of one PDF (no load fires) never paints page one.
+  useLayoutEffect(() => {
     setCurrentPage(1);
   }, [pageRange?.first, pageRange?.last]);
 
-  // The intent reaching a document whose count is already known (the same
-  // chart opened again). On the normal path onDocumentLoadSuccess applies it
-  // and the prop is false by the time this runs.
-  useEffect(() => {
+  // The intent reaching a document whose count is already known: another song
+  // of the same PDF, or the same chart opened again. On a load
+  // onDocumentLoadSuccess applies it and the prop is false by the time this runs.
+  useLayoutEffect(() => {
     if (arriveAtEnd && countedUrl === pdfUrl && docPages > 0) applyArrival(numPages);
   }, [arriveAtEnd, countedUrl, pdfUrl, docPages]); // eslint-disable-line react-hooks/exhaustive-deps -- applies once per intent; numPages and pagesPerView are read at that moment
 
