@@ -94,6 +94,8 @@ export interface SongViewerState {
   catalogIndex: number | null;
   catalogTotal: number;
   setlistInfo: SetlistInfo | null;
+  /** The open chart was reached by a page-back from the next song and has not yet been put on its last page. */
+  arriveAtEnd: boolean;
 }
 
 export const initialState: SongViewerState = {
@@ -104,6 +106,7 @@ export const initialState: SongViewerState = {
   catalogIndex: null,
   catalogTotal: 0,
   setlistInfo: null,
+  arriveAtEnd: false,
 };
 
 // ---------------------------------------------------------------------------
@@ -126,6 +129,8 @@ export type SongViewerAction =
       catalogTotal?: number;
       /** A version swap (chart import Phase 3): the address is replaced, whatever the source but a setlist. */
       replaceUrl?: boolean;
+      /** A page-back from the next song opened this chart: it opens on its last page. */
+      arriveAtEnd?: boolean;
     }
   | {
       type: 'OPEN_BARSTOCK';
@@ -146,6 +151,8 @@ export type SongViewerAction =
       catalogTotal?: number;
       /** As on OPEN_PDF. */
       replaceUrl?: boolean;
+      /** As on OPEN_PDF. */
+      arriveAtEnd?: boolean;
     }
 
   // #267 P3 chart switcher: sheet music <-> the song's derived chord chart.
@@ -183,6 +190,8 @@ export type SongViewerAction =
       metadata: PdfMetadata;
       newIndex: number;
       catalogTotal: number;
+      /** As on OPEN_PDF. */
+      arriveAtEnd?: boolean;
     }
   | {
       type: 'CATALOG_NAV_BARSTOCK';
@@ -200,10 +209,15 @@ export type SongViewerAction =
       ownerId?: string | null;
       newIndex: number;
       catalogTotal: number;
+      /** As on OPEN_PDF. */
+      arriveAtEnd?: boolean;
     }
 
   // Setlist integration
   | { type: 'SET_SETLIST_INFO'; info: SetlistInfo | null }
+
+  // The viewer put the open chart on its last page (or a follower declined to): the intent is spent.
+  | { type: 'ARRIVAL_CONSUMED' }
 
   // Close / navigation
   | { type: 'CLOSE' }
@@ -630,6 +644,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
           setlistInfo: action.source.from === 'setlist'
             ? state.setlistInfo
             : null,
+          arriveAtEnd: action.arriveAtEnd ?? false,
         },
         effects,
       };
@@ -698,6 +713,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
           setlistInfo: action.source.from === 'setlist'
             ? state.setlistInfo
             : null,
+          arriveAtEnd: action.arriveAtEnd ?? false,
         },
         effects,
       };
@@ -731,6 +747,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
             // so tempo/time-sig/key stay the ones the song is set to.
             rendition: sheet.rendition,
           },
+          arriveAtEnd: false,
         },
         effects: [],
       };
@@ -770,6 +787,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
               ? { ...sheet.metadata, key: rendition.concertKey }
               : sheet.metadata,
           },
+          arriveAtEnd: false,
         },
         effects: keyMoved
           ? [{
@@ -938,6 +956,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
           isTransitioning: false,
           catalogIndex: action.newIndex,
           catalogTotal: action.catalogTotal,
+          arriveAtEnd: action.arriveAtEnd ?? false,
         },
         effects: [
           navigateToSongEffect({
@@ -982,6 +1001,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
           isTransitioning: false,
           catalogIndex: action.newIndex,
           catalogTotal: action.catalogTotal,
+          arriveAtEnd: action.arriveAtEnd ?? false,
         },
         effects: [
           navigateToSongEffect({
@@ -1002,6 +1022,12 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
         state: { ...state, setlistInfo: action.info },
         effects: [],
       };
+    }
+
+    // ------- Arrival consumed -------
+    case 'ARRIVAL_CONSUMED': {
+      if (!state.arriveAtEnd) return { state, effects: [] };
+      return { state: { ...state, arriveAtEnd: false }, effects: [] };
     }
 
     // ------- Close -------

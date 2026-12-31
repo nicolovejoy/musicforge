@@ -40,6 +40,9 @@ export function barstockViewerMode(viewportW: number, viewportH: number): Barsto
  */
 export const PHONE_PAGE_TYPE_SCALE = 768 / 816;
 
+/** A page number that means "the last page, whatever the count turns out to be". clampPage turns it into the real last page. */
+export const LAST_PAGE = Number.MAX_SAFE_INTEGER;
+
 export function clampPage(page: number, numPages: number): number {
   if (numPages <= 0 || !Number.isFinite(page) || page < 0) return 0;
   return Math.min(page, numPages - 1);

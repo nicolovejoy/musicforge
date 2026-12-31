@@ -2765,3 +2765,129 @@ describe('ADD_HISTORY_ENTRY carries the opened song id', () => {
     expect(findEffect(effects, 'ADD_HISTORY_ENTRY')?.songID).toBe('drv:own-pdf');
   });
 });
+
+// ============================================================================
+// arriveAtEnd (book-style page back)
+// ============================================================================
+
+describe('arrive at the end', () => {
+  const openPdf = (arriveAtEnd?: boolean): SongViewerAction => ({
+    type: 'OPEN_PDF',
+    pdfUrl: 'http://example.com/new.pdf',
+    metadata: testMetadata,
+    concertKey: 'af',
+    source: setlistSource,
+    arriveAtEnd,
+  });
+  const openBarstock = (arriveAtEnd?: boolean): SongViewerAction => ({
+    type: 'OPEN_BARSTOCK',
+    chartContent: 'Title: Test\nKey: C',
+    songTitle: 'Test',
+    defaultKey: 'C',
+    viewKey: 'C',
+    concertKey: 'c',
+    tempoBpm: null,
+    tempoStyle: null,
+    timeSignature: null,
+    composer: null,
+    source: setlistSource,
+    arriveAtEnd,
+  });
+  const catalogNavPdf = (arriveAtEnd?: boolean): SongViewerAction => ({
+    type: 'CATALOG_NAV_PDF',
+    pdfUrl: 'http://example.com/new.pdf',
+    metadata: testMetadata,
+    newIndex: 4,
+    catalogTotal: 100,
+    arriveAtEnd,
+  });
+  const catalogNavBarstock = (arriveAtEnd?: boolean): SongViewerAction => ({
+    type: 'CATALOG_NAV_BARSTOCK',
+    chartContent: 'Title: Test\nKey: C',
+    songTitle: 'Test',
+    defaultKey: 'C',
+    viewKey: 'C',
+    concertKey: 'c',
+    tempoBpm: null,
+    tempoStyle: null,
+    timeSignature: null,
+    composer: null,
+    newIndex: 4,
+    catalogTotal: 100,
+    arriveAtEnd,
+  });
+  const opens: Array<[string, (arriveAtEnd?: boolean) => SongViewerAction]> = [
+    ['OPEN_PDF', openPdf],
+    ['OPEN_BARSTOCK', openBarstock],
+    ['CATALOG_NAV_PDF', catalogNavPdf],
+    ['CATALOG_NAV_BARSTOCK', catalogNavBarstock],
+  ];
+  const arrived = (): SongViewerState => ({ ...stateWithPdf(), arriveAtEnd: true });
+
+  it('starts false', () => {
+    expect(initialState.arriveAtEnd).toBe(false);
+  });
+
+  it.each(opens)('%s with arriveAtEnd sets it', (_name, make) => {
+    expect(dispatch(initialState, make(true)).arriveAtEnd).toBe(true);
+  });
+
+  it.each(opens)('%s without it clears a state that had it set', (_name, make) => {
+    expect(dispatch(arrived(), make()).arriveAtEnd).toBe(false);
+    expect(dispatch(arrived(), make(false)).arriveAtEnd).toBe(false);
+  });
+
+  it('ARRIVAL_CONSUMED clears it and emits no effects', () => {
+    const result = dispatchWithEffects(arrived(), { type: 'ARRIVAL_CONSUMED' });
+    expect(result.state.arriveAtEnd).toBe(false);
+    expect(result.effects).toEqual([]);
+  });
+
+  it('ARRIVAL_CONSUMED on a clear state returns the same object', () => {
+    const state = stateWithPdf({ arriveAtEnd: false });
+    const result = dispatchWithEffects(state, { type: 'ARRIVAL_CONSUMED' });
+    expect(result.state).toBe(state);
+    expect(result.effects).toEqual([]);
+  });
+
+  it('CLOSE and BROWSER_NAVIGATED_AWAY clear it', () => {
+    expect(dispatch(arrived(), { type: 'CLOSE' }).arriveAtEnd).toBe(false);
+    expect(dispatch(arrived(), { type: 'BROWSER_NAVIGATED_AWAY' }).arriveAtEnd).toBe(false);
+  });
+
+  it('SWITCH_TO_DERIVED_CHART then SWITCH_TO_SHEET both leave it false', () => {
+    const toChords = dispatch(arrived(), {
+      type: 'SWITCH_TO_DERIVED_CHART',
+      chartContent: 'Title: Test\nKey: C',
+      songTitle: 'All The Things You Are',
+      defaultKey: 'C',
+      viewKey: 'C',
+      tempoBpm: null,
+      timeSignature: null,
+      composer: null,
+    });
+    expect(toChords.viewer?.kind).toBe('barstock');
+    expect(toChords.arriveAtEnd).toBe(false);
+    const back = dispatch({ ...toChords, arriveAtEnd: true }, { type: 'SWITCH_TO_SHEET' });
+    expect(back.viewer?.kind).toBe('pdf');
+    expect(back.arriveAtEnd).toBe(false);
+  });
+
+  it('PDF_REFRESHED and UPDATE_RENDITION keep it set', () => {
+    const refreshed = dispatch(arrived(), {
+      type: 'PDF_REFRESHED',
+      newUrl: 'http://example.com/refreshed.pdf',
+      songTitle: testMetadata.songTitle,
+    });
+    expect((refreshed.viewer as PdfViewer).pdfUrl).toBe('http://example.com/refreshed.pdf');
+    expect(refreshed.arriveAtEnd).toBe(true);
+    const updated = dispatch(arrived(), { type: 'UPDATE_RENDITION', patch: { octaveOffset: 1 } });
+    expect(updated.arriveAtEnd).toBe(true);
+  });
+
+  it('CATALOG_NAV_START, CATALOG_NAV_FAILED and SET_SETLIST_INFO keep it set', () => {
+    expect(dispatch(arrived(), { type: 'CATALOG_NAV_START' }).arriveAtEnd).toBe(true);
+    expect(dispatch(arrived(), { type: 'CATALOG_NAV_FAILED' }).arriveAtEnd).toBe(true);
+    expect(dispatch(arrived(), { type: 'SET_SETLIST_INFO', info: null }).arriveAtEnd).toBe(true);
+  });
+});

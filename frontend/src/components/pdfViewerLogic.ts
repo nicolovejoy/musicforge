@@ -123,6 +123,17 @@ export function pageForOrientation(
   return Math.max(1, Math.min(currentPage, Math.max(1, numPages - pagesPerView + 1)));
 }
 
+/**
+ * The page a chart opens on when a page-back arrived from the next song: the
+ * left page (1-based) of its last view, the page a forward turn ends on. Null
+ * when there is nothing to apply: no intent, a following user (the leader
+ * sets the page), or no pages counted.
+ */
+export function arrivalPage(input: { arriveAtEnd: boolean; isFollowing: boolean; numPages: number; pagesPerView: number }): number | null {
+  if (!input.arriveAtEnd || input.isFollowing || input.numPages <= 0) return null;
+  return pageForOrientation(input.numPages, input.numPages, input.pagesPerView);
+}
+
 export interface RotationMemo { portraitPage: number; landscapePage: number }
 
 /**

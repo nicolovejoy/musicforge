@@ -30,7 +30,7 @@ export interface UsePageCountToastResult {
  * off screen updates the count it names. The
  * toast itself takes no pointer events, so the tap still reaches the chart.
  */
-export function usePageCountToast({ chartKey, numPages, visiblePages, page }: UsePageCountToastInput): UsePageCountToastResult {
+export function usePageCountToast({ chartKey, numPages, visiblePages, onFirstPage, page }: UsePageCountToastInput): UsePageCountToastResult {
   const [phase, dispatch] = useReducer(pageCountToastPhase, 'hidden');
   // The open the toast is for. A new object per show, so the hold restarts
   // even when one toast replaces another in the same commit.
@@ -48,7 +48,7 @@ export function usePageCountToast({ chartKey, numPages, visiblePages, page }: Us
 
   const memoRef = useRef(INITIAL_PAGE_COUNT_MEMO);
   useEffect(() => {
-    const { memo, show } = decidePageCountToast(memoRef.current, { chartKey, numPages, visiblePages });
+    const { memo, show } = decidePageCountToast(memoRef.current, { chartKey, numPages, visiblePages, onFirstPage });
     memoRef.current = memo;
     if (show && chartKey !== null) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the decision needs the memo across renders; it runs once per chart open
@@ -58,7 +58,8 @@ export function usePageCountToast({ chartKey, numPages, visiblePages, page }: Us
       // A re-layout of the chart it is for left every page on screen.
       dispatch('dismiss');
     }
-  }, [chartKey, numPages, visiblePages, shownKey]);
+    // onFirstPage is left out on purpose: the decision is made once, at the render where the count is first known.
+  }, [chartKey, numPages, visiblePages, shownKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (phase === 'hidden') return;

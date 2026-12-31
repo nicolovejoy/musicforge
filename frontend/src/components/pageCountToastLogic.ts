@@ -28,6 +28,8 @@ export interface PageCountInput {
   numPages: number;
   /** How many pages the viewer shows at once (1, or 2 for a PDF pair in landscape). */
   visiblePages: number;
+  /** The chart is on its first page. Default true. An arrival at the last page shows no "Page 1 of N". */
+  onFirstPage?: boolean;
 }
 
 /**
@@ -38,10 +40,10 @@ export interface PageCountInput {
  */
 export function decidePageCountToast(
   memo: PageCountMemo,
-  { chartKey, numPages, visiblePages }: PageCountInput,
+  { chartKey, numPages, visiblePages, onFirstPage }: PageCountInput,
 ): { memo: PageCountMemo; show: boolean } {
   if (chartKey === null || numPages <= 0 || chartKey === memo.decidedKey) return { memo, show: false };
-  return { memo: { decidedKey: chartKey }, show: numPages > visiblePages };
+  return { memo: { decidedKey: chartKey }, show: numPages > visiblePages && (onFirstPage ?? true) };
 }
 
 export type PageCountToastPhase = 'hidden' | 'shown' | 'fading';
