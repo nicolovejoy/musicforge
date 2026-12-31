@@ -54,6 +54,7 @@ import { pdfLeaderSong } from '@/utils/grooveSyncLeaderSongLogic';
 import { capabilitiesOf, holdingKindOfView } from '@/types/songFormat';
 import { leaderShareIdentity } from '@/utils/grooveSyncHelpers';
 import { capturesArrowKeys } from '@/utils/textEntry';
+import { PedalKeySink } from './PedalKeySink';
 import { hasCommandModifier } from '@/utils/keyModifiers';
 import { spaceActivatesFocusedControl } from './focusModalityLogic';
 import { useFocusModality } from '@/hooks/useFocusModality';
@@ -727,6 +728,9 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   // #309 C1: how focus reached the active element (Space ownership).
   const focusArrivedBy = useFocusModality();
 
+  // One expression for keyboardAction and the pedal key sink, so they cannot drift.
+  const modalOpen = showChartOptionsModal || showOverflowMenu || showAddToSetlistModal || showShareMenu || showNotePanel || showFeedbackModal;
+
   // Keyboard shortcuts. A layout effect, not a passive one: a viewer opened in a
   // transition paints before its passive effects run, and an Escape (or a fast
   // finger on a keyboard) arriving in that gap found no listener and closed
@@ -756,8 +760,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         setlistTotal: setlistNav?.totalSongs ?? 0,
         textEntryFocused: capturesArrowKeys(document.activeElement),
         controlFocusedByKeyboard: spaceActivatesFocusedControl(focusArrivedBy(document.activeElement), document.activeElement),
-        modalOpen:
-          showChartOptionsModal || showOverflowMenu || showAddToSetlistModal || showShareMenu || showNotePanel || showFeedbackModal,
+        modalOpen,
         spaceClosesSurface: showChartOptionsModal || showOverflowMenu,
         pagesPerView,
         isFollowing: !!isFollowing,
@@ -819,7 +822,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       window.removeEventListener('keydown', handleKeyPress);
     };
   }, [focusArrivedBy, currentPage, numPages, isLandscape, pagesPerView, isFullscreen, onClose, setlistNav, toggleFullscreen, exitFullscreen, metronome, showMetronomeOverlay,
-      showChartOptionsModal, showOverflowMenu, showAddToSetlistModal, showShareMenu, showNotePanel, setShowNotePanel, showFeedbackModal, resetInactivityTimer, isFollowing, covered, flashSwipe]);
+      showChartOptionsModal, showOverflowMenu, showAddToSetlistModal, showShareMenu, showNotePanel, setShowNotePanel, showFeedbackModal, modalOpen, resetInactivityTimer, isFollowing, covered, flashSwipe]);
 
   function onDocumentLoadSuccess(doc: PDFDocumentProxy) {
     const { numPages } = doc;
@@ -1277,6 +1280,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
   return (
     <div ref={containerRef} inert={covered || undefined} data-ground="studio" className="fixed inset-0 bg-white z-50">
+    <PedalKeySink enabled={!covered && !modalOpen} />
     {/* #660: the chart region. Everything that belongs to the chart — the
         toolbar, the sheet, the page indicator, the beat visuals, the floating
         control — lives inside it, so a docked panel on the right pushes all

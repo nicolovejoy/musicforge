@@ -16,6 +16,7 @@ import { styleProp } from '@/test/styleProp';
 import { setFullscreenEnabled, withFullscreenEnabled } from '@/test/fullscreenEnabled';
 import type { Setlist } from '@/types/setlist';
 import type { SetlistNavigation } from '@/types/app';
+import { textboxes } from '@/test/textboxes';
 
 // The metronome engine is faked (pattern from Metronome.preview.test.tsx) so
 // the session 2 tests can fire beats by hand.
@@ -484,7 +485,7 @@ describe('BarstockViewer paged mode: header text (#723, #738 item 6)', () => {
     // A tap on the tempo opens nothing to type into.
     fireEvent.click(metas()[metas().length - 1]);
     expect(screen.queryByRole('spinbutton')).toBeNull();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(textboxes()).toHaveLength(0);
   });
 
   it('offers no Set tempo or Set time sig, even to the owner of a chart with neither', () => {
@@ -1266,5 +1267,76 @@ describe('BarstockViewer paged mode: the chords view draws square rows (#1087)',
     const { container } = renderChart();
     expect(container.querySelector('.sbv-page')!.classList.contains('sb-square')).toBe(false);
     expect(container.querySelectorAll('[data-measure]')).toHaveLength(0);
+  });
+});
+
+// The pedal key sink: a hidden text field that holds focus on a touch device so a
+// page-turner pedal reaches the window key listener (PedalKeySink.tsx).
+describe('BarstockViewer paged mode: the pedal key sink', () => {
+  const PEDAL_CHART = `Title: Loop\nKey: C\nTempo: 240\nTime: 4/4\n\n[A]\n| C |\nrow one\n| F |\nrow two\n| G |\nrow three\n`;
+  const setTouchPoints = (n: number) => Object.defineProperty(navigator, 'maxTouchPoints', { value: n, configurable: true });
+  const sink = () => document.querySelector<HTMLInputElement>('[data-pedal-sink]')!;
+  beforeEach(() => setViewport(768, 1024));
+  afterEach(() => setTouchPoints(0));
+
+  it('touch, nothing else focused: the sink is the active element, and an arrow on it turns the page and back', () => {
+    setTouchPoints(5);
+    renderChart({ chartContent: LONG_CHART });
+    expect(document.activeElement).toBe(sink());
+    expect(indicator()).toBe('(page 1 of 3)');
+    fireEvent.keyDown(sink(), { key: 'ArrowRight' });
+    expect(indicator()).toBe('(page 2 of 3)');
+    fireEvent.keyDown(sink(), { key: 'ArrowLeft' });
+    expect(indicator()).toBe('(page 1 of 3)');
+  });
+
+  it('with the sink focused, Space still toggles the metronome and Escape still closes the viewer', async () => {
+    setTouchPoints(5);
+    const onClose = vi.fn();
+    renderChart({ chartContent: PEDAL_CHART, tempoBpm: 240, timeSignature: '4/4', onClose });
+    expect(document.activeElement).toBe(sink());
+    await act(async () => { fireEvent.keyDown(sink(), { key: ' ' }); await Promise.resolve(); });
+    expect(fake.engines[0].start).toHaveBeenCalled();
+    fireEvent.keyDown(sink(), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('opening the Chart Options modal takes focus off the sink; closing it returns focus to the sink', () => {
+    setTouchPoints(5);
+    renderChart({ chartContent: LONG_CHART });
+    expect(document.activeElement).toBe(sink());
+    fireEvent.click(screen.getByRole('button', { name: 'Chart Options' }));
+    expect(document.activeElement).not.toBe(sink());
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(sink());
+  });
+
+  it('opening the ⋯ menu takes focus off the sink', () => {
+    setTouchPoints(5);
+    renderChart({ chartContent: LONG_CHART });
+    expect(document.activeElement).toBe(sink());
+    fireEvent.click(screen.getByLabelText('More options'));
+    expect(document.activeElement).not.toBe(sink());
+  });
+
+  // Finding, not yet fixed: useMenuKeyboard hands focus back to the ⋯ trigger when
+  // the menu closes, and the sink never takes focus from a real element, so the
+  // pedal stays dead until the next tap on the chart. it.fails flips to a failure
+  // the day the sink gets the focus back, which is the cue to make this a plain it.
+  it.fails('closing the ⋯ menu returns focus to the sink', () => {
+    setTouchPoints(5);
+    renderChart({ chartContent: LONG_CHART });
+    fireEvent.click(screen.getByLabelText('More options'));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(sink());
+  });
+
+  it('no touch points: the sink is there and not focused, and arrows turn the page as before', () => {
+    setTouchPoints(0);
+    renderChart({ chartContent: LONG_CHART });
+    expect(sink()).toBeTruthy();
+    expect(document.activeElement).not.toBe(sink());
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(indicator()).toBe('(page 2 of 3)');
   });
 });

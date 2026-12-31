@@ -18,6 +18,7 @@ import { NOTE_TIER_LABELS } from '@/services/gigNotesLogic';
 import { resetGigNoteFailures } from '@/services/gigNoteFailures';
 import type { Setlist, SetlistItem } from '@/types/setlist';
 import type { SetlistNavigation } from '@/types/app';
+import { textboxes } from '@/test/textboxes';
 
 vi.mock('@/contexts/UserProfileContext', () => ({
   useUserProfile: () => ({
@@ -210,7 +211,7 @@ describe('BarstockViewer paged: the Setlist note control (#742)', () => {
     expect(within(panel()!).getByText('All of Me')).toBeTruthy();
     // It does not open straight into the editor (readers need a safe view).
     expect(screen.getByLabelText('Add a setlist note for this song')).toBeTruthy();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(textboxes()).toHaveLength(0);
   });
 
   it('the icon says has / none / unknown, never claiming a state the store cannot know', () => {
@@ -247,7 +248,7 @@ describe('BarstockViewer paged: the Setlist note control (#742)', () => {
     expect(within(panel()!).getByText('skip the second chorus')).toBeTruthy();
     expect(screen.queryByLabelText('Edit the setlist note for this song')).toBeNull();
     expect(screen.queryByLabelText('Add a setlist note for this song')).toBeNull();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(textboxes()).toHaveLength(0);
   });
 
   it('catalog browse (no setlist target): no control, no panel', () => {
@@ -386,7 +387,7 @@ describe('BarstockViewer paged: the lost-draft warning (ruling 5, #738 item 4)',
     act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY_MS * 2); });
 
     expect(screen.getByText('Your unsaved edit was not saved — you no longer own this setlist.')).toBeTruthy();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(textboxes()).toHaveLength(0);
     expect(setlistState.updateItemNotes).not.toHaveBeenCalled();
     // Reader chrome never warns: with no stored note there is no control now (#603).
     expect(anyNoteControl()).toEqual([]);

@@ -18,6 +18,7 @@ describe('PedalKeySink', () => {
     setTouchPoints(5);
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     setTouchPoints(0);
     document.body.innerHTML = '';
@@ -96,17 +97,23 @@ describe('PedalKeySink', () => {
     expect(ev.defaultPrevented).toBe(false);
   });
 
-  it('unmount removes the listeners: a later focusout neither throws nor refocuses', () => {
+  it('unmount removes the listeners it added, by the same function references', () => {
+    const docAdd = vi.spyOn(document, 'addEventListener');
+    const winAdd = vi.spyOn(window, 'addEventListener');
+    const docRemove = vi.spyOn(document, 'removeEventListener');
+    const winRemove = vi.spyOn(window, 'removeEventListener');
     const { unmount } = render(<PedalKeySink enabled />);
-    const sink = getSink();
+    const added = (spy: typeof docAdd, type: string) => spy.mock.calls.find(c => c[0] === type)?.[1];
+    const focusout = added(docAdd, 'focusout');
+    const visibility = added(docAdd, 'visibilitychange');
+    const winFocus = added(winAdd, 'focus');
+    expect(focusout).toBeTypeOf('function');
+    expect(visibility).toBeTypeOf('function');
+    expect(winFocus).toBeTypeOf('function');
     unmount();
-    expect(() => {
-      document.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-      window.dispatchEvent(new Event('focus'));
-      document.dispatchEvent(new Event('visibilitychange'));
-      vi.runAllTimers();
-    }).not.toThrow();
-    expect(document.activeElement).not.toBe(sink);
+    expect(docRemove).toHaveBeenCalledWith('focusout', focusout);
+    expect(docRemove).toHaveBeenCalledWith('visibilitychange', visibility);
+    expect(winRemove).toHaveBeenCalledWith('focus', winFocus);
   });
 
   it('unmount clears a pending focusout timer', () => {
