@@ -14,6 +14,7 @@ import type { PdfMetadata } from '@/types/app';
 import type { MetronomeState } from './Metronome';
 import { NOTE_TIER_LABELS } from '@/services/gigNotesLogic';
 import { holdGigNoteFailure, resetGigNoteFailures } from '@/services/gigNoteFailures';
+import { textboxes } from '@/test/textboxes';
 
 afterEach(() => {
   cleanup();
@@ -617,7 +618,7 @@ describe('PDFViewer note button — it must not claim a state the store cannot k
     expect(screen.getByText('Setlist note')).toBeTruthy();
     expect(screen.getByLabelText('Notes about this song')).toBeTruthy();
     expect(screen.queryByLabelText('Add a note about this song')).toBeNull();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(textboxes()).toHaveLength(0);
   });
 
   it('does not mark a reader-visible note with an owner-only save warning', () => {
@@ -654,7 +655,7 @@ describe('PDFViewer note popover — how it closes (#288 autosave follow-up, ban
     const view = renderWithSetlist();
     openPanel('Add a note about this song');
     fireEvent.click(screen.getByLabelText('Add a setlist note for this song'));
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'unsaved draft' } });
+    fireEvent.change(textboxes()[0], { target: { value: 'unsaved draft' } });
 
     withSetlist(null, undefined, 'owner-elsewhere');
     view.rerender(
@@ -664,7 +665,7 @@ describe('PDFViewer note popover — how it closes (#288 autosave follow-up, ban
     expect(screen.queryByLabelText('Add a note about this song')).toBeNull();
     expect(screen.getByText('Your unsaved edit was not saved — you no longer own this setlist.')).toBeTruthy();
     expect(screen.queryByLabelText('Retry saving the setlist note')).toBeNull();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(textboxes()).toHaveLength(0);
   });
 
   it('closes on a pointerdown outside it, leaving the viewer open', () => {
@@ -913,7 +914,7 @@ describe('PDFViewer setlist note from the ⋯ menu (#611)', () => {
     expect(document.querySelector('body > [data-note-panel]')).not.toBeNull();
     expect(screen.getByText('Eric takes the bridge')).toBeTruthy();
     // A reader gets the note, never a caret.
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(textboxes()).toHaveLength(0);
     expect(screen.queryByLabelText('Edit the setlist note for this song')).toBeNull();
   });
 });

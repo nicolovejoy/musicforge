@@ -78,6 +78,7 @@ import { keyChipTooltip, splitKeyLabel } from '@/utils/keyChipLogic';
 import { buildPrintChart } from '@/lib/printChartModel';
 import { resolvePageTextStep } from '@/lib/songbookTextStep';
 import { capturesArrowKeys } from '@/utils/textEntry';
+import { PedalKeySink } from './PedalKeySink';
 import { hasCommandModifier } from '@/utils/keyModifiers';
 import { showReturnToSession } from '@/utils/grooveSyncReturnLogic';
 import { closeTapAction, showsSongPosition, viewerChromeLayout, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
@@ -881,6 +882,9 @@ export function BarstockViewer({
   // #309 C1: how focus reached the active element (Space ownership).
   const focusArrivedBy = useFocusModality();
 
+  // One expression for keyboardAction and the pedal key sink, so they cannot drift.
+  const modalOpen = showAddToSetlistModal || showShareMenu || showFeedbackModal || showOverflowMenu || chartOptionsOpen || setlistNote.open;
+
   // Keyboard shortcuts. Decisions live in pdfViewerLogic.keyboardAction (the
   // same ladder the PDF viewer uses); this shell only executes them.
   // Left/Right, Up/Down and PageUp/PageDown turn pages and fall through to the neighbouring setlist song
@@ -927,7 +931,7 @@ export function BarstockViewer({
       controlFocusedByKeyboard: spaceActivatesFocusedControl(focusArrivedBy(document.activeElement), document.activeElement),
       // #742: the note panel is a surface like the PDF viewer's — Escape
       // closes it (not the chart), Space under it is swallowed.
-      modalOpen: showAddToSetlistModal || showShareMenu || showFeedbackModal || showOverflowMenu || chartOptionsOpen || setlistNote.open,
+      modalOpen,
       spaceClosesSurface: showOverflowMenu || chartOptionsOpen,
       commandModifier: hasCommandModifier(e),
     });
@@ -1130,6 +1134,7 @@ export function BarstockViewer({
       // and carries no blur. The PDF viewer keeps the same strip.
       className="fixed inset-0 z-40 bg-deep print:static print:block print:bg-white"
     >
+      <PedalKeySink enabled={!covered && !modalOpen} />
       {/* #660: the chart region, as the PDF viewer's pdf-chart-region.
           Everything that belongs to the chart (the toolbar, the badge, the
           page, the dock, the beat visuals, the floating control) lives inside
