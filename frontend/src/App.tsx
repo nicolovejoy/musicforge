@@ -336,7 +336,7 @@ function App() {
   const {
     catalog, hostedRows, availableLetters, providers,
     status: catalogStatus, retry: retryCatalog, retrying: catalogRetrying,
-    driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs, sessionDriveCharts,
+    driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs, syncedDriveCharts,
   } = useCatalog(instrument, { seedMirror });
   // LilyPond scores a sync fetched take the release's Include set (only those are read, #916).
   useIncludeStamp(mirrorSyncs);
@@ -403,8 +403,7 @@ function App() {
       renderOnDevice: renderSwitch,
       switchOn: heldCopyRefreshOn,
       store: storage.store,
-      listed: sessionDriveCharts,
-      syncCount: mirrorSyncs.count,
+      listed: syncedDriveCharts,
       open: readOpenCharts,
       onRefreshed: relistDrive,
     },
