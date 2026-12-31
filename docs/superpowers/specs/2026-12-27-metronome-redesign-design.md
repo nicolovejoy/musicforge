@@ -2,7 +2,7 @@
 
 Ruled by Nico 2026-12-27 from the mocks in `docs/superpowers/specs/2026-12-27-metronome-redesign-mocks/` (start at its `README.md`; the markup this design copies is `mockCPage`, `dockedPanel`, `panelBody`, `advancedPanel` and `ruler` in its `build.mjs`). He picked panel mock C and pill P2, and ruled that a tap away from the open panel returns to the pill at every size. Everything else in this document that is a choice is listed under "Claude's calls, to confirm".
 
-Plan: `docs/superpowers/plans/2026-12-27-metronome-redesign.md`.
+Plan: listed in `docs/archive.md`.
 
 ## Intent and why
 
