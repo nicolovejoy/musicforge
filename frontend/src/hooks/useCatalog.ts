@@ -76,6 +76,9 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
   // uid starts at none. With nothing new, `fetchedKeys` keeps the same array.
   const [mirrorSyncState, setMirrorSyncs] = useState<MirrorSyncs & { mirror: unknown }>(NO_MIRROR_SYNCS);
   const loggedSyncs = useRef(new WeakSet<object>());
+  // The listing the last completed sync ran for, set with its count in one step:
+  // the device holds that listing's charts.
+  const [syncedListing, setSyncedListing] = useState<readonly StoredChart[] | null>(null);
   const retryDrive = useCallback(() => setDriveAttempt((n) => n + 1), []);
   // The store whose list has come back at least once (chart library stage 1).
   // Until the current store has listed, a setlist row's drv: id the shelf does
@@ -173,6 +176,7 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
           const keys = [...(loggedSyncs.current.has(r) ? [] : r.fetchedKeys), ...takeMirrorWrites(mirror)];
           loggedSyncs.current.add(r);
           if (completed || keys.length > 0) setMirrorSyncs((p) => nextMirrorSyncs(p, mirror, keys, completed));
+          if (completed) setSyncedListing(charts);
         });
         // The release fill first, so the sync plans over the scores it wrote;
         // past SEED_WAIT_MS the sync starts anyway and the fill carries on. A
@@ -256,10 +260,14 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     return Array.from(letters).sort();
   }, [catalog]);
 
-  // This session's listing for the connected store, or null before it: never the
-  // kept listing, and never a list that outlived its store. The held copy refresh
-  // writes over these files, so it waits for a listing Drive gave just now.
-  const sessionDriveCharts = store && listedStore === store && listedThisSession ? driveCharts : null;
+  // This session's listing for the connected store, once the mirror sync that
+  // follows it has completed, or null before that: never the kept listing, never
+  // a list that outlived its store, and never one the device has not caught up
+  // with. The held copy refresh writes over these files and compares each with
+  // the device's copy, so it waits for both. A listing and its sync are one
+  // event here: handed over at the listing, the same listing started a pass
+  // then and another when its sync ended (public issue 193).
+  const syncedDriveCharts = store && listedStore === store && listedThisSession && syncedListing === driveCharts ? driveCharts : null;
 
   const mirrorSyncs = useMemo<MirrorSyncs>(
     () => (mirrorSyncState.mirror === mirror
@@ -268,5 +276,5 @@ export function useCatalog(instrument: Instrument | null | undefined, { seedMirr
     [mirrorSyncState, mirror],
   );
 
-  return { catalog, hostedRows, availableLetters, providers, status, retry, retrying, driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs, sessionDriveCharts };
+  return { catalog, hostedRows, availableLetters, providers, status, retry, retrying, driveListError, retryDrive, driveListed, driveListingSource, mirrorSyncs, syncedDriveCharts };
 }

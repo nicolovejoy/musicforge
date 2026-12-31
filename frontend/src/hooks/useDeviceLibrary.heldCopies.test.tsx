@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The held copy refresh as the device library loop runs it: after a Core pass
-// that resolved, with everything on, and once per pass, listing, store and sync.
+// that resolved, with everything on, and once per pass, listing and store.
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -73,7 +73,7 @@ describe('useDeviceLibrary: the held copy refresh', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const heldOf = (over: Partial<HeldCopiesInput> = {}): HeldCopiesInput => ({
-    renderOnDevice: true, switchOn: true, store, listed, syncCount: 1, open: () => NO_OPEN_CHARTS, onRefreshed, ...over,
+    renderOnDevice: true, switchOn: true, store, listed, open: () => NO_OPEN_CHARTS, onRefreshed, ...over,
   });
   interface Props { hostedRows: readonly SongSummary[]; enabled: boolean; heldCopies?: HeldCopiesInput }
   const mount = (initial: Partial<Props> = {}) =>
@@ -142,21 +142,21 @@ describe('useDeviceLibrary: the held copy refresh', () => {
     expect(fetchers.fetchCore).toHaveBeenCalledTimes(2); // no second Core pass
   });
 
-  it('runs again after the next mirror sync, for a device copy that was behind Drive', async () => {
+  it('runs again on the next synced listing, for a device copy that was behind Drive', async () => {
     // The device has not caught up with f2's listed file yet.
     await mirror.putScores([{ ...(await mirror.getScore('drv:f2'))!, updatedAt: '2026-11-01T00:00:00.000Z' }]);
     const { rerender } = mount();
     await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledTimes(1);
     expect(await tagOf(2)).toBe(hashOf(oldText(2)));
-    // The sync brings f2 in, and the count goes up.
+    // The re-list's sync brings f2 in, and the caller hands over that listing.
     await mirror.putScores([{ ...(await mirror.getScore('drv:f2'))!, updatedAt: AT }]);
-    rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf({ syncCount: 2 }) });
+    rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf({ listed: await store.listCharts() }) });
     await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
     expect(await tagOf(2)).toBe(hashOf(newText(2)));
   });
 
-  it('does not run twice for the same pass, listing, store and sync count', async () => {
+  it('does not run twice for the same pass, listing and store', async () => {
     const held = heldOf();
     const { rerender } = mount({ heldCopies: held });
     await waitFor(() => expect(onRefreshed).toHaveBeenCalledTimes(1));
@@ -252,7 +252,7 @@ describe('useDeviceLibrary: the held copy refresh', () => {
       await waitFor(() => expect(sent()).toHaveLength(1));
       expect(sent()[0]).toMatchObject({ refreshed: '0', stopped: 'refused' });
       expect(Number(sent()[0].failed)).toBeGreaterThan(0);
-      rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf({ syncCount: 2 }) });
+      rerender({ hostedRows: ROWS, enabled: true, heldCopies: heldOf({ listed: [...listed] }) });
       await settle();
       expect(sent()).toHaveLength(1);
     });

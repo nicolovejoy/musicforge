@@ -28,15 +28,17 @@
 // caller hands it `heldCopies` with everything on: an unchanged Drive copy of a
 // library chart that is no longer the catalog's is rewritten in place from the
 // `rel:` score. It is no part of the Core pass and never an attempt of one. One
-// refresh per settled Core pass, Drive listing, store and completed mirror sync, so
-// it also runs when Drive lists, or the sync catches up, after the Core pass; a
-// failed write waits for the next of those and is never retried by itself. Each
-// refresh that finishes sends one `held_copy_refresh` beacon, counts only, also when
-// it wrote nothing (heldCopyRefreshFields says which passes send none). It runs
-// only after this session's Drive listing, never on the kept one. That listing can
-// still be old in a tab left open, so the refresh reads each file again before its
-// write and leaves one that changed; a pass Drive throttles stops there, and the
-// next of those tries again.
+// refresh per settled Core pass, Drive listing and store, so it also runs when Drive
+// lists after the Core pass; a failed write waits for the next of those and is never
+// retried by itself. Each refresh that finishes sends one `held_copy_refresh` beacon,
+// counts only, also when it wrote nothing (heldCopyRefreshFields says which passes
+// send none). The listing is this session's, never the kept one, and the caller
+// hands it over only once the mirror sync that follows it has completed
+// (useCatalog's `syncedDriveCharts`): a page load with nothing to rewrite is one
+// refresh, and one that rewrote is two, the second for the re-list the first asked
+// for. That listing can still be old in a tab left open, so the refresh reads each
+// file again before its write and leaves one that changed; a pass Drive throttles
+// stops there, and the next of those tries again.
 
 import { useEffect, useRef, useState } from 'react';
 import type { ChartProviders } from '@/components/setlistPrefetch';
@@ -85,10 +87,12 @@ export interface HeldCopiesInput {
   switchOn: boolean;
   /** The connected Drive store, or null. */
   store: HeldCopyStore | null;
-  /** This session's Drive listing for that store, or null before it. */
+  /**
+   * This session's Drive listing for that store, once the mirror sync that follows
+   * it has completed; null before that. A new array is a new listing: the refresh
+   * plans again.
+   */
   listed: readonly StoredChart[] | null;
-  /** Completed mirror syncs: a refresh that found the device behind Drive plans again after the next. */
-  syncCount: number;
   /** The charts on screen, read when the refresh plans and before each write. */
   open: () => OpenCharts;
   /** Called after a refresh that wrote at least one chart: the caller re-lists Drive, so the shelf shows the new versions. */
@@ -110,7 +114,6 @@ export function useDeviceLibrary(input: {
   const heldSwitch = heldCopies?.switchOn ?? false;
   const heldStore = heldCopies?.store ?? null;
   const heldListed = heldCopies?.listed ?? null;
-  const heldSyncCount = heldCopies?.syncCount ?? 0;
   // Read when a refresh runs, never a reason to run one.
   const heldCallbacks = useRef({ open: heldCopies?.open, onRefreshed: heldCopies?.onRefreshed });
   useEffect(() => {
@@ -134,13 +137,13 @@ export function useDeviceLibrary(input: {
     return () => controller.abort();
   }, [mirror, uid, enabled]);
 
-  const latest = useRef({ mirror, uid, hostedRows, includeVersion, status, enabled, heldRender, heldSwitch, heldStore, heldListed, heldSyncCount });
+  const latest = useRef({ mirror, uid, hostedRows, includeVersion, status, enabled, heldRender, heldSwitch, heldStore, heldListed });
   const running = useRef(false);
   const attempted = useRef<Attempt | null>(null);
-  const heldTried = useRef<{ attempt: Attempt; store: unknown; listed: unknown; syncCount: number } | null>(null);
+  const heldTried = useRef<{ attempt: Attempt; store: unknown; listed: unknown } | null>(null);
 
   useEffect(() => {
-    latest.current = { mirror, uid, hostedRows, includeVersion, status, enabled, heldRender, heldSwitch, heldStore, heldListed, heldSyncCount };
+    latest.current = { mirror, uid, hostedRows, includeVersion, status, enabled, heldRender, heldSwitch, heldStore, heldListed };
     // Off forgets the last attempt, failed or finished, so turning it back on
     // always runs one pass from the current rows (the brake's own use: something
     // broke, brake, fixed, release). Here, not at the loop's guard: this effect
@@ -153,7 +156,7 @@ export function useDeviceLibrary(input: {
     /**
      * The held copy refresh that is due for a settled Core pass, from the latest
      * values, or null: off, no Drive listing yet, the inputs moved on, or this pass,
-     * listing, store and sync count were tried already. Decided without waiting, so
+     * listing and store were tried already. Decided without waiting, so
      * the loop never ends on values an effect has just replaced.
      */
     const heldRefreshDue = (attempt: Attempt, passUid: string, signal: AbortSignal) => {
@@ -163,11 +166,11 @@ export function useDeviceLibrary(input: {
         return l.enabled && l.uid === passUid && l.mirror === attempt.mirror
           && l.hostedRows === attempt.hostedRows && l.includeVersion === attempt.includeVersion;
       };
-      const { heldStore: store, heldListed: listed, heldSyncCount: syncCount } = cur;
+      const { heldStore: store, heldListed: listed } = cur;
       if (!attempt.settled || signal.aborted || !stillThisPass() || !cur.heldRender || !cur.heldSwitch || !store || !listed) return null;
       const done = heldTried.current;
-      if (done && done.attempt === attempt && done.store === store && done.listed === listed && done.syncCount === syncCount) return null;
-      heldTried.current = { attempt, store, listed, syncCount };
+      if (done && done.attempt === attempt && done.store === store && done.listed === listed) return null;
+      heldTried.current = { attempt, store, listed };
       return { attempt, store, listed, signal, stillThisPass };
     };
     /** Runs a due refresh. Never throws: whatever happens to it is no part of the Core pass. */
@@ -275,7 +278,7 @@ export function useDeviceLibrary(input: {
         running.current = false;
       }
     })();
-  }, [mirror, uid, hostedRows, includeVersion, status, enabled, heldRender, heldSwitch, heldStore, heldListed, heldSyncCount]);
+  }, [mirror, uid, hostedRows, includeVersion, status, enabled, heldRender, heldSwitch, heldStore, heldListed]);
 
   return { lastFetch };
 }

@@ -44,6 +44,32 @@ describe('useCatalog mirror feed', () => {
     await waitFor(async () => expect(await mirror.getScore(`drv:${saved.id}`)).toMatchObject({ chartId: 'eric/a', fileId: saved.id, text: 'src' }));
   });
 
+  it('hands the held copy refresh the listing only once its sync has completed, with the count', async () => {
+    auth.user = { uid: 'uid-1' };
+    const saved = await storeWithA();
+    const store = storage.store as InMemoryChartStore;
+    const real = store.getChartText.bind(store);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const getText = vi.spyOn(store, 'getChartText').mockImplementation(async (id) => { await gate; return real(id); });
+    const mirror = new InMemoryScoreMirror();
+    const wrapper = ({ children }: { children: ReactNode }) => <MirrorProvider mirror={mirror}>{children}</MirrorProvider>;
+    const seen: Array<{ listed: boolean; count: number }> = [];
+    const { result } = renderHook(() => {
+      const c = useCatalog(instrument);
+      seen.push({ listed: c.syncedDriveCharts !== null, count: c.mirrorSyncs.count });
+      return c;
+    }, { wrapper });
+    // Drive has listed and the sync is downloading.
+    await waitFor(() => expect(getText).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.driveListed).toBe(true));
+    expect(result.current.syncedDriveCharts).toBeNull();
+    release();
+    await waitFor(() => expect(result.current.syncedDriveCharts?.map((c) => c.id)).toEqual([saved.id]));
+    // One step: never a listing without its sync, nor the count without the listing.
+    expect(seen.every((s) => s.listed === (s.count === 1))).toBe(true);
+  });
+
   it.each([
     ['a sign-out', null],
     ['a uid change', { uid: 'uid-2' }],
