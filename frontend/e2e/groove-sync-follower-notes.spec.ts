@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
  * #183: the follower's standing notes ("Your copy differs from the leader's",
  * and the stand-in line in the same slot) clear the "Following <leader>" pill
  * and every control of the toolbar row, at a phone, a tablet and a laptop
- * width, over an uploaded PDF and over a BarStock chart.
+ * width, over an uploaded PDF and over a BarStock chart. The pill and every
+ * control of the row are on screen at each of those widths: at a phone width
+ * the row wraps (https://github.com/nicolovejoy/musicforge/issues/192).
  *
  * The e2e seam has no Firestore, so no live session can exist:
  * /e2e/groove-sync-follower mounts the real follower view over a session
@@ -52,19 +54,31 @@ async function openFollower(page: Page, query: string, leader: string) {
   await page.goto(`/e2e/groove-sync-follower?case=${query}&leader=${encodeURIComponent(leader)}`);
 }
 
-/** The note overlaps neither the pill nor any button of the toolbar row, and sits inside the screen. */
+/** The box lies between the left and right edges of the screen. */
+function expectOnScreen(box: Box, width: number, what: string) {
+  expect(box.x, `${what} runs off the left edge`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${what} runs off the right edge`).toBeLessThanOrEqual(width);
+}
+
+/**
+ * The note overlaps neither the pill nor any button of the toolbar row, and
+ * the note, the pill and every button sit inside the screen.
+ */
 async function expectNoteClear(page: Page, note: Locator, width: number) {
   const noteBox = await boxOf(note);
   const pill = page.getByTestId('follower-leader-pill');
-  expect(overlaps(noteBox, await boxOf(pill)), 'the note overlaps the "Following" pill').toBe(false);
+  const pillBox = await boxOf(pill);
+  expect(overlaps(noteBox, pillBox), 'the note overlaps the "Following" pill').toBe(false);
+  expectOnScreen(pillBox, width, 'the "Following" pill');
   const toolbar = page.locator('[data-viewer-toolbar]');
   expect(overlaps(noteBox, await boxOf(toolbar.getByRole('button', { name: 'Metronome', exact: true }))), 'the note overlaps the Metronome button').toBe(false);
   for (const button of await toolbar.getByRole('button').all()) {
     const label = (await button.textContent())?.trim() || (await button.getAttribute('title')) || 'a toolbar button';
-    expect(overlaps(noteBox, await boxOf(button)), `the note overlaps ${label}`).toBe(false);
+    const buttonBox = await boxOf(button);
+    expect(overlaps(noteBox, buttonBox), `the note overlaps ${label}`).toBe(false);
+    expectOnScreen(buttonBox, width, label);
   }
-  expect(noteBox.x).toBeGreaterThanOrEqual(0);
-  expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(width);
+  expectOnScreen(noteBox, width, 'the note');
 }
 
 test.describe('Groove Sync follower: the standing notes clear the toolbar row (#183)', () => {
@@ -79,6 +93,9 @@ test.describe('Groove Sync follower: the standing notes clear the toolbar row (#
           await expect(note).toBeVisible();
           await expect(note).toHaveText(c.text);
           await expect(page.getByTestId('follower-leader-pill')).toContainText(`Following ${leader}`);
+          // The app's web font swaps in after first paint and narrows every
+          // label. Measure once it has, or the boxes move under the test.
+          await page.evaluate(() => document.fonts.ready.then(() => undefined));
           await expectNoteClear(page, note, viewport.width);
 
           // It never takes a tap: a tap on it lands on what is under it.

@@ -1111,7 +1111,11 @@ export function GrooveSyncFollower({
 
       {/* Header with leader info and stop button. A viewer toolbar for the
           metronome's outside-tap check (#626): it holds the opener, so a
-          pointerdown here must not close the overlay for the click to reopen. */}
+          pointerdown here must not close the overlay for the click to reopen.
+          The row wraps when it is wider than the screen: on a phone the pill
+          takes the first line and the controls the next, at the right. Below
+          sm Page 2 and Leave show their icon only, like End for everyone;
+          each keeps its name. */}
       <div
         data-testid="follower-top-chrome"
         className="absolute top-4 left-4 right-4 z-50 flex flex-col items-center pointer-events-none"
@@ -1119,7 +1123,7 @@ export function GrooveSyncFollower({
       >
       <div
         data-viewer-toolbar
-        className={`self-stretch flex items-center justify-between transition-opacity duration-300 ${
+        className={`self-stretch flex flex-wrap items-center justify-between gap-2 transition-opacity duration-300 ${
           showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
@@ -1160,7 +1164,7 @@ export function GrooveSyncFollower({
         </div>
 
         {/* Controls */}
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {/* Metronome */}
           {metronome.sessionActive ? (
             <MetronomeFloatingControl
@@ -1188,7 +1192,7 @@ export function GrooveSyncFollower({
             title="Page 2 Mode: Show one page ahead of leader"
           >
             <PiStackFill />
-            <span className="text-sm font-medium">Page 2</span>
+            <span className="sr-only sm:not-sr-only text-sm font-medium">Page 2</span>
           </button>
 
           {/* Minimize button */}
@@ -1221,7 +1225,7 @@ export function GrooveSyncFollower({
               className="flex items-center gap-2 px-4 py-2 bg-danger-press hover:bg-danger-strong rounded-full text-on-accent shadow-lg transition-colors"
             >
               <PiXBold />
-              <span className="text-sm font-medium">Leave</span>
+              <span className="sr-only sm:not-sr-only text-sm font-medium">Leave</span>
             </button>
           )}
         </div>
