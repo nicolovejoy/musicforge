@@ -456,14 +456,14 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
 
   /** A previous-song call. Only an explicit `arriveAtEnd: true` issues a ticket:
    *  the toolbar's button can hand a click event in as `opts`. */
-  const beginPrevSong = useCallback((opts?: SongNavOptions): number | null => {
+  const beginPrevSong = useCallback((opts?: SongNavOptions): number | undefined => {
     if (opts?.arriveAtEnd === true) {
       const { tickets, ticket } = issueArrival(arrivalRef.current);
       arrivalRef.current = tickets;
       return ticket;
     }
     arrivalRef.current = voidArrival(arrivalRef.current);
-    return null;
+    return undefined;
   }, []);
 
   /** True only when `ticket` is the live one, which is then spent. */
@@ -1518,22 +1518,30 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     const viewer = state.viewer;
     if (viewer?.kind !== 'pdf') return;
     const { metadata } = viewer;
+    // The viewer keeps a page-back's intent across this refresh, so the fresh
+    // document opens on its last page. A refresh that brings no fresh URL drops
+    // it, unless another chart has opened since (that open owns the flag now).
+    const epoch = openEpochRef.current;
+    const dropArrival = () => {
+      if (openEpochRef.current === epoch) dispatchAction({ type: 'ARRIVAL_CONSUMED' });
+    };
 
     // Uploaded PDFs (#drv) have no backend render to re-request — this is
     // the recovery path PDFViewer's onDocumentLoadError calls for a stale
     // blob: URL (blob URLs get revoked when the page backgrounds), so the
     // fix here has to re-fetch the SAME blob from storage, not generatePDF.
     if (metadata.uploaded) {
-      if (!storeRef.current && !mirrorRef.current) return; // Nothing to dispatch — the viewer's existing error UI stands.
+      if (!storeRef.current && !mirrorRef.current) { dropArrival(); return; } // Nothing to dispatch — the viewer's existing error UI stands.
       const catalogEntry = catalogRef.current.find((sg) => sg.song_id === metadata.songID);
       const fileId = catalogEntry?.pdf_file_id ?? driveFileIdOf(metadata.songID) ?? undefined;
-      if (!fileId) return;
+      if (!fileId) { dropArrival(); return; }
       try {
         const { blob } = await readPdfBlob(fileId, catalogEntry?.chart_sha256 ?? undefined, catalogEntry ? keptPdfTitleOf(catalogEntry) : undefined);
         const pdfUrl = URL.createObjectURL(blob);
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
       } catch (error) {
         console.error('Failed to refresh uploaded chart:', error);
+        dropArrival();
       }
       return;
     }
@@ -1546,12 +1554,13 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
       } catch {
         // Logged and reported by rerenderLilypond; the viewer's error UI stands.
+        dropArrival();
       }
       return;
     }
 
     const inst = instrumentRef.current;
-    if (!inst) return;
+    if (!inst) { dropArrival(); return; }
 
     // R-1f: source params from canonical rendition.
     const apiParams = renditionToGenerateParams(viewer.rendition);
@@ -1572,6 +1581,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       });
     } catch (error) {
       console.error('Failed to refresh PDF:', error);
+      dropArrival();
     }
   }, [dispatchAction, state.viewer, rerenderLilypond, readPdfBlob]);
 
@@ -1678,7 +1688,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
   // Catalog navigation (prev/next)
   // -----------------------------------------------------------------------
 
-  const navigateCatalog = useCallback(async (newIndex: number, arrivalTicket: number | null = null) => {
+  const navigateCatalog = useCallback(async (newIndex: number, arrivalTicket?: number) => {
     const inst = instrumentRef.current;
     const cat = catalogRef.current;
     if (!inst || cat.length === 0) return;
@@ -1703,7 +1713,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         composer: song.composer ?? null,
         ownerId: song.owner_id,
         newIndex,
-        arriveAtEnd: redeemTicket(arrivalTicket ?? undefined),
+        arriveAtEnd: redeemTicket(arrivalTicket),
         catalogTotal: cat.length,
       });
       return;
@@ -1718,7 +1728,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
           pdfUrl: built.pdfUrl,
           metadata: built.metadata,
           newIndex,
-          arriveAtEnd: redeemTicket(arrivalTicket ?? undefined),
+          arriveAtEnd: redeemTicket(arrivalTicket),
           catalogTotal: cat.length,
         });
       } catch (error) {
@@ -1739,7 +1749,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
           pdfUrl: built.pdfUrl,
           metadata: built.metadata,
           newIndex,
-          arriveAtEnd: redeemTicket(arrivalTicket ?? undefined),
+          arriveAtEnd: redeemTicket(arrivalTicket),
           catalogTotal: cat.length,
         });
       } catch {
@@ -1762,7 +1772,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         pdfUrl: result.url,
         metadata,
         newIndex,
-        arriveAtEnd: redeemTicket(arrivalTicket ?? undefined),
+        arriveAtEnd: redeemTicket(arrivalTicket),
         catalogTotal: cat.length,
       });
     } catch (error) {
@@ -1792,7 +1802,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         // setSetlistNav when that load commits.
         onPrevSong: (opts) => {
           const ticket = beginPrevSong(opts);
-          setlistCallbacksRef.current?.onPrevSong(ticket !== null ? { arriveAtEnd: true, arrivalTicket: ticket } : undefined);
+          setlistCallbacksRef.current?.onPrevSong(ticket !== undefined ? { arriveAtEnd: true, arrivalTicket: ticket } : undefined);
         },
         onNextSong: () => {
           voidTicket();

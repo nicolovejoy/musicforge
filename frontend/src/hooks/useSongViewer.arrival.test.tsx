@@ -359,6 +359,35 @@ describe('catalog page-back carries the intent', () => {
 });
 
 // =============================================================================
+// A refresh after a failed load (the viewer keeps the intent across it)
+// =============================================================================
+
+describe('a refresh asked for by an arriving chart', () => {
+  async function arrived() {
+    const hook = renderHook(() => useHarness([standardSong, barstockSong]), { wrapper });
+    await act(async () => { await hook.result.current.songViewer.openFromCatalog(1); });
+    await act(async () => { await hook.result.current.songViewer.navigation!.onPrevSong({ arriveAtEnd: true }); });
+    expect(hook.result.current.songViewer.viewer?.kind).toBe('pdf');
+    expect(hook.result.current.songViewer.arriveAtEnd).toBe(true);
+    return hook;
+  }
+
+  it('that succeeds keeps it, so the fresh document opens on its last page', async () => {
+    const { result } = await arrived();
+    await act(async () => { await result.current.songViewer.handleRefresh(); });
+    expect(result.current.songViewer.arriveAtEnd).toBe(true);
+  });
+
+  it('that fails drops it, so a later render of the chart opens on page one', async () => {
+    const { result } = await arrived();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGen.mockRejectedValueOnce(new Error('render failed'));
+    await act(async () => { await result.current.songViewer.handleRefresh(); });
+    expect(result.current.songViewer.arriveAtEnd).toBe(false);
+  });
+});
+
+// =============================================================================
 // The chords view clears it
 // =============================================================================
 

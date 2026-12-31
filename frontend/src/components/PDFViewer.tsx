@@ -857,8 +857,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   }
 
   function onDocumentLoadError(error: Error) {
-    // A document that fails drops the intent: a retry opens on page one.
-    if (arriveAtEndRef.current) onArrivalConsumedRef.current?.();
+    // A load error the reader sees drops the intent, so Retry opens on page one.
+    // The silent refresh and the one automatic retry keep it: the reloaded
+    // document arrives on its last page through onDocumentLoadSuccess.
+    const showError = (message: string) => {
+      if (arriveAtEndRef.current) onArrivalConsumedRef.current?.();
+      setError(message);
+    };
     setPrintDocument(null);
     console.error('[PDFViewer] Error loading PDF:', error);
     if (pdfUrl.startsWith('blob:')) {
@@ -868,7 +873,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         // the file itself won't load, not a stale/revoked URL. See the
         // refresh-once latch comment above.
         console.log('[PDFViewer] Blob refresh already attempted for this song, not retrying again');
-        setError('PDF expired. Close and reopen the song to reload.');
+        showError('PDF expired. Close and reopen the song to reload.');
         return;
       }
       // Blob URLs can't be retried — they get revoked when the page backgrounds
@@ -879,7 +884,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         onRefresh();
         return;
       }
-      setError('PDF expired. Close and reopen the song to reload.');
+      showError('PDF expired. Close and reopen the song to reload.');
       return;
     }
     if (retryCount < 1) {
@@ -888,7 +893,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       setPrintDocument(null);
       setRetryCount(c => c + 1);
     } else {
-      setError(error.message);
+      showError(error.message);
     }
   }
 

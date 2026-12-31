@@ -27,6 +27,8 @@ const indicatorTexts = () => vi.mocked(pageIndicatorText).mock.results.map((r) =
 const pdfDocs = vi.hoisted(() => ({
   pages: {} as Record<string, number>,
   fails: new Set<string>(),
+  /** Fail the first load of these, then load: a stale URL or a first-load hiccup. */
+  failsOnce: new Set<string>(),
 }));
 vi.mock('react-pdf', async () => {
   const { useEffect } = await vi.importActual<typeof import('react')>('react');
@@ -36,7 +38,8 @@ vi.mock('react-pdf', async () => {
   }) {
     useEffect(() => {
       const t = setTimeout(() => {
-        if (pdfDocs.fails.has(file)) onLoadError?.(new Error('load failed'));
+        if (pdfDocs.failsOnce.delete(file)) onLoadError?.(new Error('load failed'));
+        else if (pdfDocs.fails.has(file)) onLoadError?.(new Error('load failed'));
         else onLoadSuccess?.({ numPages: pdfDocs.pages[file] ?? 4 });
       }, 0);
       return () => clearTimeout(t);
@@ -113,17 +116,22 @@ interface HarnessProps {
   arriveAtEnd?: boolean;
   isFollowing?: boolean;
   setlistNav?: SetlistNavigation | null;
+  /** The fresh URL the parent hands over when the viewer asks for a refresh. */
+  refreshTo?: string;
 }
 
 let onArrivalConsumed: ReturnType<typeof vi.fn<() => void>>;
 
 // As App does: the intent stays set until the viewer consumes it, then reads false.
-function Harness({ pdfUrl, metadata, arriveAtEnd = false, isFollowing, setlistNav }: HarnessProps) {
+// A refresh swaps the URL and keeps the intent, as PDF_REFRESHED does.
+function Harness({ pdfUrl, metadata, arriveAtEnd = false, isFollowing, setlistNav, refreshTo }: HarnessProps) {
   const token = `${pdfUrl}|${arriveAtEnd}`;
   const [consumed, setConsumed] = useState<string | null>(null);
+  const [refreshed, setRefreshed] = useState<string | null>(null);
   return (
     <PDFViewer
-      pdfUrl={pdfUrl}
+      pdfUrl={refreshed ?? pdfUrl}
+      onRefresh={refreshTo ? () => setRefreshed(refreshTo) : undefined}
       metadata={metadata ?? metaOf('Song')}
       onClose={vi.fn()}
       isFollowing={isFollowing}
@@ -154,6 +162,7 @@ beforeEach(() => {
   setViewport(768, 1024);
   pdfDocs.pages = { 'url-a': 3, 'url-b': 4, 'url-b2': 4 };
   pdfDocs.fails = new Set();
+  pdfDocs.failsOnce = new Set();
   grooveSync.isLeading = false;
   grooveSync.leadingGroupId = null;
   grooveSync.shareSong = vi.fn(() => Promise.resolve());
@@ -229,14 +238,49 @@ describe('PDFViewer: arriving at the end of a chart', () => {
     expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
   });
 
-  it('8. a load error drops the intent: consumed once', async () => {
+  it('8. a load error the reader sees drops the intent: consumed once, when the error shows', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'log').mockImplementation(() => {});
     pdfDocs.fails.add('url-b');
     render(<Harness pdfUrl="url-b" arriveAtEnd />);
-    await waitFor(() => expect(onArrivalConsumed).toHaveBeenCalledTimes(1));
-    // The automatic retry fails too, and does not consume again.
+    // The automatic retry fails too: the error shows and the intent goes with it.
+    await screen.findByText('load failed');
+    expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a stale blob with no refresh to ask for', 'blob:b', undefined, 'blob:b'],
+    ['a stale blob whose fresh URL fails too', 'blob:b', 'blob:b-fresh', 'blob:b-fresh'],
+  ])('8b. %s: the expired error shows, consumed once', async (_label, url, refreshTo, failing) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    pdfDocs.fails.add(url);
+    pdfDocs.fails.add(failing);
+    render(<Harness pdfUrl={url} refreshTo={refreshTo} arriveAtEnd />);
+    await screen.findByText('PDF expired. Close and reopen the song to reload.');
+    expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
+  });
+
+  it('8c. fails, then the automatic retry succeeds: the last page, consumed once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    pdfDocs.failsOnce.add('url-b');
+    render(<Harness pdfUrl="url-b" arriveAtEnd />);
+    await waitIndicator('(page 4 of 4)');
+    expect(indicatorTexts()).not.toContain('(page 1 of 4)');
+    expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
+  });
+
+  it('8d. a stale blob, then the refreshed URL loads: the last page, consumed once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    pdfDocs.fails.add('blob:b');
+    pdfDocs.pages['blob:b-fresh'] = 4;
+    render(<Harness pdfUrl="blob:b" refreshTo="blob:b-fresh" arriveAtEnd />);
+    await waitIndicator('(page 4 of 4)');
+    expect(indicatorTexts()).not.toContain('(page 1 of 4)');
     expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
   });
 
