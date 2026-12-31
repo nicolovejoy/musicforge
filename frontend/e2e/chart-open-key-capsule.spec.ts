@@ -103,9 +103,9 @@ test.describe('chart-open key capsule (#452)', () => {
 /**
  * The same below-pill slot over the BarStock viewer, which took the shared
  * pill in PR 2, and over the PDF viewer, which took it in PR 3. The Groove Sync join badge sits at VIEWER_BELOW_PILL_TOP_CLASS
- * whenever a chart is open (joinBadgeTopClass(true)); it needs a live leader
- * the e2e seam cannot produce, so the real GrooveSyncJoinBadge is mounted with
- * inViewer into the live viewer page, through the dev server's own copies of
+ * whenever a chart is open; it needs a live leader
+ * the e2e seam cannot produce, so the real GrooveSyncJoinBadge is mounted
+ * into the live viewer page, through the dev server's own copies of
  * React (the ones the app already loaded), so its place comes from the
  * component's own classes. BarStock mounts no key label capsule on open.
  */
@@ -152,7 +152,6 @@ test.describe('the below-pill slot over the BarStock and PDF viewers', () => {
         state: { kind: 'single', session },
         onFollow: () => {},
         onChoose: () => {},
-        inViewer: true,
       }));
     });
     await expect(page.getByTestId('groove-join-badge')).toBeVisible();

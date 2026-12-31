@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isNavDrawn, isEditorInView, joinBadgeState, joinBadgeLabel, joinBadgeAriaLabel, joinBadgeTopClass, VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
+import { isNavDrawn, isEditorInView, joinBadgeState, joinBadgeLabel, joinBadgeAriaLabel, VIEWER_BELOW_PILL_TOP_CLASS } from './joinBadgeLogic';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 import { undismissedOffers, withDismissed } from '@/utils/grooveSyncSessionControlLogic';
 
@@ -134,7 +134,7 @@ describe('joinBadgeAriaLabel', () => {
   });
 });
 
-describe('joinBadgeTopClass', () => {
+describe('VIEWER_BELOW_PILL_TOP_CLASS', () => {
   it('sits below the toolbar pill inside the chart viewer', () => {
     // The pill: 1.5rem from the safe area, then 3.5rem (h-14) + 0.5rem (p-1
     // twice) + 4px of border. The badge must start below its bottom edge.
@@ -142,12 +142,7 @@ describe('joinBadgeTopClass', () => {
     const pillBottomPx = (root: number) => (1.5 + 3.5 + 0.5) * root + 4;
     expect(pillBottomPx(16)).toBe(92);
     expect(pillBottomPx(20)).toBe(114);
-    expect(joinBadgeTopClass(true)).toBe('top-[6.25rem]');
-    expect(joinBadgeTopClass(true)).toBe(VIEWER_BELOW_PILL_TOP_CLASS);
+    expect(VIEWER_BELOW_PILL_TOP_CLASS).toBe('top-[6.25rem]');
     for (const root of [16, 20]) expect(6.25 * root).toBeGreaterThan(pillBottomPx(root));
-  });
-
-  it('sits under the TopNav elsewhere', () => {
-    expect(joinBadgeTopClass(false)).toBe('top-14');
   });
 });

@@ -1,6 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
 import { TopNav } from '@/components/TopNav';
-import { GrooveSyncJoinBadge } from '@/components/GrooveSyncJoinBadge';
 import type { GrooveSyncSessionMenuProps } from '@/components/GrooveSyncSessionMenu';
 import type { GrooveSyncSession } from '@/services/grooveSyncService';
 
@@ -12,8 +11,6 @@ import type { GrooveSyncSession } from '@/services/grooveSyncService';
 // directly: ?state=plain | bandQr | return | bandQrReturn (#635: a follower
 // who stepped out of the viewer onto a band setlist gets both) | offer |
 // bandQrOffer (the pill as the offer to follow, with a long leader name).
-// `badge` is the Groove Sync join badge alone, which needs a live leader: it
-// shows only where no nav is drawn, so that state draws no TopNav.
 const LONG_LEADER = 'Bartholomew Fitzgerald-Montgomery the Third';
 
 export function TopNavHarness() {
@@ -36,17 +33,12 @@ export function TopNavHarness() {
       : null;
   return (
     <MemoryRouter initialEntries={[bandQr ? '/setlist/abc' : '/']}>
-      {state !== 'badge' && (
-        <TopNav
-          session={session}
-          onShowBandQR={bandQr ? () => {} : undefined}
-          // Upload a PDF is in the bar on every page of a configured build (#1019), so every state is measured with it.
-          onUploadPdf={() => {}}
-        />
-      )}
-      {state === 'badge' && (
-        <GrooveSyncJoinBadge state={{ kind: 'multi', count: 2 }} onFollow={() => {}} onChoose={() => {}} inViewer={false} onDismiss={() => {}} dismissLabel="Dismiss the offers to follow" />
-      )}
+      <TopNav
+        session={session}
+        onShowBandQR={bandQr ? () => {} : undefined}
+        // Upload a PDF is in the bar on every page of a configured build (#1019), so every state is measured with it.
+        onUploadPdf={() => {}}
+      />
     </MemoryRouter>
   );
 }
