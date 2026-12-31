@@ -54,7 +54,7 @@ import type { CatalogTempo } from '@/types/renditionCodec';
 import { chartWireFields, sharedSongIdentity } from '@/utils/grooveSyncHelpers';
 import { barstockLeaderSong } from '@/utils/grooveSyncLeaderSongLogic';
 import type { ChartRendition } from '@/types/chartRendition';
-import { metronomeButtonAction, keyboardAction, normalizeViewerKey, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, pageIndicatorText } from './pdfViewerLogic';
+import { metronomeButtonAction, keyboardAction, normalizeViewerKey, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, pageIndicatorText, arrivalPage } from './pdfViewerLogic';
 import { createPortal } from 'react-dom';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
@@ -72,7 +72,7 @@ import { reportHandledError } from '@/services/errorCapture';
 import { BarstockPagedBody } from './BarstockPagedBody';
 import { lineRowStarts, loopedMeasure, rowStartForMeasure, totalMeasures } from './barstockPagedPlayhead';
 import type { SongbookRowMark } from '@/components/print/songbookLayout';
-import { barstockViewerMode, clampPage, swipeCloseBlocked } from './barstockPagedLogic';
+import { barstockViewerMode, clampPage, LAST_PAGE, swipeCloseBlocked } from './barstockPagedLogic';
 import { ChartOptionsModal } from './ChartOptionsModal';
 import { keyChipTooltip, splitKeyLabel } from '@/utils/keyChipLogic';
 import { buildPrintChart } from '@/lib/printChartModel';
@@ -221,6 +221,8 @@ export function BarstockViewer({
   onReturnToFollower,
   instrument,
   notice,
+  arriveAtEnd,
+  onArrivalConsumed,
 }: BarstockViewerProps) {
   const [viewKey, setViewKey] = useState(initialViewKey || defaultKey);
   const [showMetronomeOverlay, setShowMetronomeOverlay] = useState(false);
@@ -254,7 +256,12 @@ export function BarstockViewer({
   // #667. Seeded from the account default alone and persisted back to it,
   // never to a setlist item or a rendition.
   const [barlineStyle, setBarlineStyle] = useState<BarlineStyle>(() => resolveBarlineStyle(getBarstockDefaults()));
-  const [page, setPage] = useState(0);
+  // Book-style page back: a chart reached by paging back opens on its last
+  // page. Until the body reports its count the page holds the LAST_PAGE
+  // sentinel, which the body clamps, so page one is never drawn. A follower
+  // never moves for it.
+  const startsAtEnd = !!arriveAtEnd && !isFollowing;
+  const [page, setPage] = useState(() => (startsAtEnd ? LAST_PAGE : 0));
   // #710: the gap under the centred page, from BarstockPagedBody; picks the floating control's ink.
   const [pagedLetterbox, setPagedLetterbox] = useState(0);
   const [numPages, setNumPages] = useState(1);
@@ -281,15 +288,25 @@ export function BarstockViewer({
     // Another chart in this mount (a setlist page-through, a version swap):
     // it opens in its own key, never the last chart's.
     setViewKey(initialViewKey || defaultKey);
-    setPage(0);
+    setPage(startsAtEnd ? LAST_PAGE : 0);
     setNumPages(1);
     setArmedMeasure(null);
     setPagedMeasure(null);
   }
+  // The page on screen: never the sentinel. The body still gets the raw `page`.
+  const shownPage = clampPage(page, numPages);
   const handleEdgeSwipe = useCallback((dir: 'forward' | 'backward') => {
     if (dir === 'forward') setlistNav?.onNextSong();
-    else setlistNav?.onPrevSong();
-  }, [setlistNav]);
+    else setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing });
+  }, [setlistNav, isFollowing]);
+  // A page the body turns to (a swipe, or its own re-layout request) voids a
+  // page-back still loading. Stable: the body is memoised.
+  const onPageTurnRef = useRef(setlistNav?.onPageTurn);
+  onPageTurnRef.current = setlistNav?.onPageTurn;
+  const handleBodyPage = useCallback((p: number) => {
+    onPageTurnRef.current?.();
+    setPage(p);
+  }, []);
   // R-2: metronome reads from rendition; user changes propagate via UPDATE_RENDITION.
   const metronome = useMetronome({
     onBpmChange: (bpm) => { onUpdateRendition?.({ tempoBpm: bpm }); },
@@ -437,16 +454,31 @@ export function BarstockViewer({
   const handleNumPages = useCallback((n: number) => {
     setNumPages(n);
     setCountedSong(pageSongKeyRef.current);
+    // The sentinel never outlives the first count.
+    setPage(p => (p === LAST_PAGE ? Math.max(0, n - 1) : p));
     markChartRendered();
   }, []);
   // #883, #1021: "Page 1 of N" every time a song opens with more than one
   // page. One page per view in every orientation, so landscape shows it too.
+  // Not on an arrival at the last page.
   const pageCountToast = usePageCountToast({
     chartKey: pageSongKey,
     numPages: countedSong === pageSongKey ? numPages : 0,
     visiblePages: 1,
-    page,
+    onFirstPage: shownPage === 0,
+    page: shownPage,
   });
+  // Book-style page back, once this song's count is known: turn the sentinel
+  // into the real page (or reach the end of a chart whose count was already
+  // known) and clear the intent. A follower consumes it without moving.
+  const onArrivalConsumedRef = useRef(onArrivalConsumed);
+  onArrivalConsumedRef.current = onArrivalConsumed;
+  useEffect(() => {
+    if (!arriveAtEnd || countedSong !== pageSongKey) return;
+    const target = arrivalPage({ arriveAtEnd: true, isFollowing: !!isFollowing, numPages, pagesPerView: 1 });
+    if (target !== null) setPage(target - 1);
+    onArrivalConsumedRef.current?.();
+  }, [arriveAtEnd, countedSong, pageSongKey, numPages, isFollowing]);
   useEffect(() => markChartClosed, []);
   useEffect(() => {
     if (chart.sections.every(section => section.lines.length === 0)) {
@@ -918,7 +950,7 @@ export function BarstockViewer({
     // Space starts or stops the metronome (#725 ruling), as in the PDF
     // viewer; the decision, with its guards, lives in keyboardAction.
     const result = keyboardAction(normalizeViewerKey(e), {
-      currentPage: page + 1,
+      currentPage: shownPage + 1,
       numPages,
       isLandscape: false, // one page per view in both orientations
       isFullscreen,
@@ -944,10 +976,11 @@ export function BarstockViewer({
     switch (result.action) {
       case 'prev-page':
       case 'next-page':
+        setlistNav?.onPageTurn?.();
         setPage(result.page - 1);
         break;
       case 'prev-song':
-        setlistNav?.onPrevSong();
+        setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing });
         break;
       case 'next-song':
         setlistNav?.onNextSong();
@@ -1174,7 +1207,7 @@ export function BarstockViewer({
         onInteract={extendToolbarLinger}
         layout={layout}
         count={songPositionNav ? { n: songPositionNav.currentIndex + 1, of: songPositionNav.totalSongs } : null}
-        songNav={songPositionNav ? { onPrev: songPositionNav.onPrevSong, onNext: songPositionNav.onNextSong } : null}
+        songNav={songPositionNav ? { onPrev: () => songPositionNav.onPrevSong(), onNext: () => songPositionNav.onNextSong() } : null}
         // The key chip opens Chart Options; its slot is reserved, so it never folds into ⋯ (#737).
         keyChip={{
           chip: splitKeyLabel(formatKey(displayKey)),
@@ -1324,7 +1357,7 @@ export function BarstockViewer({
         textStep={pageTextStep}
         updatedAt={updatedAt}
         page={page}
-        onPageChange={setPage}
+        onPageChange={handleBodyPage}
         onNumPages={handleNumPages}
         onEdgeSwipe={handleEdgeSwipe}
         onSwipeClose={handleSwipeClose}
@@ -1379,7 +1412,7 @@ export function BarstockViewer({
             data-testid="barstock-page-indicator"
             className={`${numPages > 1 ? 'text-lg' : 'text-xs'} font-medium text-ink-muted tabular-nums`}
           >
-            {pageIndicatorText(clampPage(page, numPages) + 1, numPages)}
+            {pageIndicatorText(shownPage + 1, numPages)}
           </div>
           {metronome.sessionActive && !showMetronomeOverlay && (
             <MetronomeFloatingControl
