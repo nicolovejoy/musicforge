@@ -4,7 +4,7 @@
 
 **Decided 2026-12-27 (Nico): mock C, the bottom sheet, and P2 for the pill (press and hold raises a scrub ruler).** Mocks A and B and pills P1 and P3 are kept as the record of what was not chosen. Not built yet. Open questions 2 and 4 to 8 in section 5 are not answered: their recommendations are Claude's, to confirm.
 
-The design is `docs/superpowers/specs/2026-12-27-metronome-redesign-design.md` and the plan is `docs/superpowers/plans/2026-12-27-metronome-redesign.md`.
+The design is `docs/superpowers/specs/2026-12-27-metronome-redesign-design.md` and the plan is listed in `docs/archive.md`.
 
 The metronome is two pieces in `frontend/src/components/Metronome.tsx`: the panel (`MetronomeOverlay`) and the pill that stays on the chart while the panel is closed (`MetronomeFloatingControl`). The mocks answer four asks: a tap away from the open panel returns to the pill at every size; the slide on the pill's tempo number should be discoverable; advanced settings fold behind "Show more"; opening and closing behave like Chart Options, with a cleaner look.
 
