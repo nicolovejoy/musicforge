@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -84,6 +84,12 @@ async function tapChart(page: Page, selector: string) {
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
 
+/** A real tap on the middle of an element. */
+async function tapElement(page: Page, el: Locator) {
+  const box = (await el.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 for (const viewer of VIEWERS) {
   test.describe(`${viewer.name}: touch device`, () => {
     test.use({ hasTouch: true });
@@ -102,6 +108,20 @@ for (const viewer of VIEWERS) {
       await viewer.open(page);
       await expect.poll(() => sinkIsActive(page)).toBe(true);
       await tapChart(page, viewer.chart);
+      await expect.poll(() => sinkIsActive(page)).toBe(true);
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByTestId(viewer.indicator)).toHaveText(/^\(page 2 of \d+\)$/);
+    });
+
+    test('the ⋯ menu opened and closed by taps hands focus back to the sink, and the arrow turns the page', async ({ page }) => {
+      await viewer.open(page);
+      await expect.poll(() => sinkIsActive(page)).toBe(true);
+      const more = page.getByRole('button', { name: 'More options', exact: true });
+      await tapElement(page, more);
+      await expect(more).toHaveAttribute('aria-expanded', 'true');
+      expect(await sinkIsActive(page)).toBe(false);
+      await tapElement(page, more);
+      await expect(more).toHaveAttribute('aria-expanded', 'false');
       await expect.poll(() => sinkIsActive(page)).toBe(true);
       await page.keyboard.press('ArrowRight');
       await expect(page.getByTestId(viewer.indicator)).toHaveText(/^\(page 2 of \d+\)$/);

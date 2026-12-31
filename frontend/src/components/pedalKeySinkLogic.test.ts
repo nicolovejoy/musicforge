@@ -4,6 +4,7 @@ import {
   SINK_CARET,
   sinkShouldHoldFocus,
   sinkShouldRelease,
+  sinkMayTakeFromControl,
   type SinkFocusInput,
 } from './pedalKeySinkLogic';
 
@@ -36,5 +37,21 @@ describe('sinkShouldRelease', () => {
   });
   it('not holding focus → false', () => {
     expect(sinkShouldRelease({ enabled: false, sinkHasFocus: false })).toBe(false);
+  });
+});
+
+describe('sinkMayTakeFromControl', () => {
+  const OK = { justEnabled: true, lastInputWasPointer: true, activeCapturesArrowKeys: false };
+  it('just enabled, last input a pointer, a plain control: true', () => {
+    expect(sinkMayTakeFromControl(OK)).toBe(true);
+  });
+  it('not just enabled (mount, window focus, visibilitychange, focusout): false', () => {
+    expect(sinkMayTakeFromControl({ ...OK, justEnabled: false })).toBe(false);
+  });
+  it('last input a key (Escape on a hardware keyboard): false', () => {
+    expect(sinkMayTakeFromControl({ ...OK, lastInputWasPointer: false })).toBe(false);
+  });
+  it('the control captures arrow keys (an input, textarea, select): false', () => {
+    expect(sinkMayTakeFromControl({ ...OK, activeCapturesArrowKeys: true })).toBe(false);
   });
 });

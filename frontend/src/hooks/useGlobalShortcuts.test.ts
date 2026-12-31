@@ -42,6 +42,14 @@ describe('getShortcutAction', () => {
     expect(getShortcutAction('s', textarea)).toBeNull();
   });
 
+  it('an input carrying data-pedal-sink is not text entry: shortcuts fire as with nothing focused', () => {
+    const sink = { tagName: 'INPUT', hasAttribute: (name: string) => name === 'data-pedal-sink' } as unknown as Element;
+    expect(getShortcutAction('f', sink)).toBe('find');
+    expect(getShortcutAction('c', sink)).toBe('compose');
+    expect(getShortcutAction('s', sink)).toBe('spin');
+    expect(getShortcutAction('f', input)).toBeNull();
+  });
+
   it('ignores unbound keys', () => {
     expect(getShortcutAction('a', div)).toBeNull();
     expect(getShortcutAction('k', div)).toBeNull();

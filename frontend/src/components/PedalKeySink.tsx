@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { PEDAL_SINK_ATTR } from '@/utils/textEntry';
+import { PEDAL_SINK_ATTR, capturesArrowKeys } from '@/utils/textEntry';
 import { PEDAL_SINK_LABEL } from './pedalKeySinkCopy';
-import { SINK_CARET, SINK_VALUE, sinkShouldHoldFocus, sinkShouldRelease } from './pedalKeySinkLogic';
+import { SINK_CARET, SINK_VALUE, sinkMayTakeFromControl, sinkShouldHoldFocus, sinkShouldRelease } from './pedalKeySinkLogic';
 
 const SINK_STYLE: React.CSSProperties = {
   position: 'fixed',
@@ -28,14 +28,43 @@ function park(el: HTMLInputElement) {
  *  itself: no keydown handler, no preventDefault. */
 export function PedalKeySink({ enabled }: { enabled: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
+  // Was `enabled` false at the last effect run? Starts at the first render's
+  // value, so a mount is not a transition.
+  const wasEnabled = useRef(enabled);
+  // Whether the last user input was a pointer press. useFocusModality cannot say:
+  // it stamps an element at focusin, and a programmatic refocus after Escape
+  // reads as 'pointer'. Capture phase, so nothing can stop it.
+  const lastInputWasPointer = useRef(false);
+
+  useEffect(() => {
+    const onPointerDown = () => { lastInputWasPointer.current = true; };
+    const onKeyDown = () => { lastInputWasPointer.current = false; };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+    // Only the first sync after `enabled` turns true may take focus from a
+    // control (useMenuKeyboard's cleanup has just refocused the ⋯ trigger).
+    let justEnabled = enabled && !wasEnabled.current;
+    wasEnabled.current = enabled;
+
     const sync = () => {
       const active = document.activeElement;
+      const mayTake = sinkMayTakeFromControl({
+        justEnabled,
+        lastInputWasPointer: lastInputWasPointer.current,
+        activeCapturesArrowKeys: capturesArrowKeys(active),
+      });
+      justEnabled = false;
       const sinkHasFocus = active === el;
       if (sinkShouldRelease({ enabled, sinkHasFocus })) {
         el.blur();
@@ -44,7 +73,7 @@ export function PedalKeySink({ enabled }: { enabled: boolean }) {
       const hold = sinkShouldHoldFocus({
         touchDevice: navigator.maxTouchPoints > 0,
         enabled,
-        focusIsFree: !active || active === document.body || sinkHasFocus,
+        focusIsFree: !active || active === document.body || sinkHasFocus || mayTake,
         pageVisible: document.visibilityState === 'visible',
       });
       if (hold && !sinkHasFocus) {

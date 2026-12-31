@@ -104,13 +104,19 @@ describe('PedalKeySink', () => {
     const winRemove = vi.spyOn(window, 'removeEventListener');
     const { unmount } = render(<PedalKeySink enabled />);
     const added = (spy: typeof docAdd, type: string) => spy.mock.calls.find(c => c[0] === type)?.[1];
+    const pointerdown = added(docAdd, 'pointerdown');
+    const keydown = added(docAdd, 'keydown');
     const focusout = added(docAdd, 'focusout');
     const visibility = added(docAdd, 'visibilitychange');
     const winFocus = added(winAdd, 'focus');
+    expect(pointerdown).toBeTypeOf('function');
+    expect(keydown).toBeTypeOf('function');
     expect(focusout).toBeTypeOf('function');
     expect(visibility).toBeTypeOf('function');
     expect(winFocus).toBeTypeOf('function');
     unmount();
+    expect(docRemove).toHaveBeenCalledWith('pointerdown', pointerdown, true);
+    expect(docRemove).toHaveBeenCalledWith('keydown', keydown, true);
     expect(docRemove).toHaveBeenCalledWith('focusout', focusout);
     expect(docRemove).toHaveBeenCalledWith('visibilitychange', visibility);
     expect(winRemove).toHaveBeenCalledWith('focus', winFocus);
@@ -121,6 +127,64 @@ describe('PedalKeySink', () => {
     document.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  describe('re-enabled after a menu, modal or cover closes', () => {
+    function renderWithTrigger(enabled: boolean) {
+      const trigger = document.createElement('button');
+      document.body.appendChild(trigger);
+      const view = render(<PedalKeySink enabled={enabled} />);
+      return { trigger, ...view };
+    }
+
+    it('last input a pointer: takes focus from the control the close handed it to', () => {
+      const { trigger, rerender } = renderWithTrigger(true);
+      rerender(<PedalKeySink enabled={false} />);
+      document.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      trigger.focus(); // useMenuKeyboard's cleanup refocuses the ⋯ trigger
+      rerender(<PedalKeySink enabled />);
+      expect(document.activeElement).toBe(getSink());
+    });
+
+    it('last input a key (Escape): leaves focus on the control', () => {
+      const { trigger, rerender } = renderWithTrigger(true);
+      rerender(<PedalKeySink enabled={false} />);
+      document.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      trigger.focus();
+      rerender(<PedalKeySink enabled />);
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('the control captures arrow keys: leaves focus there even after a pointer', () => {
+      const { rerender } = renderWithTrigger(true);
+      const field = document.createElement('input');
+      document.body.appendChild(field);
+      rerender(<PedalKeySink enabled={false} />);
+      document.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      field.focus();
+      rerender(<PedalKeySink enabled />);
+      expect(document.activeElement).toBe(field);
+    });
+
+    it('only at the transition: a later focusout does not take focus from a control after a pointer', () => {
+      const { trigger } = renderWithTrigger(true);
+      document.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      act(() => {
+        trigger.focus();
+        vi.runAllTimers();
+      });
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('mounted enabled with a control focused and a pointer press: still leaves it', () => {
+      const trigger = document.createElement('button');
+      document.body.appendChild(trigger);
+      document.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      trigger.focus();
+      render(<PedalKeySink enabled />);
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 
   it('carries the attributes the guards and the pedal rely on', () => {

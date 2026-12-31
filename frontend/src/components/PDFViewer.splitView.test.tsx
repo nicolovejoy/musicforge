@@ -461,16 +461,28 @@ describe('PDF viewer: the pedal key sink', () => {
     expect(document.activeElement).not.toBe(sink());
   });
 
-  // Finding, not yet fixed: useMenuKeyboard hands focus back to the ⋯ trigger when
-  // the menu closes, and the sink never takes focus from a real element, so the
-  // pedal stays dead until the next tap on the chart. it.fails flips to a failure
-  // the day the sink gets the focus back, which is the cue to make this a plain it.
-  it.fails('closing the ⋯ menu returns focus to the sink', () => {
+  // useMenuKeyboard hands focus back to the ⋯ trigger when the menu closes. A close
+  // by pointer then gives the sink the focus (it is re-enabled that render); a close
+  // by Escape leaves it on the trigger, as a keyboard user expects.
+  it('closing the ⋯ menu with a tap returns focus to the sink', () => {
     setTouchPoints(5);
     renderViewer();
+    fireEvent.pointerDown(screen.getByLabelText('More options'));
     fireEvent.click(screen.getByLabelText('More options'));
-    pressEscape();
+    expect(document.activeElement).not.toBe(sink());
+    fireEvent.pointerDown(screen.getByLabelText('More options'));
+    fireEvent.click(screen.getByLabelText('More options'));
     expect(document.activeElement).toBe(sink());
+  });
+
+  it('closing the ⋯ menu with Escape leaves focus on the ⋯ trigger', () => {
+    setTouchPoints(5);
+    renderViewer();
+    fireEvent.pointerDown(screen.getByLabelText('More options'));
+    fireEvent.click(screen.getByLabelText('More options'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByLabelText('More options'));
+    expect(document.activeElement).not.toBe(sink());
   });
 
   it('no touch points: the sink is there and not focused, and arrows turn the page as before', () => {

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { hasCommandModifier } from '@/utils/keyModifiers';
+import { isTextEntryElement } from '@/utils/textEntry';
 
 type ShortcutAction = 'find' | 'compose' | 'spin' | null;
 
@@ -17,9 +18,8 @@ export function getShortcutAction(
 ): ShortcutAction {
   if (commandModifier) return null;
 
-  const tag = activeElement?.tagName?.toLowerCase();
-  const isInput = tag === 'input' || tag === 'textarea' || (activeElement as HTMLElement)?.isContentEditable;
-  if (isInput) return null;
+  // The viewers' hidden pedal key sink is an input nobody types in: not text entry.
+  if (isTextEntryElement(activeElement)) return null;
 
   // Suppress single-key shortcuts on SongForge — too easy to trigger while authoring
   if (pathname?.startsWith('/songforge')) return null;

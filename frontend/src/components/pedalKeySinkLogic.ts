@@ -24,3 +24,20 @@ export function sinkShouldHoldFocus(i: SinkFocusInput): boolean {
 export function sinkShouldRelease(i: { enabled: boolean; sinkHasFocus: boolean }): boolean {
   return !i.enabled && i.sinkHasFocus;
 }
+
+/** The one exception to "the sink never takes focus from a real element": the
+ *  moment the viewer re-enables it (a menu, modal or cover just closed), a
+ *  control that is not an arrow-key field may hold focus only because the close
+ *  handed it back (useMenuKeyboard refocuses the ⋯ trigger first). A close by
+ *  tap or click gives the sink the focus; a close by key (Escape) leaves it. */
+export function sinkMayTakeFromControl(i: {
+  /** `enabled` went from false to true in this render. */
+  justEnabled: boolean;
+  /** The last user input before now was a pointer press, not a key. */
+  lastInputWasPointer: boolean;
+  /** capturesArrowKeys(document.activeElement): an input, textarea,
+   *  contenteditable or select. */
+  activeCapturesArrowKeys: boolean;
+}): boolean {
+  return i.justEnabled && i.lastInputWasPointer && !i.activeCapturesArrowKeys;
+}
