@@ -39,3 +39,15 @@ describe('spaceActivatesFocusedControl', () => {
     expect(spaceActivatesFocusedControl('keyboard', null)).toBe(false);
   });
 });
+
+// The pedal key sink holds focus on a touch device whatever the modality; it
+// is an input, not button-like, so Space is never "its" activation.
+describe('spaceActivatesFocusedControl and the pedal sink', () => {
+  it('a focused pedal sink never takes Space, whatever the modality', () => {
+    const sink = document.createElement('input');
+    sink.setAttribute('data-pedal-sink', '');
+    expect(spaceActivatesFocusedControl('keyboard', sink)).toBe(false);
+    expect(spaceActivatesFocusedControl('pointer', sink)).toBe(false);
+    expect(spaceActivatesFocusedControl(null, sink)).toBe(false);
+  });
+});
