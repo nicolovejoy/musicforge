@@ -1,0 +1,318 @@
+import { test, expect, type Page } from '@playwright/test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { NAV_HIDE_MS } from '../src/components/pdfViewerLogic';
+
+/**
+ * Book-style page back, both viewers (asked by Nico and Eric, 2026-12-31):
+ * paging back from the first page of a chart opens the previous chart on its
+ * last page; paging forward still opens the next chart on its first page.
+ *
+ * Driven by catalog paging: a chart opened from /browse pages through the
+ * catalog by key and swipe with no setlist. The toolbar's Previous song button
+ * (and the ⋯ menu's row) exists only from a setlist, so its "opens page one"
+ * rule is proved by the unit tests of Tasks 2 to 4, not here.
+ *
+ * Hermetic: runs under `vite --mode e2e`, all /api traffic mocked. The catalog
+ * is three songs in this order: a BarStock chart of three or more portrait
+ * pages, then two four-page PDFs, each served at its own URL.
+ */
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const FOUR_PAGES = path.join(here, 'fixtures/mock-4pages.pdf');
+const PORTRAIT = { width: 768, height: 1024 };
+const LANDSCAPE = { width: 1180, height: 820 };
+
+const BARSTOCK_TITLE = 'Aa Page Back Barstock';
+const PDF_B = 'Bb Page Back PDF';
+const PDF_C = 'Cc Page Back PDF';
+
+const pdfSong = (title: string) => ({
+  title, default_key: 'c', format: 'standard', tempo_bpm: 120, time_signature: '4/4',
+  available_params: [], available_options: { toggles: [], choices: {} }, has_lyrics: false,
+});
+
+// 144 rows with a lyric line under each, as pedal-key-sink.spec.ts's BarStock
+// chart: three or more portrait pages at 768 by 1024.
+const BARSTOCK_SONG = {
+  title: BARSTOCK_TITLE, default_key: 'c', format: 'barstock', tempo_bpm: 120, time_signature: '4/4',
+  chart_content: `Title: ${BARSTOCK_TITLE}\nKey: C\nTempo: 120\nTime: 4/4\n\n${['A', 'B', 'C', 'D', 'E', 'F']
+    .map((sec, si) => `[${sec}]\n${Array.from(
+      { length: 24 },
+      (_, i) => `| C | Am7 | Dm7 | G7 |\nSection ${sec} line ${si * 24 + i + 1} the words go here for a full row`,
+    ).join('\n')}`)
+    .join('\n\n')}\n`,
+  available_params: [], available_options: { toggles: [], choices: {} }, has_lyrics: true, composer: 'E2E Fixture',
+};
+
+const SONGS = [BARSTOCK_SONG, pdfSong(PDF_B), pdfSong(PDF_C)];
+
+const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+async function mockCatalog(page: Page) {
+  // The paged BarStock viewer scales from the device's short side; pin an iPad's.
+  await page.addInitScript(() => {
+    Object.defineProperty(Screen.prototype, 'width', { get: () => 768, configurable: true });
+    Object.defineProperty(Screen.prototype, 'height', { get: () => 1024, configurable: true });
+  });
+  await page.route('https://va.vercel-scripts.com/**', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs: SONGS, total: SONGS.length } }));
+  await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs: SONGS, total: SONGS.length } }));
+  // One URL per song, so a PDF-to-PDF page back loads a new document.
+  await page.route('**/api/v2/generate', route => {
+    const body = route.request().postDataJSON?.() as { song?: string } | undefined;
+    return route.fulfill({ json: { url: `/page-back-${slug(body?.song ?? 'unknown')}.pdf`, cached: true, generation_time_ms: 1 } });
+  });
+  await page.route('**/page-back-*.pdf', route => route.fulfill({ path: FOUR_PAGES, contentType: 'application/pdf' }));
+}
+
+const pdfIndicator = (page: Page) => page.getByTestId('page-indicator');
+const barstockIndicator = (page: Page) => page.getByTestId('barstock-page-indicator');
+const pdfTitle = (page: Page) => page.getByTestId('pdf-chart-region').getByRole('heading', { level: 1 });
+const barstockRoot = (page: Page) => page.getByTestId('barstock-viewer-root');
+const pdfToolbar = (page: Page) => page.getByTestId('pdf-toolbar');
+
+async function openPdf(page: Page, title: string, size = PORTRAIT) {
+  await mockCatalog(page);
+  await page.setViewportSize(size);
+  await page.goto('/browse');
+  await page.getByRole('heading', { name: title }).click();
+  await expect(pdfTitle(page)).toHaveText(title);
+  await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+  await expect(pdfIndicator(page)).toHaveText('(page 1 of 4)');
+}
+
+/** Reads "(page N of M)" into its two numbers. */
+async function readBarstockIndicator(page: Page): Promise<{ page: number; of: number }> {
+  const text = (await barstockIndicator(page).textContent()) ?? '';
+  const m = /^\(page (\d+) of (\d+)\)$/.exec(text.trim());
+  expect(m, `barstock indicator "${text}"`).not.toBeNull();
+  return { page: Number(m![1]), of: Number(m![2]) };
+}
+
+interface Snapshot {
+  t: number;
+  title: string | null;
+  pdfIndicator: string | null;
+  barstockIndicator: string | null;
+  pdfToolbarShown: boolean | null;
+  barstockToolbarShown: boolean | null;
+  toast: boolean;
+}
+
+/**
+ * Records every state the viewer takes from now on: the title, both page
+ * indicators, whether each toolbar shows, and whether the "Page 1 of N" toast is
+ * up. A MutationObserver on the body sees every committed DOM change, so a page
+ * that showed for one commit is in the record even if no poll could catch it.
+ */
+async function startRecorder(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __pageBackLog: Snapshot[]; __pageBackObserver?: MutationObserver };
+    w.__pageBackLog = [];
+    const text = (sel: string) => document.querySelector(sel)?.textContent?.trim() ?? null;
+    const shown = (sel: string) => {
+      const el = document.querySelector(sel);
+      return el ? el.classList.contains('opacity-100') : null;
+    };
+    const snap = (): Snapshot => ({
+      t: performance.now(),
+      title: text('[data-testid="pdf-chart-region"] h1, [data-testid="barstock-viewer-root"] h1, [data-testid="barstock-viewer-root"] [role="heading"][aria-level="1"]'),
+      pdfIndicator: text('[data-testid="page-indicator"]'),
+      barstockIndicator: text('[data-testid="barstock-page-indicator"]'),
+      pdfToolbarShown: shown('[data-testid="pdf-toolbar"]'),
+      barstockToolbarShown: shown('[data-testid="barstock-toolbar"]'),
+      toast: /Page 1 of \d+/.test(document.body.textContent ?? ''),
+    });
+    const same = (a: Snapshot, b: Snapshot) =>
+      a.title === b.title && a.pdfIndicator === b.pdfIndicator && a.barstockIndicator === b.barstockIndicator
+      && a.pdfToolbarShown === b.pdfToolbarShown && a.barstockToolbarShown === b.barstockToolbarShown && a.toast === b.toast;
+    const record = () => {
+      const s = snap();
+      const last = w.__pageBackLog[w.__pageBackLog.length - 1];
+      if (!last || !same(last, s)) w.__pageBackLog.push(s);
+    };
+    record();
+    w.__pageBackObserver?.disconnect();
+    w.__pageBackObserver = new MutationObserver(record);
+    w.__pageBackObserver.observe(document.body, {
+      subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'],
+    });
+  });
+}
+
+const readLog = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __pageBackLog: Snapshot[] }).__pageBackLog);
+
+/**
+ * Test 1's journey: open Cc, optionally wait out the toolbar, record, press the
+ * key on page 1, and land on Bb at page 4 of 4. Returns the record.
+ */
+async function pageBackPdfToPdf(page: Page, key: string, opts: { waitForToolbarHide?: boolean } = {}) {
+  await openPdf(page, PDF_C);
+  // The opening toast for Cc goes first, so a toast seen after the press is the arrival's.
+  await expect(page.getByText(/^Page 1 of \d+$/)).toHaveCount(0);
+  if (opts.waitForToolbarHide) {
+    await expect(pdfToolbar(page)).toHaveClass(/\bopacity-0\b/, { timeout: NAV_HIDE_MS + 1500 });
+  }
+  await startRecorder(page);
+  await page.keyboard.press(key);
+  await expect(pdfTitle(page)).toHaveText(PDF_B);
+  await expect(pdfIndicator(page)).toHaveText('(page 4 of 4)');
+  await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+  return readLog(page);
+}
+
+/**
+ * The indicator never read page 1 for Bb. Cc was on "(page 1 of 4)" too, and
+ * the title (metadata) changes one commit before the viewer drops the old
+ * document's count, so the record's first Bb entries can still carry Cc's own
+ * "(page 1 of 4)". The song has changed for the indicator once it first leaves
+ * Cc's text (it goes blank while Bb's document loads): from there on it must
+ * never read page 1, and it must end on Bb's last page.
+ */
+function expectNoFirstPageForB(log: Snapshot[], last = '(page 4 of 4)') {
+  const old = log[0];
+  expect(old.title).toBe(PDF_C);
+  expect(old.pdfIndicator).toBe('(page 1 of 4)');
+  const left = log.findIndex(s => s.pdfIndicator !== old.pdfIndicator);
+  expect(left, JSON.stringify(log)).toBeGreaterThan(0);
+  const after = log.slice(left);
+  expect(after.every(s => s.title === PDF_B), JSON.stringify(log)).toBe(true);
+  const texts = after.map(s => s.pdfIndicator);
+  expect(texts, JSON.stringify(log)).not.toContain('(page 1 of 4)');
+  expect(texts.filter(t => t !== null).every(t => t === last), JSON.stringify(log)).toBe(true);
+  expect(texts).toContain(last);
+}
+
+test.describe('PDF to PDF, portrait', () => {
+  test('1. ArrowLeft on page 1 opens the previous PDF on its last page, never showing its page 1', async ({ page }) => {
+    const log = await pageBackPdfToPdf(page, 'ArrowLeft');
+    expectNoFirstPageForB(log);
+    test.info().annotations.push({ type: 'indicator record', description: JSON.stringify(log.map(s => [s.title, s.pdfIndicator])) });
+  });
+
+  test('2. forward is unchanged: ArrowRight from the last page opens the next PDF on page 1', async ({ page }) => {
+    await pageBackPdfToPdf(page, 'ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    await expect(pdfTitle(page)).toHaveText(PDF_C);
+    await expect(pdfIndicator(page)).toHaveText('(page 1 of 4)');
+  });
+
+  for (const key of ['PageUp', 'ArrowUp']) {
+    test(`6. ${key} on page 1 does what ArrowLeft does`, async ({ page }) => {
+      const log = await pageBackPdfToPdf(page, key);
+      expectNoFirstPageForB(log);
+    });
+  }
+
+  test('9. the toolbar, hidden before the press, stays hidden through the arrival', async ({ page }) => {
+    const log = await pageBackPdfToPdf(page, 'ArrowLeft', { waitForToolbarHide: true });
+    await expect(pdfToolbar(page)).toHaveClass(/\bopacity-0\b/);
+    expect(log.filter(s => s.pdfToolbarShown === true), JSON.stringify(log)).toEqual([]);
+  });
+
+  test('10. no "Page 1 of 4" toast on the arrival', async ({ page }) => {
+    const log = await pageBackPdfToPdf(page, 'ArrowLeft');
+    await expect(page.getByText('Page 1 of 4', { exact: true })).toHaveCount(0);
+    expect(log.filter(s => s.toast), JSON.stringify(log)).toEqual([]);
+  });
+});
+
+test.describe('PDF and BarStock, portrait', () => {
+  /** Test 3's journey: Bb page 1, ArrowLeft, the BarStock chart at N of N. */
+  async function pageBackPdfToBarstock(page: Page) {
+    await openPdf(page, PDF_B);
+    await startRecorder(page);
+    await page.keyboard.press('ArrowLeft');
+    await expect(barstockRoot(page)).toBeVisible();
+    await expect(page.locator('.sbv-page').first()).toBeVisible();
+    await expect(barstockIndicator(page)).toHaveText(/^\(page (\d+) of \1\)$/);
+    const at = await readBarstockIndicator(page);
+    expect(at.page).toBe(at.of);
+    expect(at.of).toBeGreaterThanOrEqual(3);
+    return at;
+  }
+
+  /**
+   * A crossing between the viewers mounts the other one with its toolbar up
+   * for NAV_HIDE_MS (plan Deviation 3, kept as is). Waits for it to go and
+   * notes how long it showed.
+   */
+  async function noteToolbarAfterCrossing(page: Page, which: 'pdf' | 'barstock') {
+    await expect(page.getByTestId(`${which}-toolbar`)).toHaveClass(/\bopacity-0\b/, { timeout: NAV_HIDE_MS + 1500 });
+    const log = await readLog(page);
+    const key = which === 'pdf' ? 'pdfToolbarShown' : 'barstockToolbarShown';
+    const first = log.find(s => s[key] === true);
+    const off = first ? log.find(s => s.t > first.t && s[key] === false) : undefined;
+    test.info().annotations.push({
+      type: `incoming ${which} toolbar`,
+      description: first
+        ? `shown on mount; hidden after ${off ? Math.round(off.t - first.t) : 'never'} ms`
+        : 'never shown',
+    });
+  }
+
+  test('3. ArrowLeft on page 1 of a PDF opens the BarStock chart on its last page', async ({ page }) => {
+    await pageBackPdfToBarstock(page);
+    await noteToolbarAfterCrossing(page, 'barstock');
+  });
+
+  test('4. forward from the BarStock last page opens the next PDF on page 1', async ({ page }) => {
+    await pageBackPdfToBarstock(page);
+    await startRecorder(page);
+    await page.keyboard.press('ArrowRight');
+    await expect(pdfTitle(page)).toHaveText(PDF_B);
+    await expect(pdfIndicator(page)).toHaveText('(page 1 of 4)');
+    await noteToolbarAfterCrossing(page, 'pdf');
+  });
+
+  test('5. the arrival is the BarStock chart\'s own last page: back one page and forward again', async ({ page }) => {
+    const at = await pageBackPdfToBarstock(page);
+    await page.keyboard.press('ArrowLeft');
+    await expect(barstockIndicator(page)).toHaveText(`(page ${at.of - 1} of ${at.of})`);
+    await page.keyboard.press('ArrowRight');
+    await expect(barstockIndicator(page)).toHaveText(`(page ${at.of} of ${at.of})`);
+  });
+});
+
+test('7. landscape: the previous PDF opens on its last pair, pages 3 and 4', async ({ page }) => {
+  await openPdf(page, PDF_C, LANDSCAPE);
+  await expect(page.locator('.react-pdf__Page')).toHaveCount(2);
+  await startRecorder(page);
+  await page.keyboard.press('ArrowLeft');
+  await expect(pdfTitle(page)).toHaveText(PDF_B);
+  await expect(pdfIndicator(page)).toHaveText('(page 3 of 4)');
+  await expect(page.locator('.react-pdf__Page__canvas')).toHaveCount(2);
+  await expect(page.locator('.react-pdf__Page__canvas').nth(0)).toBeVisible();
+  await expect(page.locator('.react-pdf__Page__canvas').nth(1)).toBeVisible();
+  await expect(page.locator('.react-pdf__Page').nth(0)).toHaveAttribute('data-page-number', '3');
+  await expect(page.locator('.react-pdf__Page').nth(1)).toHaveAttribute('data-page-number', '4');
+  expectNoFirstPageForB(await readLog(page), '(page 3 of 4)');
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+
+  test('8. a swipe right on page 1 opens the previous PDF on its last page', async ({ page }) => {
+    await openPdf(page, PDF_C);
+    const box = (await page.getByTestId('pdf-content').boundingBox())!;
+    const y = box.y + box.height / 2;
+    // One event per evaluate: the viewer keeps the swipe's start and end in
+    // React state, so each step must render before the next reads it.
+    const fire = (type: 'touchstart' | 'touchmove' | 'touchend', x: number) =>
+      page.evaluate(([t, px, py]) => {
+        const el = document.querySelector('[data-testid="pdf-content"]')!;
+        const touch = new Touch({ identifier: 1, target: el, clientX: px as number, clientY: py as number });
+        const active = t === 'touchend' ? [] : [touch];
+        el.dispatchEvent(new TouchEvent(t as string, { touches: active, targetTouches: active, changedTouches: [touch], bubbles: true }));
+      }, [type, x, y] as const);
+    await fire('touchstart', 150);
+    await fire('touchmove', 400);
+    await fire('touchmove', 600);
+    await fire('touchend', 600);
+    await expect(pdfTitle(page)).toHaveText(PDF_B);
+    await expect(pdfIndicator(page)).toHaveText('(page 4 of 4)');
+  });
+});
