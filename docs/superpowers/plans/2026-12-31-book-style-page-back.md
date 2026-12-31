@@ -69,7 +69,7 @@ onArrivalConsumed?: () => void;
 2. Two page-backs pressed before the first one's chart has opened land on the previous chart's first page (the second press voids the first ticket, and the first open voids the second). Cost: a rule in `songArrivalLogic.ts` that keeps one ticket across repeats, plus care that the flag is not left set.
 3. No `Page 1 of N` toast on an arrival at the end; the page indicator shows where the reader is. The other choice is a `Page N of N` toast: one copy function and one more hook input.
 4. BarStock: Play pressed on the last page starts at the top and the page turns to page one, as today from any later page. Not changed.
-5. A PDF document that fails to load drops the intent: Retry opens on page one. Cost to change: delete one line in Task 3.
+5. A PDF document that fails to load with an error the reader sees drops the intent: Retry opens on page one. The silent recoveries (a fresh blob URL, the one automatic retry) keep it and arrive on the last page (changed in the final review, 2026-12-31).
 6. A following user's own viewer never passes or applies the intent.
 7. Any page change the BarStock body reports voids a ticket still in flight, its own re-layout request included (the viewer cannot tell that from a swipe). The PDF viewer voids only on the reader's turns.
 8. When the intent reaches a chart whose page count is already known (the same chart opened twice), the viewer jumps to the end from an effect, so one frame of the earlier page may show. This path is not reached by ordinary paging.
