@@ -54,7 +54,7 @@ import type { CatalogTempo } from '@/types/renditionCodec';
 import { chartWireFields, sharedSongIdentity } from '@/utils/grooveSyncHelpers';
 import { barstockLeaderSong } from '@/utils/grooveSyncLeaderSongLogic';
 import type { ChartRendition } from '@/types/chartRendition';
-import { metronomeButtonAction, keyboardAction, normalizeViewerKey, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, pageIndicatorText, arrivalPage } from './pdfViewerLogic';
+import { metronomeButtonAction, keyboardAction, normalizeViewerKey, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, pageIndicatorText } from './pdfViewerLogic';
 import { createPortal } from 'react-dom';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
@@ -260,9 +260,11 @@ export function BarstockViewer({
   // never to a setlist item or a rendition.
   const [barlineStyle, setBarlineStyle] = useState<BarlineStyle>(() => resolveBarlineStyle(getBarstockDefaults()));
   // Book-style page back: a chart reached by paging back opens on its last
-  // page. Until the body reports its count the page holds the LAST_PAGE
-  // sentinel, which the body clamps, so page one is never drawn. A follower
-  // never moves for it.
+  // page. The page holds the LAST_PAGE sentinel, which the body clamps, so
+  // page one is never drawn, and it keeps holding it until the reader's own
+  // first page turn: the body can count its pages more than once while it
+  // lays out, and each count shows its own last page. A follower never moves
+  // for it.
   const startsAtEnd = !!arriveAtEnd && !isFollowing;
   const [page, setPage] = useState(() => (startsAtEnd ? LAST_PAGE : 0));
   // #710: the gap under the centred page, from BarstockPagedBody; picks the floating control's ink.
@@ -457,8 +459,8 @@ export function BarstockViewer({
   const handleNumPages = useCallback((n: number) => {
     setNumPages(n);
     setCountedSong(pageSongKeyRef.current);
-    // The sentinel never outlives the first count.
-    setPage(p => (p === LAST_PAGE ? Math.max(0, n - 1) : p));
+    // The LAST_PAGE sentinel stays through every count: a later, larger one
+    // must still show the last page.
     markChartRendered();
   }, []);
   // #883, #1021: "Page 1 of N" every time a song opens with more than one
@@ -471,17 +473,16 @@ export function BarstockViewer({
     onFirstPage: shownPage === 0,
     page: shownPage,
   });
-  // Book-style page back, once this song's count is known: turn the sentinel
-  // into the real page (or reach the end of a chart whose count was already
-  // known) and clear the intent. A follower consumes it without moving.
+  // Book-style page back, once this song's count is known: clear the intent.
+  // The page already holds the sentinel, or takes it now for a chart whose
+  // count was already known. A follower consumes it without moving.
   const onArrivalConsumedRef = useRef(onArrivalConsumed);
   onArrivalConsumedRef.current = onArrivalConsumed;
   useEffect(() => {
     if (!arriveAtEnd || countedSong !== pageSongKey) return;
-    const target = arrivalPage({ arriveAtEnd: true, isFollowing: !!isFollowing, numPages, pagesPerView: 1 });
-    if (target !== null) setPage(target - 1);
+    if (!isFollowing) setPage(LAST_PAGE);
     onArrivalConsumedRef.current?.();
-  }, [arriveAtEnd, countedSong, pageSongKey, numPages, isFollowing]);
+  }, [arriveAtEnd, countedSong, pageSongKey, isFollowing]);
   useEffect(() => markChartClosed, []);
   useEffect(() => {
     if (chart.sections.every(section => section.lines.length === 0)) {

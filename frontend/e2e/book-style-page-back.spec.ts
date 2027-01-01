@@ -19,11 +19,13 @@ import { ALL_OF_ME_CHANGES, ALL_OF_ME_CHANGES_TITLE, EVERY_MORNING_SONG, EVERY_M
  * is three songs in this order: a BarStock chart of three or more portrait
  * pages, then two four-page PDFs, each served at its own URL. Test 1 serves the
  * second PDF from the one-page fixture, so its page indicator cannot be read as
- * the first PDF's "(page 1 of 4)".
+ * the first PDF's "(page 1 of 4)". Tests 12 and 13 use a phone catalog (two
+ * BarStock charts, then a PDF) at 390 by 844, where the BarStock body counts
+ * its pages more than once while it lays out.
  *
  * Public issue 156: a song change by key that opens the chart in the other
- * viewer leaves that viewer's toolbar down (tests 3, 4, 12 and 14); a chart
- * opened by a click shows it (tests 13 and 14).
+ * viewer leaves that viewer's toolbar down (tests 3, 4, 14 and 16); a chart
+ * opened by a click shows it (tests 15 and 16).
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -56,19 +58,32 @@ const BARSTOCK_SONG = {
 
 const SONGS = [BARSTOCK_SONG, pdfSong(PDF_B), pdfSong(PDF_C)];
 
+// The phone catalog: two long BarStock charts, then a PDF. On a 390 by 844
+// screen each BarStock chart is many pages, and the body counts its pages more
+// than once while it lays out.
+const PHONE = { width: 390, height: 844 };
+const BARSTOCK_2_TITLE = 'Ab Page Back Barstock';
+const BARSTOCK_SONG_2 = {
+  ...BARSTOCK_SONG,
+  title: BARSTOCK_2_TITLE,
+  chart_content: BARSTOCK_SONG.chart_content.replace(BARSTOCK_TITLE, BARSTOCK_2_TITLE),
+};
+const PHONE_SONGS = [BARSTOCK_SONG, BARSTOCK_SONG_2, pdfSong(PDF_B)];
+
 const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** `onePageC`: the second PDF (Cc) is served from the one-page fixture. */
-async function mockCatalog(page: Page, { onePageC = false } = {}) {
-  // The paged BarStock viewer scales from the device's short side; pin an iPad's.
-  await page.addInitScript(() => {
-    Object.defineProperty(Screen.prototype, 'width', { get: () => 768, configurable: true });
-    Object.defineProperty(Screen.prototype, 'height', { get: () => 1024, configurable: true });
-  });
+async function mockCatalog(page: Page, { onePageC = false, songs = SONGS as object[], screen = PORTRAIT } = {}) {
+  // The paged BarStock viewer scales from the device's short side; pin an iPad's
+  // (or the phone's, for the phone catalog).
+  await page.addInitScript(({ width, height }) => {
+    Object.defineProperty(Screen.prototype, 'width', { get: () => width, configurable: true });
+    Object.defineProperty(Screen.prototype, 'height', { get: () => height, configurable: true });
+  }, screen);
   await page.route('https://va.vercel-scripts.com/**', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
-  await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs: SONGS, total: SONGS.length } }));
-  await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs: SONGS, total: SONGS.length } }));
+  await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs, total: songs.length } }));
+  await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs, total: songs.length } }));
   // One URL per song, so a PDF-to-PDF page back loads a new document.
   await page.route('**/api/v2/generate', route => {
     const body = route.request().postDataJSON?.() as { song?: string } | undefined;
@@ -296,7 +311,7 @@ test.describe('PDF and BarStock, portrait', () => {
     await expect(pdfToolbar(page)).toHaveClass(/\bopacity-100\b/);
   });
 
-  test('12. PageDown and PageUp cross between the viewers with the toolbar down both ways', async ({ page }) => {
+  test('14. PageDown and PageUp cross between the viewers with the toolbar down both ways', async ({ page }) => {
     await pageBackPdfToBarstock(page);
     await startRecorder(page);
     await page.keyboard.press('PageDown');
@@ -310,7 +325,7 @@ test.describe('PDF and BarStock, portrait', () => {
     await expectToolbarNeverShown(page, 'barstock');
   });
 
-  test('13. a chart opened by a click from the list shows its toolbar, in either viewer', async ({ page }) => {
+  test('15. a chart opened by a click from the list shows its toolbar, in either viewer', async ({ page }) => {
     await openPdf(page, PDF_B);
     await expect(pdfToolbar(page)).toHaveClass(/\bopacity-100\b/);
     await page.keyboard.press('Escape');
@@ -326,6 +341,82 @@ test.describe('PDF and BarStock, portrait', () => {
     await expect(barstockIndicator(page)).toHaveText(`(page ${at.of - 1} of ${at.of})`);
     await page.keyboard.press('ArrowRight');
     await expect(barstockIndicator(page)).toHaveText(`(page ${at.of} of ${at.of})`);
+  });
+});
+
+test.describe('BarStock on a phone, 390 by 844', () => {
+  /**
+   * Every BarStock indicator the record holds for `title` is a last page:
+   * "(1 page)" or "(page N of N)", whatever N was at that moment. The count
+   * may grow while the body lays out; the reader is never on an earlier page.
+   */
+  function expectAlwaysLastPage(log: Snapshot[], title: string) {
+    const texts = log.filter(s => s.title === title && s.barstockIndicator !== null).map(s => s.barstockIndicator!);
+    expect(texts.length, JSON.stringify(log)).toBeGreaterThan(0);
+    for (const t of texts) expect(t, JSON.stringify(log)).toMatch(/^\((1 page|page (\d+) of \2)\)$/);
+    test.info().annotations.push({ type: 'indicator record', description: JSON.stringify(texts) });
+  }
+
+  /** Waits for the page count to stop changing, then reads it. */
+  async function settledIndicator(page: Page) {
+    let last = '';
+    await expect(async () => {
+      const now = (await barstockIndicator(page).textContent()) ?? '';
+      const same = now === last;
+      last = now;
+      expect(same).toBe(true);
+    }).toPass({ intervals: [500] });
+    return readBarstockIndicator(page);
+  }
+
+  async function openPhone(page: Page, title: string) {
+    await mockCatalog(page, { songs: PHONE_SONGS, screen: PHONE });
+    await page.setViewportSize(PHONE);
+    await page.goto('/browse');
+    await page.getByRole('heading', { name: title }).click();
+  }
+
+  test('12. ArrowLeft on page 1 of a PDF opens the BarStock chart on its last page, at every count', async ({ page }) => {
+    await openPhone(page, PDF_B);
+    await expect(pdfTitle(page)).toHaveText(PDF_B);
+    await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+    await expect(pdfIndicator(page)).toHaveText('(page 1 of 4)');
+    await startRecorder(page);
+    await page.keyboard.press('ArrowLeft');
+    await expect(barstockRoot(page)).toBeVisible();
+    await expect(page.locator('.sbv-page').first()).toBeVisible();
+    const at = await settledIndicator(page);
+    expect(at.page).toBe(at.of);
+    expect(at.of).toBeGreaterThanOrEqual(4);
+    expectAlwaysLastPage(await readLog(page), BARSTOCK_2_TITLE);
+    await expect(pageCountToast(page)).toHaveCount(0);
+
+    // The arrival is a real last page: back one and forward again.
+    await page.keyboard.press('ArrowLeft');
+    await expect(barstockIndicator(page)).toHaveText(`(page ${at.of - 1} of ${at.of})`);
+    await page.keyboard.press('ArrowRight');
+    await expect(barstockIndicator(page)).toHaveText(`(page ${at.of} of ${at.of})`);
+  });
+
+  test('13. ArrowLeft on page 1 of a BarStock chart opens the previous BarStock chart on its last page, at every count', async ({ page }) => {
+    await openPhone(page, BARSTOCK_2_TITLE);
+    await expect(barstockRoot(page)).toBeVisible();
+    await expect(page.locator('.sbv-page').first()).toBeVisible();
+    const opened = await settledIndicator(page);
+    expect(opened.page).toBe(1);
+    await startRecorder(page);
+    await page.keyboard.press('ArrowLeft');
+    await expect(barstockRoot(page).getByRole('heading', { level: 1 })).toHaveText(BARSTOCK_TITLE);
+    const at = await settledIndicator(page);
+    expect(at.page).toBe(at.of);
+    expect(at.of).toBeGreaterThanOrEqual(4);
+    expectAlwaysLastPage(await readLog(page), BARSTOCK_TITLE);
+
+    // Forward is unchanged: the next chart on its first page.
+    await page.keyboard.press('ArrowRight');
+    await expect(barstockRoot(page).getByRole('heading', { level: 1 })).toHaveText(BARSTOCK_2_TITLE);
+    const next = await settledIndicator(page);
+    expect(next.page).toBe(1);
   });
 });
 
@@ -372,7 +463,7 @@ test.describe('touch', () => {
 test.describe('from a setlist, across the two viewers', () => {
   // The shared setlist's rows: All of Me Changes (a BarStock chart), Every
   // Morning (served as a one-page PDF), All of Me Changes.
-  test('14. keys cross with the toolbar down both ways; the ⋯ menu\'s Previous song opens the other viewer with its toolbar up', async ({ page }) => {
+  test('16. keys cross with the toolbar down both ways; the ⋯ menu\'s Previous song opens the other viewer with its toolbar up', async ({ page }) => {
     const songs = [ALL_OF_ME_CHANGES, { ...EVERY_MORNING_SONG, format: 'standard' }];
     await page.setViewportSize(PORTRAIT);
     await page.route('https://va.vercel-scripts.com/**', route =>
