@@ -38,7 +38,7 @@ What is left of it, all CONFIRMED in code:
 - `contexts/StorageContext.tsx:138-143`: every `mutate` adds one to `version` (line 141). `version` is one counter for all Drive data (line 85).
 - `contexts/SongwriterContext.tsx:47, 105`: the drafts list re-runs on every `version`.
 - `storage/driveChartStore.ts:495-500`: `listDrafts` downloads the text of every draft, every time. Chart text is cached by file id and modified time (lines 63-73) and so are contents files (lines 151-159). Draft text is not.
-- The same cost follows every other `mutate`. There are 18 call sites outside tests: `components/EditPdfDetailsDialog.tsx:41, 45`, `components/SetlistViewer.tsx:1816, 1849`, `components/AddChartDialog.tsx:241`, `components/SongwriterView.tsx:618, 1298`, `components/ImportPdfsDialog.tsx:250-252`, `hooks/useBundleImport.ts:81`, `hooks/useViewerDelete.ts:50, 71`, `App.tsx:395`, `services/contentsEditSave.ts:112, 125`, `services/removeBook.ts:35`, `contexts/SongwriterContext.tsx:162`. Three of them touch a draft: `SongwriterContext.tsx:162` (deletes one), `SongwriterView.tsx:618` (saves a chart and marks its draft saved) and `useViewerDelete.ts:71` (trashes a chart and makes its draft editable again).
+- The same cost follows every other `mutate`. There are 19 call sites outside tests, counted by following every alias and ref of `mutate`: `components/EditPdfDetailsDialog.tsx:41, 45`, `components/SetlistViewer.tsx:1816, 1849`, `components/AddChartDialog.tsx:241`, `components/SongwriterView.tsx:618, 1298`, `components/ImportPdfsDialog.tsx:250-252`, `hooks/useBundleImport.ts:81`, `hooks/useViewerDelete.ts:50, 71`, `hooks/useSongViewer.ts:544` (through `mutateRef`, lines 508-509 and 542; it records an uploaded PDF's hash), `App.tsx:395`, `services/contentsEditSave.ts:112, 125`, `services/removeBook.ts:35`, `contexts/SongwriterContext.tsx:162`. Three of them touch a draft: `SongwriterContext.tsx:162` (deletes one), `SongwriterView.tsx:618` (saves a chart and marks its draft saved) and `useViewerDelete.ts:71` (trashes a chart and makes its draft editable again).
 - The drafts code already avoids the counter for its own writes (`SongwriterContext.tsx:133-139, 148-154`), for this reason.
 - The new listing then runs another refresh pass with its own beacon: `useCatalog.ts:195` (the `version` dependency), line 160, line 179, line 270, then `useDeviceLibrary.ts:172`.
 
@@ -136,21 +136,25 @@ The joint test. The first one is already on `main`, so this step extends `hooks/
 Failing test first:
 
 - `hooks/useCatalog.collections.test.tsx`, new case "a Drive change rebuilds the catalog once": after one version bump with both halves answering, `catalog` takes one new identity. Today it takes two.
-- The existing cases of that file (a failed collections list keeps the last one; `driveListed` waits for both) must pass unchanged.
+- The existing cases of that file (a failed collections list keeps the last one; `driveListed` waits for both) must pass unchanged. That assumes decision 1 is answered B. Under A, any case that shows charts before the collections answer changes with it, and the pull request names each one.
 
 ### Step 3. A mirror that arrives after the store does not list Drive again
 
-- When the mirror appears and the value for the current store is already held, the hook writes the kept listing record and starts the sync from the held value. It lists nothing.
+- When the mirror appears and the value for the current store is already held, the hook lists nothing. From the held value it does everything a listing does today once it has a mirror, in the same order:
+  1. writes the kept charts record (`useCatalog.ts:161-164`) and the kept collections record (`useCatalog.ts:214-217`);
+  2. offers the release fill, `seedMirror?.({ mirror, listed: charts, signal })`, and waits for it at most `SEED_WAIT_MS` (`useCatalog.ts:181-187`; the contract is at lines 36-40);
+  3. then runs the sync.
+- The fill is the part that is easy to lose. Today a boot where the store answers first gets the fill only because the mirror's arrival lists Drive again. A step 3 that started the sync directly would plan over a mirror the fill has not written to, and on a new device would download from Drive what the release already holds.
 - Fixes C5. Do this step only if decision 3 finds that the store does answer first in production.
 
 Failing test first:
 
-- `hooks/useCatalog.mirror.test.tsx`, new case "the store first, the mirror later": `listCharts` is called once (today twice), the kept listing is written, the sync runs and `syncedDriveCharts` is handed over.
+- `hooks/useCatalog.mirror.test.tsx`, new case "the store first, the mirror later": `listCharts` is called once (today twice), both kept records (charts and collections) are written, `seedMirror` is called once with the held charts before the sync starts, the sync waits for it, and `syncedDriveCharts` is handed over.
 
 ### Step 4. Drafts get their own counter
 
 - `StorageContext`: `draftsVersion` beside `version`; `mutate(fn, touches)` where `touches` is `'charts'`, `'drafts'` or `'both'`.
-- The 18 call sites name what they touch: `SongwriterContext.tsx:162` is `'drafts'`; `SongwriterView.tsx:618` and `useViewerDelete.ts:71` are `'both'`; the other 15 are `'charts'`, including the two that write nothing and only ask for a fresh listing (`App.tsx:395`, `SetlistViewer.tsx:1816`).
+- The 19 call sites name what they touch: `SongwriterContext.tsx:162` is `'drafts'`; `SongwriterView.tsx:618` and `useViewerDelete.ts:71` are `'both'`; the other 16 are `'charts'`, including the two that write nothing and only ask for a fresh listing (`App.tsx:395`, `SetlistViewer.tsx:1816`).
 - `SongwriterContext.tsx:105` follows `draftsVersion`.
 - Fixes C3.
 
@@ -164,7 +168,7 @@ Failing test first:
 
 - `heldCopyRefreshFields` gains one field, `attempt`: `'1'` for the first finished pass of this page load and account, counting up.
 - Failing test first: `utils/heldCopyRefreshLogic.test.ts` for the field, and the two existing joint cases change their expected rows to `attempt: '1'` and `attempt: '1'`, `'2'`.
-- No backend change: `attempt` is already on the server's list of stored fields (`app.py:813`, eight characters).
+- No backend change: `attempt` is already on the server's list of stored fields (`app.py:813`, eight characters). It is an existing field shared with other events (the PDF load events). Whether the usage dashboard reads `attempt` with that other meaning, without looking at the event, was not checked; check it before this step, and pick a new field (a backend change) if it does.
 
 ### Step 6. Only if decision 5 says so: a sync is not lost to a re-list that fails
 
@@ -173,7 +177,7 @@ Failing test first:
 
 ## 4. What each step does to the held copy refresh
 
-The refresh is on for every account in production. It is turned off by setting `heldCopyRefresh` to `false` in the Firestore doc `catalogMeta/switches`; an open page stops before its next write (`hooks/useDeviceLibrary.ts:185-191`, `utils/heldCopyRefreshPass.ts:104-110`).
+The refresh is on in production for every account that has render on device on, and so has a mirror (`hooks/useDeviceLibrary.ts:170`, `contexts/MirrorContext.tsx:18`); the device library must be on too. It is turned off by setting `heldCopyRefresh` to `false` in the Firestore doc `catalogMeta/switches`; an open page stops before its next write (`hooks/useDeviceLibrary.ts:185-191`, `utils/heldCopyRefreshPass.ts:104-110`).
 
 What protects a person's file in every step: the refresh reads each Drive file again just before writing it and leaves one that is not what the listing showed (`utils/heldCopyRefreshPass.ts:125-129`), and it compares the device's copy with the plan first (line 117). A wrong listing handed to it therefore shows up as counts, not as a wrong write.
 
@@ -181,7 +185,7 @@ What protects a person's file in every step: the refresh reads each Drive file a
 |---|---|---|---|---|
 | 1 | The refresh's only trigger, `syncedDriveCharts`, is rebuilt from the new value. | The flag never turns true: no refresh runs. Or it turns true for a listing the device has not caught up with: the pass plans against copies the device does not hold yet. | Nothing breaks. In the first case a Drive copy of a catalog chart keeps its old engraving after a catalog correction. In the second nothing at all. | First case: no rows for loads that used to send one. Second: rows with `notReady` above 0, or two rows with the same counts. |
 | 2 | When the sync starts: after both halves answer, not after the charts alone (decision 1). The sync still takes charts only. | A failed collections half is treated as a failed listing: no sync, no refresh. | An account with a PDF whose contents file cannot be read gets no refresh. Rows on the shelf are as today. | No rows for such an account. |
-| 3 | A second way to start the sync: from the held value when the mirror arrives. | The sync is never started on that path, or is started twice. | Nothing breaks. No refresh on a load where the store answered first; or one wasted pass. | No row on those loads; or two rows with the same counts. |
+| 3 | A second way to start the release fill and then the sync: from the held value when the mirror arrives. | The sync is never started on that path, or is started twice. Or the fill is not offered before it. | Nothing breaks. No refresh on a load where the store answered first; or one wasted pass. With the fill skipped, a new device downloads its charts from Drive one by one, so the first sync is slow and the refresh comes late. | No row on those loads; or two rows with the same counts. A skipped fill does not show in these rows at all: it shows as a slow first load. |
 | 4 | Only the re-list that a writing pass asks for (`onRefreshed`). The pass itself is untouched. | The re-list no longer moves the charts counter. | After a refresh that wrote, the shelf's rows keep the old version until the next listing. The chart still draws from the device's copy, which the pass updated in the same step. | One row on a load that wrote, where two are expected: the second pass never runs, so a failed write is not tried again in that load. |
 | 4 | The drafts list. | A call site is marked `'charts'` and also changes a draft. | Song Forge's list shows a deleted draft, or an old "saved" mark, until a reload. | Not at all. |
 | 5 | The row's fields only. | The counter is wrong. | Nothing. | Rows with a wrong `attempt`. |
@@ -197,7 +201,7 @@ One row per finished pass (`hooks/useDeviceLibrary.ts:195-199`). The backend sto
 
 - A load with nothing to rewrite: one row.
 - A load that rewrote: two rows. The pass that wrote, then one pass over the re-list it asked for.
-- More rows in the same page load, each CONFIRMED as a trigger in code and none counted in production: any chart write re-lists Drive and so runs a pass (18 call sites, section 1); a catalog publish is a new Core pass and so a new refresh (`useDeviceLibrary.ts:216-224`); a retry after a failed listing. A tab left open for a day sends a row for each.
+- More rows in the same page load, each CONFIRMED as a trigger in code and none counted in production: any chart write re-lists Drive and so runs a pass (19 call sites, section 1); a catalog publish is a new Core pass and so a new refresh (`useDeviceLibrary.ts:216-224`); a retry after a failed listing. A tab left open for a day sends a row for each.
 
 The two or three rows per load that issue 193 reports are from before pull request 196. Its fix has not been checked in the stored rows (the issue says so).
 
@@ -230,7 +234,7 @@ Why per pass: a pass is the thing that writes to a person's Drive, so it is the 
    - B. Together on every re-list; on the first listing of a store the charts land first, as today.
    - Recommendation: B. The cost C2 names is per Drive change, and the first rows at boot are what a person waits for. B cannot make boot slower.
 2. **Is the write's scope required?** In step 4, `mutate` either requires `'charts'`, `'drafts'` or `'both'`, or defaults to `'both'`.
-   - Recommendation: required. A default of `'both'` is safe but brings C3 back with the next call site nobody thought about. All 18 sites are listed in section 1.
+   - Recommendation: required. A default of `'both'` is safe but brings C3 back with the next call site nobody thought about. All 19 sites are listed in section 1.
 3. **Is step 3 worth doing?** It only helps if the store answers before the mirror at boot, which was not established.
    - Recommendation: decide from one production load. Open https://www.musicforge.org signed in with Drive connected, DevTools on the Network tab, filter on `googleapis.com/drive/v3/files`, reload, and count the listing requests for charts in the first ten seconds. Two sets means do step 3; one means drop it.
 4. **Issue 193: one row per load or one per pass?** Section 5.
@@ -252,7 +256,8 @@ Why per pass: a pass is the thing that writes to a person's Drive, so it is the 
 6. Whether the first cached snapshot and the first server snapshot of the hosted catalog each start a Core pass at boot, and so a refresh each (`hooks/useFirestoreCatalogSource.ts`, review finding C4). If they do, a plain load is two rows, not one. Section 5's "plain load: 1" rests on pull request 196's test, where the rows are handed in once.
 7. The kept listing's clear at sign-out (`useCatalog.ts:111-116`, `storage/keptListingLogic.ts:83-86`): with no connection the status reads disconnected and `remembered` reads false, which is the clear signal, and only the missing mirror stops it. Read, not traced through a real sign-out.
 8. The other readers of `useStorage` (`hooks/useIncludeFill.ts`, `hooks/useLibraryOfferGate.ts`, `hooks/useLibrarySheetContents.ts`, the dialogs): checked only that none reads `version`.
-9. The mirror sync's own coalescing (`storage/mirrorSync.ts:19-56`) beyond its header comment. Steps 3 and 6 start a sync from a new place and must be read against it.
+9. The mirror sync's own coalescing (`storage/mirrorSync.ts:19-56`) beyond its header comment, and the release fill itself (`hooks/useIncludeFill.ts`, `seedMirrorFromRelease`) beyond its call in `useCatalog.ts:181-187`. Steps 3 and 6 start a fill and a sync from a new place and must be read against both.
 10. The end to end specs, and the `InMemoryChartStore` the e2e build uses in place of Drive.
 11. The backend beyond the telemetry route's field list (`app.py:779, 855-862, 892-914, 938`).
-12. `musicforge-ops/STATE.md` was not in context, so nothing here is checked against work in flight.
+12. How the usage dashboard reads the `attempt` field (step 5).
+13. `musicforge-ops/STATE.md` was not in context, so nothing here is checked against work in flight.
