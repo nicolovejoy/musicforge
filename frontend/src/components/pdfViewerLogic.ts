@@ -73,6 +73,34 @@ export function calculateOptimalScale(
   return Math.min(Math.max(fitScale, minScale), maxScale);
 }
 
+/**
+ * The chart box and the sheet inside it (issue 199). The width fit is a hard
+ * ceiling and MIN_SCALE a floor, so on a short, wide screen (a phone in
+ * landscape, 844 x 390) the page is taller than the box. The box used to
+ * centre the sheet and clip it, which put the top of the page, its title and
+ * first system, above the screen with no way down to it. Now the sheet is
+ * centred by auto margins, which fall to zero when it is taller than the box:
+ * the page starts at the box's top edge and the rest is reached by scrolling
+ * the box. A page that fits is centred exactly as before, and no scale
+ * changes. Sideways the box still clips: the width fit never overflows, and a
+ * sideways drag is the page turn.
+ *
+ * The scrollbar is not drawn. A drawn one takes width from the box on a
+ * desktop, and the page is fitted to the window's width.
+ */
+export const PDF_CHART_BOX_CLASS =
+  'flex-1 min-h-0 overflow-x-hidden overflow-y-auto flex justify-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+export const PDF_CHART_SHEET_CLASS = 'my-auto flex flex-col items-center';
+
+/**
+ * Whether a swipe down may close the viewer, given how far the chart box was
+ * scrolled when the touch began (issue 199). Only from the top of the page:
+ * lower down, the same drag is the reader scrolling back up to the title.
+ */
+export function swipeDownClosesFromScroll(scrollTopAtTouchStart: number): boolean {
+  return scrollTopAtTouchStart <= 0;
+}
+
 /** How far the scale may sit from the last fitted scale and still count as "at fit". */
 export const FIT_SCALE_TOLERANCE = 0.01;
 

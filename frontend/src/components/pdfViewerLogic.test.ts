@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   arrivalPage,
   calculateOptimalScale,
+  PDF_CHART_BOX_CLASS,
+  PDF_CHART_SHEET_CLASS,
+  swipeDownClosesFromScroll,
   computeNextPage,
   pageForOrientation,
   pageOnReturnToPortrait,
@@ -934,5 +937,32 @@ describe('arrivalPage', () => {
       for (let i = 0; i < numPages; i++) page = computeNextPage(page, numPages, pagesPerView, 'forward');
       expect(arrivalPage({ ...base, numPages, pagesPerView })).toBe(page);
     }
+  });
+});
+
+// Issue 199: a phone in landscape shows the top of the page.
+describe('the chart box when the page is taller than it is', () => {
+  it('keeps the width fit at 844 x 390, which leaves a Letter page taller than the screen', () => {
+    const scale = calculateOptimalScale(844, 390, true);
+    expect(scale).toBeCloseTo(844 / (612 * 2), 5);
+    expect(792 * scale).toBeGreaterThan(390);
+  });
+
+  it('scrolls down the page and never centres a sheet that overflows it', () => {
+    const box = PDF_CHART_BOX_CLASS.split(' ');
+    expect(box).toContain('overflow-y-auto');
+    expect(box).toContain('overflow-x-hidden');
+    expect(box).not.toContain('overflow-hidden');
+    expect(box).not.toContain('items-center');
+    const sheet = PDF_CHART_SHEET_CLASS.split(' ');
+    expect(sheet).toContain('my-auto');
+    expect(sheet).not.toContain('h-full');
+    expect(sheet).not.toContain('justify-center');
+  });
+
+  it('lets a swipe down close the viewer only from the top of the page', () => {
+    expect(swipeDownClosesFromScroll(0)).toBe(true);
+    expect(swipeDownClosesFromScroll(1)).toBe(false);
+    expect(swipeDownClosesFromScroll(156)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, arrivalPage, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, PDF_CHART_BOX_CLASS, PDF_CHART_SHEET_CLASS, swipeDownClosesFromScroll, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, arrivalPage, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap, toolbarOpensHidden } from './toolbarVisibilityLogic';
@@ -464,6 +464,9 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   pinchingRef.current = lastPinchDistance !== null;
 
   const containerRef = useRef<HTMLDivElement>(null);
+  // Issue 199: the chart box scrolls when the page is taller than it is (a
+  // phone in landscape). A page turn, a new chart and a rotation start at the top.
+  const chartBoxRef = useRef<HTMLDivElement>(null);
   // Element fullscreen, shared with BarstockViewer: this root goes fullscreen;
   // the docked inset lives on the inner chart region (pdf-chart-region) below.
   const { isFullscreen, toggle: toggleFullscreen, exit: exitFullscreen } = useViewerFullscreen(containerRef);
@@ -607,6 +610,10 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       window.removeEventListener('orientationchange', handleResize);
     };
   }, [isLandscape]); // eslint-disable-line react-hooks/exhaustive-deps -- fitScale reads refs only
+
+  useEffect(() => {
+    if (chartBoxRef.current) chartBoxRef.current.scrollTop = 0;
+  }, [currentPage, pdfUrl, isLandscape]);
 
   // #657: keep a full page pair across rotation. Landscape shows currentPage and
   // currentPage+1, so on the last page of a chart it would show that page alone;
@@ -979,12 +986,15 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
   // #858: the swipe's vertical travel, and whether a second finger joined.
   const swipeYRef = useRef<{ start: number; last: number } | null>(null);
+  // Issue 199: how far down the page the chart box was scrolled when the touch began.
+  const scrollTopAtTouchStartRef = useRef(0);
   const multiTouchRef = useRef(false);
 
   const onTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 1) multiTouchRef.current = true;
     if (e.touches.length === 1 && !multiTouchRef.current) {
       swipeYRef.current = { start: e.touches[0].clientY, last: e.touches[0].clientY };
+      scrollTopAtTouchStartRef.current = chartBoxRef.current?.scrollTop ?? 0;
     } else {
       swipeYRef.current = null;
     }
@@ -1038,6 +1048,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (e.touches.length === 0) multiTouchRef.current = false;
     if (swipeY && !pinched && touchStart !== null && touchEnd !== null
       && scale <= calculateOptimalScale() + 0.01
+      && swipeDownClosesFromScroll(scrollTopAtTouchStartRef.current)
       && !swipeCloseBlocked({
         overflowMenu: showOverflowMenu, shareMenu: showShareMenu, addToSetlist: showAddToSetlistModal,
         feedback: showFeedbackModal, metronomeOverlay: showMetronomeOverlay,
@@ -1512,15 +1523,16 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       {/* PDF Content. `data-viewer-chart`: a tap in here (the sheet or the
           letterbox around it) toggles the toolbar (#676). */}
       <div
+        ref={chartBoxRef}
         data-testid="pdf-content"
         data-viewer-chart
-        className="flex-1 overflow-hidden flex items-center justify-center"
+        className={PDF_CHART_BOX_CLASS}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
       >
         {error ? (
-          <div className="flex items-center justify-center h-full">
+          <div className="flex items-center justify-center my-auto">
             <div className="text-center max-w-md">
               <p className="text-danger text-lg font-semibold mb-2">Error</p>
               <p className="text-ink-hover">{error}</p>
@@ -1558,7 +1570,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
               </div>
             )}
 
-            <div className="h-full flex flex-col items-center justify-center">
+            <div className={PDF_CHART_SHEET_CLASS}>
               <Document
                 key={`${pdfUrl}-${retryCount}`}
                 file={pdfUrl}
