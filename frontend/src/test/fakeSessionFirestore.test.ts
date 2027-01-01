@@ -234,4 +234,44 @@ describe('fakeSessionFirestore', () => {
     await fs.runTransaction(db, async (tx) => { tx.delete(ref); });
     expect(fakeFirestore.docs.has(`${PATH}/u1`)).toBe(false);
   });
+
+  it('a held listener hears nothing until it is let answer, then the docs as they are and each change', async () => {
+    await fs.setDoc(ref, { n: 1 });
+    const held = fakeFirestore.holdNextListener(PATH);
+    const seen: number[] = [];
+    const errors: unknown[] = [];
+    fs.onSnapshot(fs.collection(db, 'groups', 'g1', 'session'), (snap) => { seen.push(snap.docs.length); }, (err) => { errors.push(err); });
+    await fs.updateDoc(ref, { n: 2 });
+    await tick();
+    expect(seen).toEqual([]);
+
+    held.answer();
+    await tick();
+    expect(seen).toEqual([1]);
+    fakeFirestore.removeDoc(`${PATH}/u1`);
+    await tick();
+    expect(seen).toEqual([1, 0]);
+    expect(errors).toEqual([]);
+
+    // The hold was for one listener: the next one answers by itself.
+    const next: number[] = [];
+    fs.onSnapshot(fs.collection(db, 'groups', 'g1', 'session'), (snap) => { next.push(snap.docs.length); });
+    await tick();
+    expect(next).toEqual([0]);
+  });
+
+  it('a held listener failed: its error callback gets the code, and it hears nothing more', async () => {
+    const held = fakeFirestore.holdNextListener(PATH);
+    const seen: number[] = [];
+    const errors: unknown[] = [];
+    fs.onSnapshot(fs.collection(db, 'groups', 'g1', 'session'), (snap) => { seen.push(snap.docs.length); }, (err) => { errors.push(err); });
+    held.fail('unavailable');
+    await tick();
+    expect(errors).toMatchObject([{ code: 'unavailable' }]);
+    await fs.setDoc(ref, { n: 1 });
+    held.answer();
+    await tick();
+    expect(seen).toEqual([]);
+    expect(errors).toHaveLength(1);
+  });
 });
