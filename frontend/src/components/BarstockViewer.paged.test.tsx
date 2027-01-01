@@ -75,6 +75,8 @@ vi.mock('@/contexts/UserProfileContext', () => ({
     setPrintNoteNames: vi.fn(async () => {}),
     multiMeasureChords: false,
     setMultiMeasureChords: vi.fn(async () => {}),
+    // A time signature changed in the sheet is saved for the song a second later.
+    setSongMetronomeSettings: vi.fn(async () => {}),
   }),
 }));
 
@@ -723,6 +725,33 @@ describe('BarstockViewer paged mode: metronome dot', () => {
     await fire(3);
     await fire(0);
     expect(dot()!.parentElement).toBe(rowAt(2));
+  });
+
+  it.each(['3/4', '6/4'])('a change from 4/4 to %s while playing leaves the dot on its bar, and it moves on when that bar ends', async (meter) => {
+    const beatsInBar = Number(meter.split('/')[0]);
+    renderChart({ chartContent: LOOP_CHART, tempoBpm: 240, timeSignature: '4/4' });
+    await play();
+    const fire = async (beat: number, restarted = false) => {
+      await act(async () => { fake.engines[0].fireBeat(beat, restarted); await Promise.resolve(); });
+    };
+    for (const b of [0, 1, 2, 3, 0, 1, 2, 3, 0, 1]) await fire(b); // bar 3, two beats in
+    expect(dot()!.parentElement).toBe(rowAt(2));
+    // The toolbar's Metronome button stops a playing click; the pill's options button opens the sheet.
+    fireEvent.click(screen.getAllByLabelText('Metronome options')[0]);
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Time Signature'), { target: { value: meter } });
+      await Promise.resolve();
+    });
+    expect(fake.engines[0].timeSignature).toBe(meter);
+    expect(dot()!.parentElement).toBe(rowAt(2));
+    await fire(0, true); // the click restarts the bar in the new signature
+    // Before the fix the dot left bar 3 here: on to the next bar in 3/4, back to bar 2 in 6/4.
+    expect(dot()!.parentElement).toBe(rowAt(2));
+    for (let b = 1; b < beatsInBar - 1; b++) await fire(b);
+    expect(dot()!.parentElement).toBe(rowAt(2));
+    await fire(beatsInBar - 1);
+    await fire(0);
+    expect(dot()!.parentElement).toBe(rowAt(0)); // the chart has three bars: on to the next, which is the first
   });
 
   it('a second tap on the armed row disarms it; Play then starts at the top', async () => {
