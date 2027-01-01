@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import {
   classifyViewerTap,
   isInViewerToolbar,
+  toolbarOpensHidden,
   toolbarTapAction,
   type ViewerTapTarget,
 } from './toolbarVisibilityLogic';
@@ -102,5 +103,22 @@ describe('isInViewerToolbar', () => {
     expect(isInViewerToolbar(document.body)).toBe(false);
     expect(isInViewerToolbar(null)).toBe(false);
     expect(isInViewerToolbar(window)).toBe(false);
+  });
+});
+
+// Public issue 156 (Eric): a song change by key, pedal or swipe never brings
+// the toolbar up, also when the chart opens in the other viewer.
+describe('toolbarOpensHidden', () => {
+  it('a viewer opened by a quiet song change starts with its toolbar hidden', () => {
+    expect(toolbarOpensHidden({ quietToolbar: true, isFollowing: false })).toBe(true);
+  });
+
+  it('any other open starts with it shown', () => {
+    expect(toolbarOpensHidden({ quietToolbar: false, isFollowing: false })).toBe(false);
+  });
+
+  it("a Groove Sync follower's viewer always starts with it shown", () => {
+    expect(toolbarOpensHidden({ quietToolbar: true, isFollowing: true })).toBe(false);
+    expect(toolbarOpensHidden({ quietToolbar: false, isFollowing: true })).toBe(false);
   });
 });

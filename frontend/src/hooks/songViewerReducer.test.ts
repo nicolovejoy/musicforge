@@ -2850,6 +2850,37 @@ describe('arrive at the end', () => {
     expect(result.effects).toEqual([]);
   });
 
+  // quietToolbar: a song change by key, pedal or swipe opened the chart, so a
+  // viewer that mounts for it starts with its toolbar hidden (public issue 156).
+  const quiet = (): SongViewerState => ({ ...stateWithPdf(), quietToolbar: true });
+
+  it('quietToolbar starts false', () => {
+    expect(initialState.quietToolbar).toBe(false);
+  });
+
+  it.each(opens)('%s with quietToolbar sets it; without it clears it', (_name, make) => {
+    expect(dispatch(initialState, { ...make(), quietToolbar: true } as SongViewerAction).quietToolbar).toBe(true);
+    expect(dispatch(quiet(), make()).quietToolbar).toBe(false);
+  });
+
+  it('the chart switcher, CLOSE and BROWSER_NAVIGATED_AWAY clear quietToolbar', () => {
+    const toChords = dispatch(quiet(), {
+      type: 'SWITCH_TO_DERIVED_CHART',
+      chartContent: 'Title: X\nKey: C\n\n| C |',
+      songTitle: 'X',
+      defaultKey: 'C',
+      viewKey: 'C',
+      tempoBpm: null,
+      timeSignature: null,
+      composer: null,
+    });
+    expect(toChords.viewer?.kind).toBe('barstock');
+    expect(toChords.quietToolbar).toBe(false);
+    expect(dispatch({ ...toChords, quietToolbar: true }, { type: 'SWITCH_TO_SHEET' }).quietToolbar).toBe(false);
+    expect(dispatch(quiet(), { type: 'CLOSE' }).quietToolbar).toBe(false);
+    expect(dispatch(quiet(), { type: 'BROWSER_NAVIGATED_AWAY' }).quietToolbar).toBe(false);
+  });
+
   it('CLOSE and BROWSER_NAVIGATED_AWAY clear it', () => {
     expect(dispatch(arrived(), { type: 'CLOSE' }).arriveAtEnd).toBe(false);
     expect(dispatch(arrived(), { type: 'BROWSER_NAVIGATED_AWAY' }).arriveAtEnd).toBe(false);

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { NO_ARRIVAL, issueArrival, redeemArrival, voidArrival } from './songArrivalLogic';
+import { NO_ARRIVAL, issueArrival, redeemArrival, songNavAsk, voidArrival } from './songArrivalLogic';
 
 describe('songArrivalLogic', () => {
   it('a first ticket is 1 and live', () => {
     const { tickets, ticket } = issueArrival(NO_ARRIVAL);
     expect(ticket).toBe(1);
-    expect(tickets).toEqual({ live: 1, last: 1 });
+    expect(tickets).toEqual({ live: 1, last: 1, ask: { arriveAtEnd: true, quietToolbar: false } });
   });
 
   it('a second issue replaces the first: the first no longer redeems', () => {
@@ -59,5 +59,37 @@ describe('songArrivalLogic', () => {
     expect(second.ticket).toBe(2);
     expect(second.ticket).not.toBe(first.ticket);
     expect(redeemArrival(second.tickets, first.ticket).arriveAtEnd).toBe(false);
+  });
+
+  // A song change by key, pedal or swipe also asks that the toolbar stay down
+  // if the chart opens in the other viewer (public issue 156).
+  it('a ticket carries what was asked, and the redeem hands it back', () => {
+    const next = issueArrival(NO_ARRIVAL, { arriveAtEnd: false, quietToolbar: true });
+    expect(redeemArrival(next.tickets, next.ticket)).toMatchObject({ arriveAtEnd: false, quietToolbar: true });
+
+    const back = issueArrival(NO_ARRIVAL, { arriveAtEnd: true, quietToolbar: true });
+    expect(redeemArrival(back.tickets, back.ticket)).toMatchObject({ arriveAtEnd: true, quietToolbar: true });
+  });
+
+  it('a ticket that does not redeem asks for nothing', () => {
+    const { tickets, ticket } = issueArrival(NO_ARRIVAL, { arriveAtEnd: true, quietToolbar: true });
+    expect(redeemArrival(tickets, undefined)).toMatchObject({ arriveAtEnd: false, quietToolbar: false });
+    expect(redeemArrival(voidArrival(tickets), ticket)).toMatchObject({ arriveAtEnd: false, quietToolbar: false });
+    const spent = redeemArrival(tickets, ticket).tickets;
+    expect(redeemArrival(spent, ticket)).toMatchObject({ arriveAtEnd: false, quietToolbar: false });
+  });
+
+  describe('songNavAsk', () => {
+    it('reads only an explicit true', () => {
+      expect(songNavAsk({ arriveAtEnd: true })).toEqual({ arriveAtEnd: true, quietToolbar: false });
+      expect(songNavAsk({ quietToolbar: true })).toEqual({ arriveAtEnd: false, quietToolbar: true });
+      expect(songNavAsk({ arriveAtEnd: true, quietToolbar: true })).toEqual({ arriveAtEnd: true, quietToolbar: true });
+    });
+
+    it('is null when nothing is asked: no argument, both false, or a click event', () => {
+      expect(songNavAsk(undefined)).toBeNull();
+      expect(songNavAsk({ arriveAtEnd: false, quietToolbar: false })).toBeNull();
+      expect(songNavAsk({ type: 'click' } as never)).toBeNull();
+    });
   });
 });

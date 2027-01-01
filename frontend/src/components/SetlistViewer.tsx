@@ -1153,15 +1153,15 @@ export function SetlistViewer({ setlist, instrument, catalog, driveListed = true
       setlistName: setlist.name,
       ownerName: isOwner ? null : (ownerName ?? undefined),
       canWriteItem: isOwner,
-      // `opts` carries a page-back's ticket; loadSong hands it back when it commits.
+      // `opts` carries the ticket of a song change by key, pedal or swipe; loadSong hands it back when it commits.
       onPrevSong: (opts) => {
         if (currentSongPosition > 0) {
           loadSongRef.current(orderedSongIndices[currentSongPosition - 1], undefined, opts);
         }
       },
-      onNextSong: () => {
+      onNextSong: (opts) => {
         if (currentSongPosition < orderedSongIndices.length - 1) {
-          loadSongRef.current(orderedSongIndices[currentSongPosition + 1]);
+          loadSongRef.current(orderedSongIndices[currentSongPosition + 1], undefined, opts);
         }
       },
     };

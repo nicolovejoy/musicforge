@@ -151,6 +151,25 @@ describe('BarstockViewer toolbar auto-hide (#469)', () => {
     expect(toolbarOpacity()).toContain('opacity-100');
   });
 
+  // Public issue 156: the crossing from the PDF viewer. This viewer mounts for
+  // the chart a key, pedal or swipe opened.
+  it('opened by a quiet song change, the toolbar starts hidden and stays hidden; a tap on the chart brings it up', () => {
+    renderChart({ quietToolbar: true });
+    expect(toolbarOpacity()).toContain('opacity-0');
+    act(() => { vi.advanceTimersByTime(NAV_HIDE_MS * 3); });
+    expect(toolbarOpacity()).toContain('opacity-0');
+
+    act(() => { fireEvent.click(document.querySelector<HTMLElement>('[data-viewer-chart]')!); });
+    expect(toolbarOpacity()).toContain('opacity-100');
+    act(() => { vi.advanceTimersByTime(NAV_HIDE_MS); });
+    expect(toolbarOpacity()).toContain('opacity-0');
+  });
+
+  it("a follower's viewer opens with the toolbar up whatever was asked", () => {
+    renderChart({ quietToolbar: true, isFollowing: true });
+    expect(toolbarOpacity()).toContain('opacity-100');
+  });
+
   it('hides after NAV_HIDE_MS of no interaction', () => {
     renderChart();
     act(() => {
