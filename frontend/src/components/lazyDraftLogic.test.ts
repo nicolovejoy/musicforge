@@ -3,7 +3,7 @@
 // creates the file, later writes update it, and Back on an untouched draft
 // leaves nothing behind.
 import { describe, it, expect, vi } from 'vitest';
-import { createLazyDraftWriter, draftTouched, saveStatusDisplay, statusAfterEdit, statusAfterWrite, isUnsavedDraft, unsavedDraft, UNSAVED_DRAFT_ID } from './lazyDraftLogic';
+import { backStaysInEditor, createLazyDraftWriter, draftTouched, saveStatusDisplay, statusAfterEdit, statusAfterWrite, isUnsavedDraft, unsavedDraft, UNSAVED_DRAFT_ID } from './lazyDraftLogic';
 
 const TEMPLATE = 'Title:\nAuthor: Nico\nKey: C\n\n[1]\n| C |\n';
 
@@ -153,5 +153,27 @@ describe('statusAfterWrite', () => {
   });
   it('reads saved when the content is unchanged since the write began', () => {
     expect(statusAfterWrite('abc', 'abc')).toBe('saved');
+  });
+});
+
+describe('backStaysInEditor', () => {
+  it('stays when the save on Back failed and there is unwritten text, for a draft saved before', () => {
+    expect(backStaysInEditor({ flushFailed: true, persisted: true, touched: true })).toBe(true);
+  });
+  it('stays for a draft never saved whose first write failed', () => {
+    expect(backStaysInEditor({ flushFailed: true, persisted: false, touched: true })).toBe(true);
+  });
+  it('stays for a draft never saved that still has unwritten text', () => {
+    expect(backStaysInEditor({ flushFailed: false, persisted: false, touched: true })).toBe(true);
+  });
+  it('leaves when the save worked', () => {
+    expect(backStaysInEditor({ flushFailed: false, persisted: true, touched: false })).toBe(false);
+  });
+  it('leaves when the save worked and a newer edit arrived during it, as before', () => {
+    expect(backStaysInEditor({ flushFailed: false, persisted: true, touched: true })).toBe(false);
+  });
+  it('leaves when nothing is unwritten, whatever the save did', () => {
+    expect(backStaysInEditor({ flushFailed: true, persisted: true, touched: false })).toBe(false);
+    expect(backStaysInEditor({ flushFailed: false, persisted: false, touched: false })).toBe(false);
   });
 });
