@@ -27,6 +27,7 @@ import {
   previewStartForOpen,
   PREVIEW_WATCHDOG_SLACK_MS,
   realignedBeatCount,
+  beatCountAfterMeterChange,
   type MetronomeState,
   type MetronomeAction,
   type MetronomeSideEffect,
@@ -518,6 +519,130 @@ describe('BEAT after the engine restarts the measure (interruption realignment)'
     let state = beatsFrom(playing(), [0, 1]);
     state = dispatch(state, { type: 'BEAT', beat: 0 });
     expect(state.totalBeatsPlayed).toBe(3);
+  });
+});
+
+describe('a time signature change while playing keeps the ball on its bar', () => {
+  const playing = (over: Partial<MetronomeState> = {}) =>
+    dispatch(createInitialState({ timeSignature: '4/4', ...over }), { type: 'START' });
+  const beatsFrom = (state: MetronomeState, beats: number[]) =>
+    beats.reduce((s, beat) => dispatch(s, { type: 'BEAT', beat }), state);
+  const setMeter = (state: MetronomeState, timeSignature: '3/4' | '4/4' | '6/4' | '2/4') =>
+    dispatch(state, { type: 'SET_TIME_SIGNATURE', timeSignature });
+
+  it('beatCountAfterMeterChange keeps the bars played and drops the part bar', () => {
+    expect(beatCountAfterMeterChange(0, 4, 3)).toBe(0);
+    expect(beatCountAfterMeterChange(6, 4, 3)).toBe(3);
+    expect(beatCountAfterMeterChange(9, 4, 3)).toBe(6);
+    expect(beatCountAfterMeterChange(11, 4, 3)).toBe(6);
+    expect(beatCountAfterMeterChange(9, 4, 6)).toBe(12);
+    expect(beatCountAfterMeterChange(8, 4, 3)).toBe(6);
+    expect(beatCountAfterMeterChange(5, 0, 3)).toBe(15);
+  });
+
+  it.each([5, 6, 7])('4/4 to 3/4 in bar two (%i beats played): stays on bar two and moves on when the restarted bar ends', (played) => {
+    let state = beatsFrom(playing(), [0, 1, 2, 3, 0, 1, 2].slice(0, played));
+    expect(songMeasure(state)).toBe(1);
+    state = setMeter(state, '3/4');
+    expect(songMeasure(state)).toBe(1);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    expect(songMeasure(state)).toBe(1);
+    state = beatsFrom(state, [1]);
+    expect(songMeasure(state)).toBe(1);
+    state = beatsFrom(state, [2]); // the restarted bar's last click: the ball moves as in any bar
+    expect(songMeasure(state)).toBe(2);
+  });
+
+  it.each([9, 10, 11])('4/4 to 3/4 in bar three (%i beats played): stays on bar three, then bar four, never further', (played) => {
+    let state = beatsFrom(playing(), [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2].slice(0, played));
+    expect(songMeasure(state)).toBe(2);
+    state = setMeter(state, '3/4');
+    expect(songMeasure(state)).toBe(2);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    state = beatsFrom(state, [1]);
+    expect(songMeasure(state)).toBe(2);
+    state = beatsFrom(state, [2]);
+    expect(songMeasure(state)).toBe(3);
+    state = beatsFrom(state, [0, 1]);
+    expect(songMeasure(state)).toBe(3);
+  });
+
+  it('4/4 to 6/4 in bar three: stays on bar three, never moves back', () => {
+    let state = beatsFrom(playing(), [0, 1, 2, 3, 0, 1, 2, 3, 0]);
+    expect(songMeasure(state)).toBe(2);
+    state = setMeter(state, '6/4');
+    expect(songMeasure(state)).toBe(2);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    state = beatsFrom(state, [1, 2, 3, 4]);
+    expect(songMeasure(state)).toBe(2);
+    state = beatsFrom(state, [5]);
+    expect(songMeasure(state)).toBe(3);
+  });
+
+  it('a click already on its way when the signature changes does not move the ball', () => {
+    let state = beatsFrom(playing(), [0, 1, 2, 3, 0, 1, 2]);
+    state = setMeter(state, '3/4');
+    state = beatsFrom(state, [3]); // scheduled in the old signature, sounds after the change
+    expect(songMeasure(state)).toBe(1);
+    state = dispatch(state, { type: 'BEAT', beat: 0, restarted: true });
+    expect(songMeasure(state)).toBe(1);
+    expect(songBeatsPlayed(state)).toBe(4);
+  });
+
+  it('with a count-in, in the song: stays on its bar and does not go back into the count-in', () => {
+    let state = beatsFrom(playing({ countInBars: 1 }), [0, 1, 2, 3, 0, 1, 2, 3, 0, 1]);
+    expect(songMeasure(state)).toBe(1);
+    state = setMeter(state, '3/4');
+    expect(isCountingIn(state)).toBe(false);
+    expect(songMeasure(state)).toBe(1);
+    state = setMeter(state, '6/4');
+    expect(isCountingIn(state)).toBe(false);
+    expect(songMeasure(state)).toBe(1);
+  });
+
+  it('during the count-in: the count-in bar in progress starts again and the song does not start early', () => {
+    let state = beatsFrom(playing({ countInBars: 2 }), [0, 1, 2, 3, 0, 1, 2]);
+    expect(isCountingIn(state)).toBe(true);
+    state = setMeter(state, '2/4');
+    expect(isCountingIn(state)).toBe(true);
+    expect(countInBeatsRemaining(state)).toBe(2);
+    expect(songMeasure(state)).toBe(0);
+  });
+
+  it('Reset and a signature arriving from the chart while playing keep the bar too', () => {
+    const inBarThree = beatsFrom(playing({ timeSignature: '4/4' }), [0, 1, 2, 3, 0, 1, 2, 3, 0, 1]);
+    const synced = dispatch(inBarThree, { type: 'SYNC_FROM_RENDITION', tempoBpm: null, timeSignature: '3/4' });
+    expect(synced.timeSignature).toBe('3/4');
+    expect(songMeasure(synced)).toBe(2);
+    const reset = dispatch({ ...inBarThree, catalogTimeSig: '3/4' }, { type: 'RESET_TO_DEFAULTS' });
+    expect(reset.timeSignature).toBe('3/4');
+    expect(songMeasure(reset)).toBe(2);
+  });
+
+  it('a signature from the song\'s saved settings or its loaded tempo while playing keeps the bar too', () => {
+    const inBarThree = beatsFrom(playing({ timeSignature: '4/4' }), [0, 1, 2, 3, 0, 1, 2, 3, 0, 1]);
+    const applied = dispatch(inBarThree, { type: 'APPLY_PER_SONG_SETTINGS', settings: { timeSignature: '3/4' } });
+    expect(applied.timeSignature).toBe('3/4');
+    expect(songMeasure(applied)).toBe(2);
+    const loaded = dispatch(inBarThree, { type: 'LOAD_SONG_TEMPO', bpm: 100, timeSig: '6/4', style: null });
+    expect(loaded.timeSignature).toBe('6/4');
+    expect(songMeasure(loaded)).toBe(2);
+  });
+
+  it('the same signature again changes nothing', () => {
+    const state = beatsFrom(playing(), [0, 1, 2, 3, 0, 1]);
+    expect(setMeter(state, '4/4').totalBeatsPlayed).toBe(6);
+    expect(dispatch(state, { type: 'SYNC_FROM_RENDITION', tempoBpm: 100, timeSignature: '4/4' }).totalBeatsPlayed).toBe(6);
+  });
+
+  it('not playing: the count is left alone (stopped, and a preview keeps its length)', () => {
+    const stopped = createInitialState({ timeSignature: '4/4' });
+    expect(setMeter({ ...stopped, totalBeatsPlayed: 5 }, '3/4').totalBeatsPlayed).toBe(5);
+    let preview = dispatchWithEffects(createInitialState(), {
+      type: 'START_PREVIEW', measures: 2, audio: true, visual: false, bpm: 132, timeSignature: '4/4',
+    }).state;
+    preview = beatsFrom(preview, [0, 1, 2, 3, 0]);
+    expect(setMeter(preview, '3/4').totalBeatsPlayed).toBe(5);
   });
 });
 

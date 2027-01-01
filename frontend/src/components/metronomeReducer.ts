@@ -62,6 +62,29 @@ export function realignedBeatCount(totalBeatsPlayed: number, beatsPerMeasure: nu
   return Math.floor(totalBeatsPlayed / n) * n;
 }
 
+/** The beat count after the bar length changes mid-play: the bars already
+ *  played, counted in the new bar length, with the bar in progress back at
+ *  its start. The engine restarts the measure on a time signature change, so
+ *  the ball stays on its bar and moves on when the restarted bar ends. The
+ *  old count divided by a shorter bar put the ball a bar or more ahead, and
+ *  by a longer bar put it back. The count-in is whole bars, so a change
+ *  during it keeps the count-in bars already clicked the same way. */
+export function beatCountAfterMeterChange(
+  totalBeatsPlayed: number,
+  oldBeatsPerMeasure: number,
+  newBeatsPerMeasure: number,
+): number {
+  const barsPlayed = Math.floor(totalBeatsPlayed / Math.max(oldBeatsPerMeasure, 1));
+  return barsPlayed * Math.max(newBeatsPerMeasure, 1);
+}
+
+/** `totalBeatsPlayed` for a state about to take `timeSignature`. Only a play
+ *  session is recounted: a preview counts down a fixed number of beats. */
+function beatCountForMeter(state: MetronomeState, timeSignature: TimeSignature): number {
+  if (!state.isPlaying || timeSignature === state.timeSignature) return state.totalBeatsPlayed;
+  return beatCountAfterMeterChange(state.totalBeatsPlayed, beatsPerMeasure(state), beatsOf(timeSignature));
+}
+
 /** Total count-in beats configured for the current run. Ported from the retired iOS app's
  *  MetronomeEngine.countInBeats. */
 export function countInBeats(state: MetronomeState): number {
@@ -359,6 +382,7 @@ export function metronomeReducer(state: MetronomeState, action: MetronomeAction)
           ...state,
           timeSignature: action.timeSignature,
           beatLevels: resizeBeatLevels(state.beatLevels, beatsOf(action.timeSignature)),
+          totalBeatsPlayed: beatCountForMeter(state, action.timeSignature),
         },
         effects: [{ type: 'PROPAGATE_TIME_SIGNATURE_TO_RENDITION', timeSignature: action.timeSignature }],
       };
@@ -501,6 +525,7 @@ export function metronomeReducer(state: MetronomeState, action: MetronomeAction)
           timeSignature,
           subdivisionFeel: 'straight',
           beatLevels: defaultBeatLevels(beatsOf(timeSignature)),
+          totalBeatsPlayed: beatCountForMeter(state, timeSignature),
         },
         effects: [
           { type: 'PROPAGATE_BPM_TO_RENDITION', bpm },
@@ -540,6 +565,7 @@ export function metronomeReducer(state: MetronomeState, action: MetronomeAction)
           bpm: action.bpm ?? DEFAULT_BPM,
           timeSignature,
           beatLevels: defaultBeatLevels(beatsOf(timeSignature)),
+          totalBeatsPlayed: beatCountForMeter(state, timeSignature),
         },
         effects: [],
       };
@@ -549,7 +575,10 @@ export function metronomeReducer(state: MetronomeState, action: MetronomeAction)
       const s = action.settings;
       const newState = { ...state };
       if (s.bpm != null) newState.bpm = clampBpm(s.bpm);
-      if (s.timeSignature) newState.timeSignature = s.timeSignature as TimeSignature;
+      if (s.timeSignature) {
+        newState.totalBeatsPlayed = beatCountForMeter(state, s.timeSignature as TimeSignature);
+        newState.timeSignature = s.timeSignature as TimeSignature;
+      }
       if (s.subdivisionFeel) {
         // Persisted strings may carry legacy spellings (the retired iOS app's "shuffle16", #206)
         // or values from newer clients — never feed an unknown key to the engine.
@@ -584,6 +613,7 @@ export function metronomeReducer(state: MetronomeState, action: MetronomeAction)
           bpm,
           timeSignature,
           beatLevels: resizeBeatLevels(state.beatLevels, beatsOf(timeSignature)),
+          totalBeatsPlayed: beatCountForMeter(state, timeSignature),
           catalogBpm,
           catalogTimeSig,
           tempoLoaded: true,
