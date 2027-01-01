@@ -539,11 +539,13 @@ export function subscribeToGroupSessions(
  * The first callback waits until every group has answered: delivered a
  * list, or failed. One group's first snapshot alone would read as "the other
  * groups have no sessions", and a session absent from the list is one that
- * ended. A group whose listener fails before it has delivered counts as
- * answered with no sessions: a refusal delivers that itself, and any other
- * error is retried by subscribeToGroupSessions, its sessions arriving with
- * the retry. There is no timeout. After the first callback every group's
- * delivery calls back as it comes.
+ * ended. A refusal delivers an empty list itself. Any other error is retried
+ * by subscribeToGroupSessions; before that group's first delivery it stops
+ * the wait for the group, which adds no sessions until its retry delivers.
+ * A failure is never itself a callback: while no group has delivered, nothing
+ * is said (the caller's last list stands), and the first callback comes with
+ * the first delivery. There is no timeout. After the first callback every
+ * group's delivery calls back as it comes.
  */
 export function subscribeToSessions(
   groupIds: string[],
@@ -560,19 +562,22 @@ export function subscribeToSessions(
   const unsubscribes: Unsubscribe[] = [];
   const awaited = new Set(groupIds);
   let stopped = false;
+  // Whether any group has delivered a list: failures alone say nothing.
+  let delivered = false;
 
   /** A group has a list (its own, or none after a failure): call back, unless
-   *  another group's first answer is still awaited. */
+   *  another group's first answer is still awaited, or none has delivered. */
   const answered = (groupId: string) => {
     if (stopped) return;
     awaited.delete(groupId);
-    if (awaited.size > 0) return;
+    if (awaited.size > 0 || !delivered) return;
     callback(Array.from(byGroup.values()).flat().sort(compareSessions));
   };
 
   for (const groupId of groupIds) {
     const unsubscribe = subscribeToGroupSessions(groupId, (sessions) => {
       byGroup.set(groupId, sessions);
+      delivered = true;
       answered(groupId);
     }, currentUserId, leadsHere, () => {
       // Only a failure before the group's first answer says anything: later,

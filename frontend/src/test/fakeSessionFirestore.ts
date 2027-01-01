@@ -29,8 +29,9 @@
 // setOffline(false) delivers the docs as they are to every listener.
 //
 // A held listener (holdNextListener): the next listener on that collection
-// hears nothing, its cache included, until the test lets it answer or fails
-// it. Failed, it is gone as a listener Firestore ended, and its error
+// hears nothing until the test lets it answer or fails it. It takes no cached
+// docs (they stay for the next listener there); let answer while offline, it
+// hears nothing until the network is back. Failed, it is gone as a listener Firestore ended, and its error
 // callback is called with the code.
 
 type Data = Record<string, unknown>;
@@ -326,7 +327,7 @@ export const firestoreModule = {
         answer: () => {
           if (!listener.held) return;
           delete listener.held;
-          deliverLater(listener);
+          if (!network.offline) deliverLater(listener);
         },
         fail: (code) => {
           if (!listeners.delete(listener)) return;

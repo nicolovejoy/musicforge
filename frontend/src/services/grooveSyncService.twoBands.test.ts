@@ -153,13 +153,35 @@ describe('a band whose listener fails before it has answered', () => {
     expect(heard()).toEqual([['bandB/leader1']]);
   });
 
-  it('every band failing still answers, with an empty list', async () => {
+  it('every band failing says nothing: a failure alone never reads as "no sessions"', async () => {
+    await lead(B, 'leader1');
     const bandA = fakeFirestore.holdNextListener(A);
     const bandB = fakeFirestore.holdNextListener(B);
+    // The retries' listeners, held too, so the test says which gets through first.
+    fakeFirestore.holdNextListener(A);
+    const bandBAgain = fakeFirestore.holdNextListener(B);
     subscribe();
     bandA.fail('unavailable');
     bandB.fail('unavailable');
     await settle();
-    expect(heard()).toEqual([[]]);
+    expect(heard()).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(heard()).toEqual([]);
+    bandBAgain.answer();
+    await settle();
+    expect(heard()).toEqual([['bandB/leader1']]);
+  });
+
+  it('the only band failing says nothing, and its retry delivers its session in one callback', async () => {
+    await lead(B, 'leader1');
+    const bandB = fakeFirestore.holdNextListener(B);
+    subscribe(['bandB']);
+    bandB.fail('unavailable');
+    await settle();
+    expect(heard()).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(heard()).toEqual([['bandB/leader1']]);
   });
 });

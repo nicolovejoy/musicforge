@@ -95,6 +95,20 @@ describe('the band list changes while leading', () => {
     expect(view.result.current.leadingGroupId).toBe('bandB');
   });
 
+  it("a band left, and the remaining band's new listener fails once: still leading, before and after its retry", async () => {
+    const view = await leadInBandB();
+    const bandB = await bandListChanges(view, ['bandB']);
+    bandB.fail('unavailable');
+    await advance(0);
+    expect(view.result.current.isLeading).toBe(true);
+    expect(localStorage.getItem(LEADING_MARKER_KEY)).not.toBeNull();
+
+    await advance(1000);
+    expect(view.result.current.isLeading).toBe(true);
+    expect(view.result.current.leadingGroupId).toBe('bandB');
+    expect(view.result.current.activeSessions.map((s) => `${s.groupId}/${s.leaderId}`)).toEqual(['bandB/user1']);
+  });
+
   it('a session that did end while the listeners restarted is still ended, once every band has answered', async () => {
     const view = await leadInBandB();
     const bandB = await bandListChanges(view, ['bandA', 'bandB', 'bandC']);
