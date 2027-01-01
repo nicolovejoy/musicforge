@@ -158,6 +158,97 @@ describe('SongwriterView + browser Back', () => {
     expect(window.location.pathname).toBe('/songforge');
   });
 
+  describe('a draft saved before, whose save now fails', () => {
+    const openAndEdit = async () => {
+      renderView();
+      fireEvent.click(screen.getByText('Firestore Tune'));
+      await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+      const edited = `${editor().value}\n| F |`;
+      fireEvent.change(editor(), { target: { value: edited } });
+      return edited;
+    };
+    const inAppBack = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back/ })); }); };
+
+    it('in-app Back keeps the editor and the text, with the notice; once the save works, Back saves and leaves', async () => {
+      songwriter.updateContent.mockRejectedValueOnce(new Error('network down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const edited = await openAndEdit();
+      await inAppBack();
+      expect(await screen.findByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeTruthy();
+      expect(editor().value).toBe(edited);
+      expect(mark()).toEqual({ songforgeEditor: true });
+      // The connection is back: the same Back saves, clears the notice and leaves.
+      await inAppBack();
+      await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
+      expect(songwriter.updateContent).toHaveBeenLastCalledWith('fs-1', edited);
+      expect(screen.queryByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeNull();
+      await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
+    });
+
+    it('browser Back keeps the editor, shows the notice and puts the entry back', async () => {
+      songwriter.updateContent.mockRejectedValueOnce(new Error('network down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const edited = await openAndEdit();
+      await browserBack();
+      expect(await screen.findByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeTruthy();
+      await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+      expect(editor().value).toBe(edited);
+      await browserBack();
+      await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
+      expect(songwriter.updateContent).toHaveBeenLastCalledWith('fs-1', edited);
+      await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
+    });
+
+    it('Escape keeps the editor and shows the notice', async () => {
+      songwriter.updateContent.mockRejectedValueOnce(new Error('network down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const edited = await openAndEdit();
+      await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }); });
+      expect(await screen.findByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeTruthy();
+      expect(editor().value).toBe(edited);
+    });
+
+    it('a failed save on entering the preview stays quiet', async () => {
+      songwriter.updateContent.mockRejectedValueOnce(new Error('network down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await openAndEdit();
+      await act(async () => { fireEvent.click(screen.getByTitle('Preview only')); });
+      await waitFor(() => expect(songwriter.updateContent).toHaveBeenCalledTimes(1));
+      expect(screen.getByText(DRAFT_SAVE_COPY.statusUnsaved)).toBeTruthy();
+      expect(screen.queryByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeNull();
+    });
+
+    it('a failed background autosave stays quiet', async () => {
+      songwriter.updateContent.mockRejectedValueOnce(new Error('network down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      renderView();
+      fireEvent.click(screen.getByText('Firestore Tune'));
+      await waitFor(() => expect(mark()).toEqual({ songforgeEditor: true }));
+      vi.useFakeTimers();
+      try {
+        fireEvent.change(editor(), { target: { value: `${editor().value}\n| F |` } });
+        await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+        expect(songwriter.updateContent).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(DRAFT_SAVE_COPY.statusUnsaved)).toBeTruthy();
+        expect(screen.queryByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('text put back to what was last saved leaves on Back with no write', async () => {
+      songwriter.updateContent.mockRejectedValueOnce(new Error('network down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const edited = await openAndEdit();
+      await inAppBack();
+      expect(await screen.findByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeTruthy();
+      fireEvent.change(editor(), { target: { value: edited.replace('\n| F |', '') } });
+      await inAppBack();
+      await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
+      expect(songwriter.updateContent).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('browser Back with the open draft gone closes instead of trapping the user', async () => {
     window.history.pushState(null, '', '/');
     window.history.pushState(null, '', '/songforge');

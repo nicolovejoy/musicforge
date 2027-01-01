@@ -40,6 +40,13 @@ export function draftTouched(content: string, template: string): boolean {
   return content !== template;
 }
 
+/** Back stays in the editor when leaving would drop text that is not
+ *  written: the save on Back failed, or the draft has no file at all. A save
+ *  that worked leaves, and so does a draft with nothing unwritten. */
+export function backStaysInEditor(state: { flushFailed: boolean; persisted: boolean; touched: boolean }): boolean {
+  return state.touched && (state.flushFailed || !state.persisted);
+}
+
 export interface DraftWriteOps {
   /** Create the draft's file with this content; resolves to its id. */
   create(content: string): Promise<string>;
@@ -91,8 +98,10 @@ export function createLazyDraftWriter(ops: DraftWriteOps, initialId: string | nu
 /** Reader-facing copy for the save paths (#727). Kept out of the component
  *  so a copy edit or a translation never touches the editor. */
 export const DRAFT_SAVE_COPY = {
-  /** The first write of a new draft failed for a reason other than a blocked
-   *  destination: nothing exists yet, and Back stays in the editor. */
+  /** A save failed and Back stays in the editor. Two cases: the first write
+   *  of a new draft failed for a reason other than a blocked destination, so
+   *  nothing exists yet (shown as soon as it fails); or the save on Back
+   *  failed for a draft saved before, with text not yet written. */
   firstWriteFailed: 'Could not save the draft. Check your connection and try again.',
   reconnectFailed: 'Could not reconnect Google Drive. Try again.',
   /** Editor save indicator (#741). */

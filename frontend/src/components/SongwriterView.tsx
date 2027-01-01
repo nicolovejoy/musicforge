@@ -23,7 +23,7 @@ import { DraftDeleteButton } from './DraftDeleteButton';
 import { DRIVE_TRASH_LINK_LABEL, deletedNotice, deletePlan, isGoneFromCatalog } from './draftDeleteCopyLogic';
 import { DraftCreationBlocked } from '@/storage/draftDestination';
 import { EDITOR_ENTRY_STATE, editorHistoryStep, hasEditorEntry, needsLeavePrompt } from './songwriterEditorHistoryLogic';
-import { DRAFT_SAVE_COPY, createLazyDraftWriter, draftTouched, isUnsavedDraft, saveStatusDisplay, statusAfterEdit, statusAfterWrite, unsavedDraft, type LazyDraftWriter, type SaveStatus } from './lazyDraftLogic';
+import { DRAFT_SAVE_COPY, backStaysInEditor, createLazyDraftWriter, draftTouched, isUnsavedDraft, saveStatusDisplay, statusAfterEdit, statusAfterWrite, unsavedDraft, type LazyDraftWriter, type SaveStatus } from './lazyDraftLogic';
 import { canMoveToDrive } from '@/storage/driveReconnectLogic';
 import type { ConnectionStatus } from '@/storage/driveConnectionLogic';
 import { useConfirmDelete } from './useConfirmDelete';
@@ -537,12 +537,15 @@ function DraftEditor({
     }
     // Any other failure of the first write (network, Drive or Firestore
     // error): nothing exists yet and Back will stay in the editor, so the
-    // user must hear why. A later save failing stays quiet as before: the
-    // file exists and the next autosave retries.
+    // user must hear why. A later save failing stays quiet here: the file
+    // exists and the next autosave retries. Back is the exception, and
+    // handleBack raises its own notice.
     if (!getWriter().persisted) setSaveNotice({ text: DRAFT_SAVE_COPY.firstWriteFailed });
   }, [storage, getWriter]);
 
-  const flushSave = useCallback(async () => {
+  // Resolves true when the write failed, so a caller that is about to leave
+  // the editor can stay instead. A skipped or successful write is false.
+  const flushSave = useCallback(async (): Promise<boolean> => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -551,7 +554,7 @@ function DraftEditor({
     // unsaved draft this is the discard: no file, no Drafts row (#727).
     if (!touched()) {
       if (getWriter().persisted) setSaveStatus('saved');
-      return;
+      return false;
     }
     setSaveStatus('saving');
     try {
@@ -560,22 +563,30 @@ function DraftEditor({
       lastWrittenRef.current = written;
       setSaveStatus(statusAfterWrite(written, contentRef.current));
       setSaveNotice(null);
+      return false;
     } catch (err) {
       reportSaveFailure(err);
-      // Don't block navigation on save failure
+      return true;
     }
   }, [persist, reportSaveFailure, getWriter, touched]);
 
-  // #727: Back on an unsaved draft whose first write was refused must not
-  // leave the editor with the user's text unsaved — stay, with the notice.
+  // Back must not leave the editor with the user's text unwritten — stay,
+  // with the notice. That covers an unsaved draft whose first write was
+  // refused (#727) and a draft saved before whose save on Back failed.
   // A second Back (Escape, the button, browser Back) during a save shares the
   // first one's outcome, so the editor closes once.
   const backInFlightRef = useRef<Promise<boolean> | null>(null);
   const handleBack = useCallback((): Promise<boolean> => {
     if (backInFlightRef.current) return backInFlightRef.current;
     const run = (async () => {
-      await flushSave();
-      if (!getWriter().persisted && touched()) return false;
+      const flushFailed = await flushSave();
+      const persisted = getWriter().persisted;
+      if (backStaysInEditor({ flushFailed, persisted, touched: touched() })) {
+        // A draft never saved already shows why (reportSaveFailure); a later
+        // save fails quietly everywhere but here.
+        if (flushFailed && persisted) setSaveNotice({ text: DRAFT_SAVE_COPY.firstWriteFailed });
+        return false;
+      }
       onBack();
       return true;
     })();
