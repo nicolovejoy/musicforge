@@ -37,6 +37,24 @@ describe('useAutoHide', () => {
     expect(visible()).toBe('true');
   });
 
+  it('startHidden: starts hidden, and show() brings it up for delayMs', () => {
+    render(<Probe delayMs={4000} options={{ startHidden: true }} />);
+    expect(visible()).toBe('false');
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(visible()).toBe('false');
+
+    act(() => {
+      lastShow();
+    });
+    expect(visible()).toBe('true');
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(visible()).toBe('false');
+  });
+
   it('hides after delayMs of inactivity', () => {
     render(<Probe delayMs={4000} />);
     act(() => {

@@ -119,7 +119,7 @@ afterEach(() => {
 
 // --- Setlist helpers: what SetlistViewer does ---
 
-type Nav = SetlistNavigation & { onPrevSong: Mock<(opts?: SongNavOptions) => void>; onNextSong: Mock<() => void> };
+type Nav = SetlistNavigation & { onPrevSong: Mock<(opts?: SongNavOptions) => void>; onNextSong: Mock<(opts?: SongNavOptions) => void> };
 
 function setlistNavFor(itemId: string, currentIndex: number): Nav {
   return {
@@ -128,7 +128,7 @@ function setlistNavFor(itemId: string, currentIndex: number): Nav {
     currentIndex,
     totalSongs: 3,
     onPrevSong: vi.fn<(opts?: SongNavOptions) => void>(),
-    onNextSong: vi.fn<() => void>(),
+    onNextSong: vi.fn<(opts?: SongNavOptions) => void>(),
   };
 }
 
@@ -355,6 +355,97 @@ describe('catalog page-back carries the intent', () => {
     await act(async () => { await result.current.songViewer.navigation!.onPrevSong({ type: 'click' } as never); });
     expect(result.current.songViewer.viewer?.kind).toBe('barstock');
     expect(result.current.songViewer.arriveAtEnd).toBe(false);
+  });
+});
+
+// =============================================================================
+// The toolbar stays down across a song change by key, pedal or swipe
+// =============================================================================
+
+describe('a quiet song change carries quietToolbar to the chart it opens', () => {
+  it('catalog, next song: PDF to BarStock opens quiet; the button does not', async () => {
+    const { result } = renderHook(() => useHarness([standardSong, barstockSong, lushLife]), { wrapper });
+    await act(async () => { await result.current.songViewer.openFromCatalog(0); });
+    expect(result.current.songViewer.viewer?.kind).toBe('pdf');
+    expect(result.current.songViewer.quietToolbar).toBe(false);
+
+    await act(async () => { await result.current.songViewer.navigation!.onNextSong({ quietToolbar: true }); });
+    expect(result.current.songViewer.viewer?.kind).toBe('barstock');
+    expect(result.current.songViewer.quietToolbar).toBe(true);
+    expect(result.current.songViewer.arriveAtEnd).toBe(false);
+
+    await act(async () => { await result.current.songViewer.navigation!.onNextSong(); });
+    expect(result.current.songViewer.viewer?.kind).toBe('pdf');
+    expect(result.current.songViewer.quietToolbar).toBe(false);
+  });
+
+  it('catalog, page back: BarStock to PDF opens quiet and at the end; a click event asks for nothing', async () => {
+    const { result } = renderHook(() => useHarness([standardSong, barstockSong]), { wrapper });
+    await act(async () => { await result.current.songViewer.openFromCatalog(1); });
+    await act(async () => { await result.current.songViewer.navigation!.onPrevSong({ arriveAtEnd: true, quietToolbar: true }); });
+    expect(result.current.songViewer.viewer?.kind).toBe('pdf');
+    expect(result.current.songViewer.quietToolbar).toBe(true);
+    expect(result.current.songViewer.arriveAtEnd).toBe(true);
+
+    await act(async () => { await result.current.songViewer.navigation!.onNextSong({ type: 'click' } as never); });
+    expect(result.current.songViewer.viewer?.kind).toBe('barstock');
+    expect(result.current.songViewer.quietToolbar).toBe(false);
+  });
+
+  it('setlist, next song: the ticket goes out and back, and the chart opens quiet', () => {
+    const h = renderSetlistHarness();
+    h.commitAndOpenPdf('i1', 0);
+    act(() => { h.sv().navigation!.onNextSong({ quietToolbar: true }); });
+    const sent = h.lastNav()!.onNextSong.mock.calls[0][0];
+    expect(sent).toEqual({ quietToolbar: true, arrivalTicket: expect.any(Number) });
+
+    h.commitAndOpenPdf('i2', 1, sent);
+    expect(h.sv().quietToolbar).toBe(true);
+    expect(h.sv().arriveAtEnd).toBe(false);
+  });
+
+  it('setlist, page back: both asks travel on the one ticket', () => {
+    const h = renderSetlistHarness();
+    h.commitAndOpenPdf('i2', 1);
+    const sent = h.pageBack({ arriveAtEnd: true, quietToolbar: true });
+    expect(sent).toEqual({ arriveAtEnd: true, quietToolbar: true, arrivalTicket: expect.any(Number) });
+
+    h.commitAndOpenPdf('i1', 0, sent);
+    expect(h.sv().quietToolbar).toBe(true);
+    expect(h.sv().arriveAtEnd).toBe(true);
+  });
+
+  it("setlist, the toolbar's next-song button: nothing goes out, and the chart opens with the toolbar up", () => {
+    const h = renderSetlistHarness();
+    h.commitAndOpenPdf('i1', 0);
+    act(() => { h.sv().navigation!.onNextSong(); });
+    expect(h.lastNav()!.onNextSong).toHaveBeenCalledWith(undefined);
+    h.commitAndOpenPdf('i2', 1);
+    expect(h.sv().quietToolbar).toBe(false);
+  });
+
+  it('another open that gets there first is not quiet, and the late load is not either', () => {
+    const h = renderSetlistHarness();
+    h.commitAndOpenPdf('i1', 0);
+    act(() => { h.sv().navigation!.onNextSong({ quietToolbar: true }); });
+    const sent = h.lastNav()!.onNextSong.mock.calls[0][0];
+
+    h.commitAndOpenPdf('i3', 2);
+    expect(h.sv().quietToolbar).toBe(false);
+    h.commitAndOpenPdf('i2', 1, sent);
+    expect(h.sv().quietToolbar).toBe(false);
+  });
+
+  it('a chart opened from a list after a quiet change opens with the toolbar up', async () => {
+    const { result } = renderHook(() => useHarness([standardSong, barstockSong]), { wrapper });
+    await act(async () => { await result.current.songViewer.openFromCatalog(0); });
+    await act(async () => { await result.current.songViewer.navigation!.onNextSong({ quietToolbar: true }); });
+    expect(result.current.songViewer.quietToolbar).toBe(true);
+
+    act(() => { result.current.songViewer.close(); });
+    await act(async () => { await result.current.songViewer.openFromCatalog(1); });
+    expect(result.current.songViewer.viewer?.kind).toBe('barstock');
+    expect(result.current.songViewer.quietToolbar).toBe(false);
   });
 });
 

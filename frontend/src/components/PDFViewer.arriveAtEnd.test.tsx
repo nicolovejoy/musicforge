@@ -342,13 +342,13 @@ describe('PDFViewer: who asks for the arrival', () => {
     await waitIndicator('(page 1 of 4)');
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(setlistNav.onPrevSong).toHaveBeenCalledTimes(1);
-    expect(setlistNav.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true });
+    expect(setlistNav.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true, quietToolbar: true });
 
     const following = nav();
     view.rerender(<Harness pdfUrl="url-b" setlistNav={following} isFollowing />);
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(following.onPrevSong).toHaveBeenCalledTimes(1);
-    expect(following.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: false });
+    expect(following.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: false, quietToolbar: false });
   });
 
   it('11. a swipe right on page 1 asks for it', async () => {
@@ -357,7 +357,7 @@ describe('PDFViewer: who asks for the arrival', () => {
     await waitIndicator('(page 1 of 4)');
     swipe('right');
     expect(setlistNav.onPrevSong).toHaveBeenCalledTimes(1);
-    expect(setlistNav.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true });
+    expect(setlistNav.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true, quietToolbar: true });
   });
 
   it("12. the toolbar's Previous song calls onPrevSong with nothing", async () => {

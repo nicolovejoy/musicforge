@@ -70,6 +70,16 @@ export function classifyViewerTap(target: EventTarget | null, opts: ClassifyOpti
   return 'chart';
 }
 
+/**
+ * Whether a viewer mounts with its toolbar hidden. A song change by key, pedal
+ * or swipe never brings the toolbar up (public issue 156), so when it opens the
+ * chart in the other viewer that viewer starts with it down. A Groove Sync
+ * follower's viewer always starts with it up.
+ */
+export function toolbarOpensHidden(input: { quietToolbar: boolean; isFollowing: boolean }): boolean {
+  return input.quietToolbar && !input.isFollowing;
+}
+
 export type ToolbarTapAction = 'hide' | 'show' | 'none';
 
 /**

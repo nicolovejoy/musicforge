@@ -36,7 +36,7 @@ vi.mock('@/services/usageBeacon', () => ({ sendTelemetry: vi.fn() }));
 
 import { api } from '@/services/api';
 import { sendTelemetry } from '@/services/usageBeacon';
-import { useSongViewer } from './useSongViewer';
+import { REFRESH_FAILED_MESSAGE, useSongViewer } from './useSongViewer';
 import { useHistory } from './useHistory';
 import { normalizeAvailableOptions } from '@/types/catalog';
 import type { SongSummary, Instrument } from '@/types/catalog';
@@ -575,6 +575,84 @@ describe('uploaded PDFs (#drv) skip api.generatePDF', () => {
     // The point of this test: uploaded: true alone is enough to suppress
     // the beacon, independent of the (now-null) songID prefix check.
     expect(mockSendTelemetry).not.toHaveBeenCalled();
+  });
+});
+
+// The PDF viewer asks for a refresh when a blob: URL has gone stale (the page
+// was backgrounded). A refresh that brings no fresh URL used to say nothing.
+describe('a failed PDF refresh says so', () => {
+  const pdfUrlOf = (viewer: unknown) => (viewer as { pdfUrl?: string } | null)?.pdfUrl;
+
+  it('a catalog chart whose render fails: the reader is told once and the open chart stays', async () => {
+    const onOpenError = vi.fn();
+    const { result } = renderHook(() => useHarness(undefined, onOpenError), { wrapper });
+    await act(async () => { await result.current.songViewer.openFromCatalog(0); });
+    const before = result.current.songViewer.viewer;
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGen.mockRejectedValueOnce(new Error('render failed'));
+    await act(async () => { await result.current.songViewer.handleRefresh(); });
+
+    expect(onOpenError).toHaveBeenCalledTimes(1);
+    expect(onOpenError).toHaveBeenCalledWith(REFRESH_FAILED_MESSAGE);
+    expect(result.current.songViewer.viewer).toBe(before);
+  });
+
+  it('an uploaded PDF whose read fails: the reader gets the read\'s own words and the open chart stays', async () => {
+    const store = new InMemoryChartStore();
+    const chart = await store.uploadPdf('Blue Bossa (Drive)', new Blob(['%PDF']));
+    storageMock.store = store;
+    const onOpenError = vi.fn();
+    const { result } = renderHook(() => useHarness([driveSong(chart.id)], onOpenError), { wrapper });
+    await act(async () => { await result.current.songViewer.openFromCatalog(0); });
+    const before = result.current.songViewer.viewer;
+    expect(pdfUrlOf(before)).toMatch(/^blob:/);
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(store, 'getPdfBlob').mockRejectedValueOnce(new Error('Drive did not answer'));
+    await act(async () => { await result.current.songViewer.handleRefresh(); });
+
+    expect(onOpenError).toHaveBeenCalledTimes(1);
+    expect(onOpenError).toHaveBeenCalledWith('Drive did not answer');
+    expect(result.current.songViewer.viewer).toBe(before);
+  });
+
+  it('an uploaded PDF with no storage connected any more is told the plain line', async () => {
+    const store = new InMemoryChartStore();
+    const chart = await store.uploadPdf('Blue Bossa (Drive)', new Blob(['%PDF']));
+    storageMock.store = store;
+    const onOpenError = vi.fn();
+    const { result, rerender } = renderHook(() => useHarness([driveSong(chart.id)], onOpenError), { wrapper });
+    await act(async () => { await result.current.songViewer.openFromCatalog(0); });
+
+    storageMock.store = null;
+    rerender();
+    await act(async () => { await result.current.songViewer.handleRefresh(); });
+    expect(onOpenError).toHaveBeenCalledTimes(1);
+    expect(onOpenError).toHaveBeenCalledWith(REFRESH_FAILED_MESSAGE);
+  });
+
+  it('a refresh that works says nothing', async () => {
+    const onOpenError = vi.fn();
+    const { result } = renderHook(() => useHarness(undefined, onOpenError), { wrapper });
+    await act(async () => { await result.current.songViewer.openFromCatalog(0); });
+    await act(async () => { await result.current.songViewer.handleRefresh(); });
+    expect(onOpenError).not.toHaveBeenCalled();
+  });
+
+  it('a refresh that fails after the reader has closed the chart says nothing', async () => {
+    const onOpenError = vi.fn();
+    const { result } = renderHook(() => useHarness(undefined, onOpenError), { wrapper });
+    await act(async () => { await result.current.songViewer.openFromCatalog(0); });
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fail: (error: Error) => void = () => {};
+    mockGen.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    let refresh: Promise<void> = Promise.resolve();
+    act(() => { refresh = result.current.songViewer.handleRefresh(); });
+    act(() => { result.current.songViewer.close(); });
+    await act(async () => { fail(new Error('render failed')); await refresh; });
+    expect(onOpenError).not.toHaveBeenCalled();
   });
 });
 

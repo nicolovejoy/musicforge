@@ -23,7 +23,7 @@ import { resolveCatalogEntry } from '@/utils/catalogResolve';
 import { findRowForOpenSong, sameShelfRow } from '@/utils/chartHolding';
 import { buildSongViewRecord } from '@/utils/songViewRecord';
 import type { PdfMetadata, SetlistNavigation, SongNavOptions } from '@/types/app';
-import { NO_ARRIVAL, issueArrival, redeemArrival, voidArrival, type ArrivalTickets } from './songArrivalLogic';
+import { NO_ARRIVAL, issueArrival, redeemArrival, songNavAsk, voidArrival, type ArrivalTickets, type SongNavAsk } from './songArrivalLogic';
 import type { HistoryEntry } from '@/types/history';
 import { renditionToGenerateParams, type ChartRendition } from '@/types/chartRendition';
 import { encodeSetlistItemPatch } from '@/types/renditionCodec';
@@ -261,12 +261,25 @@ export async function openLilypondChartAction(
 /** What the reader is told when a tap on a chart opens nothing. */
 export const OPEN_FAILED_MESSAGE = "Couldn't open this chart. Try again.";
 
+/** What the reader is told when the open PDF could not be loaded again (a stale page after the app was in the background). */
+export const REFRESH_FAILED_MESSAGE = "Couldn't reload this chart. Close and reopen it.";
+
 /** A Browse tap dropped by the re-entry guard is a double tap until the open
  *  it is waiting on has been in flight this long; after that it is a stuck open. */
 const STUCK_OPEN_MS = 20_000;
 
 /** How long the setlist write notice stays up (#886). */
 const SETLIST_NOTICE_MS = 4000;
+
+/** What goes out to SetlistViewer with a ticket: the ask's true flags and the ticket. Undefined for a plain song change. */
+function ticketedOpts(begun: { ticket: number; ask: SongNavAsk } | undefined): SongNavOptions | undefined {
+  if (!begun) return undefined;
+  return {
+    ...(begun.ask.arriveAtEnd ? { arriveAtEnd: true } : {}),
+    ...(begun.ask.quietToolbar ? { quietToolbar: true } : {}),
+    arrivalTicket: begun.ticket,
+  };
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -338,6 +351,8 @@ export interface UseSongViewerReturn {
   arriveAtEnd: boolean;
   /** The viewer applied (or, following, dropped) `arriveAtEnd`. Stable. */
   consumeArrival: () => void;
+  /** A key, pedal or swipe opened the open chart: a viewer that mounts for it starts with its toolbar hidden. */
+  quietToolbar: boolean;
 
   // Open songs
   /** `sourceOverride` lets a caller that is not the Browse grid say where CLOSE
@@ -446,31 +461,34 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
   // preserved without any state churn.
   const setlistCallbacksRef = useRef<{
     onPrevSong: (opts?: SongNavOptions) => void;
-    onNextSong: () => void;
+    onNextSong: (opts?: SongNavOptions) => void;
   } | null>(null);
 
-  // Book-style page back: the ticket of a page-back whose chart has not opened
-  // yet (songArrivalLogic.ts), and whether the setlist's next open redeemed it.
+  // A song change a viewer asked for by key, pedal or swipe (the book-style
+  // page back, the toolbar that stays down): the ticket of one whose chart has
+  // not opened yet (songArrivalLogic.ts), and what the setlist's next open
+  // redeemed.
   const arrivalRef = useRef<ArrivalTickets>(NO_ARRIVAL);
-  const nextOpenArrivesRef = useRef(false);
+  const nextOpenAskRef = useRef<SongNavAsk | null>(null);
 
-  /** A previous-song call. Only an explicit `arriveAtEnd: true` issues a ticket:
-   *  the toolbar's button can hand a click event in as `opts`. */
-  const beginPrevSong = useCallback((opts?: SongNavOptions): number | undefined => {
-    if (opts?.arriveAtEnd === true) {
-      const { tickets, ticket } = issueArrival(arrivalRef.current);
+  /** A previous-song or next-song call. Only an explicit `true` issues a ticket
+   *  (songNavAsk): the toolbar's buttons can hand a click event in as `opts`. */
+  const beginSongNav = useCallback((opts?: SongNavOptions): { ticket: number; ask: SongNavAsk } | undefined => {
+    const ask = songNavAsk(opts);
+    if (ask) {
+      const { tickets, ticket } = issueArrival(arrivalRef.current, ask);
       arrivalRef.current = tickets;
-      return ticket;
+      return { ticket, ask };
     }
     arrivalRef.current = voidArrival(arrivalRef.current);
     return undefined;
   }, []);
 
-  /** True only when `ticket` is the live one, which is then spent. */
-  const redeemTicket = useCallback((ticket: number | undefined): boolean => {
-    const { tickets, arriveAtEnd } = redeemArrival(arrivalRef.current, ticket);
+  /** What `ticket` asked, when it is the live one, which is then spent; otherwise nothing. */
+  const redeemTicket = useCallback((ticket: number | undefined): SongNavAsk => {
+    const { tickets, arriveAtEnd, quietToolbar } = redeemArrival(arrivalRef.current, ticket);
     arrivalRef.current = tickets;
-    return arriveAtEnd;
+    return { arriveAtEnd, quietToolbar };
   }, []);
 
   const voidTicket = useCallback((): void => {
@@ -1259,8 +1277,8 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
 
   // `opts` is openBrowseSong's (a version swap replaces the address); the hook's callers never pass it.
   const openPdfUrl = useCallback((url: string, metadata?: PdfMetadata, catalogIndex?: number, sourceOverride?: OpenSource, octaveOffset?: number, params?: Record<string, string | boolean>, opts?: { replaceUrl?: boolean }) => {
-    const arriveAtEnd = nextOpenArrivesRef.current;
-    nextOpenArrivesRef.current = false;
+    const ask = nextOpenAskRef.current;
+    nextOpenAskRef.current = null;
     const cat = catalogRef.current;
     const slInfo = setlistInfoRef.current;
     // Also check URL path — SetlistViewer calls onOpenPdfUrl before onSetlistNav
@@ -1303,14 +1321,15 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       catalogIndex: effectiveCatalogIndex,
       catalogTotal: cat.length,
       ...(opts?.replaceUrl ? { replaceUrl: true } : {}),
-      ...(arriveAtEnd ? { arriveAtEnd: true } : {}),
+      ...(ask?.arriveAtEnd ? { arriveAtEnd: true } : {}),
+      ...(ask?.quietToolbar ? { quietToolbar: true } : {}),
     });
   }, [dispatchAction, location.pathname]);
 
   // `opts`: as on openPdfUrl.
   const openBarstock = useCallback((song: SongSummary, concertKey: string, sourceOverride?: OpenSource, tempoOverrides?: { bpm: number | null; timeSignature: string | null }, opts?: { replaceUrl?: boolean }) => {
-    const arriveAtEnd = nextOpenArrivesRef.current;
-    nextOpenArrivesRef.current = false;
+    const ask = nextOpenAskRef.current;
+    nextOpenAskRef.current = null;
     if (!song.chart_content) {
       bailOut('no chart text', `format: ${song.format}`);
       return false;
@@ -1337,7 +1356,8 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     dispatchAction({
       ...action,
       ...(opts?.replaceUrl ? { replaceUrl: true } : {}),
-      ...(arriveAtEnd ? { arriveAtEnd: true } : {}),
+      ...(ask?.arriveAtEnd ? { arriveAtEnd: true } : {}),
+      ...(ask?.quietToolbar ? { quietToolbar: true } : {}),
     });
     return true;
   }, [dispatchAction, buildBarstockAction, bailOut, location.pathname]);
@@ -1520,10 +1540,13 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     const { metadata } = viewer;
     // The viewer keeps a page-back's intent across this refresh, so the fresh
     // document opens on its last page. A refresh that brings no fresh URL drops
-    // it, unless another chart has opened since (that open owns the flag now).
+    // it and tells the reader, unless the chart has closed or another has
+    // opened since (that open owns the flag now, and the reader has moved on).
     const epoch = openEpochRef.current;
-    const dropArrival = () => {
-      if (openEpochRef.current === epoch) dispatchAction({ type: 'ARRIVAL_CONSUMED' });
+    const failRefresh = (message: string = REFRESH_FAILED_MESSAGE) => {
+      if (openEpochRef.current !== epoch) return;
+      dispatchAction({ type: 'ARRIVAL_CONSUMED' });
+      onOpenErrorRef.current?.(message);
     };
 
     // Uploaded PDFs (#drv) have no backend render to re-request — this is
@@ -1531,17 +1554,18 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     // blob: URL (blob URLs get revoked when the page backgrounds), so the
     // fix here has to re-fetch the SAME blob from storage, not generatePDF.
     if (metadata.uploaded) {
-      if (!storeRef.current && !mirrorRef.current) { dropArrival(); return; } // Nothing to dispatch — the viewer's existing error UI stands.
+      if (!storeRef.current && !mirrorRef.current) { failRefresh(); return; }
       const catalogEntry = catalogRef.current.find((sg) => sg.song_id === metadata.songID);
       const fileId = catalogEntry?.pdf_file_id ?? driveFileIdOf(metadata.songID) ?? undefined;
-      if (!fileId) { dropArrival(); return; }
+      if (!fileId) { failRefresh(); return; }
       try {
         const { blob } = await readPdfBlob(fileId, catalogEntry?.chart_sha256 ?? undefined, catalogEntry ? keptPdfTitleOf(catalogEntry) : undefined);
         const pdfUrl = URL.createObjectURL(blob);
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
       } catch (error) {
         console.error('Failed to refresh uploaded chart:', error);
-        dropArrival();
+        // The read's own words, as every open of an uploaded PDF reports them.
+        failRefresh(errorMessage(error));
       }
       return;
     }
@@ -1553,14 +1577,14 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         const pdfUrl = await rerenderLilypond(metadata, viewer.rendition);
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
       } catch {
-        // Logged and reported by rerenderLilypond; the viewer's error UI stands.
-        dropArrival();
+        // Logged and reported by rerenderLilypond.
+        if (openEpochRef.current === epoch) dispatchAction({ type: 'ARRIVAL_CONSUMED' });
       }
       return;
     }
 
     const inst = instrumentRef.current;
-    if (!inst) { dropArrival(); return; }
+    if (!inst) { failRefresh(); return; }
 
     // R-1f: source params from canonical rendition.
     const apiParams = renditionToGenerateParams(viewer.rendition);
@@ -1581,7 +1605,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       });
     } catch (error) {
       console.error('Failed to refresh PDF:', error);
-      dropArrival();
+      failRefresh();
     }
   }, [dispatchAction, state.viewer, rerenderLilypond, readPdfBlob]);
 
@@ -1713,7 +1737,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         composer: song.composer ?? null,
         ownerId: song.owner_id,
         newIndex,
-        arriveAtEnd: redeemTicket(arrivalTicket),
+        ...redeemTicket(arrivalTicket),
         catalogTotal: cat.length,
       });
       return;
@@ -1728,7 +1752,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
           pdfUrl: built.pdfUrl,
           metadata: built.metadata,
           newIndex,
-          arriveAtEnd: redeemTicket(arrivalTicket),
+          ...redeemTicket(arrivalTicket),
           catalogTotal: cat.length,
         });
       } catch (error) {
@@ -1749,7 +1773,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
           pdfUrl: built.pdfUrl,
           metadata: built.metadata,
           newIndex,
-          arriveAtEnd: redeemTicket(arrivalTicket),
+          ...redeemTicket(arrivalTicket),
           catalogTotal: cat.length,
         });
       } catch {
@@ -1772,7 +1796,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         pdfUrl: result.url,
         metadata,
         newIndex,
-        arriveAtEnd: redeemTicket(arrivalTicket),
+        ...redeemTicket(arrivalTicket),
         catalogTotal: cat.length,
       });
     } catch (error) {
@@ -1798,16 +1822,10 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         totalSongs: state.setlistInfo.totalSongs,
         bookBound: state.setlistInfo.bookBound,
         canWriteItem: state.setlistInfo.canWriteItem,
-        // A page-back's ticket goes out to SetlistViewer and comes back through
-        // setSetlistNav when that load commits.
-        onPrevSong: (opts) => {
-          const ticket = beginPrevSong(opts);
-          setlistCallbacksRef.current?.onPrevSong(ticket !== undefined ? { arriveAtEnd: true, arrivalTicket: ticket } : undefined);
-        },
-        onNextSong: () => {
-          voidTicket();
-          setlistCallbacksRef.current?.onNextSong();
-        },
+        // A ticket goes out to SetlistViewer with what it asks and comes back
+        // through setSetlistNav when that load commits.
+        onPrevSong: (opts) => setlistCallbacksRef.current?.onPrevSong(ticketedOpts(beginSongNav(opts))),
+        onNextSong: (opts) => setlistCallbacksRef.current?.onNextSong(ticketedOpts(beginSongNav(opts))),
         onPageTurn: voidTicket,
       };
     }
@@ -1817,17 +1835,14 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       return {
         currentIndex: state.catalogIndex,
         totalSongs: state.catalogTotal,
-        onPrevSong: (opts) => navigateCatalog(state.catalogIndex! - 1, beginPrevSong(opts)),
-        onNextSong: () => {
-          voidTicket();
-          return navigateCatalog(state.catalogIndex! + 1);
-        },
+        onPrevSong: (opts) => navigateCatalog(state.catalogIndex! - 1, beginSongNav(opts)?.ticket),
+        onNextSong: (opts) => navigateCatalog(state.catalogIndex! + 1, beginSongNav(opts)?.ticket),
         onPageTurn: voidTicket,
       };
     }
 
     return null;
-  }, [state.setlistInfo, state.catalogIndex, state.catalogTotal, navigateCatalog, beginPrevSong, voidTicket]);
+  }, [state.setlistInfo, state.catalogIndex, state.catalogTotal, navigateCatalog, beginSongNav, voidTicket]);
 
   // -----------------------------------------------------------------------
   // External integration
@@ -1835,10 +1850,10 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
 
   const setSetlistNav = useCallback((nav: SetlistNavigation | null, opts?: SongNavOptions) => {
     // The commit of a load, on the line before its open: the open that follows
-    // arrives at the end only if this load carries the live ticket. Before the
+    // honours the ask only if this load carries the live ticket. Before the
     // value-equal return below; the keep-fresh re-send passes no opts, so it
-    // clears the flag and spends nothing.
-    nextOpenArrivesRef.current = nav ? redeemTicket(opts?.arrivalTicket) : false;
+    // clears the ask and spends nothing.
+    nextOpenAskRef.current = nav ? redeemTicket(opts?.arrivalTicket) : null;
     // Idempotent by design: SetlistViewer re-sends nav on every parent render.
     // Callbacks always land in the ref (no render); the dispatch fires only
     // when the info VALUES changed. A value-equal call is a complete no-op, so
@@ -1955,6 +1970,7 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     setlistNotice,
     arriveAtEnd: state.arriveAtEnd,
     consumeArrival,
+    quietToolbar: state.quietToolbar,
 
     openFromCatalog,
     openBrowseSong,

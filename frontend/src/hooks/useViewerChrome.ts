@@ -45,7 +45,7 @@ export interface UseViewerChromeOptions extends UseAutoHideOptions {
  * hook's bubble-phase listener.
  */
 export function useViewerChrome(delayMs: number, options: UseViewerChromeOptions = {}): UseAutoHideResult {
-  const { extendMs, canHide, covered, rowsAreActions } = options;
+  const { extendMs, canHide, covered, rowsAreActions, startHidden } = options;
 
   const canHideRef = useRef(canHide);
   const coveredRef = useRef(covered);
@@ -68,7 +68,7 @@ export function useViewerChrome(delayMs: number, options: UseViewerChromeOptions
     return !canHideRef.current || canHideRef.current();
   }, []);
 
-  const chrome = useAutoHide(delayMs, { extendMs, canHide: canHideChrome });
+  const chrome = useAutoHide(delayMs, { extendMs, canHide: canHideChrome, startHidden });
 
   // Read by the timer's guard and the listeners below, whose closures are
   // built once; refreshed after every render, before any input can land.

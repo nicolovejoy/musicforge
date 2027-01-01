@@ -58,7 +58,7 @@ import { metronomeButtonAction, keyboardAction, normalizeViewerKey, NAV_HIDE_MS,
 import { createPortal } from 'react-dom';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
-import { classifyViewerTap } from './toolbarVisibilityLogic';
+import { classifyViewerTap, toolbarOpensHidden } from './toolbarVisibilityLogic';
 import { chartTapAction, splitLayout } from './viewerSplitLogic';
 import type { SetlistNavigation } from '@/types/app';
 import { useWakeLock } from '@/hooks/useWakeLock';
@@ -139,6 +139,8 @@ interface BarstockViewerProps {
   arriveAtEnd?: boolean;
   /** Called once the viewer has applied (or, following, dropped) `arriveAtEnd`. */
   onArrivalConsumed?: () => void;
+  /** A key, pedal or swipe opened this chart: the toolbar starts hidden. Read on mount only, so it matters when the chart opens in this viewer from the other one. */
+  quietToolbar?: boolean;
   onClose: () => void;
   onDelete?: () => void;
   /** #718: the confirm question for Delete, from App's viewerDeletePlan — a
@@ -223,6 +225,7 @@ export function BarstockViewer({
   notice,
   arriveAtEnd,
   onArrivalConsumed,
+  quietToolbar,
 }: BarstockViewerProps) {
   const [viewKey, setViewKey] = useState(initialViewKey || defaultKey);
   const [showMetronomeOverlay, setShowMetronomeOverlay] = useState(false);
@@ -298,8 +301,8 @@ export function BarstockViewer({
   // The page on screen: never the sentinel. The body still gets the raw `page`.
   const shownPage = clampPage(page, numPages);
   const handleEdgeSwipe = useCallback((dir: 'forward' | 'backward') => {
-    if (dir === 'forward') setlistNav?.onNextSong();
-    else setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing });
+    if (dir === 'forward') setlistNav?.onNextSong({ quietToolbar: !isFollowing });
+    else setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing, quietToolbar: !isFollowing });
   }, [setlistNav, isFollowing]);
   // A page the body turns to (a swipe, or its own re-layout request) voids a
   // page-back still loading. Stable: the body is memoised.
@@ -866,7 +869,8 @@ export function BarstockViewer({
   const rowsAreActions = useCallback(() => rowsArmableRef.current, []);
   const { visible: showToolbar, show: showToolbarNow, extend: extendToolbarLinger, restart: restartToolbarHideTimer } = useViewerChrome(
     NAV_HIDE_MS,
-    { extendMs: NAV_INTERACT_EXTEND_MS, canHide: canHideToolbar, covered: isCovered, rowsAreActions }
+    // A chart a key, pedal or swipe opened from the PDF viewer: the toolbar stays down (read on mount).
+    { extendMs: NAV_INTERACT_EXTEND_MS, canHide: canHideToolbar, covered: isCovered, rowsAreActions, startHidden: toolbarOpensHidden({ quietToolbar: !!quietToolbar, isFollowing: !!isFollowing }) }
   );
   // With a menu open the timer's hide is skipped and nothing re-arms it, so a
   // menu that closes after the delay left the toolbar up until the next tap.
@@ -981,10 +985,10 @@ export function BarstockViewer({
         setPage(result.page - 1);
         break;
       case 'prev-song':
-        setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing });
+        setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing, quietToolbar: !isFollowing });
         break;
       case 'next-song':
-        setlistNav?.onNextSong();
+        setlistNav?.onNextSong({ quietToolbar: !isFollowing });
         break;
       case 'close':
         e.stopPropagation();

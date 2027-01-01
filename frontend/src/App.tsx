@@ -1930,6 +1930,7 @@ function App() {
           setlistNav={songViewer.navigation}
           arriveAtEnd={songViewer.arriveAtEnd}
           onArrivalConsumed={songViewer.consumeArrival}
+          quietToolbar={songViewer.quietToolbar}
           isTransitioning={songViewer.isTransitioning || swapping}
           transitionLabel={swapping ? versionsCopy.opening : undefined}
           onClose={songViewer.close}
@@ -2013,6 +2014,7 @@ function App() {
           setlistNav={songViewer.navigation}
           arriveAtEnd={songViewer.arriveAtEnd}
           onArrivalConsumed={songViewer.consumeArrival}
+          quietToolbar={songViewer.quietToolbar}
           onClose={songViewer.close}
           onDelete={viewerDelete.onDelete}
           deleteConfirmText={viewerDelete.confirmText}

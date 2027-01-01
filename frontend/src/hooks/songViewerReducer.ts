@@ -96,6 +96,8 @@ export interface SongViewerState {
   setlistInfo: SetlistInfo | null;
   /** The open chart was reached by a page-back from the next song and has not yet been put on its last page. */
   arriveAtEnd: boolean;
+  /** The open chart was opened by a song change by key, pedal or swipe: a viewer that mounts for it starts with its toolbar hidden. */
+  quietToolbar: boolean;
 }
 
 export const initialState: SongViewerState = {
@@ -107,6 +109,7 @@ export const initialState: SongViewerState = {
   catalogTotal: 0,
   setlistInfo: null,
   arriveAtEnd: false,
+  quietToolbar: false,
 };
 
 // ---------------------------------------------------------------------------
@@ -131,6 +134,8 @@ export type SongViewerAction =
       replaceUrl?: boolean;
       /** A page-back from the next song opened this chart: it opens on its last page. */
       arriveAtEnd?: boolean;
+      /** A key, pedal or swipe opened this chart: a viewer that mounts for it starts with its toolbar hidden. */
+      quietToolbar?: boolean;
     }
   | {
       type: 'OPEN_BARSTOCK';
@@ -153,6 +158,8 @@ export type SongViewerAction =
       replaceUrl?: boolean;
       /** As on OPEN_PDF. */
       arriveAtEnd?: boolean;
+      /** As on OPEN_PDF. */
+      quietToolbar?: boolean;
     }
 
   // #267 P3 chart switcher: sheet music <-> the song's derived chord chart.
@@ -192,6 +199,8 @@ export type SongViewerAction =
       catalogTotal: number;
       /** As on OPEN_PDF. */
       arriveAtEnd?: boolean;
+      /** As on OPEN_PDF. */
+      quietToolbar?: boolean;
     }
   | {
       type: 'CATALOG_NAV_BARSTOCK';
@@ -211,6 +220,8 @@ export type SongViewerAction =
       catalogTotal: number;
       /** As on OPEN_PDF. */
       arriveAtEnd?: boolean;
+      /** As on OPEN_PDF. */
+      quietToolbar?: boolean;
     }
 
   // Setlist integration
@@ -645,6 +656,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
             ? state.setlistInfo
             : null,
           arriveAtEnd: action.arriveAtEnd ?? false,
+          quietToolbar: action.quietToolbar ?? false,
         },
         effects,
       };
@@ -714,6 +726,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
             ? state.setlistInfo
             : null,
           arriveAtEnd: action.arriveAtEnd ?? false,
+          quietToolbar: action.quietToolbar ?? false,
         },
         effects,
       };
@@ -748,6 +761,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
             rendition: sheet.rendition,
           },
           arriveAtEnd: false,
+          quietToolbar: false,
         },
         effects: [],
       };
@@ -788,6 +802,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
               : sheet.metadata,
           },
           arriveAtEnd: false,
+          quietToolbar: false,
         },
         effects: keyMoved
           ? [{
@@ -957,6 +972,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
           catalogIndex: action.newIndex,
           catalogTotal: action.catalogTotal,
           arriveAtEnd: action.arriveAtEnd ?? false,
+          quietToolbar: action.quietToolbar ?? false,
         },
         effects: [
           navigateToSongEffect({
@@ -1002,6 +1018,7 @@ function reduce(state: SongViewerState, action: SongViewerAction): ReducerResult
           catalogIndex: action.newIndex,
           catalogTotal: action.catalogTotal,
           arriveAtEnd: action.arriveAtEnd ?? false,
+          quietToolbar: action.quietToolbar ?? false,
         },
         effects: [
           navigateToSongEffect({

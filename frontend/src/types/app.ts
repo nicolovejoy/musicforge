@@ -63,7 +63,9 @@ export interface PdfMetadata {
 export interface SongNavOptions {
   /** A page-back (key, pedal, swipe) crossed to the previous song: that chart opens on its last page. Set by a viewer. */
   arriveAtEnd?: boolean;
-  /** The ticket useSongViewer issued for this page-back. Set by useSongViewer only; SetlistViewer hands it back. */
+  /** The song change came from a key, pedal or swipe: if the chart opens in the other viewer, its toolbar starts hidden. Set by a viewer. */
+  quietToolbar?: boolean;
+  /** The ticket useSongViewer issued for this song change. Set by useSongViewer only; SetlistViewer hands it back. */
   arrivalTicket?: number;
 }
 
@@ -85,7 +87,7 @@ export interface SetlistNavigation {
   /** Whether this viewer may persist changes to the owner's setlist item. */
   canWriteItem?: boolean;
   onPrevSong: (opts?: SongNavOptions) => void;
-  onNextSong: () => void;
+  onNextSong: (opts?: SongNavOptions) => void;
   /** The reader turned a page. Set by useSongViewer only. */
   onPageTurn?: () => void;
 }
