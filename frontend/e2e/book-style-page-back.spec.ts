@@ -21,7 +21,9 @@ import { ALL_OF_ME_CHANGES, ALL_OF_ME_CHANGES_TITLE, EVERY_MORNING_SONG, EVERY_M
  * second PDF from the one-page fixture, so its page indicator cannot be read as
  * the first PDF's "(page 1 of 4)". Tests 12 and 13 use a phone catalog (two
  * BarStock charts, then a PDF) at 390 by 844, where the BarStock body counts
- * its pages more than once while it lays out.
+ * its pages more than once while it lays out. Both also hold that no "Page 1 of N"
+ * toast shows at any count of the arrival, and test 13 that a plain open shows
+ * it once, ending on the settled count.
  *
  * Public issue 156: a song change by key that opens the chart in the other
  * viewer leaves that viewer's toolbar down (tests 3, 4, 14 and 16); a chart
@@ -357,6 +359,31 @@ test.describe('BarStock on a phone, 390 by 844', () => {
     test.info().annotations.push({ type: 'indicator record', description: JSON.stringify(texts) });
   }
 
+  /**
+   * No "Page 1 of N" toast at any moment `title` was on screen, whatever its
+   * page count was then. The chart paged back from may still have its own
+   * opening toast up when the record starts; that one is not the arrival's.
+   */
+  function expectNoToastFor(log: Snapshot[], title: string) {
+    expect(log.filter(s => s.title === title && s.toast), JSON.stringify(log)).toEqual([]);
+  }
+
+  /** Records every text the page-count toast takes from now on, null while it is down. */
+  async function startToastRecorder(page: Page) {
+    await page.evaluate(() => {
+      const w = window as unknown as { __toastLog: (string | null)[] };
+      w.__toastLog = [];
+      const record = () => {
+        const text = document.querySelector('[data-testid="page-count-toast"]')?.textContent ?? null;
+        if (w.__toastLog.length === 0 || w.__toastLog[w.__toastLog.length - 1] !== text) w.__toastLog.push(text);
+      };
+      record();
+      new MutationObserver(record).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+  }
+  const readToastLog = (page: Page) =>
+    page.evaluate(() => (window as unknown as { __toastLog: (string | null)[] }).__toastLog);
+
   /** Waits for the page count to stop changing, then reads it. */
   async function settledIndicator(page: Page) {
     let last = '';
@@ -389,6 +416,7 @@ test.describe('BarStock on a phone, 390 by 844', () => {
     expect(at.page).toBe(at.of);
     expect(at.of).toBeGreaterThanOrEqual(4);
     expectAlwaysLastPage(await readLog(page), BARSTOCK_2_TITLE);
+    expectNoToastFor(await readLog(page), BARSTOCK_2_TITLE);
     await expect(pageCountToast(page)).toHaveCount(0);
 
     // The arrival is a real last page: back one and forward again.
@@ -399,11 +427,24 @@ test.describe('BarStock on a phone, 390 by 844', () => {
   });
 
   test('13. ArrowLeft on page 1 of a BarStock chart opens the previous BarStock chart on its last page, at every count', async ({ page }) => {
-    await openPhone(page, BARSTOCK_2_TITLE);
+    await mockCatalog(page, { songs: PHONE_SONGS, screen: PHONE });
+    await page.setViewportSize(PHONE);
+    await page.goto('/browse');
+    await expect(page.getByRole('heading', { name: BARSTOCK_2_TITLE })).toBeVisible();
+    await startToastRecorder(page);
+    await page.getByRole('heading', { name: BARSTOCK_2_TITLE }).click();
     await expect(barstockRoot(page)).toBeVisible();
     await expect(page.locator('.sbv-page').first()).toBeVisible();
     const opened = await settledIndicator(page);
     expect(opened.page).toBe(1);
+    // A plain open shows "Page 1 of N" once, and the count it ends on is the
+    // settled one, however many times the body counted on the way. It goes
+    // before the page back, so a toast in the record below is the arrival's.
+    await expect(pageCountToast(page)).toHaveCount(0);
+    const toasts = await readToastLog(page);
+    const shown = toasts.filter(t => t !== null);
+    expect(shown[shown.length - 1], JSON.stringify(toasts)).toBe(`Page 1 of ${opened.of}`);
+    expect(toasts.filter((t, i) => t !== null && (i === 0 || toasts[i - 1] === null)).length, JSON.stringify(toasts)).toBe(1);
     await startRecorder(page);
     await page.keyboard.press('ArrowLeft');
     await expect(barstockRoot(page).getByRole('heading', { level: 1 })).toHaveText(BARSTOCK_TITLE);
@@ -411,6 +452,8 @@ test.describe('BarStock on a phone, 390 by 844', () => {
     expect(at.page).toBe(at.of);
     expect(at.of).toBeGreaterThanOrEqual(4);
     expectAlwaysLastPage(await readLog(page), BARSTOCK_TITLE);
+    expectNoToastFor(await readLog(page), BARSTOCK_TITLE);
+    await expect(pageCountToast(page)).toHaveCount(0);
 
     // Forward is unchanged: the next chart on its first page.
     await page.keyboard.press('ArrowRight');
