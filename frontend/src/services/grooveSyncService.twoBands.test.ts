@@ -185,3 +185,61 @@ describe('a band whose listener fails before it has answered', () => {
     expect(heard()).toEqual([['bandB/leader1']]);
   });
 });
+
+describe('a band whose listener fails after it has answered', () => {
+  it('keeps its last list: the failure is not a callback, and its sessions are not dropped', async () => {
+    await lead(A, 'leader2');
+    await lead(B, 'leader1');
+    const bandA = fakeFirestore.holdNextListener(A);
+    subscribe();
+    bandA.answer();
+    await settle();
+    expect(heard()).toEqual([['bandA/leader2', 'bandB/leader1']]);
+
+    bandA.fail('unavailable');
+    await settle();
+    expect(heard()).toEqual([['bandA/leader2', 'bandB/leader1']]);
+
+    // Band B's next change still carries band A's last list.
+    await lead(B, 'leader3');
+    await settle();
+    expect(heard()).toEqual([
+      ['bandA/leader2', 'bandB/leader1'],
+      ['bandA/leader2', 'bandB/leader1', 'bandB/leader3'],
+    ]);
+  });
+});
+
+describe('a session document the parser cannot read', () => {
+  const malformed: [string, Record<string, unknown>][] = [
+    ['a startedAt that is not a timestamp', { ...sessionData('broken'), startedAt: 'yesterday' }],
+    ['a null participant entry', { ...sessionData('broken'), participants: { broken: null } }],
+  ];
+
+  it.each(malformed)('%s: it is left out alone, and every other session still arrives', async (_name, data) => {
+    await lead(A, 'leader2');
+    await fs.setDoc({ path: `${A}/broken` }, data);
+    await lead(B, 'leader1');
+    subscribe();
+    await settle();
+    expect(heard()).toEqual([['bandA/leader2', 'bandB/leader1']]);
+  });
+
+  it('a band holding only that document answers with no sessions: the other band is not held back', async () => {
+    await fs.setDoc({ path: `${A}/broken` }, { ...sessionData('broken'), startedAt: 'yesterday' });
+    await lead(B, 'leader1');
+    subscribe();
+    await settle();
+    expect(heard()).toEqual([['bandB/leader1']]);
+  });
+
+  it('later changes in its band are still delivered', async () => {
+    await fs.setDoc({ path: `${A}/broken` }, { ...sessionData('broken'), startedAt: 'yesterday' });
+    await lead(B, 'leader1');
+    subscribe();
+    await settle();
+    await lead(A, 'leader2');
+    await settle();
+    expect(heard()).toEqual([['bandB/leader1'], ['bandA/leader2', 'bandB/leader1']]);
+  });
+});
