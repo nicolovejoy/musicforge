@@ -9,7 +9,7 @@ import { useViewerChrome } from '@/hooks/useViewerChrome';
 import { usePageCountToast } from '@/hooks/usePageCountToast';
 import { PageCountToast } from './PageCountToast';
 import { SHOWN_AS_LAST_SAVED } from './offlineLastSavedCopy';
-import { swipeCloseBlocked, swipeCloses } from './barstockPagedLogic';
+import { swipeCloseBlocked, swipeCloses, swipeDirection } from './barstockPagedLogic';
 import { Document, Page, pdfjs } from 'react-pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { PiXBold, PiCaretLeftBold, PiCaretRightBold, PiDownloadSimpleFill, PiBroadcastFill, PiUserFill, PiGridFourBold, PiHeadphonesFill, PiLinkBold, PiPencilSimpleBold, PiStackBold, PiListBulletsBold, PiTrashBold } from 'react-icons/pi';
@@ -465,7 +465,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
   const containerRef = useRef<HTMLDivElement>(null);
   // Issue 199: the chart box scrolls when the page is taller than it is (a
-  // phone in landscape). A page turn, a new chart and a rotation start at the top.
+  // phone in landscape). A page turn, a new chart (another song of the same
+  // PDF too, where only the page range changes) and a rotation start at the top.
   const chartBoxRef = useRef<HTMLDivElement>(null);
   // Element fullscreen, shared with BarstockViewer: this root goes fullscreen;
   // the docked inset lives on the inner chart region (pdf-chart-region) below.
@@ -613,7 +614,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
   useEffect(() => {
     if (chartBoxRef.current) chartBoxRef.current.scrollTop = 0;
-  }, [currentPage, pdfUrl, isLandscape]);
+  }, [currentPage, pdfUrl, isLandscape, pageRange?.first, pageRange?.last, metadata?.songID]);
 
   // #657: keep a full page pair across rotation. Landscape shows currentPage and
   // currentPage+1, so on the last page of a chart it would show that page alone;
@@ -982,7 +983,6 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   };
 
   // Swipe gesture handling with pinch zoom detection
-  const minSwipeDistance = 50;
 
   // #858: the swipe's vertical travel, and whether a second finger joined.
   const swipeYRef = useRef<{ start: number; last: number } | null>(null);
@@ -1062,9 +1062,12 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     // Handle swipe if it was a single touch
     if (!touchStart || !touchEnd) return;
 
-    const distance = touchStart - touchEnd;
-    const isLeftSwipe = distance > minSwipeDistance;
-    const isRightSwipe = distance < -minSwipeDistance;
+    // The chord chart viewer's rule (swipeDirection): a page swipe travels
+    // further sideways than up or down. A drag mostly up or down is the reader
+    // scrolling a page taller than the screen (issue 199), never a page turn.
+    const direction = swipeDirection(touchEnd - touchStart, swipeY ? swipeY.last - swipeY.start : 0);
+    const isLeftSwipe = direction === 'forward';
+    const isRightSwipe = direction === 'backward';
 
     const canSwipePages = numPages > pagesPerView;
     const isAtFirstPage = currentPage === 1;

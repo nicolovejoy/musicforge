@@ -140,6 +140,40 @@ test.describe('touch', () => {
     expectTopOnScreen(await settledBox(page), PHONE_LANDSCAPE.height);
   });
 
+  test('at 844x390 a drag up the page that drifts 55 px sideways scrolls and does not turn the page', async ({ page }) => {
+    await openPdf(page, PHONE_LANDSCAPE);
+    await expect(indicator(page)).toHaveText('(page 1 of 4)');
+    await settledBox(page);
+    const fire = (type: 'touchstart' | 'touchmove' | 'touchend', x: number, y: number) =>
+      page.evaluate(([t, px, py]) => {
+        const el = document.querySelector('[data-testid="pdf-content"]')!;
+        const touch = new Touch({ identifier: 1, target: el, clientX: px as number, clientY: py as number });
+        const active = t === 'touchend' ? [] : [touch];
+        el.dispatchEvent(new TouchEvent(t as string, { touches: active, targetTouches: active, changedTouches: [touch], bubbles: true }));
+      }, [type, x, y] as const);
+    // Dispatched touches do not scroll, so the box is moved as the finger would move it.
+    const scrollTo = (top: number) => page.evaluate((t) => { document.querySelector('[data-testid="pdf-content"]')!.scrollTop = t; }, top);
+    const scrollTop = () => page.evaluate(() => document.querySelector('[data-testid="pdf-content"]')!.scrollTop);
+
+    // Up 250 px, 55 px to the left: a scroll down the page.
+    await fire('touchstart', 600, 320);
+    await fire('touchmove', 570, 180);
+    await scrollTo(120);
+    await fire('touchmove', 545, 70);
+    await fire('touchend', 545, 70);
+    await page.waitForTimeout(300);
+    await expect(indicator(page)).toHaveText('(page 1 of 4)');
+    expect(await scrollTop()).toBe(120);
+
+    // Mostly sideways with some drift: still a page turn, and the new page starts at its top.
+    await fire('touchstart', 600, 200);
+    await fire('touchmove', 400, 180);
+    await fire('touchmove', 300, 150);
+    await fire('touchend', 300, 150);
+    await expect(indicator(page)).toHaveText('(page 3 of 4)');
+    expect(await scrollTop()).toBe(0);
+  });
+
   test('at 844x390 a swipe down closes the viewer from the top of the page, not from lower down', async ({ page }) => {
     await openPdf(page, PHONE_LANDSCAPE);
     await settledBox(page);

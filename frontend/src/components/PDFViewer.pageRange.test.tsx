@@ -211,3 +211,65 @@ describe('PDFViewer: one song of a PDF with many songs', () => {
     expect(shownPages()).toEqual(['9']);
   });
 });
+
+// Issue 199: the chart box scrolls down a page taller than the screen, so a
+// drag is a scroll or a page turn by whichever way it mostly travels, and a
+// new song of the same PDF starts at its top.
+describe('PDFViewer: a page taller than the screen', () => {
+  function drag(content: HTMLElement, from: { x: number; y: number }, to: { x: number; y: number }) {
+    fireEvent.touchStart(content, {
+      touches: [{ clientX: from.x, clientY: from.y }], targetTouches: [{ clientX: from.x, clientY: from.y }],
+    });
+    fireEvent.touchMove(content, {
+      touches: [{ clientX: to.x, clientY: to.y }], targetTouches: [{ clientX: to.x, clientY: to.y }],
+    });
+    fireEvent.touchEnd(content, { touches: [] });
+  }
+
+  it('a drag up the page that drifts sideways does not turn the page; a mostly sideways swipe does', async () => {
+    renderViewer();
+    await waitFor(() => expect(shownPages()).toEqual(['3']));
+    const content = screen.getByTestId('pdf-content');
+    drag(content, { x: 400, y: 600 }, { x: 345, y: 350 });
+    expect(shownPages()).toEqual(['3']);
+    drag(content, { x: 400, y: 600 }, { x: 150, y: 540 });
+    expect(shownPages()).toEqual(['4']);
+    drag(content, { x: 150, y: 350 }, { x: 205, y: 600 });
+    expect(shownPages()).toEqual(['4']);
+    drag(content, { x: 150, y: 540 }, { x: 400, y: 600 });
+    expect(shownPages()).toEqual(['3']);
+  });
+
+  it('a drag up the page that drifts sideways on the last page does not go to the next song', async () => {
+    const onNextSong = vi.fn();
+    const onPrevSong = vi.fn();
+    render(
+      <PDFViewer
+        pdfUrl="blob:https://app.example/collection"
+        metadata={{ ...METADATA, pageRange: { first: 3, last: 3 } }}
+        onClose={vi.fn()}
+        setlistNav={{ currentIndex: 1, totalSongs: 3, onPrevSong, onNextSong, setlistName: 'Set' } as never}
+      />,
+    );
+    await waitFor(() => expect(shownPages()).toEqual(['3']));
+    const content = screen.getByTestId('pdf-content');
+    drag(content, { x: 400, y: 600 }, { x: 345, y: 350 });
+    drag(content, { x: 345, y: 350 }, { x: 400, y: 600 });
+    expect(onNextSong).not.toHaveBeenCalled();
+    expect(onPrevSong).not.toHaveBeenCalled();
+    drag(content, { x: 400, y: 600 }, { x: 150, y: 600 });
+    expect(onNextSong).toHaveBeenCalledTimes(1);
+  });
+
+  it('the next song of the same PDF opens at the top of its page, not where the last one was scrolled to', async () => {
+    const url = 'blob:https://app.example/collection';
+    const view = render(<PDFViewer pdfUrl={url} metadata={{ ...METADATA, pageRange: { first: 3, last: 3 } }} onClose={vi.fn()} />);
+    await waitFor(() => expect(shownPages()).toEqual(['3']));
+    const content = screen.getByTestId('pdf-content');
+    content.scrollTop = 156;
+    expect(content.scrollTop).toBe(156);
+    view.rerender(<PDFViewer pdfUrl={url} metadata={{ ...METADATA, songTitle: 'Third Song', songID: 'drv:col1#p5-5', pageRange: { first: 5, last: 5 } }} onClose={vi.fn()} />);
+    await waitFor(() => expect(shownPages()).toEqual(['5']));
+    expect(content.scrollTop).toBe(0);
+  });
+});
