@@ -23,10 +23,11 @@ import { DraftDeleteButton } from './DraftDeleteButton';
 import { DRIVE_TRASH_LINK_LABEL, deletedNotice, deletePlan, isGoneFromCatalog } from './draftDeleteCopyLogic';
 import { DraftCreationBlocked } from '@/storage/draftDestination';
 import { EDITOR_ENTRY_STATE, editorHistoryStep, hasEditorEntry, needsLeavePrompt } from './songwriterEditorHistoryLogic';
-import { DRAFT_SAVE_COPY, backStaysInEditor, createLazyDraftWriter, draftTouched, isUnsavedDraft, saveStatusDisplay, statusAfterEdit, statusAfterWrite, unsavedDraft, type LazyDraftWriter, type SaveStatus } from './lazyDraftLogic';
+import { DRAFT_SAVE_COPY, backStaysInEditor, draftSaveFailureKind, draftSaveFailureNotice, createLazyDraftWriter, draftTouched, isUnsavedDraft, saveStatusDisplay, statusAfterEdit, statusAfterWrite, unsavedDraft, type LazyDraftWriter, type SaveStatus } from './lazyDraftLogic';
 import { canMoveToDrive } from '@/storage/driveReconnectLogic';
 import type { ConnectionStatus } from '@/storage/driveConnectionLogic';
 import { useConfirmDelete } from './useConfirmDelete';
+import { useCopyFeedback } from '@/hooks/useCopyFeedback';
 import { ConfirmDialog } from './ConfirmDialog';
 import { cursorPositionToLineNumber, sourceLineToChartLine } from './scrollSyncLogic';
 import { sameKey } from '@/utils/keyMode';
@@ -171,7 +172,9 @@ function DraftCard({
   );
 }
 
-interface DraftNotice { text: string; href?: string; onReconnect?: () => void }
+const COPY_DRAFT_KEY = 'draft-text';
+
+interface DraftNotice { text: string; href?: string; onReconnect?: () => void; offerCopy?: boolean }
 
 function DraftList({
   drafts,
@@ -423,6 +426,7 @@ function DraftEditor({
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   // #727: the first write of an unsaved draft can be refused (DraftCreationBlocked).
   const [saveNotice, setSaveNotice] = useState<DraftNotice | null>(null);
+  const { copiedKey, copy: copyDraftText } = useCopyFeedback();
   const lastWrittenRef = useRef(draft.content);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The first write of a new draft goes out at once, once; if it fails, the
@@ -521,6 +525,21 @@ function DraftEditor({
     }
   }, [onPersisted, sourceOf, getWriter]);
 
+  const reconnectDrive = useCallback(() => {
+    void storage.connect().catch(() => setSaveNotice({ text: DRAFT_SAVE_COPY.reconnectFailed }));
+  }, [storage]);
+
+  // The notice for a failed save that keeps the person in the editor. A
+  // network failure can be tried again; an ended Drive session or a file
+  // that is gone cannot, so those say so and offer a way on.
+  const showSaveFailure = useCallback((err: unknown) => {
+    const notice = draftSaveFailureNotice(draftSaveFailureKind(err, {
+      driveDraft: draftSourceRef.current === 'drive',
+      driveConnected: storage.status === 'connected',
+    }));
+    setSaveNotice({ text: notice.text, onReconnect: notice.reconnect ? reconnectDrive : undefined, offerCopy: notice.copy });
+  }, [storage.status, reconnectDrive]);
+
   const reportSaveFailure = useCallback((err: unknown) => {
     console.error('Failed to save draft:', err);
     setSaveStatus('unsaved');
@@ -530,7 +549,7 @@ function DraftEditor({
       setSaveNotice({
         text: err.message,
         onReconnect: err.reason === 'drive-unavailable'
-          ? () => { void storage.connect().catch(() => setSaveNotice({ text: DRAFT_SAVE_COPY.reconnectFailed })); }
+          ? reconnectDrive
           : undefined,
       });
       return;
@@ -540,12 +559,13 @@ function DraftEditor({
     // user must hear why. A later save failing stays quiet here: the file
     // exists and the next autosave retries. Back is the exception, and
     // handleBack raises its own notice.
-    if (!getWriter().persisted) setSaveNotice({ text: DRAFT_SAVE_COPY.firstWriteFailed });
-  }, [storage, getWriter]);
+    if (!getWriter().persisted) showSaveFailure(err);
+  }, [reconnectDrive, getWriter, showSaveFailure]);
 
-  // Resolves true when the write failed, so a caller that is about to leave
-  // the editor can stay instead. A skipped or successful write is false.
-  const flushSave = useCallback(async (): Promise<boolean> => {
+  // Resolves to the failure when the write failed, so a caller that is about
+  // to leave the editor can stay instead and say why. A skipped or successful
+  // write resolves null.
+  const flushSave = useCallback(async (): Promise<{ error: unknown } | null> => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -554,7 +574,7 @@ function DraftEditor({
     // unsaved draft this is the discard: no file, no Drafts row (#727).
     if (!touched()) {
       if (getWriter().persisted) setSaveStatus('saved');
-      return false;
+      return null;
     }
     setSaveStatus('saving');
     try {
@@ -563,10 +583,10 @@ function DraftEditor({
       lastWrittenRef.current = written;
       setSaveStatus(statusAfterWrite(written, contentRef.current));
       setSaveNotice(null);
-      return false;
+      return null;
     } catch (err) {
       reportSaveFailure(err);
-      return true;
+      return { error: err };
     }
   }, [persist, reportSaveFailure, getWriter, touched]);
 
@@ -579,12 +599,12 @@ function DraftEditor({
   const handleBack = useCallback((): Promise<boolean> => {
     if (backInFlightRef.current) return backInFlightRef.current;
     const run = (async () => {
-      const flushFailed = await flushSave();
+      const failure = await flushSave();
       const persisted = getWriter().persisted;
-      if (backStaysInEditor({ flushFailed, persisted, touched: touched() })) {
+      if (backStaysInEditor({ flushFailed: failure !== null, persisted, touched: touched() })) {
         // A draft never saved already shows why (reportSaveFailure); a later
         // save fails quietly everywhere but here.
-        if (flushFailed && persisted) setSaveNotice({ text: DRAFT_SAVE_COPY.firstWriteFailed });
+        if (failure && persisted) showSaveFailure(failure.error);
         return false;
       }
       onBack();
@@ -594,7 +614,7 @@ function DraftEditor({
     const clear = () => { if (backInFlightRef.current === run) backInFlightRef.current = null; };
     run.then(clear, clear);
     return run;
-  }, [flushSave, onBack, getWriter, touched]);
+  }, [flushSave, onBack, getWriter, touched, showSaveFailure]);
 
   useEffect(() => {
     if (!backRef) return;
@@ -994,6 +1014,11 @@ function DraftEditor({
         <div className="mb-4 p-3 bg-danger-tint border border-danger-line text-danger text-sm flex items-center justify-between gap-3">
           <span>{saveNotice.text}</span>
           <span className="flex items-center gap-3 shrink-0">
+            {saveNotice.offerCopy && (
+              <button onClick={() => { void copyDraftText(COPY_DRAFT_KEY, contentRef.current); }} className="underline hover:no-underline">
+                {copiedKey === COPY_DRAFT_KEY ? DRAFT_SAVE_COPY.copied : DRAFT_SAVE_COPY.copyText}
+              </button>
+            )}
             {saveNotice.onReconnect && (
               <button onClick={saveNotice.onReconnect} className="underline hover:text-red-300">Reconnect Google Drive</button>
             )}

@@ -3,7 +3,8 @@
 // creates the file, later writes update it, and Back on an untouched draft
 // leaves nothing behind.
 import { describe, it, expect, vi } from 'vitest';
-import { backStaysInEditor, createLazyDraftWriter, draftTouched, saveStatusDisplay, statusAfterEdit, statusAfterWrite, isUnsavedDraft, unsavedDraft, UNSAVED_DRAFT_ID } from './lazyDraftLogic';
+import { DriveError } from '@/storage/driveTypes';
+import { DRAFT_SAVE_COPY, draftSaveFailureKind, draftSaveFailureNotice, backStaysInEditor, createLazyDraftWriter, draftTouched, saveStatusDisplay, statusAfterEdit, statusAfterWrite, isUnsavedDraft, unsavedDraft, UNSAVED_DRAFT_ID } from './lazyDraftLogic';
 
 const TEMPLATE = 'Title:\nAuthor: Nico\nKey: C\n\n[1]\n| C |\n';
 
@@ -175,5 +176,50 @@ describe('backStaysInEditor', () => {
   it('leaves when nothing is unwritten, whatever the save did', () => {
     expect(backStaysInEditor({ flushFailed: true, persisted: true, touched: false })).toBe(false);
     expect(backStaysInEditor({ flushFailed: false, persisted: false, touched: false })).toBe(false);
+  });
+});
+
+describe('draftSaveFailureKind', () => {
+  const firestore = { driveDraft: false, driveConnected: true };
+  const drive = { driveDraft: true, driveConnected: true };
+
+  it('a network failure, or anything unrecognised, can be tried again', () => {
+    expect(draftSaveFailureKind(new DriveError('network', 'Failed to fetch'), drive)).toBe('retry');
+    expect(draftSaveFailureKind(new DriveError('quota', 'rate limit', 403), drive)).toBe('retry');
+    expect(draftSaveFailureKind(new Error('network down'), firestore)).toBe('retry');
+    expect(draftSaveFailureKind({ code: 'unavailable' }, firestore)).toBe('retry');
+    expect(draftSaveFailureKind('nope', firestore)).toBe('retry');
+  });
+
+  it('an ended Drive session needs a reconnect', () => {
+    expect(draftSaveFailureKind(new DriveError('unauthorized', 'disconnected'), drive)).toBe('reconnect');
+  });
+
+  it('a Drive draft with the connection gone needs a reconnect, whatever was thrown', () => {
+    expect(draftSaveFailureKind(new Error('Storage is not connected'), { driveDraft: true, driveConnected: false })).toBe('reconnect');
+  });
+
+  it('a Firestore draft never asks for a Drive reconnect because Drive is off', () => {
+    expect(draftSaveFailureKind(new Error('network down'), { driveDraft: false, driveConnected: false })).toBe('retry');
+  });
+
+  it('a file or record that is gone is missing', () => {
+    expect(draftSaveFailureKind(new DriveError('not_found', 'File not found', 404), drive)).toBe('missing');
+    expect(draftSaveFailureKind({ code: 'not-found' }, firestore)).toBe('missing');
+    // Gone wins over a dropped connection: reconnecting would not bring it back.
+    expect(draftSaveFailureKind(new DriveError('not_found', 'File not found', 404), { driveDraft: true, driveConnected: false })).toBe('missing');
+  });
+});
+
+describe('draftSaveFailureNotice', () => {
+  it('retry keeps the words it always had and offers nothing more', () => {
+    expect(draftSaveFailureNotice('retry')).toEqual({ text: DRAFT_SAVE_COPY.firstWriteFailed, reconnect: false, copy: false });
+    expect(DRAFT_SAVE_COPY.firstWriteFailed).toBe('Could not save the draft. Check your connection and try again.');
+  });
+  it('reconnect offers Reconnect, and Copy text because reconnecting leaves the page', () => {
+    expect(draftSaveFailureNotice('reconnect')).toEqual({ text: DRAFT_SAVE_COPY.backSaveReconnect, reconnect: true, copy: true });
+  });
+  it('missing offers Copy text only', () => {
+    expect(draftSaveFailureNotice('missing')).toEqual({ text: DRAFT_SAVE_COPY.backSaveMissing, reconnect: false, copy: true });
   });
 });
