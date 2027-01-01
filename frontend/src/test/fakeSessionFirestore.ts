@@ -27,6 +27,11 @@
 // setOffline(true), a new listener hears only its cached docs (if any), every
 // snapshot is marked fromCache, and getDocFromServer rejects 'unavailable';
 // setOffline(false) delivers the docs as they are to every listener.
+//
+// A held listener (holdNextListener): the next listener on that collection
+// hears nothing, its cache included, until the test lets it answer or fails
+// it. Failed, it is gone as a listener Firestore ended, and its error
+// callback is called with the code.
 
 type Data = Record<string, unknown>;
 interface Ref { path: string }
@@ -40,7 +45,12 @@ const DELETE_FIELD = Object.freeze({ fakeSentinel: 'DELETE_FIELD' });
 
 const docs = new Map<string, Data>();
 const writes: FakeWrite[] = [];
-const listeners = new Set<{ path: string; next: (snap: Snapshot) => void }>();
+interface Listener { path: string; next: (snap: Snapshot) => void; held?: true }
+const listeners = new Set<Listener>();
+/** A held listener: answered or failed by the test. */
+export interface HeldListener { answer(): void; fail(code: string): void }
+/** By collection path: each is taken by the next listener there. */
+const listenHolds = new Map<string, ((settle: HeldListener) => void)[]>();
 const rejects = { set: 0, update: 0, delete: 0 };
 /** Cached docs by collection path, heard once by the next listener there. */
 const cached = new Map<string, Map<string, Data>>();
@@ -105,9 +115,10 @@ function snapshotOf(collectionPath: string, from: Map<string, Data> = docs, from
   };
 }
 
-function deliverLater(listener: { path: string; next: (snap: Snapshot) => void }) {
+function deliverLater(listener: Listener) {
+  if (listener.held) return;
   void Promise.resolve().then(() => {
-    if (listeners.has(listener)) listener.next(snapshotOf(listener.path));
+    if (listeners.has(listener) && !listener.held) listener.next(snapshotOf(listener.path));
   });
 }
 
@@ -218,6 +229,10 @@ export const fakeFirestore: {
    *  A delete is applied (and delivered) when made; `resolve` only settles its
    *  promise, and `reject` puts the doc back, unless a later write made it. */
   holdNext(op: 'set' | 'update' | 'delete'): HeldWrite;
+  /** The next listener on this collection hears nothing until `answer` (then
+   *  the docs as they are, and each change after) or `fail` (its error
+   *  callback gets the code, and it hears nothing more). */
+  holdNextListener(collectionPath: string): HeldListener;
   /** Delete a doc as another client would, and deliver the snapshot. */
   removeDoc(path: string): void;
   /** The local cache after a reload: the next listener on each collection
@@ -256,6 +271,19 @@ export const fakeFirestore: {
       reject: (code) => made().reject(code),
     };
   },
+  holdNextListener(collectionPath) {
+    let settle: HeldListener | null = null;
+    if (!listenHolds.has(collectionPath)) listenHolds.set(collectionPath, []);
+    listenHolds.get(collectionPath)!.push((s) => { settle = s; });
+    const made = (): HeldListener => {
+      if (!settle) throw new Error(`fake Firestore: no listener on ${collectionPath} has taken the hold`);
+      return settle;
+    };
+    return {
+      answer: () => made().answer(),
+      fail: (code) => made().fail(code),
+    };
+  },
   removeDoc(path) {
     applyDelete(path);
   },
@@ -263,6 +291,7 @@ export const fakeFirestore: {
     docs.clear();
     writes.length = 0;
     listeners.clear();
+    listenHolds.clear();
     cached.clear();
     network.offline = false;
     rejects.set = 0;
@@ -286,10 +315,26 @@ export const firestoreModule = {
   serverTimestamp: () => SERVER_TS,
   deleteField: () => DELETE_FIELD,
 
-  /** The error callback, if given, is never called. */
-  onSnapshot(ref: Ref, next: (snap: Snapshot) => void): () => void {
-    const listener = { path: ref.path, next };
+  /** The error callback, if given, is called only for a held listener the test fails. */
+  onSnapshot(ref: Ref, next: (snap: Snapshot) => void, error?: (err: Error) => void): () => void {
+    const listener: Listener = { path: ref.path, next };
     listeners.add(listener);
+    const hold = listenHolds.get(ref.path)?.shift();
+    if (hold) {
+      listener.held = true;
+      hold({
+        answer: () => {
+          if (!listener.held) return;
+          delete listener.held;
+          deliverLater(listener);
+        },
+        fail: (code) => {
+          if (!listeners.delete(listener)) return;
+          void Promise.resolve().then(() => error?.(failureError(code)));
+        },
+      });
+      return () => { listeners.delete(listener); };
+    }
     const fromCache = cached.get(ref.path);
     if (fromCache) {
       cached.delete(ref.path);

@@ -406,12 +406,16 @@ export function sessionListContentEqual(
  *   must not write to it: its clock, if fast, would delete every entry on
  *   each snapshot. Neither may a device whose session another device on the
  *   account replaced by its Share. Left out, the uid alone decides.
+ * @param onRetriedError - Called on a listener error that delivers nothing
+ *   and is retried (any error but a refusal), so a caller waiting on this
+ *   group's first answer need not wait for the retry.
  */
 export function subscribeToGroupSessions(
   groupId: string,
   callback: (sessions: GrooveSyncSession[]) => void,
   currentUserId?: string,
-  leadsHere?: (groupId: string, leadId: string | undefined) => boolean
+  leadsHere?: (groupId: string, leadId: string | undefined) => boolean,
+  onRetriedError?: () => void
 ): Unsubscribe {
   const sessionsRef = collection(db, 'groups', groupId, 'session');
 
@@ -510,6 +514,7 @@ export function subscribeToGroupSessions(
         deliver([]);
         return;
       }
+      onRetriedError?.();
       retryTimer = setTimeout(() => {
         retryTimer = null;
         attach();
@@ -530,6 +535,15 @@ export function subscribeToGroupSessions(
 /**
  * Subscribe to sessions for multiple groups. Delivers the combined list in
  * `compareSessions` order. Returns combined unsubscribe function.
+ *
+ * The first callback waits until every group has answered: delivered a
+ * list, or failed. One group's first snapshot alone would read as "the other
+ * groups have no sessions", and a session absent from the list is one that
+ * ended. A group whose listener fails before it has delivered counts as
+ * answered with no sessions: a refusal delivers that itself, and any other
+ * error is retried by subscribeToGroupSessions, its sessions arriving with
+ * the retry. There is no timeout. After the first callback every group's
+ * delivery calls back as it comes.
  */
 export function subscribeToSessions(
   groupIds: string[],
@@ -544,16 +558,34 @@ export function subscribeToSessions(
 
   const byGroup = new Map<string, GrooveSyncSession[]>();
   const unsubscribes: Unsubscribe[] = [];
+  const awaited = new Set(groupIds);
+  let stopped = false;
+
+  /** A group has a list (its own, or none after a failure): call back, unless
+   *  another group's first answer is still awaited. */
+  const answered = (groupId: string) => {
+    if (stopped) return;
+    awaited.delete(groupId);
+    if (awaited.size > 0) return;
+    callback(Array.from(byGroup.values()).flat().sort(compareSessions));
+  };
 
   for (const groupId of groupIds) {
     const unsubscribe = subscribeToGroupSessions(groupId, (sessions) => {
       byGroup.set(groupId, sessions);
-      callback(Array.from(byGroup.values()).flat().sort(compareSessions));
-    }, currentUserId, leadsHere);
+      answered(groupId);
+    }, currentUserId, leadsHere, () => {
+      // Only a failure before the group's first answer says anything: later,
+      // its last list stands, as before.
+      if (!awaited.has(groupId)) return;
+      byGroup.set(groupId, []);
+      answered(groupId);
+    });
     unsubscribes.push(unsubscribe);
   }
 
   return () => {
+    stopped = true;
     unsubscribes.forEach((unsub) => unsub());
   };
 }
