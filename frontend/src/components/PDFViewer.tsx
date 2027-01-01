@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, PDF_CHART_BOX_CLASS, PDF_CHART_SHEET_CLASS, swipeDownClosesFromScroll, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, arrivalPage, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, pdfChartBoxScrolls, pdfChartClasses, pdfSwipeDirection, swipeDownClosesFromScroll, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, arrivalPage, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap, toolbarOpensHidden } from './toolbarVisibilityLogic';
@@ -9,7 +9,7 @@ import { useViewerChrome } from '@/hooks/useViewerChrome';
 import { usePageCountToast } from '@/hooks/usePageCountToast';
 import { PageCountToast } from './PageCountToast';
 import { SHOWN_AS_LAST_SAVED } from './offlineLastSavedCopy';
-import { swipeCloseBlocked, swipeCloses, swipeDirection } from './barstockPagedLogic';
+import { swipeCloseBlocked, swipeCloses } from './barstockPagedLogic';
 import { Document, Page, pdfjs } from 'react-pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { PiXBold, PiCaretLeftBold, PiCaretRightBold, PiDownloadSimpleFill, PiBroadcastFill, PiUserFill, PiGridFourBold, PiHeadphonesFill, PiLinkBold, PiPencilSimpleBold, PiStackBold, PiListBulletsBold, PiTrashBold } from 'react-icons/pi';
@@ -464,10 +464,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   pinchingRef.current = lastPinchDistance !== null;
 
   const containerRef = useRef<HTMLDivElement>(null);
-  // Issue 199: the chart box scrolls when the page is taller than it is (a
-  // phone in landscape). A page turn, a new chart (another song of the same
-  // PDF too, where only the page range changes) and a rotation start at the top.
+  // Issue 199: on a phone in landscape the chart box top-aligns the page and
+  // scrolls down it; every other size keeps the centred, clipped box. A page
+  // turn, a new chart (another song of the same PDF too, where only the page
+  // range changes) and a rotation start at the top.
   const chartBoxRef = useRef<HTMLDivElement>(null);
+  const chartBoxScrolls = pdfChartBoxScrolls(viewportWidth, viewportHeight);
+  const chartClasses = pdfChartClasses(chartBoxScrolls);
   // Element fullscreen, shared with BarstockViewer: this root goes fullscreen;
   // the docked inset lives on the inner chart region (pdf-chart-region) below.
   const { isFullscreen, toggle: toggleFullscreen, exit: exitFullscreen } = useViewerFullscreen(containerRef);
@@ -1062,10 +1065,10 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     // Handle swipe if it was a single touch
     if (!touchStart || !touchEnd) return;
 
-    // The chord chart viewer's rule (swipeDirection): a page swipe travels
-    // further sideways than up or down. A drag mostly up or down is the reader
-    // scrolling a page taller than the screen (issue 199), never a page turn.
-    const direction = swipeDirection(touchEnd - touchStart, swipeY ? swipeY.last - swipeY.start : 0);
+    // Where the chart box scrolls (a phone in landscape, issue 199) a drag
+    // mostly up or down is the scroll, never a page turn. Everywhere else
+    // sideways travel alone decides, so a diagonal flick turns the page.
+    const direction = pdfSwipeDirection(touchEnd - touchStart, swipeY ? swipeY.last - swipeY.start : 0, chartBoxScrolls);
     const isLeftSwipe = direction === 'forward';
     const isRightSwipe = direction === 'backward';
 
@@ -1529,13 +1532,13 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
         ref={chartBoxRef}
         data-testid="pdf-content"
         data-viewer-chart
-        className={PDF_CHART_BOX_CLASS}
+        className={chartClasses.box}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
       >
         {error ? (
-          <div className="flex items-center justify-center my-auto">
+          <div className={chartClasses.error}>
             <div className="text-center max-w-md">
               <p className="text-danger text-lg font-semibold mb-2">Error</p>
               <p className="text-ink-hover">{error}</p>
@@ -1573,7 +1576,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
               </div>
             )}
 
-            <div className={PDF_CHART_SHEET_CLASS}>
+            <div className={chartClasses.sheet}>
               <Document
                 key={`${pdfUrl}-${retryCount}`}
                 file={pdfUrl}

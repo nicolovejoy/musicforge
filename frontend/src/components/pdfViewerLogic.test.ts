@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   arrivalPage,
   calculateOptimalScale,
-  PDF_CHART_BOX_CLASS,
-  PDF_CHART_SHEET_CLASS,
+  pdfChartBoxScrolls,
+  pdfChartClasses,
+  pdfSwipeDirection,
   swipeDownClosesFromScroll,
   computeNextPage,
   pageForOrientation,
@@ -948,21 +949,81 @@ describe('the chart box when the page is taller than it is', () => {
     expect(792 * scale).toBeGreaterThan(390);
   });
 
-  it('scrolls down the page and never centres a sheet that overflows it', () => {
-    const box = PDF_CHART_BOX_CLASS.split(' ');
+  it('top-aligns and scrolls only on a phone held in landscape', () => {
+    expect(pdfChartBoxScrolls(844, 390)).toBe(true);
+    expect(pdfChartBoxScrolls(932, 430)).toBe(true);
+    expect(pdfChartBoxScrolls(667, 375)).toBe(true);
+  });
+
+  // PR 213 review: an A4 page at 1024 x 1366 is 1409 px in a 1366 px box. Its
+  // crop must stay split between the top and bottom margins, as on main.
+  it.each([
+    ['iPad Pro portrait', 1024, 1366],
+    ['iPad Pro portrait, installed', 1024, 1342],
+    ['iPad portrait', 820, 1180],
+    ['iPad landscape', 1180, 820],
+    ['iPad Pro landscape', 1366, 1024],
+    ['a desktop window', 1440, 900],
+    ['a large desktop window', 1920, 1080],
+    ['a 4K desktop window', 3840, 2160],
+    ['a short desktop window', 1280, 600],
+    ['a phone in portrait', 390, 844],
+  ])('leaves %s (%i x %i) centred and clipped, exactly as before', (_name, w, h) => {
+    expect(pdfChartBoxScrolls(w, h)).toBe(false);
+    expect(pdfChartClasses(pdfChartBoxScrolls(w, h))).toEqual({
+      box: 'flex-1 overflow-hidden flex items-center justify-center',
+      sheet: 'h-full flex flex-col items-center justify-center',
+      error: 'flex items-center justify-center h-full',
+    });
+  });
+
+  it('is off for a size that is not a number', () => {
+    expect(pdfChartBoxScrolls(NaN, 390)).toBe(false);
+    expect(pdfChartBoxScrolls(844, Infinity)).toBe(false);
+  });
+
+  it('on a phone in landscape scrolls down the page and never centres a sheet that overflows it', () => {
+    const classes = pdfChartClasses(true);
+    const box = classes.box.split(' ');
     expect(box).toContain('overflow-y-auto');
     expect(box).toContain('overflow-x-hidden');
     expect(box).not.toContain('overflow-hidden');
     expect(box).not.toContain('items-center');
-    const sheet = PDF_CHART_SHEET_CLASS.split(' ');
+    const sheet = classes.sheet.split(' ');
     expect(sheet).toContain('my-auto');
     expect(sheet).not.toContain('h-full');
     expect(sheet).not.toContain('justify-center');
+    expect(classes.error.split(' ')).toContain('my-auto');
   });
 
   it('lets a swipe down close the viewer only from the top of the page', () => {
     expect(swipeDownClosesFromScroll(0)).toBe(true);
     expect(swipeDownClosesFromScroll(1)).toBe(false);
     expect(swipeDownClosesFromScroll(156)).toBe(false);
+  });
+});
+
+// PR 213 review: the scroll-or-turn rule belongs to the box that scrolls.
+describe('pdfSwipeDirection', () => {
+  it('turns the page on a diagonal flick where the chart box does not scroll', () => {
+    // An iPad flick: 120 px left, 140 px up.
+    expect(pdfSwipeDirection(-120, -140, false)).toBe('forward');
+    expect(pdfSwipeDirection(120, 140, false)).toBe('backward');
+    expect(pdfSwipeDirection(-55, -250, false)).toBe('forward');
+  });
+
+  it('needs more than 50 px sideways where the chart box does not scroll', () => {
+    expect(pdfSwipeDirection(-50, 0, false)).toBeNull();
+    expect(pdfSwipeDirection(50, 0, false)).toBeNull();
+    expect(pdfSwipeDirection(-51, 0, false)).toBe('forward');
+    expect(pdfSwipeDirection(51, 0, false)).toBe('backward');
+    expect(pdfSwipeDirection(0, -300, false)).toBeNull();
+  });
+
+  it('on a phone in landscape treats a drag mostly up or down as the scroll', () => {
+    expect(pdfSwipeDirection(-120, -140, true)).toBeNull();
+    expect(pdfSwipeDirection(-55, -250, true)).toBeNull();
+    expect(pdfSwipeDirection(-250, -60, true)).toBe('forward');
+    expect(pdfSwipeDirection(250, 60, true)).toBe('backward');
   });
 });
