@@ -274,9 +274,9 @@ function SpinButton({ onSpin, compact = false }: { onSpin: () => void; compact?:
 }
 
 // Sticky filter-as-you-type bar (task 4): search glyph + input, a clear ✕
-// while a query exists, and a tabular-nums match count. its top matches
-// where <main> starts under TopNav (STICKY_UNDER_NAV_TOP_CLASS) so the bar sticks
-// directly under it, not under the fixed header. Escape stopPropagates so
+// while a query exists, and a tabular-nums match count. Its top is the menu
+// bar's bottom edge (STICKY_UNDER_NAV_TOP_CLASS), so once the list scrolls the
+// bar pins against the fixed header with no gap for a row to show through. Escape stopPropagates so
 // it clears the query without also triggering the page-level Escape→onBack
 // handler below.
 function SetlistFilterBar({ query, onChange, onClear, matchCount, totalCount, isFiltering, onSpin }: {

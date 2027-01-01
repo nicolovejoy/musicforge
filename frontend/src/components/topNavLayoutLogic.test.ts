@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { MAIN_TOP_PAD_CLASS, MAIN_TOP_PAD_NO_NAV_CLASS, STICKY_UNDER_NAV_TOP_CLASS, NAV_GAP_CLASS, NAV_MIN_TAP_HEIGHT_CLASS, isNavTabActive, navActionClass, navTabClass } from './topNavLayoutLogic';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { MAIN_TOP_PAD_CLASS, MAIN_TOP_PAD_NO_NAV_CLASS, STICKY_UNDER_NAV_TOP_CLASS, NAV_BOTTOM_CSS, NAV_ROW_HEIGHT_CLASS, NAV_RULE_CLASS, NAV_GAP_CLASS, NAV_MIN_TAP_HEIGHT_CLASS, isNavTabActive, navActionClass, navTabClass } from './topNavLayoutLogic';
 
 describe('navActionClass (#1019)', () => {
   it('is an idle tab with a border: a 44px target that never reads as the current tab', () => {
@@ -55,7 +57,21 @@ describe('isNavTabActive', () => {
 describe('content under the fixed nav', () => {
   it('starts below the bar on a phone with a notch: the offset carries the safe-area inset the bar adds', () => {
     expect(MAIN_TOP_PAD_CLASS).toBe('pt-[calc(5rem+env(safe-area-inset-top))]');
-    expect(STICKY_UNDER_NAV_TOP_CLASS).toBe('top-[calc(5rem+env(safe-area-inset-top))]');
+  });
+
+  it('a bar that pins under the menu bar takes the bar\'s own height, its rule and the safe-area inset, not the 5rem where the page starts', () => {
+    expect(NAV_ROW_HEIGHT_CLASS).toBe('h-[var(--app-nav-row)]');
+    expect(NAV_RULE_CLASS).toBe('border-b-[length:var(--app-nav-rule)]');
+    expect(NAV_BOTTOM_CSS).toBe('calc(var(--app-nav-row) + var(--app-nav-rule) + env(safe-area-inset-top))');
+    // The class is the same sum with Tailwind's spelling (no spaces inside the brackets).
+    expect(STICKY_UNDER_NAV_TOP_CLASS).toBe(`top-[${NAV_BOTTOM_CSS.replace(/ /g, '')}]`);
+    expect(STICKY_UNDER_NAV_TOP_CLASS).toContain('env(safe-area-inset-top)');
+  });
+
+  it('the menu bar\'s height is written once, in index.css: a 3.5rem row and a 1px rule', () => {
+    const css = readFileSync(fileURLToPath(new URL('../index.css', import.meta.url)), 'utf8');
+    expect(css.match(/--app-nav-row:\s*([^;]+);/g)).toEqual(['--app-nav-row: 3.5rem;']);
+    expect(css.match(/--app-nav-rule:\s*([^;]+);/g)).toEqual(['--app-nav-rule: 1px;']);
   });
 
   it('starts below the status bar where there is no bar: the open SongForge editor keeps its 1rem and adds the inset', () => {

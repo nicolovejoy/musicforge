@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import type { Instrument, SongSummary } from '@/types/catalog';
 import type { BrowseCatalogState } from '@/hooks/catalogStatusLogic';
 import { choiceClasses } from './ui/choiceClasses';
+import { NAV_BOTTOM_CSS } from './topNavLayoutLogic';
 import { BrowseSortControl } from './BrowseSortControl';
 import { BrowseNewSetlist } from './BrowseNewSetlist';
 import { AlphabetSidebar } from './AlphabetSidebar';
@@ -49,9 +50,9 @@ export interface CatalogSectionProps {
   chartOpen?: boolean;
 }
 
-// The fixed nav's bottom edge (TopNav: h-14 + border-b + the safe-area inset), written once. The pinned
+// The fixed nav's bottom edge (NAV_BOTTOM_CSS, beside the nav's own height in topNavLayoutLogic). The pinned
 // block sticks at it, and a row's scroll margin is it plus the block's measured height.
-const NAV_BOTTOM = 'calc(3.5rem + 1px + env(safe-area-inset-top))';
+const NAV_BOTTOM = NAV_BOTTOM_CSS;
 
 /**
  * Home's catalog list (the filters, the song rows and the A–Z rail);
