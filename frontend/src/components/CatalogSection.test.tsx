@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { INSTRUMENTS, type SongSummary } from '@/types/catalog';
 import { CatalogSection, type CatalogSectionProps } from './CatalogSection';
+import { NAV_BOTTOM_CSS } from './topNavLayoutLogic';
 
 // The imports of SongList and BrowseNewSetlist reach src/firebase.ts, which throws without VITE_FIREBASE_* (CI has none).
 vi.mock('@/firebase', () => ({ db: {}, auth: {} }));
@@ -103,8 +104,9 @@ describe('CatalogSection', () => {
     expect(pinned.className).toContain('sticky');
     expect(pinned.className).toContain('bg-chrome');
     expect(pinned.className).toContain('top-[var(--catalog-nav)]');
-    // The nav's bottom edge is written once, on the section's root.
-    expect(pinned.closest<HTMLElement>('[data-catalog-layout="section"]')!.style.getPropertyValue('--catalog-nav')).toBe('calc(3.5rem + 1px + env(safe-area-inset-top))');
+    // The nav's bottom edge comes from the menu bar's own height (topNavLayoutLogic), set on the section's root.
+    expect(NAV_BOTTOM_CSS).toBe('calc(var(--app-nav-row) + var(--app-nav-rule) + env(safe-area-inset-top))');
+    expect(pinned.closest<HTMLElement>('[data-catalog-layout="section"]')!.style.getPropertyValue('--catalog-nav')).toBe(NAV_BOTTOM_CSS);
     expect(pinned.contains(screen.getByRole('group', { name: 'Sort' }))).toBe(true);
     const rail = screen.getByTestId('alphabet-rail');
     expect(pinned.contains(rail)).toBe(true);

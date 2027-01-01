@@ -8,6 +8,15 @@
 @tailwind utilities;
 
 @layer base {
+  /* The menu bar's size, written once (components/topNavLayoutLogic.ts reads
+     both): the row of tabs and the rule under it. The bar's bottom edge is
+     their sum plus the safe-area inset; the open setlist's filter bar and
+     Home's pinned controls stick exactly there. */
+  :root {
+    --app-nav-row: 3.5rem;
+    --app-nav-rule: 1px;
+  }
+
   html, body {
     height: 100%;
     overflow: hidden;

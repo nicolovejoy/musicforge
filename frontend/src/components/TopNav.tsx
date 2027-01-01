@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { PiHouseFill, PiListBulletsBold, PiClockFill, PiPencilSimpleFill, PiGearFill, PiQrCodeBold, PiUploadSimpleBold } from 'react-icons/pi';
-import { NAV_GAP_CLASS, NAV_MIN_TAP_HEIGHT_CLASS, isNavTabActive, navActionClass, navTabClass } from './topNavLayoutLogic';
+import { NAV_GAP_CLASS, NAV_MIN_TAP_HEIGHT_CLASS, NAV_ROW_HEIGHT_CLASS, NAV_RULE_CLASS, isNavTabActive, navActionClass, navTabClass } from './topNavLayoutLogic';
 import { GrooveSyncSessionMenu, type GrooveSyncSessionMenuProps } from './GrooveSyncSessionMenu';
 import { HOME_TAB_STATE } from '@/utils/catalogAddress';
 import navCopy from '@/content/nav.json';
@@ -55,9 +55,11 @@ export function TopNav({ session, onShowBandQR, onUploadPdf, uploadNeedsDrive = 
   // it is the strip under the status bar, and iPadOS 26 blurs the top of the
   // screen unless that strip is one plain colour. bg-ground is bg-chrome
   // without its 5% of see-through.
+  // The row's height and the rule under it come from topNavLayoutLogic, so a
+  // bar that pins under the header (the setlist filter bar) meets its edge.
   return (
-    <header data-app-nav className="fixed top-0 left-0 right-0 bg-ground border-b border-line pt-[env(safe-area-inset-top)] z-40">
-      <div className="flex items-center h-14 px-2 md:px-4">
+    <header data-app-nav className={`fixed top-0 left-0 right-0 bg-ground ${NAV_RULE_CLASS} border-line pt-[env(safe-area-inset-top)] z-40`}>
+      <div className={`flex items-center ${NAV_ROW_HEIGHT_CLASS} px-2 md:px-4`}>
         <Link to="/" state={HOME_TAB_STATE} className="text-lg md:text-xl font-bold text-accent mr-2 md:mr-5 flex-shrink-0">MusicForge</Link>
 
         <nav className={`flex items-center ${NAV_GAP_CLASS} flex-1 overflow-x-auto`}>

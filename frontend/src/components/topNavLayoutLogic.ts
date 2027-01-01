@@ -22,8 +22,7 @@ export const NAV_GAP_CLASS = 'gap-1';
  *  (`pt-[env(safe-area-inset-top)]`). Without the inset, on a phone with a
  *  notch (the installed app, where the page runs under the status bar) the
  *  bar grew by the inset and covered the top of every page: the first line of
- *  Settings, the Setlists buttons, the History heading. The sticky class is
- *  the same edge for a bar that pins under the nav. */
+ *  Settings, the Setlists buttons, the History heading. */
 export const MAIN_TOP_PAD_CLASS = 'pt-[calc(5rem+env(safe-area-inset-top))]';
 
 /** Where page content starts on a route that shows no TopNav (the open
@@ -31,7 +30,24 @@ export const MAIN_TOP_PAD_CLASS = 'pt-[calc(5rem+env(safe-area-inset-top))]';
  *  `pt-4` on a phone with a notch the editor's top row, Back among it, sat
  *  under the status bar and could not be tapped. */
 export const MAIN_TOP_PAD_NO_NAV_CLASS = 'pt-[calc(1rem+env(safe-area-inset-top))]';
-export const STICKY_UNDER_NAV_TOP_CLASS = 'top-[calc(5rem+env(safe-area-inset-top))]';
+
+/** The menu bar's own size, from one source: `--app-nav-row` (the row of
+ *  tabs) and `--app-nav-rule` (the line under it) in src/index.css. The bar is
+ *  one height at every width, so a CSS variable is enough and nothing is
+ *  measured. TopNav draws itself with the first two classes; anything that
+ *  pins under the bar takes its edge from the same variables. */
+export const NAV_ROW_HEIGHT_CLASS = 'h-[var(--app-nav-row)]';
+export const NAV_RULE_CLASS = 'border-b-[length:var(--app-nav-rule)]';
+
+/** The menu bar's bottom edge as a CSS length: the row, the rule and the
+ *  safe-area inset the bar adds above the row. */
+export const NAV_BOTTOM_CSS = 'calc(var(--app-nav-row) + var(--app-nav-rule) + env(safe-area-inset-top))';
+
+/** `top` for a bar that pins under the menu bar (the open setlist's filter
+ *  bar): exactly the menu bar's bottom edge, NAV_BOTTOM_CSS as a class. It
+ *  was the 5rem where <main> starts, 23px below the bar, and a setlist row
+ *  showed through the gap once the list scrolled (public issue 200). */
+export const STICKY_UNDER_NAV_TOP_CLASS = 'top-[calc(var(--app-nav-row)+var(--app-nav-rule)+env(safe-area-inset-top))]';
 
 /** Between `md` and `lg` a labelled tab is `px-2.5`, not `px-3`: at 768 the
  *  five labelled tabs, Upload and the icon-only session pill were 15px over
