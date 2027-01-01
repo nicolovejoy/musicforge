@@ -313,7 +313,7 @@ describe('BarstockViewer: arriving at the end of a chart', () => {
     expect(nav.onNextSong).toHaveBeenCalledTimes(1);
   });
 
-  it('7. a re-layout after an arrival keeps the reader where a reader who paged there would be, never past the count', () => {
+  it('7. a re-layout after an arrival, no page turned since: the reader stays on the last page; after a page turn they are where any reader on that page would be', () => {
     // The reference: page 3 reached by turning pages, then a rotation.
     const plain = renderChart();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
@@ -321,19 +321,31 @@ describe('BarstockViewer: arriving at the end of a chart', () => {
     expect(indicator()).toBe('(page 3 of 3)');
     setViewport(1024, 768);
     fireResize();
-    const expected = indicator();
+    const paged = indicator();
     plain.unmount();
     observers = [];
 
+    // Untouched since the arrival: the end of the chart, in the new layout too.
     setViewport(768, 1024);
-    const { rerender } = renderChart({ arriveAtEnd: true });
+    const held = renderChart({ arriveAtEnd: true });
     expect(indicator()).toBe('(page 3 of 3)');
-    rerender(viewer({ arriveAtEnd: false }));
+    held.rerender(viewer({ arriveAtEnd: false }));
     setViewport(1024, 768);
     fireResize();
-    expect(indicator()).toBe(expected);
-    const [, n, of] = indicator()!.match(/^\(page (\d+) of (\d+)\)$/)!;
-    expect(Number(n)).toBeLessThanOrEqual(Number(of));
+    expect(indicator()).toMatch(/^\(page (\d+) of \1\)$/);
+    held.unmount();
+    observers = [];
+
+    // Back a page and forward again, then the rotation: the paged reader's page.
+    setViewport(768, 1024);
+    const { rerender } = renderChart({ arriveAtEnd: true });
+    rerender(viewer({ arriveAtEnd: false }));
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(indicator()).toBe('(page 3 of 3)');
+    setViewport(1024, 768);
+    fireResize();
+    expect(indicator()).toBe(paged);
   });
 
   it('15. the count already known: the same chart given the intent goes to its last page', () => {
@@ -342,6 +354,127 @@ describe('BarstockViewer: arriving at the end of a chart', () => {
     rerender(viewer({ arriveAtEnd: true }));
     expect(indicator()).toBe('(page 3 of 3)');
     expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The body can report its page count more than once while it lays out, each
+// larger than the last (seen on a phone: 1, then 2, then 4). Here a phone-width
+// body that gets shorter stands in for that: the same chart is 1 page at
+// 390 by 6000, 2 at 2500, 3 at 1400 and 6 at 844.
+describe('BarstockViewer: an arrival while the count is still growing', () => {
+  /** Mounts with the intent in a tall body, then drops the intent as useSongViewer does once it is consumed. */
+  function arriveWhileTall(props: Partial<React.ComponentProps<typeof BarstockViewer>> = {}) {
+    setViewport(390, 6000);
+    const view = renderChart({ arriveAtEnd: true, ...props });
+    expect(indicator()).toBe('(1 page)');
+    expect(onArrivalConsumed).toHaveBeenCalled();
+    view.rerender(viewer({ ...props, arriveAtEnd: false }));
+    return view;
+  }
+  function shrinkTo(h: number) {
+    setViewport(390, h);
+    fireResize();
+  }
+
+  it('16. the count grows 1, 2, 3 after the arrival: the reader is on the last page each time', () => {
+    const nav = setlistNav();
+    arriveWhileTall({ setlistNav: nav });
+    shrinkTo(2500);
+    expect(indicator()).toBe('(page 2 of 2)');
+    shrinkTo(1400);
+    expect(indicator()).toBe('(page 3 of 3)');
+    expect(toast()).toBeNull();
+    expect(nav.onPageTurn).not.toHaveBeenCalled();
+    expect(onArrivalConsumed).toHaveBeenCalledTimes(1);
+  });
+
+  it('17. a first count of more than one page, then a larger one: still the last page', () => {
+    setViewport(390, 2500);
+    const { rerender } = renderChart({ arriveAtEnd: true });
+    expect(indicator()).toBe('(page 2 of 2)');
+    rerender(viewer({ arriveAtEnd: false }));
+    shrinkTo(1400);
+    expect(indicator()).toBe('(page 3 of 3)');
+    shrinkTo(844);
+    expect(indicator()).toBe('(page 6 of 6)');
+  });
+
+  it('18. the keys work from the last page after the count has grown', () => {
+    const nav = setlistNav();
+    arriveWhileTall({ setlistNav: nav });
+    shrinkTo(1400);
+    expect(indicator()).toBe('(page 3 of 3)');
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(indicator()).toBe('(page 2 of 3)');
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(indicator()).toBe('(page 3 of 3)');
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(nav.onNextSong).toHaveBeenCalledTimes(1);
+  });
+
+  it('19. a reader who has turned a page is not taken back to the end by a later recount', () => {
+    // The reference: page 2 of 3 reached on a plain open, then the body shrinks.
+    setViewport(390, 1400);
+    const plain = renderChart();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(indicator()).toBe('(page 2 of 3)');
+    shrinkTo(844);
+    const expected = indicator();
+    plain.unmount();
+    observers = [];
+
+    setViewport(390, 1400);
+    const { rerender } = renderChart({ arriveAtEnd: true });
+    rerender(viewer({ arriveAtEnd: false }));
+    expect(indicator()).toBe('(page 3 of 3)');
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(indicator()).toBe('(page 2 of 3)');
+    shrinkTo(844);
+    expect(indicator()).toBe(expected);
+    const [, n, of] = indicator()!.match(/^\(page (\d+) of (\d+)\)$/)!;
+    expect(Number(n)).toBeLessThan(Number(of));
+  });
+
+  it('20. back one page and forward again ends the hold: a recount then keeps the row, as for any reader on that page', () => {
+    setViewport(390, 1400);
+    const plain = renderChart();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(indicator()).toBe('(page 3 of 3)');
+    shrinkTo(844);
+    const expected = indicator();
+    expect(expected).not.toBe('(page 6 of 6)');
+    plain.unmount();
+    observers = [];
+
+    setViewport(390, 1400);
+    const { rerender } = renderChart({ arriveAtEnd: true });
+    rerender(viewer({ arriveAtEnd: false }));
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(indicator()).toBe('(page 3 of 3)');
+    shrinkTo(844);
+    expect(indicator()).toBe(expected);
+  });
+
+  it('21. following: the count grows and the follower stays on page 1', () => {
+    setViewport(390, 2500);
+    const { rerender } = renderChart({ arriveAtEnd: true, isFollowing: true });
+    expect(indicator()).toBe('(page 1 of 2)');
+    rerender(viewer({ arriveAtEnd: false, isFollowing: true }));
+    shrinkTo(1400);
+    expect(indicator()).toBe('(page 1 of 3)');
+  });
+
+  it('22. Play after the count has grown starts at the top', async () => {
+    const props = { tempoBpm: 240, timeSignature: '4/4' };
+    arriveWhileTall(props);
+    shrinkTo(1400);
+    expect(indicator()).toBe('(page 3 of 3)');
+    fireEvent.click(screen.getByLabelText('Metronome'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); await Promise.resolve(); });
+    await act(async () => { fake.engines[0].fireBeat(0); await Promise.resolve(); });
+    expect(indicator()).toMatch(/^\(page 1 of \d+\)$/);
   });
 });
 
