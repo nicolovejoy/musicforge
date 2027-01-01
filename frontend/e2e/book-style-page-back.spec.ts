@@ -20,6 +20,10 @@ import { ALL_OF_ME_CHANGES, ALL_OF_ME_CHANGES_TITLE, EVERY_MORNING_SONG, EVERY_M
  * pages, then two four-page PDFs, each served at its own URL. Test 1 serves the
  * second PDF from the one-page fixture, so its page indicator cannot be read as
  * the first PDF's "(page 1 of 4)".
+ *
+ * Public issue 156: a song change by key that opens the chart in the other
+ * viewer leaves that viewer's toolbar down (tests 3, 4, 12 and 14); a chart
+ * opened by a click shows it (tests 13 and 14).
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -81,6 +85,7 @@ const barstockIndicator = (page: Page) => page.getByTestId('barstock-page-indica
 const pdfTitle = (page: Page) => page.getByTestId('pdf-chart-region').getByRole('heading', { level: 1 });
 const barstockRoot = (page: Page) => page.getByTestId('barstock-viewer-root');
 const pdfToolbar = (page: Page) => page.getByTestId('pdf-toolbar');
+const barstockToolbar = (page: Page) => page.getByTestId('barstock-toolbar');
 
 async function openPdf(page: Page, title: string, size = PORTRAIT, { onePageC = false } = {}) {
   await mockCatalog(page, { onePageC });
@@ -155,6 +160,23 @@ async function startRecorder(page: Page) {
 
 const readLog = (page: Page) =>
   page.evaluate(() => (window as unknown as { __pageBackLog: Snapshot[] }).__pageBackLog);
+
+/**
+ * A song change by key, pedal or swipe that opens the chart in the other
+ * viewer leaves that viewer's toolbar down (public issue 156): it is down now,
+ * it was never up in the record since startRecorder, and it is still down a
+ * moment later.
+ */
+async function expectToolbarNeverShown(page: Page, which: 'pdf' | 'barstock') {
+  const toolbar = page.getByTestId(`${which}-toolbar`);
+  await expect(toolbar).toHaveClass(/\bopacity-0\b/);
+  await page.waitForTimeout(500);
+  await expect(toolbar).toHaveClass(/\bopacity-0\b/);
+  const log = await readLog(page);
+  const key = which === 'pdf' ? 'pdfToolbarShown' : 'barstockToolbarShown';
+  expect(log.some(s => s[key] === false), JSON.stringify(log)).toBe(true);
+  expect(log.filter(s => s[key] === true), JSON.stringify(log)).toEqual([]);
+}
 
 /**
  * Test 1's journey: open Cc, optionally wait out the toolbar, record, press the
@@ -255,37 +277,47 @@ test.describe('PDF and BarStock, portrait', () => {
     return at;
   }
 
-  /**
-   * A crossing between the viewers mounts the other one with its toolbar up
-   * for NAV_HIDE_MS (plan Deviation 3, kept as is). Waits for it to go and
-   * notes how long it showed.
-   */
-  async function noteToolbarAfterCrossing(page: Page, which: 'pdf' | 'barstock') {
-    await expect(page.getByTestId(`${which}-toolbar`)).toHaveClass(/\bopacity-0\b/, { timeout: NAV_HIDE_MS + 1500 });
-    const log = await readLog(page);
-    const key = which === 'pdf' ? 'pdfToolbarShown' : 'barstockToolbarShown';
-    const first = log.find(s => s[key] === true);
-    const off = first ? log.find(s => s.t > first.t && s[key] === false) : undefined;
-    test.info().annotations.push({
-      type: `incoming ${which} toolbar`,
-      description: first
-        ? `shown on mount; hidden after ${off ? Math.round(off.t - first.t) : 'never'} ms`
-        : 'never shown',
-    });
-  }
-
-  test('3. ArrowLeft on page 1 of a PDF opens the BarStock chart on its last page', async ({ page }) => {
+  test('3. ArrowLeft on page 1 of a PDF opens the BarStock chart on its last page, its toolbar down until a tap on the chart', async ({ page }) => {
     await pageBackPdfToBarstock(page);
-    await noteToolbarAfterCrossing(page, 'barstock');
+    await expectToolbarNeverShown(page, 'barstock');
+    await page.locator('[data-viewer-chart]').click();
+    await expect(barstockToolbar(page)).toHaveClass(/\bopacity-100\b/);
   });
 
-  test('4. forward from the BarStock last page opens the next PDF on page 1', async ({ page }) => {
+  test('4. forward from the BarStock last page opens the next PDF on page 1, its toolbar down until a tap on the chart', async ({ page }) => {
     await pageBackPdfToBarstock(page);
     await startRecorder(page);
     await page.keyboard.press('ArrowRight');
     await expect(pdfTitle(page)).toHaveText(PDF_B);
     await expect(pdfIndicator(page)).toHaveText('(page 1 of 4)');
-    await noteToolbarAfterCrossing(page, 'pdf');
+    await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+    await expectToolbarNeverShown(page, 'pdf');
+    await page.getByTestId('pdf-content').click();
+    await expect(pdfToolbar(page)).toHaveClass(/\bopacity-100\b/);
+  });
+
+  test('12. PageDown and PageUp cross between the viewers with the toolbar down both ways', async ({ page }) => {
+    await pageBackPdfToBarstock(page);
+    await startRecorder(page);
+    await page.keyboard.press('PageDown');
+    await expect(pdfTitle(page)).toHaveText(PDF_B);
+    await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+    await expectToolbarNeverShown(page, 'pdf');
+    await startRecorder(page);
+    await page.keyboard.press('PageUp');
+    await expect(barstockRoot(page)).toBeVisible();
+    await expect(page.locator('.sbv-page').first()).toBeVisible();
+    await expectToolbarNeverShown(page, 'barstock');
+  });
+
+  test('13. a chart opened by a click from the list shows its toolbar, in either viewer', async ({ page }) => {
+    await openPdf(page, PDF_B);
+    await expect(pdfToolbar(page)).toHaveClass(/\bopacity-100\b/);
+    await page.keyboard.press('Escape');
+    await expect(pdfToolbar(page)).toHaveCount(0);
+    await page.getByRole('heading', { name: BARSTOCK_TITLE }).click();
+    await expect(barstockRoot(page)).toBeVisible();
+    await expect(barstockToolbar(page)).toHaveClass(/\bopacity-100\b/);
   });
 
   test('5. the arrival is the BarStock chart\'s own last page: back one page and forward again', async ({ page }) => {
@@ -334,6 +366,49 @@ test.describe('touch', () => {
     await fire('touchend', 600);
     await expect(pdfTitle(page)).toHaveText(PDF_B);
     await expect(pdfIndicator(page)).toHaveText('(page 4 of 4)');
+  });
+});
+
+test.describe('from a setlist, across the two viewers', () => {
+  // The shared setlist's rows: All of Me Changes (a BarStock chart), Every
+  // Morning (served as a one-page PDF), All of Me Changes.
+  test('14. keys cross with the toolbar down both ways; the ⋯ menu\'s Previous song opens the other viewer with its toolbar up', async ({ page }) => {
+    const songs = [ALL_OF_ME_CHANGES, { ...EVERY_MORNING_SONG, format: 'standard' }];
+    await page.setViewportSize(PORTRAIT);
+    await page.route('https://va.vercel-scripts.com/**', route =>
+      route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    await page.route('**/api/v2/catalog**', route => route.fulfill({ json: { songs, total: songs.length } }));
+    await page.route('**/api/v2/songs?**', route => route.fulfill({ json: { songs, total: songs.length, limit: 50, offset: 0 } }));
+    await page.route('**/api/v2/generate', route => route.fulfill({ json: { url: '/page-back-crossing.pdf', cached: true, generation_time_ms: 1 } }));
+    await page.route('**/page-back-crossing.pdf', route => route.fulfill({ path: ONE_PAGE, contentType: 'application/pdf' }));
+    await page.goto('/setlist/e2e-setlist-note-shared');
+    await page.getByText(EVERY_MORNING_TITLE, { exact: true }).first().click();
+    await expect(pdfTitle(page)).toHaveText(EVERY_MORNING_TITLE);
+    await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+    // Opened by a click: the toolbar is up.
+    await expect(pdfToolbar(page)).toHaveClass(/\bopacity-100\b/);
+
+    // Back by key to the BarStock row: its toolbar never shows.
+    await startRecorder(page);
+    await page.keyboard.press('ArrowLeft');
+    await expect(barstockRoot(page)).toBeVisible();
+    await expectToolbarNeverShown(page, 'barstock');
+
+    // Forward by key from its last page (the page back arrived there) to the PDF row: its toolbar never shows.
+    await expect(page.locator('.sbv-page').first()).toBeVisible();
+    await startRecorder(page);
+    await page.keyboard.press('ArrowRight');
+    await expect(pdfTitle(page)).toHaveText(EVERY_MORNING_TITLE);
+    await expect(page.locator('.react-pdf__Page__canvas').first()).toBeVisible();
+    await expectToolbarNeverShown(page, 'pdf');
+
+    // Back through the menu row, a click: the BarStock viewer opens with its toolbar up.
+    const more = page.getByRole('button', { name: 'More options' });
+    await more.dispatchEvent('click');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('[data-overflow-menu]').getByRole('button', { name: 'Previous song', exact: true }).click();
+    await expect(barstockRoot(page)).toBeVisible();
+    await expect(barstockToolbar(page)).toHaveClass(/\bopacity-100\b/);
   });
 });
 

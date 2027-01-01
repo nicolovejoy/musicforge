@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { calculateOptimalScale as calcScale, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, arrivalPage, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
-import { classifyViewerTap } from './toolbarVisibilityLogic';
+import { classifyViewerTap, toolbarOpensHidden } from './toolbarVisibilityLogic';
 import { broadcastPagesPerView, chartTapAction, pdfPagesPerView, splitLayout, type SplitSurface } from './viewerSplitLogic';
 import { useViewerChrome } from '@/hooks/useViewerChrome';
 import { usePageCountToast } from '@/hooks/usePageCountToast';
@@ -93,6 +93,8 @@ interface PDFViewerProps {
   arriveAtEnd?: boolean;
   /** Called once the viewer has applied (or, following, dropped) `arriveAtEnd`. */
   onArrivalConsumed?: () => void;
+  /** A key, pedal or swipe opened this chart: the toolbar starts hidden. Read on mount only, so it matters when the chart opens in this viewer from the other one. */
+  quietToolbar?: boolean;
   isTransitioning?: boolean;
   /** The words under the transition spinner; "Loading next song..." when absent. */
   transitionLabel?: string;
@@ -166,7 +168,7 @@ interface PDFViewerProps {
   notice?: { text: string; tone: 'ink' | 'danger' } | null;
 }
 
-export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, sessionRows, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onRemoveBook, removeBookConfirmText, onShowVersions, notice, arriveAtEnd, onArrivalConsumed }: PDFViewerProps) {
+export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, transitionLabel, onClose, instrument, onUpdateRendition, rendition, catalogTempo, chartId, pdfSha256, pdfKey, pdfPages, chartVersion, hostedTwin, onRefresh, onOpenChordChart, chordChartBusy, isFollowing, sessionRows, showFollowerView, covered, leaderName, onReturnToFollower, onDelete, deleteConfirmText, onEditDetails, onEditSongs, onRemoveBook, removeBookConfirmText, onShowVersions, notice, arriveAtEnd, onArrivalConsumed, quietToolbar }: PDFViewerProps) {
   const coveredRef = useRef(!!covered);
   coveredRef.current = !!covered;
   // Book-style page back: read by the load callbacks, which may be built in an earlier render.
@@ -687,7 +689,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   const isCovered = useCallback(() => coveredRef.current, []);
   const { visible: showNav, show: resetInactivityTimer, extend: extendNavLinger, restart: restartInactivityTimer } = useViewerChrome(
     NAV_HIDE_MS,
-    { extendMs: NAV_INTERACT_EXTEND_MS, canHide: canHideNav, covered: isCovered }
+    // A chart a key, pedal or swipe opened from the BarStock viewer: the toolbar stays down (read on mount).
+    { extendMs: NAV_INTERACT_EXTEND_MS, canHide: canHideNav, covered: isCovered, startHidden: toolbarOpensHidden({ quietToolbar: !!quietToolbar, isFollowing: !!isFollowing }) }
   );
 
   // With a menu open the timer's hide is skipped and nothing re-arms it, so a
@@ -798,10 +801,10 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
           setlistNav?.onPageTurn?.();
           break;
         case 'prev-song':
-          setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing });
+          setlistNav?.onPrevSong({ arriveAtEnd: !isFollowing, quietToolbar: !isFollowing });
           break;
         case 'next-song':
-          setlistNav?.onNextSong();
+          setlistNav?.onNextSong({ quietToolbar: !isFollowing });
           break;
         case 'close-overlay':
           setShowMetronomeOverlay(false);
@@ -1060,12 +1063,12 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     if (setlistNav) {
       if (isRightSwipe && isAtFirstPage) {
         // Swipe right at first page -> previous song
-        setlistNav.onPrevSong({ arriveAtEnd: !isFollowing });
+        setlistNav.onPrevSong({ arriveAtEnd: !isFollowing, quietToolbar: !isFollowing });
         return;
       }
       if (isLeftSwipe && isAtLastPage) {
         // Swipe left at last page -> next song
-        setlistNav.onNextSong();
+        setlistNav.onNextSong({ quietToolbar: !isFollowing });
         return;
       }
     }

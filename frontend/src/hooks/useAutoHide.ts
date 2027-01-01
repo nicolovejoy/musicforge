@@ -22,6 +22,11 @@ export interface UseAutoHideOptions {
    * `showMetronomeOverlayRef`/`showNotePanelRef` for the full story.
    */
   canHide?: () => boolean;
+  /**
+   * Start hidden, with no timer armed; the first `show()` brings it up as
+   * usual. Read on mount only. Defaults to false (start visible).
+   */
+  startHidden?: boolean;
 }
 
 export interface UseAutoHideResult {
@@ -56,9 +61,9 @@ export interface UseAutoHideResult {
  * trio; `navHideDelay` (pdfViewerLogic.ts) still owns the actual timing math.
  */
 export function useAutoHide(delayMs: number, options: UseAutoHideOptions = {}): UseAutoHideResult {
-  const { extendMs = 0, canHide } = options;
+  const { extendMs = 0, canHide, startHidden = false } = options;
 
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(!startHidden);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const extendedUntilRef = useRef<number | null>(null);
   // Keep the latest delayMs/canHide reachable from the setTimeout callback
@@ -111,7 +116,7 @@ export function useAutoHide(delayMs: number, options: UseAutoHideOptions = {}): 
   // deps — re-running this on every delayMs change would restart the clock
   // any time an unrelated re-render happened to change props.
   useEffect(() => {
-    arm();
+    if (!startHidden) arm();
     return clear;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -311,6 +311,7 @@ describe('BarstockViewer: arriving at the end of a chart', () => {
     expect(nav.onNextSong).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(nav.onNextSong).toHaveBeenCalledTimes(1);
+    expect(nav.onNextSong).toHaveBeenCalledWith({ quietToolbar: true });
   });
 
   it('7. a re-layout after an arrival keeps the reader where a reader who paged there would be, never past the count', () => {
@@ -352,13 +353,13 @@ describe('BarstockViewer: who asks for the arrival', () => {
     expect(indicator()).toBe('(page 1 of 3)');
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(nav.onPrevSong).toHaveBeenCalledTimes(1);
-    expect(nav.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true });
+    expect(nav.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true, quietToolbar: true });
 
     const following = setlistNav();
     rerender(viewer({ setlistNav: following, isFollowing: true, covered: false }));
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(following.onPrevSong).toHaveBeenCalledTimes(1);
-    expect(following.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: false });
+    expect(following.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: false, quietToolbar: false });
   });
 
   it('9. a swipe back on page 1 asks for it', () => {
@@ -366,7 +367,7 @@ describe('BarstockViewer: who asks for the arrival', () => {
     renderChart({ setlistNav: nav });
     swipe('backward');
     expect(nav.onPrevSong).toHaveBeenCalledTimes(1);
-    expect(nav.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true });
+    expect(nav.onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true, quietToolbar: true });
   });
 
   it("10. the toolbar's Previous song calls onPrevSong with nothing", () => {

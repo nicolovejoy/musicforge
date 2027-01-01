@@ -281,6 +281,44 @@ describe('PDFViewer toolbar linger — page turns stay silent', () => {
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(onPrevSong).toHaveBeenCalledTimes(1);
     expect(isVisible(toolbar)).toBe(false);
+
+    // Both ask that the next chart's toolbar stay down if it opens in the
+    // BarStock viewer.
+    expect(onNextSong).toHaveBeenCalledWith({ quietToolbar: true });
+    expect(onPrevSong).toHaveBeenCalledWith({ arriveAtEnd: true, quietToolbar: true });
+  });
+
+  it('a song change by swipe asks the same; a follower asks for nothing', () => {
+    const onNextSong = vi.fn();
+    const onPrevSong = vi.fn();
+    const nav = { currentIndex: 1, totalSongs: 3, onNextSong, onPrevSong };
+    const utils = render(<PDFViewer pdfUrl="blob:test" metadata={METADATA} onClose={vi.fn()} setlistNav={nav} />);
+    swipe(utils.getByTestId('pdf-content'), 'right');
+    expect(onPrevSong).toHaveBeenLastCalledWith({ arriveAtEnd: true, quietToolbar: true });
+
+    utils.rerender(<PDFViewer pdfUrl="blob:test" metadata={METADATA} onClose={vi.fn()} setlistNav={nav} isFollowing />);
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(onPrevSong).toHaveBeenLastCalledWith({ arriveAtEnd: false, quietToolbar: false });
+  });
+
+  // The crossing from the BarStock viewer: this viewer mounts for the chart a
+  // key, pedal or swipe opened.
+  it('opened by a quiet song change, the toolbar starts hidden and stays hidden; a tap on the chart brings it up', () => {
+    const utils = render(<PDFViewer pdfUrl="blob:test" metadata={METADATA} onClose={vi.fn()} quietToolbar />);
+    const toolbar = utils.getByTestId('pdf-toolbar');
+    expect(isVisible(toolbar)).toBe(false);
+    tick(NAV_HIDE_MS * 3);
+    expect(isVisible(toolbar)).toBe(false);
+
+    fireEvent.click(utils.getByTestId('pdf-content'));
+    expect(isVisible(toolbar)).toBe(true);
+    tick(NAV_HIDE_MS);
+    expect(isVisible(toolbar)).toBe(false);
+  });
+
+  it("a follower's viewer opens with the toolbar up whatever was asked", () => {
+    const utils = render(<PDFViewer pdfUrl="blob:test" metadata={METADATA} onClose={vi.fn()} quietToolbar isFollowing />);
+    expect(isVisible(utils.getByTestId('pdf-toolbar'))).toBe(true);
   });
 
   it('a swipe page turn leaves the toolbar hidden', () => {
