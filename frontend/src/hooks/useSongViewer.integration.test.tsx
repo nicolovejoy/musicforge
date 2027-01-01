@@ -591,8 +591,11 @@ describe('a failed PDF refresh says so', () => {
 
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mockGen.mockRejectedValueOnce(new Error('render failed'));
-    await act(async () => { await result.current.songViewer.handleRefresh(); });
+    let refreshed: boolean | undefined;
+    await act(async () => { refreshed = await result.current.songViewer.handleRefresh(); });
 
+    // False tells the viewer no URL is coming, so it shows its Retry.
+    expect(refreshed).toBe(false);
     expect(onOpenError).toHaveBeenCalledTimes(1);
     expect(onOpenError).toHaveBeenCalledWith(REFRESH_FAILED_MESSAGE);
     expect(result.current.songViewer.viewer).toBe(before);
@@ -636,7 +639,9 @@ describe('a failed PDF refresh says so', () => {
     const onOpenError = vi.fn();
     const { result } = renderHook(() => useHarness(undefined, onOpenError), { wrapper });
     await act(async () => { await result.current.songViewer.openFromCatalog(0); });
-    await act(async () => { await result.current.songViewer.handleRefresh(); });
+    let refreshed: boolean | undefined;
+    await act(async () => { refreshed = await result.current.songViewer.handleRefresh(); });
+    expect(refreshed).toBe(true);
     expect(onOpenError).not.toHaveBeenCalled();
   });
 
@@ -648,7 +653,7 @@ describe('a failed PDF refresh says so', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let fail: (error: Error) => void = () => {};
     mockGen.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
-    let refresh: Promise<void> = Promise.resolve();
+    let refresh: Promise<unknown> = Promise.resolve();
     act(() => { refresh = result.current.songViewer.handleRefresh(); });
     act(() => { result.current.songViewer.close(); });
     await act(async () => { fail(new Error('render failed')); await refresh; });
