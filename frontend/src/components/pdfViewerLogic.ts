@@ -231,6 +231,25 @@ export function shouldShowPageIndicator(numPages: number, hasError: boolean): bo
   return numPages > 0 && !hasError;
 }
 
+/**
+ * What Retry on the error screen does. A blob: URL that failed is revoked or
+ * stale, so mounting it again cannot work: the parent is asked for a fresh
+ * one. Any other URL, or a viewer with no one to ask, mounts the document again.
+ */
+export function retryStep(pdfUrl: string, canRefresh: boolean): 'refresh' | 'remount' {
+  return canRefresh && pdfUrl.startsWith('blob:') ? 'refresh' : 'remount';
+}
+
+/**
+ * Whether a refresh the viewer asked for ended with no fresh URL, so the
+ * document on screen stays failed and the reader needs the error screen.
+ * Only an explicit `false` (or a rejection, mapped by the caller) says so: a
+ * parent that answers nothing is taken at its word that a URL is on the way.
+ */
+export function refreshBroughtNothing(result: unknown): boolean {
+  return result === false;
+}
+
 export type MetronomeButtonResult =
   | 'toggle'       // toggle play/pause (overlay visible or session active)
   | 'auto-start'   // auto-start (conditions met)

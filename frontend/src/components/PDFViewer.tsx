@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateOptimalScale as calcScale, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, arrivalPage, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize } from './pdfViewerLogic';
+import { calculateOptimalScale as calcScale, keyboardAction, normalizeViewerKey, metronomeButtonAction, pageForOrientation, arrivalPage, pageOnReturnToPortrait, rotationMemoAfterPageChange, type RotationMemo, pageIndicatorText, shouldShowPageIndicator, NAV_HIDE_MS, NAV_INTERACT_EXTEND_MS, rangePageCount, docPageOf, songPagesActions, showsEditSongsRow, shouldRefitOnResize, retryStep, refreshBroughtNothing } from './pdfViewerLogic';
 import { floatingSurfaceHost, openViewerSurface, swallowNextClick, type ViewerSurface, type ViewerSurfaceSetters } from './metronomeDismissLogic';
 import { useCloseSurfacesOnCover } from '@/hooks/useCloseSurfacesOnCover';
 import { classifyViewerTap, toolbarOpensHidden } from './toolbarVisibilityLogic';
@@ -16,6 +16,7 @@ import { PiXBold, PiCaretLeftBold, PiCaretRightBold, PiDownloadSimpleFill, PiBro
 import pdfDetailsCopy from '@/content/pdfDetails.json';
 import versionsCopy from '@/content/songVersions.json';
 import manySongsPdfCopy from '@/content/manySongsPdf.json';
+import pdfViewerCopy from '@/content/pdfViewer.json';
 import removeBookCopy from '@/content/removeBook.json';
 import { closeTapAction, showsSongPosition, viewerChromeLayout, VIEWER_CHROME_BACKDROP, VIEWER_NOTE_BADGE_PLACE } from '@/utils/viewerToolbarLogic';
 import { ViewerToolbar, type ViewerToolbarProps } from './ViewerToolbar';
@@ -124,7 +125,9 @@ interface PDFViewerProps {
   chartVersion?: string;
   /** The hosted twin a Drive-won row names (render switch only): a leader shares the chart as that hosted song (Task 2.10). */
   hostedTwin?: { song_id: string | null; title: string; chart_sha256?: string };
-  onRefresh?: () => void;
+  /** Asked for a fresh URL when a blob: URL went stale. Resolving `false`
+   *  says none is coming, and the viewer shows its error screen with Retry. */
+  onRefresh?: () => unknown;
   /** #267 P3 chart switcher, #1087 chords view — passed only when the chart
    *  can have a form file (a hosted chart with its Core's hash), so the row
    *  appears exactly when there is something to switch to. */
@@ -176,6 +179,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
   arriveAtEndRef.current = !!arriveAtEnd;
   const onArrivalConsumedRef = useRef(onArrivalConsumed);
   onArrivalConsumedRef.current = onArrivalConsumed;
+  const pdfUrlRef = useRef(pdfUrl);
+  pdfUrlRef.current = pdfUrl;
   // Rendition propagation review, fix 1: the one rendition this viewer shows.
   // Memoised so a bare render (no `rendition` prop) keeps a stable identity.
   const viewRendition = useMemo<ChartRendition>(
@@ -365,6 +370,8 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
 
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  // A refresh the reader asked for with Retry is on its way: Retry waits.
+  const [refreshing, setRefreshing] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [showShareMenu, setShowShareMenu] = useState(false);
   // Share link (⋯ menu): the chart's address for a band mate, shared with the
@@ -859,14 +866,44 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
     console.log('[PDFViewer] PDF loaded successfully, pages:', numPages, 'scale:', optimalScale);
   }
 
+  // A load error the reader sees drops the intent, so Retry opens on page one.
+  // The silent refresh and the one automatic retry keep it: the reloaded
+  // document arrives on its last page through onDocumentLoadSuccess.
+  const showError = (message: string) => {
+    if (arriveAtEndRef.current) onArrivalConsumedRef.current?.();
+    setError(message);
+  };
+
+  // Ask the parent for a fresh URL. One that arrives changes pdfUrl, which
+  // clears the error and mounts the document. When none is coming the parent
+  // has raised its toast, and the document react-pdf holds has already failed
+  // with nothing to remount it: without the error screen the page is left on
+  // react-pdf's own "Failed to load PDF file." with no way on. A chart opened
+  // since (another URL) is not this refresh's to mark.
+  const requestRefresh = () => {
+    const askedFor = pdfUrl;
+    return Promise.resolve()
+      .then(() => onRefresh?.())
+      .then(refreshBroughtNothing, () => true)
+      .then((nothing) => {
+        if (nothing && pdfUrlRef.current === askedFor) showError(pdfViewerCopy.refreshFailed);
+      });
+  };
+
+  const retryLoad = () => {
+    setPrintDocument(null);
+    if (retryStep(pdfUrl, !!onRefresh) === 'remount') {
+      setError(null);
+      setRetryCount(c => c + 1);
+      return;
+    }
+    // The error screen stays up meanwhile: mounting the dead URL again would
+    // only fail again.
+    setRefreshing(true);
+    void requestRefresh().finally(() => setRefreshing(false));
+  };
+
   function onDocumentLoadError(error: Error) {
-    // A load error the reader sees drops the intent, so Retry opens on page one.
-    // The silent refresh and the one automatic retry keep it: the reloaded
-    // document arrives on its last page through onDocumentLoadSuccess.
-    const showError = (message: string) => {
-      if (arriveAtEndRef.current) onArrivalConsumedRef.current?.();
-      setError(message);
-    };
     setPrintDocument(null);
     console.error('[PDFViewer] Error loading PDF:', error);
     if (pdfUrl.startsWith('blob:')) {
@@ -884,7 +921,7 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
       if (onRefresh) {
         refreshedSongRef.current = songIdentity;
         console.log('[PDFViewer] Requesting fresh URL from parent');
-        onRefresh();
+        void requestRefresh();
         return;
       }
       showError('PDF expired. Close and reopen the song to reload.');
@@ -1526,12 +1563,10 @@ export function PDFViewer({ pdfUrl, metadata, setlistNav, isTransitioning, trans
               <p className="text-ink-hover">{error}</p>
               <div className="flex gap-3 justify-center mt-4">
                 <button
-                  onClick={() => {
-                    setError(null);
-                    setPrintDocument(null);
-                    setRetryCount(c => c + 1);
-                  }}
-                  className="px-6 py-2 bg-accent-strong hover:bg-accent-press rounded-mcm text-on-accent transition-colors"
+                  onClick={retryLoad}
+                  disabled={refreshing}
+                  aria-busy={refreshing}
+                  className="px-6 py-2 bg-accent-strong hover:bg-accent-press rounded-mcm text-on-accent transition-colors disabled:opacity-60"
                 >
                   Retry
                 </button>

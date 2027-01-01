@@ -400,7 +400,9 @@ export interface UseSongViewerReturn {
    *  Awaitable so callers (ChartOptionsModal) can show progress. */
   handleUpdateRendition: (patch: Partial<ChartRendition>) => Promise<void>;
   handleBarstockKeyChange: (newKey: string) => void;
-  handleRefresh: () => Promise<void>;
+  /** Resolves true when a fresh URL was handed to the viewer, false when the
+   *  refresh brought none (the reader has been told, or the chart has closed). */
+  handleRefresh: () => Promise<boolean>;
   /** After Edit details: the open uploaded PDF (matched by songID) takes its new title and key. */
   applyPdfDetails: (songID: string, title: string, key: string) => void;
   close: () => void;
@@ -1534,19 +1536,20 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
   }, [dispatchAction, state.viewer]);
 
 
-  const handleRefresh = useCallback(async () => {
+  const handleRefresh = useCallback(async (): Promise<boolean> => {
     const viewer = state.viewer;
-    if (viewer?.kind !== 'pdf') return;
+    if (viewer?.kind !== 'pdf') return false;
     const { metadata } = viewer;
     // The viewer keeps a page-back's intent across this refresh, so the fresh
     // document opens on its last page. A refresh that brings no fresh URL drops
     // it and tells the reader, unless the chart has closed or another has
     // opened since (that open owns the flag now, and the reader has moved on).
     const epoch = openEpochRef.current;
-    const failRefresh = (message: string = REFRESH_FAILED_MESSAGE) => {
-      if (openEpochRef.current !== epoch) return;
+    const failRefresh = (message: string = REFRESH_FAILED_MESSAGE): false => {
+      if (openEpochRef.current !== epoch) return false;
       dispatchAction({ type: 'ARRIVAL_CONSUMED' });
       onOpenErrorRef.current?.(message);
+      return false;
     };
 
     // Uploaded PDFs (#drv) have no backend render to re-request — this is
@@ -1554,20 +1557,20 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
     // blob: URL (blob URLs get revoked when the page backgrounds), so the
     // fix here has to re-fetch the SAME blob from storage, not generatePDF.
     if (metadata.uploaded) {
-      if (!storeRef.current && !mirrorRef.current) { failRefresh(); return; }
+      if (!storeRef.current && !mirrorRef.current) return failRefresh();
       const catalogEntry = catalogRef.current.find((sg) => sg.song_id === metadata.songID);
       const fileId = catalogEntry?.pdf_file_id ?? driveFileIdOf(metadata.songID) ?? undefined;
-      if (!fileId) { failRefresh(); return; }
+      if (!fileId) return failRefresh();
       try {
         const { blob } = await readPdfBlob(fileId, catalogEntry?.chart_sha256 ?? undefined, catalogEntry ? keptPdfTitleOf(catalogEntry) : undefined);
         const pdfUrl = URL.createObjectURL(blob);
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
+        return true;
       } catch (error) {
         console.error('Failed to refresh uploaded chart:', error);
         // The read's own words, as every open of an uploaded PDF reports them.
-        failRefresh(errorMessage(error));
+        return failRefresh(errorMessage(error));
       }
-      return;
     }
 
     // Drive-held LilyPond: the blob: URL went stale — render it again at the
@@ -1576,15 +1579,16 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
       try {
         const pdfUrl = await rerenderLilypond(metadata, viewer.rendition);
         dispatchAction({ type: 'PDF_REFRESHED', newUrl: pdfUrl, songTitle: metadata.songTitle, songID: metadata.songID ?? null, ownedUrl: true });
+        return true;
       } catch {
         // Logged and reported by rerenderLilypond.
         if (openEpochRef.current === epoch) dispatchAction({ type: 'ARRIVAL_CONSUMED' });
+        return false;
       }
-      return;
     }
 
     const inst = instrumentRef.current;
-    if (!inst) { failRefresh(); return; }
+    if (!inst) return failRefresh();
 
     // R-1f: source params from canonical rendition.
     const apiParams = renditionToGenerateParams(viewer.rendition);
@@ -1603,9 +1607,10 @@ export function useSongViewer(deps: SongViewerDeps): UseSongViewerReturn {
         type: 'PDF_REFRESHED', newUrl: result.url, songTitle: metadata.songTitle, songID: metadata.songID ?? null,
         ...(result.engravedHere ? { engravedHere: true } : {}),
       });
+      return true;
     } catch (error) {
       console.error('Failed to refresh PDF:', error);
-      failRefresh();
+      return failRefresh();
     }
   }, [dispatchAction, state.viewer, rerenderLilypond, readPdfBlob]);
 

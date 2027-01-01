@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  retryStep,
+  refreshBroughtNothing,
   arrivalPage,
   calculateOptimalScale,
   computeNextPage,
@@ -934,5 +936,25 @@ describe('arrivalPage', () => {
       for (let i = 0; i < numPages; i++) page = computeNextPage(page, numPages, pagesPerView, 'forward');
       expect(arrivalPage({ ...base, numPages, pagesPerView })).toBe(page);
     }
+  });
+});
+
+describe('retryStep', () => {
+  it('asks the parent again for a blob: URL, which cannot be mounted twice', () => {
+    expect(retryStep('blob:http://localhost/abc', true)).toBe('refresh');
+  });
+  it('mounts the document again for any other URL', () => {
+    expect(retryStep('https://cdn.example/chart.pdf', true)).toBe('remount');
+  });
+  it('mounts again when there is no one to ask', () => {
+    expect(retryStep('blob:http://localhost/abc', false)).toBe('remount');
+  });
+});
+
+describe('refreshBroughtNothing', () => {
+  it('only an explicit false says no URL is coming', () => {
+    expect(refreshBroughtNothing(false)).toBe(true);
+    expect(refreshBroughtNothing(true)).toBe(false);
+    expect(refreshBroughtNothing(undefined)).toBe(false);
   });
 });
