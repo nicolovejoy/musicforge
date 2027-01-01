@@ -43,6 +43,17 @@ export const PHONE_PAGE_TYPE_SCALE = 768 / 816;
 /** A page number that means "the last page, whatever the count turns out to be". clampPage turns it into the real last page. */
 export const LAST_PAGE = Number.MAX_SAFE_INTEGER;
 
+/**
+ * Whether the reader is held at the end of the chart: they arrived by paging
+ * back and have not turned a page since. The body can count its pages more
+ * than once while it lays out, so the viewer keeps the sentinel and each new
+ * count shows its own last page. Any page the reader or the metronome's dot
+ * turns to is a real number and ends the hold.
+ */
+export function heldAtEnd(page: number): boolean {
+  return page === LAST_PAGE;
+}
+
 export function clampPage(page: number, numPages: number): number {
   if (numPages <= 0 || !Number.isFinite(page) || page < 0) return 0;
   return Math.min(page, numPages - 1);

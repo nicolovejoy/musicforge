@@ -20,7 +20,7 @@ import { VIEWER_CHROME_BACKDROP_FLAT } from '@/utils/viewerToolbarLogic';
 import { pageIndicatorText } from './pdfViewerLogic';
 import { pagedBandPx } from './metronomeControlLogic';
 import {
-  PHONE_PAGE_TYPE_SCALE, clampPage, pageForAnchor, pageForMeasure, pagedChromeInk, pagedPillGround, swipeCloses, swipeDirection, topRowOf, turnPage,
+  PHONE_PAGE_TYPE_SCALE, clampPage, heldAtEnd, pageForAnchor, pageForMeasure, pagedChromeInk, pagedPillGround, swipeCloses, swipeDirection, topRowOf, turnPage,
   type PageAnchor,
 } from './barstockPagedLogic';
 import '@/components/print/printLayouts.css';
@@ -181,7 +181,9 @@ function BarstockPagedBodyImpl({
     const prev = seenLayoutRef.current;
     seenLayoutRef.current = layout;
     const current = clampPage(pageRef.current, layout.pages.length);
-    if (!prev) {
+    if (!prev || heldAtEnd(pageRef.current)) {
+      // First layout, or a reader held at the end (an arrival by paging back):
+      // they are on this layout's last page, so there is no page to ask for.
       anchorRef.current = rowAnchor(layout, current);
     } else if (!sameLayout(prev, layout)) {
       const target = pageForAnchor(layout, anchorRef.current);
