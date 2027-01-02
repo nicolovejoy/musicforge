@@ -10,6 +10,8 @@
  */
 import type { SongwriterDraft } from '@/types/songwriter';
 import copy from '@/content/songforge.json';
+import copyFeedback from '@/content/copyFeedback.json';
+import { DriveError } from '@/storage/driveTypes';
 
 /** The id an in-memory draft carries until its first write. */
 export const UNSAVED_DRAFT_ID = '';
@@ -45,6 +47,36 @@ export function draftTouched(content: string, template: string): boolean {
  *  that worked leaves, and so does a draft with nothing unwritten. */
 export function backStaysInEditor(state: { flushFailed: boolean; persisted: boolean; touched: boolean }): boolean {
   return state.touched && (state.flushFailed || !state.persisted);
+}
+
+/** Why a save failed, as far as the editor can act on it. `retry`: the
+ *  network, or anything unrecognised, where trying again can work. `reconnect`:
+ *  the Drive session has ended, so no retry works until Drive is connected
+ *  again. `missing`: the draft's file or record is gone for good. */
+export type DraftSaveFailureKind = 'retry' | 'reconnect' | 'missing';
+
+/** `driveDraft` and `driveConnected` cover the write that never reached
+ *  Drive: with the connection gone there is no store, and the error thrown
+ *  is a plain one. A file in Drive's trash is not `missing`: Drive accepts a
+ *  write to it, so that save does not fail. */
+export function draftSaveFailureKind(err: unknown, ctx: { driveDraft: boolean; driveConnected: boolean }): DraftSaveFailureKind {
+  if (err instanceof DriveError) {
+    if (err.kind === 'unauthorized') return 'reconnect';
+    if (err.kind === 'not_found') return 'missing';
+    return 'retry';
+  }
+  // Firestore's own code for an update of a record that does not exist.
+  if (typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'not-found') return 'missing';
+  if (ctx.driveDraft && !ctx.driveConnected) return 'reconnect';
+  return 'retry';
+}
+
+/** The notice for a failed save that keeps the person in the editor: its
+ *  words and which ways on it offers. */
+export function draftSaveFailureNotice(kind: DraftSaveFailureKind): { text: string; reconnect: boolean; copy: boolean } {
+  if (kind === 'reconnect') return { text: DRAFT_SAVE_COPY.backSaveReconnect, reconnect: true, copy: true };
+  if (kind === 'missing') return { text: DRAFT_SAVE_COPY.backSaveMissing, reconnect: false, copy: true };
+  return { text: DRAFT_SAVE_COPY.firstWriteFailed, reconnect: false, copy: false };
 }
 
 export interface DraftWriteOps {
@@ -103,6 +135,13 @@ export const DRAFT_SAVE_COPY = {
    *  nothing exists yet (shown as soon as it fails); or the save on Back
    *  failed for a draft saved before, with text not yet written. */
   firstWriteFailed: 'Could not save the draft. Check your connection and try again.',
+  /** The save failed because Google Drive must be connected again, which
+   *  leaves this page: the text goes with it unless it is copied first. */
+  backSaveReconnect: copy.saveFailed.reconnect,
+  /** The draft's file or record is gone, so no retry can save it. */
+  backSaveMissing: copy.saveFailed.missing,
+  copyText: copy.saveFailed.copyText,
+  copied: copyFeedback.copied,
   reconnectFailed: 'Could not reconnect Google Drive. Try again.',
   /** Editor save indicator (#741). */
   statusUnsaved: 'Unsaved changes',

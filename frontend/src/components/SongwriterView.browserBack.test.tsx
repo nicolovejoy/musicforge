@@ -43,6 +43,7 @@ const songwriter = vi.hoisted(() => ({
 vi.mock('@/contexts/SongwriterContext', () => ({ useSongwriter: () => songwriter }));
 
 import { DRAFT_SAVE_COPY } from './lazyDraftLogic';
+import { DriveError } from '@/storage/driveTypes';
 import { SongwriterView } from './SongwriterView';
 
 function firestoreDraft(over: Partial<SongwriterDraft> = {}): SongwriterDraft {
@@ -58,6 +59,7 @@ beforeEach(() => {
   songwriter.drafts = [firestoreDraft()];
   songwriter.createDraft = vi.fn(async () => 'new-1');
   songwriter.updateContent = vi.fn(async () => {});
+  songwriter.sourceOf = vi.fn(() => 'firestore' as const);
   storage.restore.mockReset().mockResolvedValue(false);
   // Earlier tests may have gone back; a push now drops any forward entries and
   // puts us at the end, so the length counts below are exact.
@@ -197,6 +199,47 @@ describe('SongwriterView + browser Back', () => {
       await waitFor(() => expect(screen.queryByPlaceholderText(/Title: My Song/)).toBeNull());
       expect(songwriter.updateContent).toHaveBeenLastCalledWith('fs-1', edited);
       await waitFor(() => expect(mark()).not.toEqual({ songforgeEditor: true }));
+    });
+
+    it('an ended Drive session offers Reconnect and Copy text, not "Check your connection"', async () => {
+      songwriter.updateContent.mockRejectedValueOnce(new DriveError('unauthorized', 'disconnected'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const edited = await openAndEdit();
+      await inAppBack();
+      expect(await screen.findByText(DRAFT_SAVE_COPY.backSaveReconnect)).toBeTruthy();
+      expect(screen.queryByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeNull();
+      expect(editor().value).toBe(edited);
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect Google Drive' }));
+      expect(storage.connect).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: DRAFT_SAVE_COPY.copyText })).toBeTruthy();
+    });
+
+    it('a Drive draft whose connection is gone (no store to write to) offers Reconnect too', async () => {
+      songwriter.sourceOf = vi.fn(() => 'drive' as const) as unknown as typeof songwriter.sourceOf;
+      songwriter.drafts = [firestoreDraft({ source: 'drive' })];
+      storage.status = 'error';
+      songwriter.updateContent.mockRejectedValueOnce(new Error('Storage is not connected'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await openAndEdit();
+      await inAppBack();
+      expect(await screen.findByText(DRAFT_SAVE_COPY.backSaveReconnect)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Reconnect Google Drive' })).toBeTruthy();
+    });
+
+    it('a file that is gone says so and offers Copy text, with no Reconnect', async () => {
+      songwriter.updateContent.mockRejectedValueOnce(new DriveError('not_found', 'File not found', 404));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const writeText = vi.fn(async () => {});
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      const edited = await openAndEdit();
+      await inAppBack();
+      expect(await screen.findByText(DRAFT_SAVE_COPY.backSaveMissing)).toBeTruthy();
+      expect(screen.queryByText(DRAFT_SAVE_COPY.firstWriteFailed)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Reconnect Google Drive' })).toBeNull();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: DRAFT_SAVE_COPY.copyText })); });
+      expect(writeText).toHaveBeenCalledWith(edited);
+      expect(await screen.findByRole('button', { name: DRAFT_SAVE_COPY.copied })).toBeTruthy();
+      expect(editor().value).toBe(edited);
     });
 
     it('Escape keeps the editor and shows the notice', async () => {

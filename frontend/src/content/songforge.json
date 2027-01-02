@@ -31,6 +31,11 @@
     "confirm": "Publish",
     "cancel": "Cancel"
   },
+  "saveFailed": {
+    "reconnect": "Could not save the draft: Google Drive needs to be reconnected. Reconnecting leaves this page, so copy your text first.",
+    "missing": "Could not save the draft: its file is no longer there, so it can't be saved again. Copy your text to keep it.",
+    "copyText": "Copy text"
+  },
   "status": { "saved": "Draft saved" },
   "listBadge": { "drive": "In my charts", "catalog": "In Catalog" },
   "openButton": { "drive": "Open chart", "catalog": "View in Catalog" }
