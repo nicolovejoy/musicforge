@@ -438,6 +438,8 @@ export function subscribeToGroupSessions(
   let unsubscribe: Unsubscribe | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let retryMs = RESUBSCRIBE_FIRST_MS;
+  // Unreadable doc ids already logged: once each, not once per snapshot.
+  const unreadableLogged = new Set<string>();
 
   const attach = () => {
     unsubscribe = onSnapshot(
@@ -456,7 +458,20 @@ export function subscribeToGroupSessions(
         const data = docSnap.data() as SessionData;
         if (!data.leaderId) continue;
 
-        const session = toSession(groupId, docSnap.id, data);
+        // A doc the parser cannot read (a timestamp field that is not a
+        // Timestamp, a null participant entry) is left out alone. A throw
+        // here would leave this group neither answered nor failed, holding
+        // back every group's list in subscribeToSessions.
+        let session: GrooveSyncSession;
+        try {
+          session = toSession(groupId, docSnap.id, data);
+        } catch (err) {
+          if (!unreadableLogged.has(docSnap.id)) {
+            unreadableLogged.add(docSnap.id);
+            console.error(`[GrooveSync] Unreadable session doc ${groupId}/${docSnap.id}, left out:`, err);
+          }
+          continue;
+        }
 
         // A stale doc (15 min timeout) is hidden here, never deleted (#1073):
         // staleness is judged by this device's clock, and a clock running
