@@ -211,3 +211,106 @@ describe('PDFViewer: one song of a PDF with many songs', () => {
     expect(shownPages()).toEqual(['9']);
   });
 });
+
+// Issue 199: on a phone in landscape the chart box scrolls down a page taller
+// than the screen, so a drag is a scroll or a page turn by whichever way it
+// mostly travels, and a new song of the same PDF starts at its top.
+describe('PDFViewer: a page taller than the screen', () => {
+  // A phone in landscape. The docked-off view shows two pages here.
+  beforeEach(() => setViewport(844, 390));
+
+  function drag(content: HTMLElement, from: { x: number; y: number }, to: { x: number; y: number }) {
+    fireEvent.touchStart(content, {
+      touches: [{ clientX: from.x, clientY: from.y }], targetTouches: [{ clientX: from.x, clientY: from.y }],
+    });
+    fireEvent.touchMove(content, {
+      touches: [{ clientX: to.x, clientY: to.y }], targetTouches: [{ clientX: to.x, clientY: to.y }],
+    });
+    fireEvent.touchEnd(content, { touches: [] });
+  }
+
+  it('a drag up the page that drifts sideways does not turn the page; a mostly sideways swipe does', async () => {
+    renderViewer({ ...METADATA, pageRange: { first: 3, last: 8 } });
+    await waitFor(() => expect(shownPages()).toEqual(['3', '4']));
+    const content = screen.getByTestId('pdf-content');
+    expect(content.className).toContain('overflow-y-auto');
+    drag(content, { x: 400, y: 300 }, { x: 345, y: 50 });
+    expect(shownPages()).toEqual(['3', '4']);
+    drag(content, { x: 400, y: 300 }, { x: 150, y: 240 });
+    expect(shownPages()).toEqual(['5', '6']);
+    drag(content, { x: 150, y: 50 }, { x: 205, y: 300 });
+    expect(shownPages()).toEqual(['5', '6']);
+    drag(content, { x: 150, y: 240 }, { x: 400, y: 300 });
+    expect(shownPages()).toEqual(['3', '4']);
+  });
+
+  it('a drag up the page that drifts sideways on the last page does not go to the next song', async () => {
+    const onNextSong = vi.fn();
+    const onPrevSong = vi.fn();
+    render(
+      <PDFViewer
+        pdfUrl="blob:https://app.example/collection"
+        metadata={{ ...METADATA, pageRange: { first: 3, last: 3 } }}
+        onClose={vi.fn()}
+        setlistNav={{ currentIndex: 1, totalSongs: 3, onPrevSong, onNextSong, setlistName: 'Set' } as never}
+      />,
+    );
+    await waitFor(() => expect(shownPages()).toEqual(['3']));
+    const content = screen.getByTestId('pdf-content');
+    drag(content, { x: 400, y: 600 }, { x: 345, y: 350 });
+    drag(content, { x: 345, y: 350 }, { x: 400, y: 600 });
+    expect(onNextSong).not.toHaveBeenCalled();
+    expect(onPrevSong).not.toHaveBeenCalled();
+    drag(content, { x: 400, y: 600 }, { x: 150, y: 600 });
+    expect(onNextSong).toHaveBeenCalledTimes(1);
+  });
+
+  it('the next song of the same PDF opens at the top of its page, not where the last one was scrolled to', async () => {
+    const url = 'blob:https://app.example/collection';
+    const view = render(<PDFViewer pdfUrl={url} metadata={{ ...METADATA, pageRange: { first: 3, last: 3 } }} onClose={vi.fn()} />);
+    await waitFor(() => expect(shownPages()).toEqual(['3']));
+    const content = screen.getByTestId('pdf-content');
+    content.scrollTop = 156;
+    expect(content.scrollTop).toBe(156);
+    view.rerender(<PDFViewer pdfUrl={url} metadata={{ ...METADATA, songTitle: 'Third Song', songID: 'drv:col1#p5-5', pageRange: { first: 5, last: 5 } }} onClose={vi.fn()} />);
+    await waitFor(() => expect(shownPages()).toEqual(['5']));
+    expect(content.scrollTop).toBe(0);
+  });
+});
+
+// PR 213 review: off a phone in landscape nothing scrolls, so the box keeps its
+// centring and a diagonal flick turns the page as it always did.
+describe('PDFViewer: a diagonal flick where the page does not scroll', () => {
+  function flick(content: HTMLElement, from: { x: number; y: number }, to: { x: number; y: number }) {
+    fireEvent.touchStart(content, {
+      touches: [{ clientX: from.x, clientY: from.y }], targetTouches: [{ clientX: from.x, clientY: from.y }],
+    });
+    fireEvent.touchMove(content, {
+      touches: [{ clientX: to.x, clientY: to.y }], targetTouches: [{ clientX: to.x, clientY: to.y }],
+    });
+    fireEvent.touchEnd(content, { touches: [] });
+  }
+
+  it('on an iPad Pro in portrait a flick 120 px left and 140 px up turns the page, and one up and to the right turns it back', async () => {
+    setViewport(1024, 1366);
+    renderViewer();
+    await waitFor(() => expect(shownPages()).toEqual(['3']));
+    const content = screen.getByTestId('pdf-content');
+    expect(content.className).toBe('flex-1 overflow-hidden flex items-center justify-center');
+    flick(content, { x: 600, y: 900 }, { x: 480, y: 760 });
+    expect(shownPages()).toEqual(['4']);
+    // Up and to the right: a steep flick down is the swipe that closes (#858).
+    flick(content, { x: 480, y: 900 }, { x: 600, y: 760 });
+    expect(shownPages()).toEqual(['3']);
+  });
+
+  it('on an iPad in landscape the same flick turns the pair', async () => {
+    setViewport(1180, 820);
+    renderViewer({ ...METADATA, pageRange: { first: 3, last: 8 } });
+    await waitFor(() => expect(shownPages()).toEqual(['3', '4']));
+    const content = screen.getByTestId('pdf-content');
+    expect(content.className).toBe('flex-1 overflow-hidden flex items-center justify-center');
+    flick(content, { x: 600, y: 500 }, { x: 480, y: 360 });
+    expect(shownPages()).toEqual(['5', '6']);
+  });
+});

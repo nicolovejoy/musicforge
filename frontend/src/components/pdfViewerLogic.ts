@@ -1,6 +1,7 @@
 // Pure logic extracted from PDFViewer.tsx for testability
 
 import type { PageRange } from '@/types/chartRef';
+import { pagedViewerFits, swipeDirection } from './barstockPagedLogic';
 
 // ============================================================================
 // Toolbar auto-hide
@@ -71,6 +72,77 @@ export function calculateOptimalScale(
   const maxScale = Math.min(MAX_SCALE, widthScale);
   const minScale = Math.min(MIN_SCALE, maxScale);
   return Math.min(Math.max(fitScale, minScale), maxScale);
+}
+
+/**
+ * Whether the chart box top-aligns its page and scrolls down it (issue 199):
+ * only on a phone held in landscape. That is a viewport wider than it is tall
+ * whose short side is under PAGED_MIN_SHORT_SIDE, the chord chart viewer's own
+ * phone threshold. There the width fit is a hard ceiling and MIN_SCALE a floor,
+ * so the page is far taller than the box (546 px in 390 at 844 x 390).
+ *
+ * Every other size keeps the centred, clipped box. A page can be a little
+ * taller than its box there too (SCALE_BOOST, and an A4 page fitted as Letter):
+ * that crop is meant to fall equally on the top and bottom margins, and a pedal
+ * cannot scroll, so on an iPad on a stand nothing may move to the bottom edge.
+ */
+export function pdfChartBoxScrolls(viewportW: number, viewportH: number): boolean {
+  if (!Number.isFinite(viewportW) || !Number.isFinite(viewportH)) return false;
+  return viewportW > viewportH && !pagedViewerFits(viewportW, viewportH);
+}
+
+/** The chart box, the sheet inside it, and the error message shown in the sheet's place. */
+export interface PdfChartClasses { box: string; sheet: string; error: string }
+
+/** Every size but a phone in landscape: the box centres the sheet and clips it. */
+const PDF_CHART_CENTRED: PdfChartClasses = {
+  box: 'flex-1 overflow-hidden flex items-center justify-center',
+  sheet: 'h-full flex flex-col items-center justify-center',
+  error: 'flex items-center justify-center h-full',
+};
+
+/**
+ * A phone in landscape: the sheet is centred by auto margins, which fall to
+ * zero when it is taller than the box, so the page starts at the box's top
+ * edge and the rest is reached by scrolling the box. Sideways the box still
+ * clips: the width fit never overflows, and a sideways drag is the page turn.
+ * The scrollbar is not drawn.
+ */
+const PDF_CHART_SCROLLING: PdfChartClasses = {
+  box: 'flex-1 min-h-0 overflow-x-hidden overflow-y-auto flex justify-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+  sheet: 'my-auto flex flex-col items-center',
+  error: 'flex items-center justify-center my-auto',
+};
+
+export function pdfChartClasses(boxScrolls: boolean): PdfChartClasses {
+  return boxScrolls ? PDF_CHART_SCROLLING : PDF_CHART_CENTRED;
+}
+
+/** A sideways swipe turns the page once it travels further than this. */
+const PAGE_SWIPE_MIN_PX = 50;
+
+/**
+ * Which way a finished drag turns the page, or null. Where the chart box
+ * scrolls (a phone in landscape) it is the chord chart viewer's rule,
+ * swipeDirection: a page swipe travels further sideways than up or down, so a
+ * drag up the page that drifts sideways is a scroll. Everywhere else nothing
+ * scrolls, so sideways travel alone decides and a diagonal flick turns the
+ * page, as it always did.
+ */
+export function pdfSwipeDirection(dx: number, dy: number, boxScrolls: boolean): 'forward' | 'backward' | null {
+  if (boxScrolls) return swipeDirection(dx, dy);
+  if (dx < -PAGE_SWIPE_MIN_PX) return 'forward';
+  if (dx > PAGE_SWIPE_MIN_PX) return 'backward';
+  return null;
+}
+
+/**
+ * Whether a swipe down may close the viewer, given how far the chart box was
+ * scrolled when the touch began (issue 199). Only from the top of the page:
+ * lower down, the same drag is the reader scrolling back up to the title.
+ */
+export function swipeDownClosesFromScroll(scrollTopAtTouchStart: number): boolean {
+  return scrollTopAtTouchStart <= 0;
 }
 
 /** How far the scale may sit from the last fitted scale and still count as "at fit". */
